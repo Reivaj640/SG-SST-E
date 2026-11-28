@@ -11145,3 +11145,29 @@ Las 4 series **suman** el número de su tarjeta.
 - **273**: el pie de una tarjeta tiene que filtrar **exactamente** lo que cuenta esa tarjeta: si la tarjeta agrupa varios estados, el filtro tiene que ser un **grupo**.
 - **274**: las curvas de varias tarjetas tienen que responder **preguntas distintas** (no la misma serie con otro color), y cada una tiene que sumar el número de su tarjeta.
 - **275**: el `<select>` del markup estático y el que se arma en runtime tienen que **decir lo mismo**: un valor que nadie filtra es una opción muerta.
+
+## 📦1132 · Home de Gestión Humana: las tres tarjetas del Resumen ya son una card dentro de otra
+
+**Qué llegó.** El home del módulo "Gestión Humana" tenía sus 3 indicadores del tab Resumen (Contrataciones en proceso · Onboarding completados · Procesos cancelados) como **cards planas**: rótulo + valor + bajada + **barra de progreso**. Ahora siguen el diseño ya aprobado (📦1113-📦1131): la **externa** toma el tono suave (`--bg-color`) y envuelve a la **interna** (clara, `--widget-bg-color`), que lleva rótulo, **valor + chip**, bajada y **curva**. El pie vive en la externa, **fuera** de la interna, y es el **botón**: la tarjeta NO es botón.
+
+**El HERO no se tocó** (lo pidió el owner explícitamente). Sigue siendo el bloque de gradiente con el rótulo "Resumen del módulo" y la cifra de trabajadores activos. Como la fila del hero y la de las métricas comparten altura (`align-items: stretch`), las cards más altas lo estiran un poco: **su diseño no cambia**. El test propio lo verifica.
+
+**El chip dice LO QUE FALTA y el tono lo pone el DATO, no la tarjeta.** En proceso: "N por cerrar" (ámbar) o "Al día" (verde) cuando no queda ninguna abierta. Completados: "N finalizados" (verde) o "Ninguno finalizado" (gris). Cancelados: "N descartados" (rojo) o "Sin descartes" (**gris**: 0 cancelados no es una alarma). Sin contrataciones: "Sin datos" (gris). La variante gris (`slate`) viene de la ronda del 3.1.4 y el gris **nunca** es rojo.
+
+**Las 3 curvas son la EVOLUCIÓN de los últimos 12 meses** (trampa 269): en un home la curva NO es un desglose que sume el número de la card. Cada una mira su propio hecho: en proceso por **mes de inicio** (`memoFecha` o `createdAt`), completados por **mes de finalización** (`s400Fecha` o `updatedAt`) y cancelados por **mes de descarte** (`updatedAt`). Sin dato = **línea de puntos**, nunca un 0. La ventana es de 12 meses: un proceso abierto hace 14 meses cuenta en la tarjeta y **no** en la curva (queda documentado y comprobado en el test).
+
+**No hubo que tocar el backend.** El home ya cargaba la lista completa de contrataciones (`gh:list-contrataciones`); ahora esa lista además se guarda en `kpis.contratacionesLista` para armar las tres series.
+
+**Los 3 pies van a la vista "Contratación".** El pie de cancelados dice **"Ver Contratación"** y no "Ver los cancelados": esa vista tiene bloques EN PROCESO y COMPLETADOS y **no lista los cancelados**, así que el pie abre el pipeline sin prometer lo que la vista no muestra.
+
+**Lo que NO se cambió.** El hero, el grid de áreas del módulo (los 9 accesos rápidos), el bridge (`main/gestion-humana-bridge.js`), el scroll propio del home (`.gh-home-scroll`), los sellos de los demás módulos y la base de datos.
+
+**Verificación visual.** Maqueta servida por HTTP con el **componente real** (20 contrataciones de muestra) y medida en el navegador embebido, en **claro y oscuro por separado** (el tema viaja en el HTML desde el parseo). Las **3 tarjetas miden 331 × 224**, la interna **307 × 170** y el pie **307 × 42**, con el svg **269 × 46** (`viewBox` fijo `0 0 200 34`). Las **3 curvas quedan a la misma altura** y hay **cero desbordes**. En **modo oscuro** los tokens se invierten solos: externa `#1a202c`, interna `#2d3748`, chips translúcidos (rgba .16) con su texto. Los **3 pies funcionan** (clic real): cada uno cambia a la vista "Contratación" con su componente real montado (`ContratacionComponent`), y el regreso por la pestaña "Resumen" restaura las 3 tarjetas. **0 errores de consola**.
+
+**Batería.** 74/74 + 12 mordidas (test nuevo, `main/test-gestion-humana-cards-v2.js`). El test del 3.1.4 sigue en 114/114 y el existente del módulo en 96/96. Barrido amplio: **90 verdes, 0 rojos** (la lista pasó de 89 a 90 con el test de la ronda). Barrido de caracteres no latinos y de fin de línea: **0 problemas**.
+
+**Las trampas que encontró esta ronda (276-279).**
+- **276**: el pie tiene que decir lo que el DESTINO MUESTRA: si la vista no lista el subconjunto que cuenta la tarjeta, el pie nombra el destino, no el subconjunto.
+- **277**: una curva de 12 meses es una VENTANA: lo más viejo cuenta en la tarjeta y no en la curva, y esa diferencia hay que declararla.
+- **278**: el mini-DOM de un test tiene que MOVER el nodo en `appendChild` (no duplicarlo): si lo duplica, el conteo se infla y el check pasa por el motivo equivocado.
+- **279**: una captura en blanco con el DOM bien medido: hay que medir la POSICIÓN del contenedor (x/y), no solo el tamaño.

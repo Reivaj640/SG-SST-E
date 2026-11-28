@@ -264,7 +264,14 @@ class Nodo {
         return this.childNodes.map(c => (c.tipo === 'texto') ? c.texto : c.textContent).join('');
     }
     set textContent(v) { this.childNodes = [{ tipo: 'texto', texto: String(v) }]; }
-    appendChild(n) { n.parentNode = this; this.childNodes.push(n); return n; }
+    appendChild(n) {
+        // MOVER el nodo (como el DOM real): si ya estaba en otro padre, sale de ahi.
+        if (n.parentNode && n.parentNode.childNodes) {
+            const i = n.parentNode.childNodes.indexOf(n);
+            if (i >= 0) n.parentNode.childNodes.splice(i, 1);
+        }
+        n.parentNode = this; this.childNodes.push(n); return n;
+    }
     removeChild(n) {
         const i = this.childNodes.indexOf(n);
         if (i >= 0) this.childNodes.splice(i, 1);

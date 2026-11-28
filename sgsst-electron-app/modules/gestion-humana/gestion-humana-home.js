@@ -150,6 +150,9 @@ class GestionHumanaHome {
         this.kpis.contratacionesEnProceso = r2.data.contrataciones.filter(function (c) { return c.estado === 'en_proceso'; }).length;
         this.kpis.completados = r2.data.contrataciones.filter(function (c) { return c.estado === 'completado'; }).length;
         this.kpis.cancelados = r2.data.contrataciones.filter(function (c) { return c.estado === 'cancelado'; }).length;
+        // 📦1132 · La lista completa se guarda para armar las curvas de 12 meses
+        // (el home ya cargaba TODO el pipeline: no hace falta tocar el backend).
+        this.kpis.contratacionesLista = r2.data.contrataciones || [];
       }
     } catch (e) {
       console.warn('[GestionHumanaHome] Error cargando KPIs:', e.message);
@@ -422,38 +425,78 @@ class GestionHumanaHome {
     heroRow.appendChild(hero);
 
     // ── MÉTRICAS ──
+    // 📦1132 · Las 3 metricas pasan a "card dentro de card": la EXTERNA toma
+    // el tono suave (--bg-color) y envuelve a la INTERNA (clara,
+    // --widget-bg-color), que lleva rotulo, valor + chip, bajada y curva.
+    // El pie vive en la externa, FUERA de la interna, y es el BOTON (la
+    // tarjeta NO es boton: el pie es el boton).
     var metrics = document.createElement('div');
     metrics.className = 'gh-metrics';
 
-    // 1. Contrataciones en proceso
+    var listaCt = this.kpis.contratacionesLista || [];
+    var totalCt = this.kpis.contratacionesTotal || 0;
     var enProceso = this.kpis.contratacionesEnProceso || 0;
-    metrics.appendChild(this._renderMetric({
-      tone: 'gh-metric--warn',
+    var completados = this.kpis.completados || 0;
+    var cancelados = this.kpis.cancelados || 0;
+    var hayDatos = totalCt > 0;
+
+    // 📦1132 · El chip dice LO QUE FALTA (o lo que hay) y su tono lo pone el
+    // DATO, no la tarjeta: 0 cancelados no es una alarma y 0 en proceso es
+    // "Al dia". Sin contrataciones no hay dato: "Sin datos" en gris.
+    var chipEnProceso = !hayDatos ? ['slate', 'Sin datos']
+      : (enProceso > 0 ? ['warn', enProceso + ' por cerrar'] : ['ok', 'Al día']);
+    var chipCompletados = !hayDatos ? ['slate', 'Sin datos']
+      : (completados > 0 ? ['ok', completados + ' finalizados'] : ['slate', 'Ninguno finalizado']);
+    var chipCancelados = !hayDatos ? ['slate', 'Sin datos']
+      : (cancelados > 0 ? ['danger', cancelados + ' descartados'] : ['slate', 'Sin descartes']);
+
+    // 1. Contrataciones en proceso
+    metrics.appendChild(this._renderMetricV2({
+      clave: 'enproceso',
       label: 'Contrataciones en proceso',
       value: enProceso,
-      total: this.kpis.contratacionesTotal || 0,
-      sub: 'Activas en el pipeline'
+      total: totalCt,
+      sub: 'Por mes de inicio',
+      chipTone: chipEnProceso[0],
+      chipTexto: chipEnProceso[1],
+      // La curva: cuando empezo cada proceso que sigue en curso.
+      serie: this._serie12MesesGh(listaCt, 'en_proceso', function (c) { return c.memoFecha || c.createdAt; }),
+      pieTexto: 'Ver el pipeline',
+      vista: 'contratacion'
     }));
     // 2. Onboarding completados
-    metrics.appendChild(this._renderMetric({
-      tone: 'gh-metric--ok',
+    metrics.appendChild(this._renderMetricV2({
+      clave: 'completados',
       label: 'Onboarding completados',
-      value: this.kpis.completados || 0,
-      total: this.kpis.contratacionesTotal || 0,
-      sub: 'Procesos finalizados'
+      value: completados,
+      total: totalCt,
+      sub: 'Por mes de finalización',
+      chipTone: chipCompletados[0],
+      chipTexto: chipCompletados[1],
+      // La curva: cuando se activo (paso 6) cada proceso.
+      serie: this._serie12MesesGh(listaCt, 'completado', function (c) { return c.s400Fecha || c.updatedAt; }),
+      pieTexto: 'Ver los completados',
+      vista: 'contratacion'
     }));
     // 3. Procesos cancelados
-    metrics.appendChild(this._renderMetric({
-      tone: 'gh-metric--neutral',
+    metrics.appendChild(this._renderMetricV2({
+      clave: 'cancelados',
       label: 'Procesos cancelados',
-      value: this.kpis.cancelados || 0,
-      total: this.kpis.contratacionesTotal || 0,
-      sub: 'Convocatorias descartadas'
+      value: cancelados,
+      total: totalCt,
+      sub: 'Por mes de descarte',
+      chipTone: chipCancelados[0],
+      chipTexto: chipCancelados[1],
+      // La curva: cuando se descarto cada convocatoria (updated_at).
+      serie: this._serie12MesesGh(listaCt, 'cancelado', function (c) { return c.updatedAt; }),
+      // La vista de Contratacion NO lista los cancelados: el pie no promete
+      // mostrarlos, solo abre la vista del pipeline.
+      pieTexto: 'Ver Contratación',
+      vista: 'contratacion'
     }));
     scrollWrap.appendChild(metrics);
     heroRow.appendChild(metrics);
     scrollWrap.appendChild(heroRow);
-
     // ── GRID DE ÁREAS ──
     var head = document.createElement('div');
     head.className = 'gh-modwrap__head';
@@ -508,46 +551,143 @@ class GestionHumanaHome {
     content.appendChild(scrollWrap);
   }
 
-  _renderMetric(m) {
-    // 📦818-fix-v2 · Estilo "INDUCCIONES 104/108 Personal con inducción al día [bar]"
-    //   - SIN icono (la referencia no tiene iconos)
-    //   - Label arriba en uppercase, número+fraction en una sola línea
-    //   - Description abajo, progress bar al fondo (full-width del card)
-    //   - TODO left-aligned (sin centrado horizontal)
-    var el = document.createElement('div');
-    el.className = 'gh-metric' + (m.tone ? ' ' + m.tone : '');
-
-    var numStr, fracStr = '', pct = null;
-    if (typeof m.total === 'number' && m.total > 0) {
-      numStr = this._fmt(m.value);
-      fracStr = '<span class="gh-metric__total">/' + this._fmt(m.total) + '</span>';
-      if (typeof m.percent === 'number') pct = m.percent;
-      else pct = Math.round((m.value / m.total) * 1000) / 10;  // 1 decimal
-    } else if (typeof m.percent === 'number') {
-      numStr = this._fmt(m.percent);
-      fracStr = '<span class="gh-metric__pctsign">%</span>';
-      pct = m.percent;
-    } else {
-      numStr = this._fmt(m.value);
+  // 📦1132 · El mes de un hecho. La fecha local (YYYY-MM-DD) se LEE DEL
+  // TEXTO: `new Date('2026-12-01')` se parsea como UTC y el dia 1 se
+  // correria al mes anterior (trampa 268). Las marcas con hora (created_at /
+  // updated_at, en UTC) si se pasan a la fecha local.
+  _mesDeGh(fecha) {
+    if (!fecha) return '';
+    var s = String(fecha).trim();
+    if (!s) return '';
+    if (s.length > 10 && s.charAt(10) === 'T') {
+      var d = new Date(s);
+      if (isNaN(d.getTime())) return '';
+      return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2);
     }
+    return s.length >= 7 ? s.slice(0, 7) : '';
+  }
 
-    var progressHtml = '';
-    if (pct !== null) {
-      var pctClamped = Math.max(0, Math.min(100, pct));
-      progressHtml =
-        '<div class="gh-metric__progress">' +
-          '<div class="gh-metric__bar" style="width:' + pctClamped + '%"></div>' +
-        '</div>';
+  // 📦1132 · La curva de cada card es la EVOLUCION de los ultimos 12 meses:
+  // en un HOME la curva NO es un desglose que sume el numero de la card
+  // (trampa 269). El indice 11 es el mes en curso y el 0, hace 11 meses.
+  _serie12MesesGh(contrataciones, estado, fechaDe) {
+    var self = this;
+    var hoy = new Date();
+    var y0 = hoy.getFullYear(), m0 = hoy.getMonth();
+    var claves = [], cuenta = {};
+    for (var i = 11; i >= 0; i--) {
+      var mm = m0 - i;
+      var y = y0 + Math.floor(mm / 12);
+      var m = ((mm % 12) + 12) % 12;
+      var k = y + '-' + ('0' + (m + 1)).slice(-2);
+      claves.push(k);
+      cuenta[k] = 0;
     }
+    (contrataciones || []).forEach(function (c) {
+      if (!c || c.estado !== estado) return;
+      var k = self._mesDeGh(fechaDe(c));
+      if (k && cuenta.hasOwnProperty(k)) cuenta[k]++;
+    });
+    return claves.map(function (k) { return cuenta[k]; });
+  }
+
+  // 📦1132 · Card v2: card dentro de card. La EXTERNA (tono suave) envuelve
+  // a la INTERNA (clara), que lleva rotulo, valor + chip, bajada y curva. El
+  // pie vive en la externa, FUERA de la interna, y es el BOTON.
+  _renderMetricV2(m) {
+    var self = this;
+    var el = document.createElement('article');
+    el.className = 'gh-metric gh-metric--v2 gh-metric--' + (m.chipTone || 'ok');
+    el.setAttribute('data-gh-metric', m.clave);
+
+    var numStr = this._fmt(m.value);
+    var fracStr = (typeof m.total === 'number' && m.total > 0)
+      ? '<small class="gh-metric__total">/' + this._fmt(m.total) + '</small>' : '';
 
     el.innerHTML =
-      '<div class="gh-metric__label">' + m.label + '</div>' +
-      '<div class="gh-metric__value">' + numStr + fracStr + '</div>' +
-      '<div class="gh-metric__sub">' + m.sub + '</div>' +
-      progressHtml;
+      '<div class="gh-metric__inner">' +
+        '<span class="gh-metric__label">' + m.label + '</span>' +
+        '<div class="gh-metric__top">' +
+          '<span class="gh-metric__value">' + numStr + fracStr + '</span>' +
+          '<span class="gh-metric__chip gh-metric__chip--' + (m.chipTone || 'ok') + '">' + m.chipTexto + '</span>' +
+        '</div>' +
+        '<p class="gh-metric__sub">' + m.sub + '</p>' +
+        '<div class="gh-metric__spark">' + this._buildSparkGh(m.serie, m.clave) + '</div>' +
+      '</div>' +
+      '<button type="button" class="gh-metric__foot" data-gh-foot="' + m.clave + '">' +
+        '<span data-gh-foot-text="' + m.clave + '">' + m.pieTexto + '</span>' +
+        '<span class="gh-metric__foot__arrow" aria-hidden="true">&rarr;</span>' +
+      '</button>';
+
+    var pie = el.querySelector('[data-gh-foot]');
+    if (pie) {
+      pie.addEventListener('click', function () {
+        if (self.currentView !== m.vista) {
+          self.currentView = m.vista;
+          self.render();
+        }
+      });
+    }
     return el;
   }
 
+  // 📦1132 · Curva de los ultimos 12 meses. SVG nativo (design_system 5.8):
+  // viewBox fijo (200x34) y el CSS pone width:100% + height:auto, asi la
+  // curva llena el ancho sin deformarse. Sin dato NO hay curva: se dibuja
+  // la linea de puntos, nunca un 0 inventado.
+  _buildSparkGh(serie, id) {
+    var W = 200, H = 34, PADX = 4, PADY = 5;
+    var baseY = H - PADY;
+    var vals = [];
+    for (var i = 0; i < 12; i++) {
+      var v = Number(serie && serie[i]);
+      vals.push(isFinite(v) && v > 0 ? v : 0);
+    }
+    var max = Math.max.apply(null, vals);
+    var uid = 'spk-gh-' + String(id || 'k').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
+    if (max <= 0) {
+      return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="gh-metric__spark__svg" aria-hidden="true">' +
+        '<line x1="0" y1="' + baseY + '" x2="' + W + '" y2="' + baseY + '" ' +
+        'stroke="var(--border-color)" stroke-width="1.5" stroke-dasharray="3 4" />' +
+        '</svg>';
+    }
+
+    var pts = vals.map(function (v, i) {
+      return {
+        x: PADX + (i * (W - PADX * 2)) / 11,
+        y: baseY - (v / max) * (baseY - PADY)
+      };
+    });
+
+    var d = 'M ' + pts[0].x.toFixed(1) + ' ' + pts[0].y.toFixed(1);
+    for (var j = 1; j < pts.length - 1; j++) {
+      var mx = ((pts[j].x + pts[j + 1].x) / 2).toFixed(1);
+      var my = ((pts[j].y + pts[j + 1].y) / 2).toFixed(1);
+      d += ' Q ' + pts[j].x.toFixed(1) + ' ' + pts[j].y.toFixed(1) + ' ' + mx + ' ' + my;
+    }
+    var pen = pts[pts.length - 2];
+    var last = pts[pts.length - 1];
+    d += ' Q ' + pen.x.toFixed(1) + ' ' + pen.y.toFixed(1) + ' ' + last.x.toFixed(1) + ' ' + last.y.toFixed(1);
+
+    var area = d + ' L ' + last.x.toFixed(1) + ' ' + baseY + ' L ' + pts[0].x.toFixed(1) + ' ' + baseY + ' Z';
+
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="gh-metric__spark__svg" aria-hidden="true">' +
+      '<defs><linearGradient id="' + uid + '" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0%" stop-color="currentColor" stop-opacity="0.22" />' +
+      '<stop offset="100%" stop-color="currentColor" stop-opacity="0" />' +
+      '</linearGradient></defs>' +
+      '<path class="gh-metric__spark__area" d="' + area + '" fill="url(#' + uid + ')" />' +
+      '<path class="gh-metric__spark__line" d="' + d + '" fill="none" stroke="currentColor" stroke-width="2" ' +
+      'stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />' +
+      '<line class="gh-metric__spark__guide" x1="' + last.x.toFixed(1) + '" y1="0" x2="' + last.x.toFixed(1) + '" y2="' + last.y.toFixed(1) + '" ' +
+      'stroke="currentColor" stroke-width="1" stroke-dasharray="2 3" opacity="0.35" />' +
+      '<circle class="gh-metric__spark__halo" cx="' + last.x.toFixed(1) + '" cy="' + last.y.toFixed(1) + '" r="6" ' +
+      'fill="currentColor" opacity="0.16" />' +
+      '<circle class="gh-metric__spark__dot" cx="' + last.x.toFixed(1) + '" cy="' + last.y.toFixed(1) + '" r="3.2" ' +
+      'fill="currentColor" />' +
+      '</svg>';
+  }
   _renderModCard(o) {
     var self = this;
     var card = document.createElement('button');

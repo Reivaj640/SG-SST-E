@@ -2880,6 +2880,17 @@ A partir de v0.1.130, la barra de menú nativa de Windows (File / Edit / View / 
 
 **Los pies filtran EXACTAMENTE** lo de su tarjeta: por eso el filtro de estado ganó 2 **grupos** nuevos (`requieren-atencion`, `vencidos-o-no-apto`). Test: `main/test-evaluaciones-medicas-cards-v2.js` (114/114 + 12 mordidas) · barrido amplio 89/0.
 
+## 📋 Home de Gestión Humana — las tres tarjetas del Resumen ya tienen la card dentro de card
+
+**El modelo.** Este **home** no es un iframe: vive en `modules/gestion-humana/gestion-humana-home.js` con su CSS en la hoja propia del módulo, y se pide desde el `index.html` del shell con **dos sellos** (`GH-20261128-v2-cards`). **Tiene scroll propio** (`.gh-home-scroll`): los pies cambian de tab, no hacen scroll. Los tokens del módulo (incluido el bloque oscuro) viven en `.gh-shell`.
+
+**El diseño.** Las 3 tarjetas del tab Resumen (Contrataciones en proceso · Onboarding completados · Procesos cancelados) son **card dentro de card**: la **externa** con el tono suave (`--bg-color`) y el pie, la **interna** (clara, `--widget-bg-color`) con rótulo, **valor + chip**, bajada y **curva**. El pie es el **botón** y vive **fuera** de la interna. **El hero no se tocó**: como la fila del hero y la de las tarjetas comparten altura, las tarjetas más altas lo estiran un poco, pero su diseño no cambia.
+
+**El chip dice LO QUE FALTA y el tono lo pone el dato**: "N por cerrar" / "Al día", "N finalizados" / "Ninguno finalizado", "N descartados" / "Sin descartes" (gris: 0 cancelados no es una alarma), y "Sin datos" sin contrataciones. 5 tokens nuevos de chips (`--gh-mint-soft`, `--gh-amber-soft`, `--gh-red-soft`, `--gh-slate`, `--gh-slate-soft`).
+
+**Las 3 curvas son la EVOLUCIÓN de los últimos 12 meses** (en un home la curva no es un desglose que sume el número de la card): en proceso por mes de inicio, completados por mes de finalización y cancelados por mes de descarte. **No hubo que tocar el backend**: el home ya cargaba la lista completa de contrataciones y ahora la guarda para las series.
+
+**Los 3 pies van a "Contratación"**, y el de cancelados dice **"Ver Contratación"** porque esa vista no lista los cancelados: el pie no promete lo que la vista no muestra. Test: `main/test-gestion-humana-cards-v2.js` (74/74 + 12 mordidas) · barrido amplio 90/0.
 ## 📋 Convenciones críticas
 
 ### Convención de commits (OBLIGATORIO)

@@ -11949,3 +11949,23 @@ y el clic de verdad afuera **si** cierra. 0 errores de consola.
 **Lo que NO se cambio.** El formulario de captura, la tabla, el detalle, el marco normativo, los documentos de referencia, el puente (`main/evaluaciones-medicas-bridge.js`), los 107 ids del contrato y el modo oscuro del modulo.
 
 **Bateria.** 114/114 + 12 mordidas (nuevo, `main/test-evaluaciones-medicas-cards-v2.js`); el test del modulo sigue en 96/96. Barrido amplio: **89 verdes, 0 rojos**. Barrido de caracteres no latinos y de fin de linea: **0 problemas**.
+
+**Home de Gestion Humana - las 3 tarjetas del Resumen ya son una card dentro de otra**
+
+**El modelo.** Este **home** no es un iframe: vive en `modules/gestion-humana/gestion-humana-home.js`, su CSS en `modules/gestion-humana/gestion-humana-home.css`, y se piden desde el `index.html` del shell con **dos sellos** (`GH-20261128-v2-cards`). El home **tiene scroll propio** (`.gh-home-scroll { overflow-y: auto; }`), asi que los pies cambian de tab y no hacen scroll. Los tokens del modulo viven en `.gh-shell`, y el bloque oscuro es el que ya existia (`[data-theme="dark"] .gh-shell, [data-theme="dark-legacy"] .gh-shell`): ahi se agregaron los 5 tokens de los chips.
+
+**Que cambio.** Las 3 metricas del tab Resumen (Contrataciones en proceso, Onboarding completados, Procesos cancelados) eran planas (rotulo + valor + bajada + **barra de progreso**). Ahora son **card dentro de card**: la **externa** con el tono suave (`--bg-color`) y el pie, la **interna** (clara, `--widget-bg-color`) con rotulo, **valor + chip**, bajada y **curva**. El pie es un `<button>` (`data-gh-foot`) y vive **fuera** de la interna.
+
+**El HERO no se toco** (lo pidio el owner). La fila del hero y la de las metricas comparten altura (`align-items: stretch`), asi que las cards mas altas estiran el hero un poco: su diseno no cambia, pero su alto si.
+
+**El chip dice lo que FALTA y el tono lo pone el DATO.** En proceso: "N por cerrar" (ambar) o "Al dia" (verde). Completados: "N finalizados" (verde) o "Ninguno finalizado" (gris). Cancelados: "N descartados" (rojo) o "Sin descartes" (**gris**: 0 cancelados no es una alarma). Sin contrataciones: "Sin datos" (gris). 5 tokens nuevos: `--gh-mint-soft`, `--gh-amber-soft`, `--gh-red-soft`, `--gh-slate` y `--gh-slate-soft`, con sus pares en oscuro (rgba .16).
+
+**Las 3 curvas son la EVOLUCION de los ultimos 12 meses** (en un home la curva NO es un desglose que sume el numero de la card). Cada una mira su propio hecho: en proceso por mes de inicio (`memoFecha` o `createdAt`), completados por mes de finalizacion (`s400Fecha` o `updatedAt`), cancelados por mes de descarte (`updatedAt`). El mes se **lee del texto** de la fecha local y las marcas con hora (UTC) se pasan a la local. Sin dato = **linea de puntos**, nunca un 0.
+
+**No hubo que tocar el backend.** El home ya traia la lista completa de contrataciones; ahora se guarda en `kpis.contratacionesLista` y de ahi salen las 3 series.
+
+**Los 3 pies van a la vista "Contratacion".** El de cancelados dice **"Ver Contratacion"** y no "Ver los cancelados": esa vista tiene bloques EN PROCESO y COMPLETADOS y **no lista los cancelados**, asi que el pie no promete lo que la vista no muestra.
+
+**Un defecto del arnes que se corrigio.** El mini-DOM del test del 3.1.4 (`main/test-evaluaciones-medicas-cards-v2.js`) **duplicaba** el nodo en `appendChild` (no lo movia de padre): las 4 tarjetas se contaban como 8. Ahora `appendChild` **mueve** el nodo, como el DOM real, y ese test sigue en 114/114.
+
+**Bateria.** 74/74 + 12 mordidas (nuevo, `main/test-gestion-humana-cards-v2.js`); el test del 3.1.4 sigue en 114/114 y el existente del modulo en 96/96. Barrido amplio: **90 verdes, 0 rojos**. Barrido de caracteres no latinos y de fin de linea: **0 problemas**.
