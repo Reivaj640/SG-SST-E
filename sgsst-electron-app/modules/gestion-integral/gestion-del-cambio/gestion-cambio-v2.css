@@ -9,6 +9,7 @@
 .gdc-scope{
   --gdc-bg:#FBFCFB;
   --gdc-surface:#FFFFFF;
+  --gdc-surface-2:#F4F7FA;
   --gdc-text:#14213D;
   --gdc-text2:#748096;
   --gdc-text3:#9AA4B8;
@@ -49,6 +50,7 @@
 [data-theme="dark-legacy"] .gdc-scope{
   --gdc-bg:#131824;
   --gdc-surface:#1B2230;
+  --gdc-surface-2:#161C28;
   --gdc-text:#E8EDF5;
   --gdc-text2:#98A4B8;
   --gdc-text3:#6F7C93;
@@ -108,17 +110,74 @@
 .gdc-scope .gdc-btn--sm{padding:6px 12px;font-size:12.5px;border-radius:var(--gdc-r-xs)}
 .gdc-scope .gdc-btn:disabled{opacity:.55;cursor:not-allowed;transform:none}
 
-/* ══════════ KPIs ══════════ */
+/* ══════════ KPIs v2 · card dentro de card (📦1129) ══════════
+   El diseño ya aprobado (Recursos 📦1113, Capacitaciones 📦1119, Objetivos y
+   Metas 📦1120, Gestión Integral 📦1121, Evaluación Inicial 📦1122,
+   Verificación 📦1123, Plan de Trabajo 📦1124, Archivo y Retención 📦1126,
+   Identificación y Evaluación de Bienes y Servicios 📦1127 y Evaluación y
+   Selección de Proveedores y Contratistas 📦1128): la EXTERNA toma el tono
+   suave (--gdc-surface-2) y envuelve a la INTERNA (clara, --gdc-surface), que
+   lleva rótulo, valor + chip, bajada y curva. El pie vive en la externa,
+   FUERA de la interna.
+   Todo sale de los tokens de ESTE módulo: --gdc-surface-2 y --gdc-surface ya
+   se invierten solos en el modo oscuro del módulo. El pie y su destello son
+   PROPIOS: esta hoja no carga el CSS de otro módulo. */
 .gdc-scope .gdc-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
-.gdc-scope .gdc-kpi{display:flex;align-items:center;gap:13px;padding:16px 18px;background:var(--gdc-surface);border:1px solid var(--gdc-border);border-radius:var(--gdc-r-md);box-shadow:var(--gdc-sh-sm)}
-.gdc-scope .gdc-kpi__icon{width:42px;height:42px;min-width:42px;border-radius:11px;display:flex;align-items:center;justify-content:center}
-.gdc-scope .gdc-kpi__icon svg{width:20px;height:20px}
-.gdc-scope .gdc-kpi--amber .gdc-kpi__icon{background:var(--gdc-amber-soft);color:var(--gdc-amber)}
-.gdc-scope .gdc-kpi--red .gdc-kpi__icon{background:var(--gdc-red-soft);color:var(--gdc-red)}
-.gdc-scope .gdc-kpi--blue .gdc-kpi__icon{background:var(--gdc-blue-soft);color:var(--gdc-blue)}
-.gdc-scope .gdc-kpi--green .gdc-kpi__icon{background:var(--gdc-green-soft);color:var(--gdc-green)}
-.gdc-scope .gdc-kpi__value{font-family:'DM Sans','Inter',sans-serif;font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
-.gdc-scope .gdc-kpi__label{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--gdc-text3)}
+.gdc-scope .gdc-kpis .gdc-kpi.gdc-kpi--v2{
+  --gdk-gap:clamp(8px,.85vw,11px);
+  --gdk-pad-x:clamp(15px,1.6vw,18px);
+  display:flex; flex-direction:column; align-items:stretch; gap:0;
+  padding:var(--gdk-gap) var(--gdk-gap) 0;
+  min-height:clamp(206px,17vw,228px);
+  background:var(--gdc-surface-2);
+  border:1px solid var(--gdc-border);
+  border-radius:var(--gdc-r-md);
+  overflow:hidden; width:100%; text-align:left;
+  transition:var(--gdc-t);
+}
+.gdc-scope .gdc-kpis .gdc-kpi.gdc-kpi--v2:hover{border-color:var(--gdc-blue);transform:translateY(-1px)}
+.gdc-scope .gdc-kpis .gdc-kpi.gdc-kpi--v2 .gdc-kpi__inner{
+  flex:1 1 auto; min-height:0; display:flex; flex-direction:column;
+  background:var(--gdc-surface);
+  border:1px solid var(--gdc-border);
+  border-radius:calc(var(--gdc-r-md) - 7px);
+  padding:clamp(14px,1.5vw,18px) var(--gdk-pad-x) clamp(12px,1.3vw,15px);
+}
+.gdc-scope .gdc-kpis .gdc-kpi__label{font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--gdc-text2)}
+.gdc-scope .gdc-kpis .gdc-kpi__top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:clamp(8px,1.1vw,12px)}
+.gdc-scope .gdc-kpis .gdc-kpi__num{font-family:'DM Sans','Inter',sans-serif;font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1.1;color:var(--gdc-text)}
+.gdc-scope .gdc-kpis .gdc-kpi__chip{margin-left:auto;display:inline-flex;align-items:center;padding:4px 11px;border-radius:999px;font-size:11.5px;font-weight:700;white-space:nowrap}
+.gdc-scope .gdc-kpis .gdc-kpi__chip--blue{background:var(--gdc-blue-soft);color:var(--gdc-blue)}
+.gdc-scope .gdc-kpis .gdc-kpi__chip--green{background:var(--gdc-green-soft);color:var(--gdc-green-d)}
+.gdc-scope .gdc-kpis .gdc-kpi__chip--amber{background:var(--gdc-amber-soft);color:var(--gdc-amber-d)}
+.gdc-scope .gdc-kpis .gdc-kpi__chip--red{background:var(--gdc-red-soft);color:var(--gdc-red-d)}
+.gdc-scope .gdc-kpis .gdc-kpi__chip--slate{background:var(--gdc-slate-soft);color:var(--gdc-slate)}
+.gdc-scope .gdc-kpis .gdc-kpi__sub{margin:4px 0 0;font-size:11.5px;color:var(--gdc-text2);line-height:1.4}
+.gdc-scope .gdc-kpis .gdc-kpi__spark{margin-top:auto;padding-top:12px;color:var(--gdc-blue)}
+.gdc-scope .gdc-kpis .gdc-kpi__spark--green{color:var(--gdc-green)}
+.gdc-scope .gdc-kpis .gdc-kpi__spark--amber{color:var(--gdc-amber)}
+.gdc-scope .gdc-kpis .gdc-kpi__spark--red{color:var(--gdc-red)}
+.gdc-scope .gdc-kpis .gdc-kpi__spark--slate{color:var(--gdc-slate)}
+.gdc-scope .gdc-kpis .gdc-kpi__spark__svg{display:block;width:100%;height:auto;overflow:visible}
+.gdc-scope .gdc-kpis .gdc-kpi__foot{
+  margin:0 calc(var(--gdk-gap) * -1); padding:11px calc(var(--gdk-gap) + var(--gdk-pad-x)) 13px;
+  width:100%; box-sizing:border-box; display:flex; align-items:center; justify-content:space-between; gap:8px;
+  background:none; border:0; border-top:1px solid var(--gdc-border);
+  color:var(--gdc-text2); font:700 12px 'Inter',system-ui,-apple-system,sans-serif; text-align:left; cursor:pointer;
+  transition:color var(--gdc-t);
+}
+.gdc-scope .gdc-kpis .gdc-kpi__foot:hover{color:var(--gdc-blue)}
+.gdc-scope .gdc-kpis .gdc-kpi__foot:disabled{cursor:default;opacity:.6}
+.gdc-scope .gdc-kpis .gdc-kpi__foot:disabled:hover{color:var(--gdc-text2)}
+.gdc-scope .gdc-kpis .gdc-kpi__foot__arrow{transition:transform var(--gdc-t)}
+.gdc-scope .gdc-kpis .gdc-kpi__foot:hover .gdc-kpi__foot__arrow{transform:translateX(3px)}
+.gdc-scope .gdc-kpis .gdc-kpi__foot:focus-visible{outline:2px solid var(--gdc-blue);outline-offset:-2px}
+/* El destello del pie al llegar a la tabla. Es PROPIO de este módulo. */
+.gdc-scope .gdc-card.gdc-kpi-flash{animation:gdc-kpi-flash 1.4s ease-out}
+@keyframes gdc-kpi-flash{
+  0%{box-shadow:0 0 0 3px var(--gdc-blue-soft)}
+  100%{box-shadow:0 0 0 3px transparent}
+}
 
 /* ══════════ Pipeline ══════════ */
 .gdc-scope .gdc-pipeline{display:flex;align-items:stretch;gap:0;padding:18px 22px;background:var(--gdc-surface);border:1px solid var(--gdc-border);border-radius:var(--gdc-r-md);box-shadow:var(--gdc-sh-sm)}

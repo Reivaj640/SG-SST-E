@@ -2844,6 +2844,18 @@ A partir de v0.1.130, la barra de menú nativa de Windows (File / Edit / View / 
 
 ---
 
+## 📋 Gestión del Cambio (2.11.1) — las cuatro tarjetas del dashboard ya tienen la card dentro de card
+
+**El modelo.** Este submódulo **no** es un iframe: vive en `modules/gestion-integral/gestion-del-cambio/` y su CSS y su JS se piden desde el `index.html` del shell, con **dos sellos** (`GDC-20261128-v2-cards`). Todo el HTML va embebido en una **string** (`MARCADO`) dentro de `gestion-cambio-v2.js`. El módulo tiene **modo oscuro propio** (tokens `--gdc-*` + bloque `[data-theme="dark"]`) y **NO tiene scroll propio**: los pies bajan al **ancestro scrolleable** con `scrollTo` (**nunca** `scrollIntoView`) y la tabla **destella** (`gdc-kpi-flash`).
+
+**El diseño.** Las 4 tarjetas (Pendientes, Alto riesgo, Activos, Este mes) son **card dentro de card**: la **externa** (`.gdc-kpi--v2`) toma el tono suave (`--gdc-surface-2`, token nuevo) y envuelve a la **interna** (clara, `--gdc-surface`), que lleva rótulo, **valor + chip**, bajada y **curva**; el **pie vive en la externa, fuera de la interna** y es el **botón** (la tarjeta es un `<article>` clicable como atajo).
+
+**Las curvas.** Pendientes por **estado**; Alto riesgo por **área ejecutora**; Activos por **tipo de cambio** (el primero marcado); Este mes por **nivel de riesgo**. Cada serie **suma** el número de su tarjeta. Sin dato = **línea de puntos**, nunca un 0.
+
+**Los filtros de los pies se crearon en la ronda.** "Pendientes" y "Activos" son **grupos** en el filtro de estado (hablan el mismo idioma que la curva) y hay un **filtro de mes** nuevo (`gdc-f-mes`).
+
+**Dos defectos corregidos.** El mes se sacaba con `new Date(ch.fecha)` (el ISO se parsea como UTC: el día 1 caía en el mes anterior) y ahora se **lee del texto**; y las métricas salen de **funciones puras** (`metricasGdc`, `bucketGdc`) que también usa la tabla y los filtros. Test: `main/test-gestion-cambio-cards-v2.js` (94/94 + 10 mordidas) · barrido amplio 87/0.
+
 ## 📋 Convenciones críticas
 
 ### Convención de commits (OBLIGATORIO)

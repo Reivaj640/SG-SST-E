@@ -11051,3 +11051,42 @@ Las 4 series **suman** el número de su tarjeta.
 **Batería.** 121/121 + 22/22 (test nuevo, `main/test-evaluacion-seleccion-cards-v2.js`). Barrido amplio: **86 verdes, 0 rojos** (la lista pasó de 85 a 86 con el test de la ronda). Barrido de caracteres no latinos y de fin de línea: **0 problemas**.
 
 **La trampa que encontró esta ronda (263): el defecto de la trampa 261 se repite como si las ideas se copian.** El test nuevo repetía el mismo error que la trampa 261 documenta: `crearEntorno()` recibía el JS mutado y **no lo guardaba**, así que el componente se montaba **siempre** con el archivo original y las mordidas de **comportamiento** (curvas, chips, pies) no mordían nada. El test pasaba **sin comprobar**. Es la prueba de que una trampa documentada hay que **aplicarla**, no solo escribirla: el fix (el entorno recuerda el código) lo dejó en 121/121 con las 22 mordidas mordiendo de verdad.
+---
+
+## 📦1129 · Gestión del Cambio (2.11.1): las cuatro tarjetas del dashboard ya son una card dentro de otra
+
+**Qué llegó.** El submódulo 2.11.1 (Gestión Integral) tenía sus 4 indicadores (Pendientes, Alto riesgo, Activos y Este mes) como **cards planas**: ícono + número + rótulo. Ahora siguen el diseño ya aprobado (Recursos 📦1113, Capacitaciones 📦1119, Objetivos y Metas 📦1120, el home de Gestión Integral 📦1121, Evaluación Inicial 📦1122, Verificación 📦1123, Plan de Trabajo 📦1124, Archivo y Retención 📦1126, Identificación y Evaluación de Bienes y Servicios 📦1127 y Evaluación y Selección de Proveedores y Contratistas 📦1128): la **externa** toma el tono suave (`--gdc-surface-2`, token **nuevo**) y envuelve a la **interna** (clara, `--gdc-surface`), que lleva rótulo, **valor + chip**, bajada y **curva**. El pie vive en la externa, **fuera** de la interna.
+
+**Lo que hubo que crear de cero: los filtros de los pies.** El pie de cada tarjeta tiene que **llevar a su propio detalle**, y en este módulo el detalle es la **tabla de registro**, que solo tenía dos filtros (estado y riesgo). Se agregaron:
+- **"Pendientes"** y **"Activos"** al filtro de estado (son **grupos**, no una bolsa del pipeline: el filtro tiene que hablar el mismo idioma que la curva de la tarjeta).
+- Un **filtro de mes** nuevo (`gdc-f-mes`), con los meses que hay en el registro, para el pie de "Este mes".
+
+**Las 4 curvas son honestas: cada una desglosa SU propio número, y las dimensiones responden preguntas DISTINTAS.**
+- **Pendientes (P)**: por **estado** (Solicitud / En Evaluación / Aprobado). Dónde están atascados.
+- **Alto riesgo (A)**: por **área ejecutora** (las 5 primeras + "Otras áreas"). Dónde está el riesgo.
+- **Activos (V)**: por **tipo de cambio** (el primero marcado; los que no tienen, a "Sin tipo"). Qué se está moviendo.
+- **Este mes (M)**: por **nivel de riesgo** (Alto / Medio / Bajo / Sin nivel). Qué tan grave es lo de hoy.
+Las 4 series **suman** el número de su tarjeta.
+
+**Los chips.** Pendientes, Alto riesgo y Activos dicen el **porcentaje del total** (ámbar / rojo / azul / gris); Este mes dice **el mes** ("nov 2026"), que es el dato que le da sentido.
+
+**"Sin dato" NO es un 0.** Una tarjeta sin desglose dibuja la **línea de puntos**, su chip queda **gris** y el pie dice "Sin ..." y **se deshabilita** (un botón que no lleva a nada es peor que no tener botón).
+
+**El módulo no tiene scroll propio** (la página fluye en el documento): el pie baja al **ancestro scrolleable** con `scrollTo` (nunca `scrollIntoView`) y la tabla **destella** (`gdc-kpi-flash`, propio del módulo).
+
+**Los 2 sellos** suben juntos a `GDC-20261128-v2-cards`.
+
+**Lo que NO se cambió.** La **máquina de estados** (las 6 transiciones), el asistente de 4 pasos, el checklist de 13 ítems, la jerarquía de controles, el plan de acción, las aprobaciones, el contrato de datos con el Excel por empresa (los 4 canales IPC) y el pipeline de 5 estados que ya estaba.
+
+**Dos defectos preexistentes que se corrigieron.**
+1. **El mes se sacaba con `new Date(ch.fecha)`**: el ISO se parsea como UTC, así que en Colombia (UTC-5) un cambio con fecha **1 de diciembre** caía en **noviembre** y no contaba como "este mes". Ahora el mes se **lee del texto** (`mesClaveGdc`), sin zona horaria.
+2. **Las métricas vivían sueltas en `#renderMetrics`**: ahora salen de funciones puras (`metricasGdc`, `bucketGdc`, `esPendienteGdc`, `esActivoGdc`) que también usa la tabla y los filtros. Una sola fuente de verdad.
+
+**Verificación visual.** Maqueta servida por HTTP con el **componente real** (el `electronAPI` mockeado con 8 cambios) y medida en el navegador embebido. Las **4 tarjetas miden 294 x 221**, la interna **270 x 168**, el pie **270 x 41** y el svg **232 x 39** (`viewBox` fijo `0 0 200 34`). **Cero desbordes**: `scrollWidth` = `clientWidth` = 1265 (la tira, 1217). Los **pies funcionan**: "Ver los 4 pendientes" deja 4 filas (Solicitud, En Evaluación, Aprobado, Aprobado), "Ver los 3 de este mes" pone el filtro `2026-11` con 3 filas, y el **atajo de la tarjeta** pone el filtro "Activos" con 5 filas. En **modo oscuro** los tokens se invierten solos: externa `#161C28`, interna `#1B2230`, texto `#E8EDF5`, chip ámbar `rgba(232,180,85,.16)`.
+
+**Batería.** 94/94 + 10 mordidas (test nuevo, `main/test-gestion-cambio-cards-v2.js`). El test existente del submódulo sigue en 69/69. Barrido amplio: **87 verdes, 0 rojos** (la lista pasó de 86 a 87 con el test de la ronda). Barrido de caracteres no latinos y de fin de línea: **0 problemas**.
+
+**Las trampas que encontró esta ronda (266-268).**
+- **266**: un filtro por **grupo** (varios estados a la vez) no encaja en un select que compara igualdad: hay que añadir la opción Y adaptar la comparación, y el filtro tiene que seguir el **mismo criterio** que la curva de la tarjeta.
+- **267**: el `disabled` de un pie tiene que caer en el **botón**, no en el `<span>` del texto: un span dentro de un botón **no** lo deshabilita (el pie seguía siendo clicable).
+- **268**: el mes de una fecha no se puede sacar con `new Date()`: el ISO se parsea como UTC y el día 1 se corría al mes anterior.

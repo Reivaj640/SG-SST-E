@@ -11909,3 +11909,22 @@ y el clic de verdad afuera **si** cierra. 0 errores de consola.
 **El CSS va en la hoja propia del modulo**, scopeado bajo `.evs-kpi-strip`, **solo con tokens**. El bloque va **antes** del `@media`: si fuera despues, ganaria por orden y la tira nunca se apilaria en movil. Se fueron las reglas muertas del diseno viejo (y con ellas un selector roto que dejo el minificador: `.evs-kpi-.evs-scope`).
 
 **Bateria.** 121/121 + 22/22 (nuevo, `main/test-evaluacion-seleccion-cards-v2.js`). Barrido amplio: **86 verdes, 0 rojos**. Barrido de caracteres no latinos y de fin de linea: **0 problemas**.
+**El modelo.** Este modulo **no** es un iframe: vive en `modules/gestion-integral/gestion-del-cambio/` y su CSS y su JS se piden desde el `index.html` del shell, con **dos sellos**. Todo el HTML va embebido en una **string** (`MARCADO`) dentro de `gestion-cambio-v2.js`. Las 4 tarjetas (Pendientes, Alto riesgo, Activos, Este mes) eran **cards planas**: icono + valor + rotulo. El modulo **tiene modo oscuro propio** (tokens `--gdc-*` + bloque `[data-theme="dark"]`) y **NO tiene scroll propio** (la pagina fluye en el documento).
+
+**Que cambio.** La **externa** toma el tono suave (`--gdc-surface-2`, token nuevo, declarado en claro y en oscuro) y envuelve a la **interna** (clara, `--gdc-surface`), que lleva rotulo, **valor + chip**, bajada y **curva**. El pie vive en la externa, **fuera** de la interna. Salen los iconos: el color queda en el chip (cinco pastillas nuevas, todas con los tokens del modulo). Los **2 sellos** suben a `GDC-20261128-v2-cards`.
+
+**Los filtros de los pies hubo que crearlos.** El detalle de cada pie es la **tabla de registro**, que solo filtraba por estado y por riesgo. Se agregaron **"Pendientes"** y **"Activos"** al filtro de estado (son **grupos**: el filtro tiene que hablar el mismo idioma que la curva) y un **filtro de mes** nuevo (`gdc-f-mes`) para el pie de "Este mes".
+
+**Las 4 curvas son honestas: cada una desglosa SU propio numero, y las dimensiones son distintas.** Pendientes -> por **estado** (Solicitud / En Evaluacion / Aprobado); Alto riesgo -> por **area ejecutora** (las 5 primeras + "Otras areas"); Activos -> por **tipo de cambio** (el primero marcado; los que no tienen, a "Sin tipo"); Este mes -> por **nivel de riesgo** (Alto / Medio / Bajo / Sin nivel). Las 4 series **suman** el numero de su tarjeta.
+
+**Los chips.** Pendientes, Alto riesgo y Activos dicen el **porcentaje del total** (ambar / rojo / azul / gris); Este mes dice **el mes** ("nov 2026").
+
+**"Sin dato" NO es un 0.** Sin desglose: **linea de puntos**, chip gris y el pie dice "Sin ..." y **se deshabilita** (el `disabled` va en el **boton**, no en el `span` del texto: un span dentro de un boton no lo deshabilita).
+
+**El scroll.** Este modulo no tiene scroll propio: el pie baja al **ancestro scrolleable** con `scrollTo` (**nunca** `scrollIntoView`) y la tabla **destella** (`gdc-kpi-flash`, propio del modulo).
+
+**Dos defectos que se corrigieron.** El mes se sacaba con `new Date(ch.fecha)`: el ISO se parsea como UTC y en Colombia el dia 1 caia en el mes anterior (ahora el mes se **lee del texto**). Y las metricas vivian sueltas en `#renderMetrics`: ahora salen de funciones puras (`metricasGdc`, `bucketGdc`) que tambien usa la tabla y los filtros.
+
+**El CSS va en la hoja propia del modulo**, scopeado bajo `.gdc-scope .gdc-kpis`, **solo con tokens**. El bloque va **antes** del `@media`: si fuera despues, ganaria por orden y la tira nunca se apilaria en movil. Se fueron las reglas muertas del diseno viejo.
+
+**Bateria.** 94/94 + 10 mordidas (nuevo, `main/test-gestion-cambio-cards-v2.js`); el test del submodulo sigue en 69/69. Barrido amplio: **87 verdes, 0 rojos**. Barrido de caracteres no latinos y de fin de linea: **0 problemas**.

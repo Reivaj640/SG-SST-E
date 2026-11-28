@@ -84,10 +84,54 @@
     '  </header>',
     /* ── KPIs ── */
     '  <section class="gdc-kpis" aria-label="Resumen">',
-    '    <div class="gdc-kpi gdc-kpi--amber"><span class="gdc-kpi__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></span><div><div class="gdc-kpi__value" id="gdc-k-pend">0</div><div class="gdc-kpi__label">Pendientes</div></div></div>',
-    '    <div class="gdc-kpi gdc-kpi--red"><span class="gdc-kpi__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 4.1 2.9 17a2 2 0 0 0 1.7 3h14.8a2 2 0 0 0 1.7-3L13.7 4.1a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span><div><div class="gdc-kpi__value" id="gdc-k-alto">0</div><div class="gdc-kpi__label">Alto Riesgo</div></div></div>',
-    '    <div class="gdc-kpi gdc-kpi--blue"><span class="gdc-kpi__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></span><div><div class="gdc-kpi__value" id="gdc-k-activos">0</div><div class="gdc-kpi__label">Activos</div></div></div>',
-    '    <div class="gdc-kpi gdc-kpi--green"><span class="gdc-kpi__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 11h18"/></svg></span><div><div class="gdc-kpi__value" id="gdc-k-mes">0</div><div class="gdc-kpi__label">Este Mes</div></div></div>',
+    '    <article class="gdc-kpi gdc-kpi--v2" id="gdc-card-pend" data-gdc-kpi="pend">',
+    '      <div class="gdc-kpi__inner">',
+    '        <span class="gdc-kpi__label">Pendientes</span>',
+    '        <div class="gdc-kpi__top">',
+    '          <div class="gdc-kpi__num" id="gdc-k-pend">0</div>',
+    '          <span class="gdc-kpi__chip gdc-kpi__chip--amber" id="gdc-chip-pend">—</span>',
+    '        </div>',
+    '        <p class="gdc-kpi__sub" id="gdc-desc-pend">Pendientes por estado</p>',
+    '        <div class="gdc-kpi__spark" id="gdc-spark-pend"></div>',
+    '      </div>',
+    '      <button type="button" class="gdc-kpi__foot" data-gdc-foot="pend"><span id="gdc-foot-pend">Ver los pendientes</span><span class="gdc-kpi__foot__arrow" aria-hidden="true">&rarr;</span></button>',
+    '    </article>',
+    '    <article class="gdc-kpi gdc-kpi--v2" id="gdc-card-alto" data-gdc-kpi="alto">',
+    '      <div class="gdc-kpi__inner">',
+    '        <span class="gdc-kpi__label">Alto riesgo</span>',
+    '        <div class="gdc-kpi__top">',
+    '          <div class="gdc-kpi__num" id="gdc-k-alto">0</div>',
+    '          <span class="gdc-kpi__chip gdc-kpi__chip--red" id="gdc-chip-alto">—</span>',
+    '        </div>',
+    '        <p class="gdc-kpi__sub" id="gdc-desc-alto">Riesgo alto por área</p>',
+    '        <div class="gdc-kpi__spark" id="gdc-spark-alto"></div>',
+    '      </div>',
+    '      <button type="button" class="gdc-kpi__foot" data-gdc-foot="alto"><span id="gdc-foot-alto">Ver los de alto riesgo</span><span class="gdc-kpi__foot__arrow" aria-hidden="true">&rarr;</span></button>',
+    '    </article>',
+    '    <article class="gdc-kpi gdc-kpi--v2" id="gdc-card-activos" data-gdc-kpi="activos">',
+    '      <div class="gdc-kpi__inner">',
+    '        <span class="gdc-kpi__label">Activos</span>',
+    '        <div class="gdc-kpi__top">',
+    '          <div class="gdc-kpi__num" id="gdc-k-activos">0</div>',
+    '          <span class="gdc-kpi__chip gdc-kpi__chip--blue" id="gdc-chip-activos">—</span>',
+    '        </div>',
+    '        <p class="gdc-kpi__sub" id="gdc-desc-activos">Activos por tipo de cambio</p>',
+    '        <div class="gdc-kpi__spark" id="gdc-spark-activos"></div>',
+    '      </div>',
+    '      <button type="button" class="gdc-kpi__foot" data-gdc-foot="activos"><span id="gdc-foot-activos">Ver los activos</span><span class="gdc-kpi__foot__arrow" aria-hidden="true">&rarr;</span></button>',
+    '    </article>',
+    '    <article class="gdc-kpi gdc-kpi--v2" id="gdc-card-mes" data-gdc-kpi="mes">',
+    '      <div class="gdc-kpi__inner">',
+    '        <span class="gdc-kpi__label">Este mes</span>',
+    '        <div class="gdc-kpi__top">',
+    '          <div class="gdc-kpi__num" id="gdc-k-mes">0</div>',
+    '          <span class="gdc-kpi__chip gdc-kpi__chip--green" id="gdc-chip-mes">—</span>',
+    '        </div>',
+    '        <p class="gdc-kpi__sub" id="gdc-desc-mes">Cambios del mes por riesgo</p>',
+    '        <div class="gdc-kpi__spark" id="gdc-spark-mes"></div>',
+    '      </div>',
+    '      <button type="button" class="gdc-kpi__foot" data-gdc-foot="mes"><span id="gdc-foot-mes">Ver los de este mes</span><span class="gdc-kpi__foot__arrow" aria-hidden="true">&rarr;</span></button>',
+    '    </article>',
     '  </section>',
     /* ── Pipeline ── */
     '  <section class="gdc-pipeline" aria-label="Flujo de estados">',
@@ -104,6 +148,8 @@
     '      <div class="gdc-card__filters">',
     '        <select class="gdc-select" id="gdc-f-estado" aria-label="Filtrar por estado">',
     '          <option value="">Todos los Estados</option>',
+    '          <option value="pendientes">Pendientes</option>',
+    '          <option value="activos">Activos</option>',
     '          <option value="solicitud">Solicitud</option>',
     '          <option value="evaluacion">En Evaluación</option>',
     '          <option value="aprobado">Aprobado</option>',
@@ -117,6 +163,7 @@
     '          <option value="medio">Medio</option>',
     '          <option value="bajo">Bajo</option>',
     '        </select>',
+    '        <select class="gdc-select" id="gdc-f-mes" aria-label="Filtrar por mes"><option value="">Todos los Meses</option></select>',
     '      </div>',
     '    </div>',
     '    <div class="gdc-loading" id="gdc-loading"><span class="gdc-spinner"></span>Cargando cambios…</div>',
@@ -268,6 +315,146 @@
     '<div class="gdc-toasts" id="gdc-toasts"></div>'
   ].join('\n');
 
+  /* ══════════════ Funciones puras (📦1129) ══════════════
+     Sin DOM y sin estado: el test las evalua tal cual (bloque PURE_START/END).
+     Son la fuente de verdad de las 4 tarjetas, de la tabla y de los filtros. */
+  /*__PURE_START__*/
+  var MESES_GDC = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
+  /* El estado, en las 6 bolsas del pipeline. La tabla, las tarjetas y los
+     filtros hablan el mismo idioma. */
+  function bucketGdc(estado) {
+    var e = String(estado || '').toLowerCase();
+    if (e === 'en evaluación' || e === 'en evaluacion') return 'evaluacion';
+    if (e === 'aprobado' || e === 'aprobada') return 'aprobado';
+    if (e === 'no aprobado') return 'no-aprobado';
+    if (e === 'en ejecución' || e === 'en ejecucion' || e === 'en proceso') return 'ejecucion';
+    if (e === 'cerrado' || e === 'cerrada' || e === 'cancelado') return 'cerrado';
+    return 'solicitud';
+  }
+
+  /* Pendiente = todavia no cerrado: solicitud, en evaluacion o aprobado. */
+  function esPendienteGdc(estado) {
+    var b = bucketGdc(estado);
+    return b === 'solicitud' || b === 'evaluacion' || b === 'aprobado';
+  }
+
+  /* Activo = sigue vivo en el flujo (no cerrado ni descartado). */
+  function esActivoGdc(estado) {
+    var b = bucketGdc(estado);
+    return b !== 'cerrado' && b !== 'no-aprobado';
+  }
+
+  /* El mes de una fecha, leido del TEXTO (yyyy-mm-dd o dd/mm/aaaa). Con
+     new Date() el dia 1 se corria al mes anterior: el ISO se parsea como UTC
+     y en Colombia (UTC-5) el 1 de diciembre caia en noviembre. */
+  function mesClaveGdc(fecha) {
+    var s = String(fecha || '').trim();
+    var m = s.match(/^(\d{4})-(\d{2})/);
+    if (m) return m[1] + '-' + m[2];
+    m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    if (m) return m[3] + '-' + ('0' + m[2]).slice(-2);
+    return '';
+  }
+
+  function mesTextoGdc(clave) {
+    var p = String(clave || '').split('-');
+    if (p.length !== 2) return '';
+    var m = parseInt(p[1], 10) - 1;
+    if (m < 0 || m > 11) return '';
+    return MESES_GDC[m] + ' ' + p[0];
+  }
+
+  /* Las 4 metricas de las tarjetas. 'Este mes' cuenta por la clave de mes
+     leida del texto, no por new Date(). */
+  function metricasGdc(changes, ahora) {
+    var lista = changes || [];
+    var d = ahora || new Date();
+    var clave = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2);
+    var m = { total: lista.length, pend: 0, alto: 0, activos: 0, mes: 0, mesClave: clave };
+    lista.forEach(function (ch) {
+      if (esPendienteGdc(ch.estado)) m.pend++;
+      if (String(ch.nivelRiesgo || '').toLowerCase() === 'alto') m.alto++;
+      if (esActivoGdc(ch.estado)) m.activos++;
+      if (mesClaveGdc(ch.fecha) === clave) m.mes++;
+    });
+    return m;
+  }
+
+  /* Las 4 series. Cada una desglosa SU numero y SUMA lo que dice: son
+     repartos EXCLUYENTES (cada cambio cae en una sola bolsa). */
+  function serieEstadoGdc(lista) {
+    var cuenta = { solicitud: 0, evaluacion: 0, aprobado: 0 };
+    (lista || []).forEach(function (ch) {
+      if (!esPendienteGdc(ch.estado)) return;
+      cuenta[bucketGdc(ch.estado)]++;
+    });
+    return { labels: ['Solicitud', 'En Evaluación', 'Aprobado'],
+             values: [cuenta.solicitud, cuenta.evaluacion, cuenta.aprobado] };
+  }
+
+  /* El riesgo alto, por area ejecutora: donde esta el riesgo. Las areas se
+     ordenan por cantidad y las que sobran se agrupan en 'Otras areas'. */
+  function serieAreaGdc(lista) {
+    var cuenta = {};
+    (lista || []).forEach(function (ch) {
+      var k = String(ch.areaEjecutora || '').trim() || 'Sin área';
+      cuenta[k] = (cuenta[k] || 0) + 1;
+    });
+    var claves = Object.keys(cuenta).sort(function (a, b) {
+      if (cuenta[b] !== cuenta[a]) return cuenta[b] - cuenta[a];
+      return a.localeCompare(b);
+    });
+    var labels = [], values = [];
+    claves.slice(0, 5).forEach(function (k) { labels.push(k); values.push(cuenta[k]); });
+    var otras = claves.slice(5);
+    if (otras.length) {
+      var n = 0;
+      otras.forEach(function (k) { n += cuenta[k]; });
+      labels.push('Otras áreas');
+      values.push(n);
+    }
+    return { labels: labels, values: values };
+  }
+
+  /* Los activos, por tipo de cambio. Un cambio puede marcar VARIOS tipos:
+     cuenta en el primero (el reparto tiene que ser excluyente para que la
+     serie sume el numero de la tarjeta). */
+  function serieTipoGdc(lista) {
+    var cuenta = {};
+    (lista || []).forEach(function (ch) {
+      var t = ch.tipoCambio, k = '';
+      if (Array.isArray(t)) {
+        for (var i = 0; i < t.length; i++) {
+          if (String(t[i] || '').trim()) { k = String(t[i]).trim(); break; }
+        }
+      } else if (t) k = String(t).trim();
+      k = k || 'Sin tipo';
+      cuenta[k] = (cuenta[k] || 0) + 1;
+    });
+    var claves = Object.keys(cuenta).sort(function (a, b) {
+      if (cuenta[b] !== cuenta[a]) return cuenta[b] - cuenta[a];
+      return a.localeCompare(b);
+    });
+    return { labels: claves, values: claves.map(function (k) { return cuenta[k]; }) };
+  }
+
+  /* Los cambios del mes, por nivel de riesgo. */
+  function serieRiesgoGdc(lista) {
+    var cuenta = { Alto: 0, Medio: 0, Bajo: 0 }, otros = 0;
+    (lista || []).forEach(function (ch) {
+      var r = String(ch.nivelRiesgo || '').toLowerCase();
+      if (r.indexOf('alto') === 0) cuenta.Alto++;
+      else if (r.indexOf('medio') === 0) cuenta.Medio++;
+      else if (r.indexOf('bajo') === 0) cuenta.Bajo++;
+      else otros++;
+    });
+    var labels = ['Alto', 'Medio', 'Bajo'], values = [cuenta.Alto, cuenta.Medio, cuenta.Bajo];
+    if (otros) { labels.push('Sin nivel'); values.push(otros); }
+    return { labels: labels, values: values };
+  }
+  /*__PURE_END__*/
+
   /* ══════════════ Componente ══════════════ */
   class GestionDelCambioComponent {
     constructor(container, companyName, moduleName, submoduleName, onBackToModule) {
@@ -280,6 +467,7 @@
       this.changes = [];
       this.filterEstado = '';
       this.filterRiesgo = '';
+      this.filterMes = '';
       this.editingId = null;
       this.isDestroyed = false;
       this.currentStep = 1;
@@ -343,6 +531,8 @@
       this.#bind();
       this.#setChipEmpresa();
       await this.#loadChanges();
+      /* 📦1129 · Los pies de las 4 tarjetas (el DOM ya esta montado) */
+      this.#initGdcCards();
       klog('MODULO', 'INIT', 'OK', '2.11.1 premium v2');
     }
 
@@ -445,6 +635,7 @@
       on('gdc-plan-add', 'click', function () { self.#addPlanRow(); });
       on('gdc-f-estado', 'change', function (e) { self.filterEstado = e.target.value; self.#renderTable(); });
       on('gdc-f-riesgo', 'change', function (e) { self.filterRiesgo = e.target.value; self.#renderTable(); });
+      on('gdc-f-mes', 'change', function (e) { self.filterMes = e.target.value; self.#renderTable(); });
 
       /* Clic en el fondo del overlay */
       var overlay = this.$('#gdc-overlay');
@@ -506,24 +697,14 @@
 
     /* ── KPIs / pipeline / tabla ── */
     #renderMetrics() {
-      var now = new Date(), month = now.getMonth(), year = now.getFullYear();
-      var pend = 0, alto = 0, activos = 0, mes = 0;
-      this.changes.forEach(function (ch) {
-        var estado = (ch.estado || '').toLowerCase();
-        var riesgo = (ch.nivelRiesgo || '').toLowerCase();
-        if (['solicitud', 'pendiente', 'en evaluación', 'en evaluacion', 'aprobado', 'aprobada'].indexOf(estado) !== -1) pend++;
-        if (riesgo === 'alto') alto++;
-        if (['cerrado', 'cerrada', 'cancelado', 'no aprobado'].indexOf(estado) === -1) activos++;
-        if (ch.fecha) {
-          var d = new Date(ch.fecha);
-          if (d.getMonth() === month && d.getFullYear() === year) mes++;
-        }
-      });
+      var m = metricasGdc(this.changes);
       var set = function (id, v) { var el = document.getElementById(id); if (el) el.textContent = v; };
-      set('gdc-k-pend', pend);
-      set('gdc-k-alto', alto);
-      set('gdc-k-activos', activos);
-      set('gdc-k-mes', mes);
+      set('gdc-k-pend', m.pend);
+      set('gdc-k-alto', m.alto);
+      set('gdc-k-activos', m.activos);
+      set('gdc-k-mes', m.mes);
+      this.#poblarMesesGdc();
+      this.#pintarCardsGdc(m);
     }
 
     #renderPipeline() {
@@ -545,13 +726,7 @@
     }
 
     #estadoBucket(estado) {
-      var e = (estado || '').toLowerCase();
-      if (e === 'en evaluación' || e === 'en evaluacion') return 'evaluacion';
-      if (e === 'aprobado' || e === 'aprobada') return 'aprobado';
-      if (e === 'no aprobado') return 'no-aprobado';
-      if (e === 'en ejecución' || e === 'en ejecucion' || e === 'en proceso') return 'ejecucion';
-      if (e === 'cerrado' || e === 'cerrada' || e === 'cancelado') return 'cerrado';
-      return 'solicitud';
+      return bucketGdc(estado);
     }
 
     #renderTable() {
@@ -562,8 +737,18 @@
 
       var self = this;
       var rows = this.changes.filter(function (ch) {
-        if (self.filterEstado && self.#estadoBucket(ch.estado) !== self.filterEstado) return false;
+        if (self.filterEstado) {
+          /* 'pendientes' y 'activos' son GRUPOS: no son una bolsa del
+             pipeline, son varias. El filtro sigue el mismo criterio que
+             la curva de la tarjeta. */
+          if (self.filterEstado === 'pendientes') {
+            if (!esPendienteGdc(ch.estado)) return false;
+          } else if (self.filterEstado === 'activos') {
+            if (!esActivoGdc(ch.estado)) return false;
+          } else if (self.#estadoBucket(ch.estado) !== self.filterEstado) return false;
+        }
         if (self.filterRiesgo && (ch.nivelRiesgo || '').toLowerCase() !== self.filterRiesgo) return false;
+        if (self.filterMes && mesClaveGdc(ch.fecha) !== self.filterMes) return false;
         return true;
       });
 
@@ -1066,6 +1251,275 @@
         klog('DATOS', 'TRANSICION', 'ERR', err.message);
         this.#toast('Error de comunicación al actualizar estado.', 'error');
       }
+    }
+
+    /* ── Las 4 tarjetas: card dentro de card (📦1129) ──
+       Cada curva desglosa SU numero y las 4 dimensiones son distintas:
+         · Pendientes → por ESTADO (donde se atascan)
+         · Alto riesgo → por ÁREA EJECUTORA (donde esta el riesgo)
+         · Activos → por TIPO DE CAMBIO (que se esta moviendo)
+         · Este mes → por NIVEL DE RIESGO (que tan grave es lo de hoy)
+       "Sin dato" NO es un 0: una tarjeta sin desglose dibuja la linea
+       de puntos. */
+    #pintarCardsGdc(m) {
+      var lista = this.changes || [];
+      var total = m.total;
+      var pct = function (n) { return Math.round((n / Math.max(1, total)) * 100); };
+
+      /* Los chips: el tono lo pone el dato, no la tarjeta. */
+      this.#setChipGdc('gdc-chip-pend', m.pend > 0 ? 'amber' : 'slate', pct(m.pend) + '% del total');
+      this.#setChipGdc('gdc-chip-alto', m.alto > 0 ? 'red' : 'slate', pct(m.alto) + '% del total');
+      this.#setChipGdc('gdc-chip-activos', m.activos > 0 ? 'blue' : 'slate', pct(m.activos) + '% del total');
+      this.#setChipGdc('gdc-chip-mes', m.mes > 0 ? 'green' : 'slate',
+        m.mes > 0 ? mesTextoGdc(m.mesClave) : 'Sin cambios');
+
+      /* Las bajadas: que esta contando cada curva. */
+      this.#setTextGdc('gdc-desc-pend', 'Pendientes por estado');
+      this.#setTextGdc('gdc-desc-alto', 'Riesgo alto por área');
+      this.#setTextGdc('gdc-desc-activos', 'Activos por tipo de cambio');
+      this.#setTextGdc('gdc-desc-mes', 'Cambios del mes por riesgo');
+
+      /* Las curvas: cada una desglosa SU numero. */
+      this.#setCurvaGdc('gdc-spark-pend',
+        serieEstadoGdc(lista.filter(function (ch) { return esPendienteGdc(ch.estado); })),
+        'spk-gdc-pend', 'amber', m.pend);
+      this.#setCurvaGdc('gdc-spark-alto',
+        serieAreaGdc(lista.filter(function (ch) { return String(ch.nivelRiesgo || '').toLowerCase() === 'alto'; })),
+        'spk-gdc-alto', 'red', m.alto);
+      this.#setCurvaGdc('gdc-spark-activos',
+        serieTipoGdc(lista.filter(function (ch) { return esActivoGdc(ch.estado); })),
+        'spk-gdc-activos', 'blue', m.activos);
+      this.#setCurvaGdc('gdc-spark-mes',
+        serieRiesgoGdc(lista.filter(function (ch) { return mesClaveGdc(ch.fecha) === m.mesClave; })),
+        'spk-gdc-mes', 'green', m.mes);
+
+      /* Los pies: el numero que cada uno va a mostrar. */
+      this.#setPieGdc('pend', m.pend,
+        'Ver el 1 pendiente', 'Ver los # pendientes', 'Sin pendientes');
+      this.#setPieGdc('alto', m.alto,
+        'Ver el 1 de alto riesgo', 'Ver los # de alto riesgo', 'Sin cambios de alto riesgo');
+      this.#setPieGdc('activos', m.activos,
+        'Ver el 1 activo', 'Ver los # activos', 'Sin cambios activos');
+      this.#setPieGdc('mes', m.mes,
+        'Ver el 1 de este mes', 'Ver los # de este mes', 'Sin cambios este mes');
+    }
+
+    #setChipGdc(id, tono, texto) {
+      var nodo = this.$('#' + id);
+      if (!nodo) return;
+      nodo.className = 'gdc-kpi__chip gdc-kpi__chip--' + tono;
+      nodo.textContent = texto;
+    }
+
+    #setTextGdc(id, texto) {
+      var nodo = this.$('#' + id);
+      if (!nodo) return;
+      nodo.textContent = texto;
+    }
+
+    /* El pie: si no hay nada que ver, lo dice y se DESHABILITA (un boton
+       que no lleva a nada es peor que no tener boton). El disabled va en el
+       BOTON (data-gdc-foot), no en el <span> del texto: un span dentro de
+       un boton no lo deshabilita. */
+    #setPieGdc(clave, n, uno, varios, cero) {
+      var texto = this.$('#gdc-foot-' + clave);
+      var boton = this.#botonPieGdc(clave);
+      if (texto) texto.textContent = n ? (n === 1 ? uno : varios).replace('#', n) : cero;
+      if (boton) boton.disabled = !n;
+    }
+
+    /* El boton de un pie, por su data-gdc-foot. */
+    #botonPieGdc(clave) {
+      if (!this.raiz) return null;
+      var pies = this.raiz.querySelectorAll('.gdc-kpi__foot[data-gdc-foot]');
+      for (var i = 0; i < pies.length; i++) {
+        if (pies[i].getAttribute('data-gdc-foot') === clave) return pies[i];
+      }
+      return null;
+    }
+
+    /* Pinta una curva. Si la tarjeta no tiene numero, NO hay desglose:
+       se dibuja la linea de puntos (nunca un 0 inventado). */
+    #setCurvaGdc(id, serie, uid, tono, numero) {
+      var nodo = this.$('#' + id);
+      if (!nodo) return;
+      nodo.className = 'gdc-kpi__spark gdc-kpi__spark--' + tono;
+      var vals = (numero > 0) ? (serie && serie.values ? serie.values : []) : [];
+      nodo.innerHTML = this.#curvaGdcSVG(vals, uid);
+    }
+
+    /* Curva SVG nativa (design_system §5.8): viewBox fijo y en el CSS
+       width:100% + height:auto, asi la curva llena el ancho sin deformarse. */
+    #curvaGdcSVG(vals, uid) {
+      var W = 200, H = 34, PADX = 8, PADY = 5;
+      var baseY = H - PADY;
+      var serie = (vals || []).map(function (v) { return Number(v) || 0; });
+      var max = serie.length ? Math.max.apply(null, serie) : 0;
+
+      if (serie.length < 2) {
+        if (serie.length === 1) {
+          /* Un solo dato: se dibuja el punto (con su halo), no una linea
+             de puntos. "Sin serie" seria mentir: hay un valor. */
+          var x1 = (W / 2).toFixed(1);
+          var y1 = (max > 0 ? baseY - (serie[0] / max) * (baseY - PADY) : baseY).toFixed(1);
+          return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="gdc-kpi__spark__svg" aria-hidden="true">' +
+            '<circle class="gdc-kpi__spark__halo" cx="' + x1 + '" cy="' + y1 + '" r="6" fill="currentColor" opacity="0.16" />' +
+            '<circle class="gdc-kpi__spark__dot" cx="' + x1 + '" cy="' + y1 + '" r="3.2" fill="currentColor" />' +
+            '</svg>';
+        }
+        return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="gdc-kpi__spark__svg" aria-hidden="true">' +
+          '<line x1="0" y1="' + baseY + '" x2="' + W + '" y2="' + baseY + '" stroke="var(--gdc-border)" stroke-width="1.5" stroke-dasharray="3 4" />' +
+          '</svg>';
+      }
+
+      var paso = (W - PADX * 2) / (serie.length - 1);
+      var pts = serie.map(function (v, i) {
+        return { x: PADX + i * paso, y: max > 0 ? baseY - (v / max) * (baseY - PADY) : baseY };
+      });
+
+      var d = 'M ' + pts[0].x.toFixed(1) + ' ' + pts[0].y.toFixed(1);
+      for (var j = 1; j < pts.length - 1; j++) {
+        var mx = ((pts[j].x + pts[j + 1].x) / 2).toFixed(1);
+        var my = ((pts[j].y + pts[j + 1].y) / 2).toFixed(1);
+        d += ' Q ' + pts[j].x.toFixed(1) + ' ' + pts[j].y.toFixed(1) + ' ' + mx + ' ' + my;
+      }
+      var pen = pts[pts.length - 2];
+      var last = pts[pts.length - 1];
+      d += ' Q ' + pen.x.toFixed(1) + ' ' + pen.y.toFixed(1) + ' ' + last.x.toFixed(1) + ' ' + last.y.toFixed(1);
+      var area = d + ' L ' + last.x.toFixed(1) + ' ' + baseY + ' L ' + pts[0].x.toFixed(1) + ' ' + baseY + ' Z';
+
+      return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="gdc-kpi__spark__svg" aria-hidden="true">' +
+        '<defs><linearGradient id="' + uid + '" x1="0" y1="0" x2="0" y2="1">' +
+        '<stop offset="0%" stop-color="currentColor" stop-opacity="0.22" />' +
+        '<stop offset="100%" stop-color="currentColor" stop-opacity="0" />' +
+        '</linearGradient></defs>' +
+        '<path class="gdc-kpi__spark__area" d="' + area + '" fill="url(#' + uid + ')" />' +
+        '<path class="gdc-kpi__spark__line" d="' + d + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />' +
+        '<line class="gdc-kpi__spark__guide" x1="' + last.x.toFixed(1) + '" y1="0" x2="' + last.x.toFixed(1) + '" y2="' + last.y.toFixed(1) + '" stroke="currentColor" stroke-width="1" stroke-dasharray="2 3" opacity="0.35" />' +
+        '<circle class="gdc-kpi__spark__halo" cx="' + last.x.toFixed(1) + '" cy="' + last.y.toFixed(1) + '" r="6" fill="currentColor" opacity="0.16" />' +
+        '<circle class="gdc-kpi__spark__dot" cx="' + last.x.toFixed(1) + '" cy="' + last.y.toFixed(1) + '" r="3.2" fill="currentColor" />' +
+        '</svg>';
+    }
+
+    /* Los 4 pies: cada uno lleva a SU propio detalle (la tabla filtrada).
+       El boton se marca con data-gdc-bound para no enlazarlo dos veces. */
+    #initGdcCards() {
+      var self = this;
+      if (!this.raiz) return;
+      var pies = this.raiz.querySelectorAll('.gdc-kpi__foot[data-gdc-foot]');
+      Array.prototype.forEach.call(pies, function (b) {
+        if (b.getAttribute('data-gdc-bound')) return;
+        b.setAttribute('data-gdc-bound', '1');
+        b.addEventListener('click', function (ev) {
+          if (ev && ev.stopPropagation) ev.stopPropagation();
+          self.#pieGdc(b.getAttribute('data-gdc-foot'));
+        });
+      });
+      /* La tarjeta es atajo de raton: un click = una navegacion. El pie
+         detiene la propagacion, asi que el pie NO duplica el click. */
+      var cards = this.raiz.querySelectorAll('.gdc-kpi[data-gdc-kpi]');
+      Array.prototype.forEach.call(cards, function (card) {
+        if (card.getAttribute('data-gdc-bound')) return;
+        card.setAttribute('data-gdc-bound', '1');
+        card.addEventListener('click', function (ev) {
+          if (ev && ev.target && ev.target.closest && ev.target.closest('.gdc-kpi__foot')) return;
+          self.#pieGdc(card.getAttribute('data-gdc-kpi'));
+        });
+      });
+    }
+
+    /* Un pie pone SU filtro y lleva a la tabla. Los filtros que necesita
+       existen (trampa 259): 'pendientes' y 'activos' en el de estado, el de
+       mes para el pie de 'Este mes' y el de riesgo que ya estaba. */
+    #pieGdc(clave) {
+      var m = metricasGdc(this.changes);
+      var n = m[clave];
+      if (!n) return;
+      var selE = this.$('#gdc-f-estado'), selR = this.$('#gdc-f-riesgo'), selM = this.$('#gdc-f-mes');
+      this.filterEstado = '';
+      this.filterRiesgo = '';
+      this.filterMes = '';
+      var etiqueta = '';
+      if (clave === 'pend') { this.filterEstado = 'pendientes'; etiqueta = 'pendientes'; }
+      else if (clave === 'alto') { this.filterRiesgo = 'alto'; etiqueta = 'cambios de alto riesgo'; }
+      else if (clave === 'activos') { this.filterEstado = 'activos'; etiqueta = 'cambios activos'; }
+      else if (clave === 'mes') { this.filterMes = m.mesClave; etiqueta = 'cambios de este mes'; }
+      if (selE) selE.value = this.filterEstado;
+      if (selR) selR.value = this.filterRiesgo;
+      if (selM) selM.value = this.filterMes;
+      this.#renderTable();
+      this.#irATablaGdc();
+      this.#toast('Mostrando ' + n + ' ' + etiqueta, 'info');
+    }
+
+    /* Lleva la vista a la tabla y la destella. El scroll lo lleva el
+       ANCESTRO scrolleable (este modulo no tiene scroll propio: la pagina
+       fluye en el documento). NO se usa scrollIntoView, que recorreria
+       todos los ancestros scrolleables. */
+    #irATablaGdc() {
+      var caja = this.#cajaScrollGdc();
+      var objetivo = this.$('.gdc-card');
+      if (caja && caja.scrollTo) {
+        var destino = 0;
+        if (objetivo && objetivo.getBoundingClientRect && caja.getBoundingClientRect) {
+          var rc = caja.getBoundingClientRect();
+          var ro = objetivo.getBoundingClientRect();
+          destino = caja.scrollTop + (ro.top - rc.top) - 16;
+          if (destino < 0) destino = 0;
+          var tope = caja.scrollHeight - caja.clientHeight;
+          if (tope > 0 && destino > tope) destino = tope;
+        }
+        caja.scrollTo({ top: destino, behavior: 'smooth' });
+      } else if (typeof window !== 'undefined' && window.scrollTo) {
+        var y = 0;
+        if (objetivo && objetivo.getBoundingClientRect) {
+          y = objetivo.getBoundingClientRect().top + (window.pageYOffset || 0) - 16;
+        }
+        window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+      }
+      this.#destellarTablaGdc();
+    }
+
+    /* El primer ancestro que scrollea de verdad. */
+    #cajaScrollGdc() {
+      var n = this.container;
+      while (n && n !== document.body) {
+        var ov = '';
+        try {
+          ov = (window.getComputedStyle && window.getComputedStyle(n)) ? (window.getComputedStyle(n).overflowY || '') : '';
+        } catch (e) { ov = ''; }
+        if ((ov === 'auto' || ov === 'scroll') && n.scrollHeight > n.clientHeight) return n;
+        n = n.parentElement;
+      }
+      return null;
+    }
+
+    /* El destello de la tabla al llegar. Es PROPIO de este modulo. */
+    #destellarTablaGdc() {
+      var card = this.$('.gdc-card');
+      if (!card || !card.classList) return;
+      card.classList.remove('gdc-kpi-flash');
+      if (card.getBoundingClientRect) card.getBoundingClientRect();
+      card.classList.add('gdc-kpi-flash');
+      setTimeout(function () { if (card.classList) card.classList.remove('gdc-kpi-flash'); }, 1600);
+    }
+
+    /* Las opciones del filtro de mes: los meses que hay en el registro. */
+    #poblarMesesGdc() {
+      var sel = this.$('#gdc-f-mes');
+      if (!sel) return;
+      var cuenta = {};
+      (this.changes || []).forEach(function (ch) {
+        var k = mesClaveGdc(ch.fecha);
+        if (k) cuenta[k] = (cuenta[k] || 0) + 1;
+      });
+      var claves = Object.keys(cuenta).sort().reverse();
+      var html = '<option value="">Todos los Meses</option>';
+      claves.forEach(function (k) {
+        html += '<option value="' + k + '">' + mesTextoGdc(k) + '</option>';
+      });
+      sel.innerHTML = html;
+      sel.value = this.filterMes || '';
     }
 
     /* ── Avisos ── */
