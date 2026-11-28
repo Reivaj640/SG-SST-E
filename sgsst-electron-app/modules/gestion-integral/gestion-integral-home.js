@@ -124,6 +124,126 @@ class GestionIntegralHome {
                 min-height: 0;
                 overflow-y: auto;
             }
+            /* =====================================================
+               📦1121 · Card KPI v2 — la "card dentro de card" en la
+               tira del hero. El mismo diseno del piloto de Recursos
+               (📦1113) y de las rondas de Capacitaciones (📦1119) y
+               Objetivos y Metas (📦1120): la EXTERNA toma el tono
+               suave y envuelve a la INTERNA (clara), que lleva el
+               diseno (rotulo, valor + chip, bajada y curva). El pie
+               "Ver detalle" vive en la externa, fuera de la interna.
+               Todos los colores salen de tokens: el modo oscuro se
+               invierte solo y este modulo NO necesita un bloque de
+               tema nuevo.
+               ===================================================== */
+            .gestion-integral-home .kair-health .kair-metric-card.kair-metric-card--v2 {
+                --kgi-gap: clamp(8px, 0.85vw, 11px);
+                --kgi-pad-x: clamp(15px, 1.6vw, 18px);
+                padding: var(--kgi-gap) var(--kgi-gap) 0;
+                min-height: clamp(200px, 17vw, 224px);
+                background: var(--kair-soft);
+                border-color: var(--kair-line);
+                gap: 0;
+                justify-content: flex-start;
+            }
+            /* 📦1121 · El esqueleto (skeleton) usa la clase REAL .kair-metric-card,
+               asi que su alto tiene que ser el de la card nueva: si no, al llegar
+               los datos TODO salta de lugar. El alto vive en el ambito del modulo
+               (styles.css es de los 7 homes y no se toca). */
+            .gestion-integral-home .kair-health .kair-metric-card {
+                min-height: clamp(200px, 17vw, 224px);
+            }
+            .gestion-integral-home .kair-health .kair-metric-card--v2 .kair-metric-inner {
+                flex: 1 1 auto;
+                min-height: 0;
+                display: flex;
+                flex-direction: column;
+                background: var(--kair-card);
+                border: 1px solid var(--kair-line);
+                border-radius: calc(var(--kair-radius-card) - 6px);
+                padding: clamp(14px, 1.5vw, 18px) var(--kgi-pad-x) clamp(12px, 1.3vw, 15px);
+            }
+            .gestion-integral-home .kair-health .kair-metric-card--v2 .kair-metric-row {
+                display: flex;
+                align-items: baseline;
+                gap: 8px;
+                flex-wrap: wrap;
+                margin-top: clamp(9px, 1.2vw, 14px);
+            }
+            .gestion-integral-home .kair-health .kair-metric-card--v2 .kair-metric-value { margin-top: 0; }
+            .gestion-integral-home .kair-health .kair-metric-card--v2 .kair-metric-desc { margin: 4px 0 0; }
+            .gestion-integral-home .kair-health .kair-metric-card--v2 .kair-metric-unit {
+                font: 600 clamp(13px, 1.2vw, 16px) var(--kair-font-ui);
+                color: var(--kair-muted);
+                margin-left: 2px;
+            }
+            .gestion-integral-home .kair-health .kair-metric-badge {
+                font: 700 11px/1 var(--kair-font-ui);
+                letter-spacing: 0.2px;
+                padding: 4px 8px;
+                border-radius: var(--kair-radius-pill);
+                background: var(--kair-green-soft);
+                color: var(--kair-green-text);
+                white-space: nowrap;
+            }
+            .gestion-integral-home .kair-health .kair-metric-badge--warning {
+                background: var(--kair-amber-soft);
+                color: var(--kair-amber-text);
+            }
+            .gestion-integral-home .kair-health .kair-metric-badge--danger {
+                background: var(--kair-red-soft);
+                color: var(--kair-red-text);
+            }
+            .gestion-integral-home .kair-health .kair-metric-badge--slate {
+                background: var(--kair-slate-soft);
+                color: var(--kair-slate);
+            }
+            /* La curva se pega al fondo de la card interna (margin-top:auto): las
+               3 cards alinean su curva abajo, como en la referencia. */
+            .gestion-integral-home .kair-health .kair-metric-card--v2 .kair-spark {
+                margin-top: auto;
+                padding-top: 12px;
+                color: var(--kair-mint);
+            }
+            .gestion-integral-home .kair-health .kair-spark__svg {
+                display: block;
+                width: 100%;
+                height: auto;
+                overflow: visible;
+            }
+            .gestion-integral-home .kair-health .kair-metric-foot {
+                margin: 0 calc(var(--kgi-gap) * -1);
+                padding: 11px calc(var(--kgi-gap) + var(--kgi-pad-x)) 13px;
+                width: 100%;
+                box-sizing: border-box;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                background: none;
+                border: 0;
+                border-top: 1px solid var(--kair-line-soft);
+                color: var(--kair-muted);
+                font: 600 12px var(--kair-font-ui);
+                text-align: left;
+                cursor: pointer;
+                transition: var(--kair-transition);
+            }
+            .gestion-integral-home .kair-health .kair-metric-foot:hover { color: var(--kair-blue); }
+            .gestion-integral-home .kair-health .kair-metric-foot__arrow { transition: transform var(--kair-transition); }
+            .gestion-integral-home .kair-health .kair-metric-foot:hover .kair-metric-foot__arrow { transform: translateX(3px); }
+            .gestion-integral-home .kair-health .kair-metric-foot:focus-visible {
+                outline: 2px solid var(--kair-blue);
+                outline-offset: -2px;
+            }
+            /* 📦1121 · El destello del pie al llegar al detalle. Es SUYO: la clase
+               cap-kpi-flash vive en el CSS de Capacitaciones y este modulo no la
+               carga. */
+            .gestion-integral-home .kair-card.gi-kpi-flash { animation: gi-kpi-flash 1.4s ease-out; }
+            @keyframes gi-kpi-flash {
+                0% { box-shadow: 0 0 0 3px var(--kair-blue-soft); }
+                100% { box-shadow: 0 0 0 3px transparent; }
+            }
         `;
         document.head.appendChild(style);
     }
@@ -222,28 +342,49 @@ class GestionIntegralHome {
         const planPct = cumplimientoPlan || 0;
         const objetivosPct = cumplimientoObjetivos || 0;
         const evaluacionPct = cumplimientoEvaluacion || 0;
+        // 📦1121 · La barra sale y su dato pasa al CHIP. El tono sale de las MISMAS
+        // reglas que usaba la barra (ok / warning / danger), asi que el color no
+        // cambia: solo cambia donde se lee. Y si no hay dato, NO es un 0: el chip
+        // dice "Sin datos" y la curva no se dibuja.
+        const planSinDatos = !(plan_trabajo.totalActividades > 0);
+        const objetivosSinDatos = !(objetivos.total > 0);
+        const evaluacionSinDatos = !evaluacion.disponible;
+        const planTone = planPct >= 70 ? '' : planPct >= 40 ? 'warning' : 'danger';
+        const objetivosTone = objetivosPct >= 70 ? '' : objetivosPct >= 40 ? 'warning' : 'danger';
+        const criticos = (evaluacion.combinado && evaluacion.combinado.hallazgosCriticos) || 0;
+
         health.appendChild(this.renderMetricCard({
+            id: 'gi-card-plan',
             label: 'Plan de trabajo anual',
-            valueHTML: (plan_trabajo.actividadesEjecutadas || 0) + ' <small style="font:500 15px DM Sans;color:#8791a1">/ ' + (plan_trabajo.totalActividades || 0) + '</small>',
+            valueHTML: (plan_trabajo.actividadesEjecutadas || 0) + ' <small>/ ' + (plan_trabajo.totalActividades || 0) + '</small>',
             desc: 'Actividades ejecutadas',
-            progressPct: planPct,
-            variant: planPct >= 70 ? 'ok' : planPct >= 40 ? 'warning' : 'danger'
+            chipHTML: this._chipHTML(planSinDatos ? 'slate' : planTone, planSinDatos ? 'Sin datos' : planPct + '% de avance'),
+            sparkId: 'gi-spark-plan',
+            foot: 'plan'
         }));
         health.appendChild(this.renderMetricCard({
+            id: 'gi-card-objetivos',
             label: 'Objetivos SST',
-            valueHTML: (objetivos.cumplidos || 0) + ' <small style="font:500 15px DM Sans;color:#8791a1">/ ' + (objetivos.total || 0) + '</small>',
+            valueHTML: (objetivos.cumplidos || 0) + ' <small>/ ' + (objetivos.total || 0) + '</small>',
             desc: 'Indicadores cumplidos',
-            progressPct: objetivosPct,
-            variant: objetivosPct >= 70 ? 'ok' : objetivosPct >= 40 ? 'warning' : 'danger'
+            chipHTML: this._chipHTML(objetivosSinDatos ? 'slate' : objetivosTone, objetivosSinDatos ? 'Sin datos' : objetivosPct + '% de cumplimiento'),
+            sparkId: 'gi-spark-objetivos',
+            foot: 'objetivos'
         }));
         health.appendChild(this.renderMetricCard({
+            id: 'gi-card-evaluacion',
             label: 'Evaluación inicial',
-            valueHTML: evaluacionPct.toFixed(1) + '<span style="font:600 16px DM Sans">%</span>',
+            valueHTML: evaluacionPct.toFixed(1) + '<span class="kair-metric-unit">%</span>',
             desc: 'Cumplimiento combinado',
-            progressPct: evaluacionPct,
-            variant: evaluacionPct >= 70 ? 'ok' : evaluacionPct >= 40 ? 'warning' : 'danger'
+            chipHTML: this._chipHTML(evaluacionSinDatos ? 'slate' : (criticos > 0 ? 'danger' : ''), evaluacionSinDatos ? 'Sin datos' : (criticos > 0 ? criticos + ' hallazgos críticos' : 'Sin hallazgos críticos')),
+            sparkId: 'gi-spark-evaluacion',
+            foot: 'evaluacion'
         }));
         container.appendChild(health);
+        // 📦1121 · Las curvas y los pies de las 3 tarjetas de la tira.
+        this._pintarCurvas(plan_trabajo, objetivos, evaluacion);
+        this._initKpiFoots();
+
 
         // 2) CONTENT GRID: chart + radar
         const content = document.createElement('section');
@@ -297,20 +438,217 @@ class GestionIntegralHome {
         this.renderSubmodulesGrid();
     }
 
+    /**
+     * 📦1121 · La tarjeta de metrica de la tira del hero, ahora "card dentro de
+     * card". La EXTERNA (kair-metric-card--v2) toma el tono suave y envuelve a
+     * la INTERNA (kair-metric-inner, clara), que lleva el diseno: rotulo, valor
+     * + chip, bajada y curva. El pie "Ver detalle" vive en la externa, FUERA de
+     * la interna (es la regla del piloto de Recursos 📦1113).
+     */
     renderMetricCard(opts) {
         var label = opts.label;
         var valueHTML = opts.valueHTML;
         var desc = opts.desc;
-        var progressPct = opts.progressPct;
-        var variant = opts.variant;
+        var chipHTML = opts.chipHTML || '';
         var card = document.createElement('article');
-        card.className = 'kair-metric-card' + (variant && variant !== 'ok' ? ' kair-metric-card--' + variant : '');
+        card.className = 'kair-metric-card kair-metric-card--v2';
+        if (opts.id) card.id = opts.id;
         card.innerHTML = ''
-            + '<span class="kair-metric-head">' + label + '</span>'
-            + '<div class="kair-metric-value">' + valueHTML + '</div>'
-            + '<p class="kair-metric-desc">' + desc + '</p>'
-            + '<div class="kair-progress"><i style="width:' + Math.min(100, progressPct) + '%"></i></div>';
+            + '<div class="kair-metric-inner">'
+            + '  <span class="kair-metric-head">' + label + '</span>'
+            + '  <div class="kair-metric-row">'
+            + '    <div class="kair-metric-value">' + valueHTML + '</div>'
+            + '    ' + chipHTML
+            + '  </div>'
+            + '  <p class="kair-metric-desc">' + desc + '</p>'
+            + '  <div class="kair-spark" id="' + (opts.sparkId || '') + '"></div>'
+            + '</div>'
+            + '<button type="button" class="kair-metric-foot" data-gi-foot="' + (opts.foot || '') + '">'
+            + '  <span>Ver detalle</span><span class="kair-metric-foot__arrow" aria-hidden="true">&rarr;</span>'
+            + '</button>';
         return card;
+    }
+
+    /**
+     * 📦1121 · El chip de la tarjeta. El tono decide el color: sin tono es el
+     * verde (que ya trae el chip base), 'warning' ambar, 'danger' rojo y
+     * 'slate' el neutro de "sin dato".
+     */
+    _chipHTML(tone, text) {
+        return '<span class="kair-metric-badge' + (tone ? ' kair-metric-badge--' + tone : '') + '">' + text + '</span>';
+    }
+
+    /**
+     * 📦1121 · Las 3 series de la tira. Cada una sale de los MISMOS datos que
+     * pinta el numero de su tarjeta (una sola verdad):
+     *   · Plan de trabajo: el avance ACUMULADO mes a mes (avancePorMes), que
+     *     termina en el mismo % que el chip. La ventana va de enero al mes en
+     *     curso: los meses que todavia no llegan NO son un dato.
+     *   · Objetivos SST: el % de cumplimiento de cada principio (solo los que
+     *     tienen indicadores: un principio sin indicadores no es un 0, es
+     *     ausencia de dato).
+     *   · Evaluacion inicial: el % de cada fuente (Ministerio y ARL), que es de
+     *     donde sale el combinado.
+     */
+    _seriesTira(plan_trabajo, objetivos, evaluacion) {
+        var plan = plan_trabajo || {};
+        var obj = objetivos || {};
+        var ev = evaluacion || {};
+
+        var planSerie = [];
+        var avance = Array.isArray(plan.avancePorMes) ? plan.avancePorMes : [];
+        var mesActual = Number(plan.currentMonthIdx);
+        if (!isFinite(mesActual) || mesActual < 0) mesActual = new Date().getMonth();
+        var ventana = Math.min(avance.length, mesActual + 1);
+        for (var m = 0; m < ventana; m++) {
+            var v = Number(avance[m]);
+            if (isFinite(v)) planSerie.push(v);
+        }
+
+        var objSerie = [];
+        var porPrincipio = obj.porPrincipio || {};
+        for (var pid = 1; pid <= 4; pid++) {
+            var p = porPrincipio[pid];
+            if (!p) continue;
+            if (!(Number(p.total) > 0)) continue;
+            var pct = Number(p.porcentaje);
+            if (!isFinite(pct)) continue;
+            objSerie.push(pct);
+        }
+
+        var evSerie = [];
+        var fuentes = ['ministerio', 'arl'];
+        for (var f = 0; f < fuentes.length; f++) {
+            var fuente = ev[fuentes[f]];
+            if (!fuente || !fuente.disponible) continue;
+            var c = Number(fuente.cumplimiento);
+            if (!isFinite(c)) continue;
+            evSerie.push(c);
+        }
+
+        return { plan: planSerie, objetivos: objSerie, evaluacion: evSerie };
+    }
+
+    /**
+     * 📦1121 · Curva SVG nativa (design_system §5.8). Escala UNIFORME: el viewBox
+     * es fijo y el CSS pone width:100% + height:auto, asi que la curva llena el
+     * ancho sin deformar el punto final (el dibujo nunca se estira: el viewBox
+     * es fijo y el alto sale de la proporcion).
+     *
+     * El `tope` es el maximo de la escala: las 3 curvas de esta tira son
+     * PORCENTAJES, asi que su techo es 100. Sin tope fijo, una serie de 80 y 95
+     * se dibujaria pegada al borde y pareceria 100/100.
+     * Sin dato no hay curva: se dibuja una linea de puntos, nunca un invento.
+     */
+    _curvaSVG(vals, uid, tope) {
+        var W = 200, H = 34, PADX = 8, PADY = 5;
+        var baseY = H - PADY;
+        var serie = (vals || []).map(function (v) { return Number(v) || 0; });
+        if (tope) serie = serie.map(function (v) { return Math.max(0, Math.min(v, tope)); });
+        var max = tope ? tope : (serie.length ? Math.max.apply(null, serie) : 0);
+
+        if (serie.length < 2) {
+            if (serie.length === 1) {
+                // Un solo dato: se dibuja el punto (con su halo), no una linea de
+                // puntos. "Sin serie" seria mentir: hay un valor medido.
+                var x1 = (W / 2).toFixed(1);
+                var y1 = (max > 0 ? baseY - (serie[0] / max) * (baseY - PADY) : baseY).toFixed(1);
+                return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="kair-spark__svg" aria-hidden="true">'
+                    + '<circle class="kair-spark__halo" cx="' + x1 + '" cy="' + y1 + '" r="6" fill="currentColor" opacity="0.16" />'
+                    + '<circle class="kair-spark__dot" cx="' + x1 + '" cy="' + y1 + '" r="3.2" fill="currentColor" />'
+                    + '</svg>';
+            }
+            return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="kair-spark__svg" aria-hidden="true">'
+                + '<line x1="0" y1="' + baseY + '" x2="' + W + '" y2="' + baseY + '" '
+                + 'stroke="var(--kair-line)" stroke-width="1.5" stroke-dasharray="3 4" />'
+                + '</svg>';
+        }
+
+        var paso = (W - PADX * 2) / (serie.length - 1);
+        var pts = serie.map(function (v, i) {
+            return { x: PADX + i * paso, y: max > 0 ? baseY - (v / max) * (baseY - PADY) : baseY };
+        });
+
+        var d = 'M ' + pts[0].x.toFixed(1) + ' ' + pts[0].y.toFixed(1);
+        for (var j = 1; j < pts.length - 1; j++) {
+            var mx = ((pts[j].x + pts[j + 1].x) / 2).toFixed(1);
+            var my = ((pts[j].y + pts[j + 1].y) / 2).toFixed(1);
+            d += ' Q ' + pts[j].x.toFixed(1) + ' ' + pts[j].y.toFixed(1) + ' ' + mx + ' ' + my;
+        }
+        var pen = pts[pts.length - 2];
+        var last = pts[pts.length - 1];
+        d += ' Q ' + pen.x.toFixed(1) + ' ' + pen.y.toFixed(1) + ' ' + last.x.toFixed(1) + ' ' + last.y.toFixed(1);
+        var area = d + ' L ' + last.x.toFixed(1) + ' ' + baseY + ' L ' + pts[0].x.toFixed(1) + ' ' + baseY + ' Z';
+
+        return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="kair-spark__svg" aria-hidden="true">'
+            + '<defs><linearGradient id="' + uid + '" x1="0" y1="0" x2="0" y2="1">'
+            + '<stop offset="0%" stop-color="currentColor" stop-opacity="0.22" />'
+            + '<stop offset="100%" stop-color="currentColor" stop-opacity="0" />'
+            + '</linearGradient></defs>'
+            + '<path class="kair-spark__area" d="' + area + '" fill="url(#' + uid + ')" />'
+            + '<path class="kair-spark__line" d="' + d + '" fill="none" stroke="currentColor" stroke-width="2" '
+            + 'stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />'
+            + '<line class="kair-spark__guide" x1="' + last.x.toFixed(1) + '" y1="0" x2="' + last.x.toFixed(1) + '" y2="' + last.y.toFixed(1) + '" '
+            + 'stroke="currentColor" stroke-width="1" stroke-dasharray="2 3" opacity="0.35" />'
+            + '<circle class="kair-spark__halo" cx="' + last.x.toFixed(1) + '" cy="' + last.y.toFixed(1) + '" r="6" '
+            + 'fill="currentColor" opacity="0.16" />'
+            + '<circle class="kair-spark__dot" cx="' + last.x.toFixed(1) + '" cy="' + last.y.toFixed(1) + '" r="3.2" '
+            + 'fill="currentColor" />'
+            + '</svg>';
+    }
+
+    /**
+     * 📦1121 · Pinta las 3 curvas de la tira. Sin dato no hay curva: la serie
+     * vacia se dibuja como linea de puntos (la "sin dato" del sistema).
+     */
+    _pintarCurvas(plan_trabajo, objetivos, evaluacion) {
+        var series = this._seriesTira(plan_trabajo, objetivos, evaluacion);
+        var mapa = {
+            'gi-spark-plan': series.plan,
+            'gi-spark-objetivos': series.objetivos,
+            'gi-spark-evaluacion': series.evaluacion
+        };
+        var ids = ['gi-spark-plan', 'gi-spark-objetivos', 'gi-spark-evaluacion'];
+        for (var i = 0; i < ids.length; i++) {
+            var el = document.getElementById(ids[i]);
+            if (!el) continue;
+            el.innerHTML = this._curvaSVG(mapa[ids[i]], 'spk-' + ids[i], 100);
+        }
+    }
+
+    /**
+     * 📦1121 · Los pies de las 3 tarjetas. Cada uno va al detalle de SU dato:
+     * el plan baja al grafico de ejecucion (scroll + destello) y los otros dos
+     * abren su submodulo (2.2.1 Objetivos SST y 2.3.1 Evaluacion inicial del
+     * SG-SST), que es lo que el home ya hacia con su grafica de objetivos.
+     * Es navegacion LOCAL del shell: no hay postMessage.
+     */
+    _initKpiFoots() {
+        var self = this;
+        var botones = document.querySelectorAll('.gestion-integral-home .kair-metric-foot[data-gi-foot]');
+        for (var i = 0; i < botones.length; i++) {
+            botones[i].addEventListener('click', function () {
+                var destino = this.getAttribute('data-gi-foot');
+                if (destino === 'plan') {
+                    var chart = document.getElementById('kair-chart-plan');
+                    if (!chart) return;
+                    var tarjeta = chart.closest ? chart.closest('.kair-card') : null;
+                    chart.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    if (tarjeta) {
+                        tarjeta.classList.add('gi-kpi-flash');
+                        setTimeout(function () { tarjeta.classList.remove('gi-kpi-flash'); }, 1400);
+                    }
+                } else if (destino === 'objetivos') {
+                    if (typeof showSubmoduleContent === 'function') {
+                        showSubmoduleContent(self.container, self.moduleName, '2.2.1 Objetivos SST');
+                    }
+                } else if (destino === 'evaluacion') {
+                    if (typeof showSubmoduleContent === 'function') {
+                        showSubmoduleContent(self.container, self.moduleName, '2.3.1 Evaluación inicial del SG-SST');
+                    }
+                }
+            });
+        }
     }
 
     buildRadarTasks() {

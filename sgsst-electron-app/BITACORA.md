@@ -11715,3 +11715,42 @@ y el clic de verdad afuera **si** cierra. 0 errores de consola.
 **Lo que sigue.** El diseno de la "card dentro de card" sigue en **Verificacion, Mejoramiento, Salud, Peligros, Integral y Amenazas**, **de a uno**, como se acordo. En **Verificacion** hay que mirar su captura primero: sus 3 cards ("Total Actividades", "Eficacia del Ciclo", "Hallazgos Criticos") **no tienen serie mensual real**, asi que el avance por seccion del ciclo RAD y los % por proceso son lo honesto, y "Hallazgos" no tiene serie.
 
 **Bateria.** 58/58 + 12/12 (nuevo). Barrido amplio: **79 verdes, 0 rojos** (la lista paso de 78 a 79 con el test nuevo). Barrido de caracteres no latinos y de fin de linea: **0 problemas**.
+
+## 📦 Cards del home de Gestion Integral: la card dentro de card en la tira del hero (2026-11-28)
+
+**Lo que se pidio.** Con la captura del home de "Gestion Integral": "procede con las cards de gestion integral, no toques el hero". O sea, el mismo diseno de **card dentro de card** que ya quedo en Recursos (📦1113), Inducciones (📦1114), Presupuesto (📦1117), Panel de Control (📦1118), Capacitaciones (📦1119) y Objetivos y Metas (📦1120), y el **hero intacto**.
+
+**Lo que se encontro (leido, no supuesto).** El home **no es un iframe**: se monta en el **shell** (`renderer.js`), y su HTML lo arma el propio `modules/gestion-integral/gestion-integral-home.js`. Su CSS tiene **dos fuentes**: la compartida `shared/kair-components.css` (`.kair-health`, `.kair-metric-card`, `.kair-hero-card`, `.kair-progress`) y su **propia**, inyectada por `injectStyles()` con el ambito `.gestion-integral-home`. Sus 3 tarjetas (`renderMetricCard`) eran planas: rotulo + valor + bajada + **barra de progreso** (`.kair-progress > i`), y el color de la barra salia de la regla `variant` (ok / warning / danger). El hero (`.kair-hero-card`: "Estado general", el mensaje y el score de cumplimiento) vive en la misma tira (`grid-template-columns: repeat(auto-fit, minmax(220px, 1fr))`, con el hero ocupando 2 columnas) y **no se toco** (ni una linea del markup ni del CSS).
+
+**Que cambio.**
+1. La **externa** (`kair-metric-card--v2`) toma el tono suave y envuelve a la **interna** (`kair-metric-inner`, clara): la interna lleva rotulo, **valor + chip**, bajada y **curva**; el **pie "Ver detalle"** vive en la externa, **fuera** de la interna.
+2. La **barra sale** y su dato pasa al **chip**: "36% de avance" (Plan), "47% de cumplimiento" (Objetivos) y "3 hallazgos criticos" (Evaluacion inicial). El **tono sale de las mismas reglas que usaba la barra** (>=70 verde, >=40 ambar, si no rojo): el color no cambia, solo cambia donde se lee.
+3. Entra la **curva SVG nativa** (`_curvaSVG`): `viewBox` fijo (`0 0 200 34`), `width:100%` + `height:auto` (escala uniforme, nunca `preserveAspectRatio="none"`), con area + linea + halo + punto final + guia.
+4. Los **pies** van al detalle de su dato: Plan -> el grafico "Ejecucion del Plan Anual" (scroll + destello); Objetivos -> el submodulo **2.2.1 Objetivos SST**; Evaluacion inicial -> el submodulo **2.3.1 Evaluacion inicial del SG-SST**. Es navegacion **local** del shell (no `postMessage`).
+
+**Las 3 curvas son reales y cada una sale de la MISMA fuente que el numero de su tarjeta.**
+- **Plan de trabajo**: el avance **acumulado mes a mes** (`plan_trabajo.avancePorMes`), que **termina en el mismo % que el chip**. La ventana va de **enero al mes en curso** (`currentMonthIdx`): los meses que todavia no llegan no son un dato y la serie acumulada **repite** el valor actual (no son ceros), asi que sin recortar la curva quedaria plana.
+- **Objetivos SST**: el **% de cada principio** (`objetivos.porPrincipio`), solo los que **tienen indicadores**: un principio sin indicadores no es un 0, es ausencia de dato.
+- **Evaluacion inicial**: el **% de cada fuente** (Ministerio y ARL), que es de donde sale el combinado.
+
+**Los porcentajes necesitan techo fijo.** Como en Objetivos y Metas (📦1120), las 3 curvas son **porcentajes**: escalar al maximo de la serie mentiria (una serie de 80 y 95 pegada al borde pareceria 100/100). `_curvaSVG` recibe el **tope** como dato (`100`), no lo calcula: el que dibuja no decide la escala.
+
+**Sin dato NO es un 0.** Si no hay plan, o no hay indicadores, o no hay informe de evaluacion inicial, el chip dice **"Sin datos"** (neutro) y la curva se dibuja como **linea de puntos**, nunca como una curva inventada.
+
+**El esqueleto tiene que crecer con la card.** El `skeleton` del home usa la **clase real** `.kair-metric-card` (`shared/kair-skeleton.js`), y su alto venia de `styles.css` (`--ks-kpi-minh`, 110-140 px): con la card nueva en 224 px, al llegar los datos **todo saltaba de lugar**. La altura se corrigio **en el ambito del modulo** (`.gestion-integral-home .kair-health .kair-metric-card`), que es lo que el propio `styles.css` documenta para alinear un esqueleto sin tocar el archivo compartido (lo usan los 7 homes).
+
+**El CSS nuevo es SOLO tokens, asi que el modo oscuro se invierte solo.** No hizo falta un bloque de tema nuevo: los tokens que usan las reglas nuevas (`--kair-soft`, `--kair-card`, `--kair-line`, `--kair-mint`, los `*-soft`/`*-text` de los chips) ya cambian con el tema. Medido en los tres temas (claro, `dark` y `dark-legacy`): la externa pasa de `#f3f6f6` a `#2f3a4d` / `#242424` y la interna de `#ffffff` a `#384151` / `#292929`, y los chips cambian de fondo y de texto.
+
+**El sello vive en UN sitio.** El home se carga con `<script src="modules/gestion-integral/gestion-integral-home.js?v=...">` en `index.html`: un solo sello, que subio a `GESTION-INTEGRAL-20261128-v1-cards`.
+
+**La prueba.** `main/test-gestion-integral-cards-v2.js`: **38/38** + **14 mordidas**. No mira texto: recorta los metodos del home vivo (`_seriesTira`, `_curvaSVG`, `_pintarCurvas`, `_initKpiFoots`, `renderMetricCard`, `_chipHTML`) y los **ejecuta en un `vm`** con un DOM minimo, y juzga lo que producen. Lo que mira: la estructura de card dentro de card con el pie **fuera** de la interna, que el **hero quedo intacto**, que la barra salio y su dato esta en el chip, que la curva escala uniforme y **no se estira**, que la escala es la del **techo 100** y no el maximo de la serie, que **sin dato medido no hay curva** (y con un solo dato, punto + halo), que cada serie sale de la **misma fuente que el numero**, que la ventana del plan es de enero al mes en curso, que los pies van a su destino y **no** hablan con el padre, que el CSS es scopeado y **sin colores fijos**, y que el sello es el de esta ronda. **Prueba del propio test**: rompiendo el codigo real (el techo, el filtro de principios sin indicadores, la curva colgada al hero y el recorte de la serie) el test cae en los 4 casos.
+
+**Lo que NO se cambio.** El hero. La tabla. El grafico de ejecucion del plan. "En tu radar". La grilla de submodulos. La clase compartida `.kair-metric-card` de `shared/kair-components.css` (la usan 7 modulos) y `shared/kair-skeleton.js`.
+
+**Verificacion visual.** Maqueta con el markup, el CSS y la logica **REALES** (se ejecuta `renderMainArea` del archivo vivo) servida por HTTP y medida en el navegador. Medido a 1760 px de ancho: la tira mide **1716 x 230 px**, el hero **671 x 230** y las 3 cards **328 x 230**, todas con el mismo `top` (58): **hero y cards alineados**. La interna mide 304 x 177, el pie 304 x 41 y el svg 266 x 45. **Cero desbordes** de texto en las 3 cards. Repetido en `dark` y `dark-legacy` con las mismas medidas.
+
+**Dos hallazgos que quedan anotados (preexistentes, no se tocaron).**
+1. **El fondo del home es fijo**: `.gestion-integral-home { background: #f8f9fa }` (linea 118), asi que en modo oscuro el **canvas** del modulo sigue claro mientras las cards se ponen en oscuro. No es de este modulo: **los 7 homes** tienen lo mismo (Salud linea 1013, Peligros linea 683, Recursos con `--k-bg-app`). No se toco porque no se pidio y porque arreglarlo es una decision para los 7 modulos.
+2. **El % de la card y el % del backend no usan el mismo denominador**: el chip de Objetivos es `objetivos.porcentaje` (`cumplidos/total` de todo el modulo, el mismo del backend) y la curva es el % de cada principio (cada uno con su denominador): la curva **no suma** el chip, muestra el detalle detras de el.
+
+**Bateria.** 38/38 + 14/14 (nuevo). Barrido amplio: **80 verdes, 0 rojos**. Barrido de caracteres no latinos y de fin de linea: **0 problemas**.

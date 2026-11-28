@@ -2557,6 +2557,24 @@ muestra el histórico completo (753 / 1 501 / 1 289 filas) y el orden es del má
 
 
 
+## 🎯 Home de Gestión Integral (shell) — las tres tarjetas de la tira ya tienen la card dentro de card
+
+**El modelo.** El home de "Gestión Integral" **no es un iframe**: se monta en el **shell** (`renderer.js`) y su HTML lo arma `modules/gestion-integral/gestion-integral-home.js`. Su CSS tiene **dos fuentes**: la compartida `shared/kair-components.css` (`.kair-health`, `.kair-metric-card`, `.kair-hero-card`, `.kair-progress`) y su **propia**, que el módulo inyecta con `injectStyles()` y que está scopeada bajo `.gestion-integral-home`. Las tres tarjetas (Plan de trabajo anual, Objetivos SST y Evaluación inicial) usaban la clase compartida `.kair-metric-card` peladas: rótulo + valor + bajada + **barra de progreso** (`.kair-progress > i`), con el color de la barra salido de la regla `variant` (≥70 ok, ≥40 warning, si no danger). Desde el 28-nov-2026 llevan el diseño de **card dentro de card** (el mismo de Recursos 📦1113, Inducciones 📦1114, Presupuesto 📦1117, Panel 📦1118, Capacitaciones 📦1119 y Objetivos y Metas 📦1120): la **externa** con el tono suave y el pie "Ver detalle", la **interna** (clara) con rótulo, **valor + chip**, bajada y **curva**. El hero (`.kair-hero-card`: "Estado general", el mensaje y el score) **no se tocó**.
+
+**El dato de las curvas.** Cada curva sale de la **misma fuente que el número de su tarjeta**: (1) **Plan**: el avance **acumulado mes a mes** (`plan_trabajo.avancePorMes`), que termina en el mismo % que el chip, con la ventana de **enero al mes en curso** (`currentMonthIdx`); (2) **Objetivos**: el **% de cada principio** (`objetivos.porPrincipio`), solo los que tienen indicadores; (3) **Evaluación inicial**: el **% de cada fuente** (Ministerio y ARL), que es de donde sale el combinado. Las tres son **porcentajes**, así que la curva tiene **techo fijo 100** (`_curvaSVG(vals, uid, tope)`): escalar al máximo de la serie haría leer 80 y 95 como 100/100.
+
+**La barra sale y su dato pasa al chip.** "36% de avance", "47% de cumplimiento" y "3 hallazgos críticos", con **el mismo tono** que usaba la barra. Si no hay dato, el chip dice **"Sin datos"** y la curva es la **línea de puntos**: sin dato no hay curva.
+
+**Los pies.** Plan → el gráfico "Ejecución del Plan Anual" (scroll + destello propio `.gi-kpi-flash`); Objetivos → el submódulo **2.2.1 Objetivos SST**; Evaluación inicial → el submódulo **2.3.1 Evaluación inicial del SG-SST** (los títulos con el código, tal como aparecen en el maestro de `renderer.js`). Navegación **local** del shell (`showSubmoduleContent`), **no** `postMessage`.
+
+**El esqueleto tiene que crecer con la card.** El `skeleton` del home (`shared/kair-skeleton.js`) usa la **clase real** `.kair-metric-card` y su alto venía de `styles.css` (`--ks-kpi-minh`, 110-140 px): con la card nueva en 224 px, al llegar los datos todo saltaba de lugar. La altura se corrige **en el ámbito del módulo** (`.gestion-integral-home .kair-health .kair-metric-card`), que es lo que el propio `styles.css` documenta para alinear un esqueleto sin tocar el archivo compartido (lo usan los 7 homes).
+
+**Lo que NO cambió.** El hero. La tabla. El gráfico de ejecución del plan. "En tu radar". La grilla de submódulos. La clase compartida `.kair-metric-card` y `shared/kair-skeleton.js`.
+
+**El sello.** Un solo: `index.html` pide `modules/gestion-integral/gestion-integral-home.js?v=GESTION-INTEGRAL-20261128-v1-cards`.
+
+**Pendientes vivos (anotados, no tocados).** (1) **El fondo del home es fijo** (`.gestion-integral-home { background: #f8f9fa }`): en modo oscuro el canvas del módulo sigue claro mientras las cards se ponen en oscuro. **Los 7 homes** tienen lo mismo (Salud 1013, Peligros 683, Recursos con `--k-bg-app`): es una decisión para los 7, no para este módulo. (2) **La curva de Objetivos no suma el chip**: el chip es `objetivos.porcentaje` (todo el módulo) y la curva es el % de cada principio (cada uno con su denominador): muestra el detalle detrás del número.
+
 ## 📊 Medición del Ausentismo (3.3.6) — el home ya tiene cuatro tarjetas de indicador y la cuarta salió sin tocar el backend
 
 **El modelo.** Las tarjetas del home de "Medición del Ausentismo" se alimentan del handler `get-ausentismo-stats` (`main.js:20011`), que cruza **GI-FO-076** (el Excel oficial "AUSENTISMO POR ARL Y EPS") con **PRI.xlsx** (el registro de seguimiento) y clasifica cada caso: con cierre → Cerrado, con seguimiento sin cierre → Activo, sin registro en PRI → Pendiente. El handler devuelve `pendientes`, `activos`, `cerrados`, **`total`**, `year` y `mes`: **el total, el año y el mes ya viajaban y no se mostraban**.
