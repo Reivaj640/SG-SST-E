@@ -11931,3 +11931,21 @@ y el clic de verdad afuera **si** cierra. 0 errores de consola.
 **El CSS va en la hoja propia del modulo**, scopeado bajo `.gdc-scope .gdc-kpis`, **solo con tokens**. El bloque va **antes** del `@media`: si fuera despues, ganaria por orden y la tira nunca se apilaria en movil. Se fueron las reglas muertas del diseno viejo.
 
 **Bateria.** 94/94 + 10 mordidas (nuevo, `main/test-gestion-cambio-cards-v2.js`); el test del submodulo sigue en 69/69. Barrido amplio: **87 verdes, 0 rojos**. Barrido de caracteres no latinos y de fin de linea: **0 problemas**.
+
+**3.1.4 Evaluaciones Medicas - las 4 tarjetas del resumen ya son una card dentro de otra**
+
+**El modelo.** Este **submodulo** no es un iframe: vive en `modules/gestion-salud/evaluaciones-medicas/evaluaciones-medicas-v2.js`, se pide desde el `index.html` del shell con **dos sellos** (`EMO-20261128-v9-cards`) y **inyecta su propio marcado** (`marcadoVista()`), con los **107 ids** del prototipo intactos. El CSS esta en su propia hoja (`evaluaciones-medicas-v2.css`), scope `.emo-scope`, y el modulo tiene **modo oscuro propio** (ya existia: `data-theme="dark"` y `dark-legacy`). El modulo **no tiene scroll propio**: el scroll lo lleva el ancestro scrolleable de la app, asi que el pie baja con `scrollTo` y nunca con `scrollIntoView`.
+
+**Que cambio.** Las 4 tarjetas (Total certificados, Aptos y vigentes, Requieren atencion, Vencidos o no aptos) eran planas (icono + numero + rotulo) y tres de ellas eran `<button>` que filtraban la tabla. Ahora son **card dentro de card**: la **externa** con el tono suave (token nuevo `--kair-surface-2`) y el pie, la **interna** (clara, `--kair-surface`) con rotulo, **valor + chip**, bajada y **curva**. El pie es un **boton** (`data-emo-foot`) y vive **fuera** de la interna; la tarjeta sigue siendo clicable como atajo y el pie frena la propagacion (un click = una navegacion).
+
+**Las 3 tarjetas de estado se reparten (decision del owner).** Total = Aptos y vigentes + Requieren atencion + Vencidos o no aptos. El reparto es **excluyente**: `vigente|sin-vencimiento` -> vigentes, `por-vencer|aplazado` -> atencion, `vencido|no-apto` -> criticos. Antes un certificado "por vencer" contaba en los dos primeros grupos y la suma de los 3 no daba el total.
+
+**Las 4 curvas son 4 dimensiones DISTINTAS y cada una suma el numero de SU tarjeta.** Total -> por **tipo**; Aptos y vigentes -> por **mes de vencimiento** (12 meses + "Sin vencimiento" + "Mas de 12 meses", con el mes leido del TEXTO de la fecha); Requieren atencion -> por **concepto** de aptitud; Vencidos o no aptos -> por **area** (max 8 + "Otras areas"). Sin dato = **linea de puntos**, nunca un 0.
+
+**Los pies necesitan 2 filtros de grupo NUEVOS.** `requieren-atencion` y `vencidos-o-no-apto`: cada pie filtra **exactamente** lo que cuenta su tarjeta (trampa 259). Se quito la opcion muerta "Historico".
+
+**Tres defectos corregidos.** (1) El pie de atencion decia "SinCertificates que requieren atencion". (2) El `<select>` estatico usaba dos valores que **nadie filtra** (`porvencer`, `noapto`): ahora coinciden con los del runtime (`por-vencer`, `no-apto`). (3) Los chips de porcentaje decian "0% del total" cuando no habia datos: ahora dicen "Sin datos".
+
+**Lo que NO se cambio.** El formulario de captura, la tabla, el detalle, el marco normativo, los documentos de referencia, el puente (`main/evaluaciones-medicas-bridge.js`), los 107 ids del contrato y el modo oscuro del modulo.
+
+**Bateria.** 114/114 + 12 mordidas (nuevo, `main/test-evaluaciones-medicas-cards-v2.js`); el test del modulo sigue en 96/96. Barrido amplio: **89 verdes, 0 rojos**. Barrido de caracteres no latinos y de fin de linea: **0 problemas**.

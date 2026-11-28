@@ -32,6 +32,8 @@ px electron main/_preview-emo.js.
 .emo-scope{
   --kair-bg:#FBFCFB;
   --kair-surface:#FFFFFF;
+  /* 📦1131 · el tono suave de la tarjeta EXTERNA (la interna usa --kair-surface) */
+  --kair-surface-2:#F4F7FA;
   --kair-text:#14213D;
   --kair-text-2:#748096;
   --kair-text-3:#9AA4B8;
@@ -45,6 +47,9 @@ px electron main/_preview-emo.js.
   --kair-navy:#14213D;
   --kair-green-soft:#E4F6F0;
   --kair-red-soft:#FBECEE;
+  /* 📦1131 · el gris del chip "Sin datos" y de la curva sin desglose */
+  --kair-slate:#64748B;
+  --kair-slate-soft:#F1F4F8;
   --kair-amber-soft:#FCF3DF;
   --kair-shadow:0 1px 2px rgba(20,33,61,.04), 0 8px 24px rgba(20,33,61,.06);
   --kair-shadow-lift:0 4px 12px rgba(20,33,61,.08), 0 12px 32px rgba(20,33,61,.10);
@@ -203,30 +208,96 @@ html{-webkit-text-size-adjust:100%}
 }
 
 /* ---------- KPI cards ---------- */
+/* 📦1131 · "Card dentro de card" (el diseño ya aprobado en Recursos 📦1113,
+   Capacitaciones 📦1119, Objetivos y Metas 📦1120, el home de Gestión Integral
+   📦1121, Evaluación Inicial 📦1122, Verificación 📦1123, Plan de Trabajo
+   📦1124, Archivo y Retención 📦1126, Identificación y Evaluación de Bienes y
+   Servicios 📦1127, Evaluación y Selección de Proveedores 📦1128, Gestión del
+   Cambio 📦1129 y el home de Gestión de la Salud 📦1130): la EXTERNA toma el
+   tono suave (--kair-surface-2, token nuevo) y envuelve a la INTERNA (clara,
+   --kair-surface), que lleva rótulo, valor + chip, bajada y curva. El pie vive
+   en la externa, FUERA de la interna, y es el BOTÓN (la tarjeta sigue siendo
+   clicable como atajo de ratón: el pie detiene la propagación).
+   Todo sale de los tokens de ESTE módulo: el modo oscuro del módulo ya
+   existe y es completo, así que los tokens se invierten solos. */
 .emo-scope .emo-kair-kpis{
   display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px;
 }
-.emo-scope .emo-kair-kpi{
-  background:var(--kair-surface);border:1px solid var(--kair-border);
-  border-radius:var(--kair-r-md);padding:18px 20px;
-  display:flex;align-items:center;gap:14px;
+.emo-scope .emo-kair-kpis .emo-kair-kpi.emo-kair-kpi--v2{
+  --emk-gap:clamp(8px,.85vw,11px);
+  --emk-pad-x:clamp(15px,1.6vw,18px);
+  display:flex;flex-direction:column;align-items:stretch;gap:0;
+  padding:var(--emk-gap) var(--emk-gap) 0;
+  min-height:clamp(206px,17vw,228px);
+  background:var(--kair-surface-2);
+  border:1px solid var(--kair-border);
+  border-radius:var(--kair-r-md);
+  overflow:hidden;width:100%;text-align:left;
   box-shadow:var(--kair-shadow);
   transition:box-shadow var(--kair-t), transform var(--kair-t);
-  text-align:left;width:100%;
 }
-.emo-scope .emo-kair-kpi:hover{box-shadow:var(--kair-shadow-lift);transform:translateY(-1px)}
-.emo-scope .emo-kair-kpi[data-jump]{cursor:pointer}
-.emo-scope .emo-kair-kpi__icon{
-  width:44px;height:44px;border-radius:var(--kair-r-sm);
-  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+.emo-scope .emo-kair-kpis .emo-kair-kpi.emo-kair-kpi--v2:hover{box-shadow:var(--kair-shadow-lift);transform:translateY(-1px)}
+.emo-scope .emo-kair-kpis .emo-kair-kpi.emo-kair-kpi--v2[data-jump]{cursor:pointer}
+.emo-scope .emo-kair-kpis .emo-kair-kpi--v2 .emo-kair-kpi__inner{
+  flex:1 1 auto;min-height:0;display:flex;flex-direction:column;
+  background:var(--kair-surface);
+  border:1px solid var(--kair-border);
+  border-radius:calc(var(--kair-r-md) - 6px);
+  padding:clamp(14px,1.5vw,18px) var(--emk-pad-x) clamp(12px,1.3vw,15px);
 }
-.emo-scope .emo-kair-kpi__icon svg{width:20px;height:20px}
-.emo-scope .emo-kair-kpi__icon--blue{background:var(--kair-blue-soft);color:var(--kair-blue)}
-.emo-scope .emo-kair-kpi__icon--green{background:var(--kair-green-soft);color:var(--kair-green)}
-.emo-scope .emo-kair-kpi__icon--amber{background:var(--kair-amber-soft);color:var(--kair-amber)}
-.emo-scope .emo-kair-kpi__icon--red{background:var(--kair-red-soft);color:var(--kair-red)}
-.emo-scope .emo-kair-kpi__value{font-family:'Manrope',sans-serif;font-size:26px;font-weight:800;line-height:1.1}
-.emo-scope .emo-kair-kpi__label{font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--kair-text-3);margin-top:2px}
+.emo-scope .emo-kair-kpis .emo-kair-kpi--v2 .emo-kair-kpi__label{
+  display:block;font-size:10.5px;font-weight:700;letter-spacing:.08em;
+  text-transform:uppercase;color:var(--kair-text-2);
+}
+.emo-scope .emo-kair-kpis .emo-kair-kpi--v2 .emo-kair-kpi__top{
+  display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:clamp(8px,1.1vw,12px);
+}
+.emo-scope .emo-kair-kpis .emo-kair-kpi--v2 .emo-kair-kpi__value{
+  font-family:'Manrope',sans-serif;font-size:26px;font-weight:800;line-height:1.1;color:var(--kair-text);
+}
+.emo-scope .emo-kair-kpis .emo-kair-kpi--v2 .emo-kair-kpi__chip{
+  margin-left:auto;font:700 11px/1 'Inter',sans-serif;letter-spacing:.2px;
+  padding:4px 8px;border-radius:999px;white-space:nowrap;
+  background:var(--kair-blue-soft);color:var(--kair-blue);
+}
+.emo-scope .emo-kair-kpis .emo-kair-kpi--v2 .emo-kair-kpi__chip--green{background:var(--kair-green-soft);color:var(--kair-green)}
+.emo-scope .emo-kair-kpis .emo-kair-kpi--v2 .emo-kair-kpi__chip--amber{background:var(--kair-amber-soft);color:var(--kair-amber)}
+.emo-scope .emo-kair-kpis .emo-kair-kpi--v2 .emo-kair-kpi__chip--red{background:var(--kair-red-soft);color:var(--kair-red)}
+.emo-scope .emo-kair-kpis .emo-kair-kpi--v2 .emo-kair-kpi__chip--slate{background:var(--kair-slate-soft);color:var(--kair-slate)}
+.emo-scope .emo-kair-kpis .emo-kair-kpi--v2 .emo-kair-kpi__sub{
+  margin:4px 0 0;font-size:11.5px;line-height:1.4;color:var(--kair-text-2);
+}
+.emo-scope .emo-kair-kpis .emo-kair-kpi--v2 .emo-kair-kpi__spark{
+  margin-top:auto;padding-top:12px;color:var(--kair-blue);
+}
+.emo-scope .emo-kair-kpis .emo-kair-kpi--v2 .emo-kair-kpi__spark--green{color:var(--kair-green)}
+.emo-scope .emo-kair-kpis .emo-kair-kpi--v2 .emo-kair-kpi__spark--amber{color:var(--kair-amber)}
+.emo-scope .emo-kair-kpis .emo-kair-kpi--v2 .emo-kair-kpi__spark--red{color:var(--kair-red)}
+.emo-scope .emo-kair-kpis .emo-kair-kpi--v2 .emo-kair-kpi__spark--slate{color:var(--kair-slate)}
+.emo-scope .emo-kair-kpis .emo-kair-kpi--v2 .emo-kair-kpi__spark__svg{display:block;width:100%;height:auto;overflow:visible}
+.emo-scope .emo-kair-kpis .emo-kair-kpi--v2 .emo-kair-kpi__spark__area{fill-opacity:1}
+.emo-scope .emo-kair-kpis .emo-kair-kpi--v2 .emo-kair-kpi__spark__line{stroke-linecap:round;stroke-linejoin:round}
+.emo-scope .emo-kair-kpis .emo-kair-kpi--v2 .emo-kair-kpi__spark__guide{stroke-dasharray:2 3}
+.emo-scope .emo-kair-kpis .emo-kair-kpi--v2 .emo-kair-kpi__spark__halo{opacity:.16}
+.emo-scope .emo-kair-kpis .emo-kair-kpi--v2 .emo-kair-kpi__spark__dot{opacity:1}
+.emo-scope .emo-kair-kpis .emo-kair-kpi--v2 .emo-kair-kpi__foot{
+  margin:0 calc(var(--emk-gap) * -1);padding:11px calc(var(--emk-gap) + var(--emk-pad-x)) 13px;
+  width:100%;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  background:none;border:0;border-top:1px solid var(--kair-border);
+  color:var(--kair-text-2);font:700 12px 'Inter',sans-serif;text-align:left;cursor:pointer;
+  transition:color var(--kair-t);
+}
+.emo-scope .emo-kair-kpis .emo-kair-kpi--v2 .emo-kair-kpi__foot:hover{color:var(--kair-blue)}
+.emo-scope .emo-kair-kpis .emo-kair-kpi--v2 .emo-kair-kpi__foot:disabled{opacity:.55;cursor:default;color:var(--kair-text-3)}
+.emo-scope .emo-kair-kpis .emo-kair-kpi--v2 .emo-kair-kpi__foot__arrow{transition:transform var(--kair-t)}
+.emo-scope .emo-kair-kpis .emo-kair-kpi--v2 .emo-kair-kpi__foot:hover .emo-kair-kpi__foot__arrow{transform:translateX(3px)}
+.emo-scope .emo-kair-kpis .emo-kair-kpi--v2 .emo-kair-kpi__foot:focus-visible{outline:2px solid var(--kair-blue);outline-offset:-2px}
+/* El destello de la tabla al llegar. Es PROPIO de este modulo. */
+.emo-scope .emo-kair-card.emo-kpi-flash{animation:emo-kpi-flash 1.4s ease-out}
+@keyframes emo-kpi-flash{
+  0%{box-shadow:0 0 0 3px var(--kair-blue-soft)}
+  100%{box-shadow:0 0 0 3px transparent}
+}
 
 /* ---------- Tarjeta contenedora ---------- */
 .emo-scope .emo-kair-card{
@@ -923,6 +994,8 @@ html{-webkit-text-size-adjust:100%}
 [data-theme="dark-legacy"] .emo-scope.emo-kair-toasts{
   --kair-bg:#131824;
   --kair-surface:#1B2230;
+  /* 📦1131 · el tono suave de la tarjeta EXTERNA, en oscuro */
+  --kair-surface-2:#161C28;
   --kair-text:#E8EDF5;
   --kair-text-2:#98A4B8;
   --kair-text-3:#6F7C93;
@@ -936,6 +1009,9 @@ html{-webkit-text-size-adjust:100%}
   --kair-amber-soft:rgba(232,180,85,.16);
   --kair-red:#E8737F;
   --kair-red-soft:rgba(232,115,127,.16);
+  /* 📦1131 · el gris del chip "Sin datos" y de la curva sin desglose */
+  --kair-slate:#AAB4C4;
+  --kair-slate-soft:#2C3648;
   --kair-navy:#0F1520;
   --kair-shadow:0 1px 2px rgba(0,0,0,.3);
   --kair-shadow-lift:0 6px 24px rgba(0,0,0,.4);

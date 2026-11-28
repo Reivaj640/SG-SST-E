@@ -11119,3 +11119,29 @@ Las 4 series **suman** el número de su tarjeta.
 - **269**: en un **home** la curva es la **evolución de los últimos 12 meses**, no un desglose que sume el número de la card (en un submódulo sí es un desglose).
 - **270**: una card **sin pie** tiene que **reservar la banda del pie**: si no, su curva queda más baja que las de al lado.
 - **271**: el denominador de una card tiene que ser el **total real**: si el backend separa "abiertos" de "cerrados", usar solo los abiertos como denominador hace que el "% de cumplimiento" pase de 100 %.
+
+---
+
+## 📦1131 · Evaluaciones médicas (3.1.4): las cuatro tarjetas del resumen ya son una card dentro de otra
+
+**Qué llegó.** El submódulo "3.1.4 Evaluaciones médicas" tenía sus 4 indicadores del resumen (Total certificados · Aptos y vigentes · Requieren atención · Vencidos o no aptos) como **cards planas**: icono + número + rótulo, y tres de ellas eran `<button>` que filtraban la tabla. Ahora siguen el diseño ya aprobado (📦1113-📦1130): la **externa** toma el tono suave (token nuevo `--kair-surface-2`) y envuelve a la **interna** (clara, `--kair-surface`), que lleva rótulo, **valor + chip**, bajada y **curva**. El pie vive en la externa, **fuera** de la interna, y es el **botón** (la tarjeta sigue siendo clicable como atajo de ratón; el pie frena la propagación, así que un click = una navegación).
+
+**Las 3 tarjetas de estado se reparten (decisión del owner).** Ahora **Total = Aptos y vigentes + Requieren atención + Vencidos o no aptos**, y el reparto es **excluyente**: cada certificado cae en un solo grupo (`vigente|sin-vencimiento` → vigentes; `por-vencer|aplazado` → atención; `vencido|no-apto` → vencidos o no aptos). Antes un certificado "por vencer" contaba en los dos primeros grupos y **la suma de los 3 no daba el total**.
+
+**Las 4 curvas son 4 dimensiones DISTINTAS y cada una suma el número de SU tarjeta** (trampa 254). Total → por **tipo** de evaluación; Aptos y vigentes → por **mes de vencimiento** (los próximos 12 meses + "Sin vencimiento" + "Más de 12 meses": el plan de renovación, con el mes leído del **texto** de la fecha, nunca con `new Date()`); Requieren atención → por **concepto** de aptitud; Vencidos o no aptos → por **área** (máx. 8 + "Otras áreas": dónde hay que actuar). Sin dato = **línea de puntos**, nunca un 0.
+
+**Los pies necesitan 2 filtros de grupo NUEVOS.** `requieren-atencion` y `vencidos-o-no-apto`: cada pie filtra **exactamente** lo que cuenta su tarjeta (trampa 259). Se quitó la opción muerta "Histórico".
+
+**Tres defectos corregidos.** El pie de "Requieren atención" decía *"SinCertificates que requieren atención"*; el `<select>` de estado traía en el markup estático dos valores que **nadie filtraba** (`porvencer`, `noapto`) y ahora coinciden con los del runtime (`por-vencer`, `no-apto`); y los chips de porcentaje decían "0 % del total" cuando no había datos (ahora dicen **"Sin datos"**).
+
+**Lo que NO se cambió.** El formulario de captura, la tabla, el detalle del certificado, el marco normativo, los documentos de referencia, el puente (`main/evaluaciones-medicas-bridge.js`), los 107 ids del contrato del prototipo y el modo oscuro del módulo (que ya existía y es completo).
+
+**Verificación visual.** Maqueta servida por HTTP con el **componente real** (10 certificados de muestra) y medida en el navegador embebido. Las **4 tarjetas miden 294 × 218**, la interna **270 × 165**, el pie **270 × 40** y el svg **232 × 40**, con las **4 curvas a la misma altura** (top 282, bottom 322) y **cero desbordes**. En **modo oscuro** los tokens se invierten solos: externa `#161C28`, interna `#1B2230`, valor `#E8EDF5`, bajada y pie `#98A4B8`, chips y curvas con su tono. Los **pies funcionan** (click real): "Aptos y vigentes" → 5 filas, "Requieren atención" → 3, "Vencidos o no aptos" → 2, cada una con su filtro y su contador. **0 errores de consola**.
+
+**Batería.** 114/114 + 12 mordidas (test nuevo, `main/test-evaluaciones-medicas-cards-v2.js`). El test existente del módulo sigue en 96/96. Barrido amplio: **89 verdes, 0 rojos**. Barrido de caracteres no latinos y de fin de línea: **0 problemas**.
+
+**Las trampas que encontró esta ronda (272-275).**
+- **272**: cuando 2 o más tarjetas se reparten un mismo conjunto, cada elemento tiene que caer en **un solo grupo** y la suma de los grupos tiene que dar el total.
+- **273**: el pie de una tarjeta tiene que filtrar **exactamente** lo que cuenta esa tarjeta: si la tarjeta agrupa varios estados, el filtro tiene que ser un **grupo**.
+- **274**: las curvas de varias tarjetas tienen que responder **preguntas distintas** (no la misma serie con otro color), y cada una tiene que sumar el número de su tarjeta.
+- **275**: el `<select>` del markup estático y el que se arma en runtime tienen que **decir lo mismo**: un valor que nadie filtra es una opción muerta.

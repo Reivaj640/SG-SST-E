@@ -261,15 +261,297 @@
     var r = { total: S.certificados.length, vigentes: 0, atencion: 0, criticos: 0, vencidos: 0, porVencer: 0 };
     S.certificados.forEach(function (c) {
       var e = estadoVigencia(c);
-      if (e === 'vigente') r.vigentes++;
-      else if (e === 'por-vencer') { r.vigentes++; r.atencion++; r.porVencer++; }
+      /* 📦1131 · Las 3 tarjetas se REPARTEN: cada certificado cae en un solo
+         grupo, asi Total = Aptos y vigentes + Requieren atencion + Vencidos o
+         no aptos. Antes un certificado "por vencer" contaba en los dos
+         primeros (vigentes y atencion) y la suma de los 3 no daba el total.
+         Decision del owner en esta ronda. */
+      if (e === 'vigente' || e === 'sin-vencimiento') r.vigentes++;
+      else if (e === 'por-vencer') { r.atencion++; r.porVencer++; }
       else if (e === 'aplazado') r.atencion++;
       else if (e === 'vencido') { r.criticos++; r.vencidos++; }
       else if (e === 'no-apto') r.criticos++;
-      else if (e === 'sin-vencimiento') r.vigentes++;
     });
     return r;
   }
+  /* ══════════════ SERIES DE LAS TARJETAS (📦1131) ══════════════
+     Cada curva es el desglose de SU propio numero: por eso la suma de los
+     puntos de cada curva es EXACTAMENTE el numero de su tarjeta. Si no hay
+     desglose, la curva es la linea de puntos (nunca un 0 inventado). */
+
+  /* Por tipo de evaluacion (el catalogo del modulo, en su orden). */
+  function serieTipoEmo(lista) {
+    var cuenta = {};
+    (lista || []).forEach(function (c) {
+      var k = (c && c.tipo) ? String(c.tipo) : 'Sin tipo';
+      cuenta[k] = (cuenta[k] || 0) + 1;
+    });
+    var labels = [], values = [];
+    TIPOS.forEach(function (t) {
+      if (cuenta[t.nombre]) { labels.push(t.nombre); values.push(cuenta[t.nombre]); delete cuenta[t.nombre]; }
+    });
+    Object.keys(cuenta).sort().forEach(function (k) { labels.push(k); values.push(cuenta[k]); });
+    return { labels: labels, values: values };
+  }
+
+  /* 📦1131 · Por mes de vencimiento: los proximos 12 meses (el plan de
+     renovacion) + "Sin vencimiento" + "Mas de 12 meses". El mes se LEE del
+     TEXTO de la fecha (es ISO), nunca con new Date(): el dia 1 se corria al
+     mes anterior (trampa 268). */
+  function serieVencimientoEmo(lista) {
+    var MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    var hoy = new Date();
+    var y0 = hoy.getFullYear(), m0 = hoy.getMonth();
+    var buckets = [], cuenta = {};
+    for (var i = 0; i < 12; i++) {
+      var mm = m0 + i;
+      var y = y0 + Math.floor(mm / 12);
+      var m = mm % 12;
+      var clave = y + '-' + ('0' + (m + 1)).slice(-2);
+      buckets.push({ clave: clave, label: MESES_CORTOS[m] + ' ' + y });
+      cuenta[clave] = 0;
+    }
+    var sinVencimiento = 0, masAdelante = 0;
+    (lista || []).forEach(function (c) {
+      var iso = String((c && c.vencimiento) || '').trim();
+      var clave = iso.length >= 7 ? iso.slice(0, 7) : '';
+      if (clave && cuenta.hasOwnProperty(clave)) { cuenta[clave]++; return; }
+      if (!clave) { sinVencimiento++; return; }
+      masAdelante++;
+    });
+    var labels = [], values = [];
+    buckets.forEach(function (b) { labels.push(b.label); values.push(cuenta[b.clave]); });
+    if (sinVencimiento) { labels.push('Sin vencimiento'); values.push(sinVencimiento); }
+    if (masAdelante) { labels.push('Más de 12 meses'); values.push(masAdelante); }
+    return { labels: labels, values: values };
+  }
+
+  /* Por concepto de aptitud (Apto / Apto con recomendaciones / Aplazado). */
+  function serieConceptoEmo(lista) {
+    var cuenta = {};
+    (lista || []).forEach(function (c) {
+      var k = (c && c.concepto) ? String(c.concepto) : 'apto';
+      cuenta[k] = (cuenta[k] || 0) + 1;
+    });
+    var labels = [], values = [];
+    CONCEPTOS.forEach(function (k) {
+      if (cuenta[k.clave]) { labels.push(k.etiqueta); values.push(cuenta[k.clave]); delete cuenta[k.clave]; }
+    });
+    Object.keys(cuenta).sort().forEach(function (k) { labels.push(k); values.push(cuenta[k]); });
+    return { labels: labels, values: values };
+  }
+
+  /* 📦1131 · Por area (donde hay que actuar). Las areas que sobran van a
+     "Otras areas": el reparto es EXCLUYENTE y suma el numero de la tarjeta. */
+  function serieAreaEmo(lista) {
+    var cuenta = {};
+    (lista || []).forEach(function (c) {
+      var k = (c && c.area && String(c.area).trim()) ? String(c.area).trim() : 'Sin área';
+      cuenta[k] = (cuenta[k] || 0) + 1;
+    });
+    var claves = Object.keys(cuenta).sort(function (a, b) {
+      return (cuenta[b] - cuenta[a]) || a.localeCompare(b);
+    });
+    var MAX = 8, labels = [], values = [];
+    claves.slice(0, MAX).forEach(function (k) { labels.push(k); values.push(cuenta[k]); });
+    if (claves.length > MAX) {
+      var otras = claves.slice(MAX).reduce(function (s, k) { return s + cuenta[k]; }, 0);
+      labels.push('Otras áreas'); values.push(otras);
+    }
+    return { labels: labels, values: values };
+  }
+
+  /* 📦1131 · Curva SVG nativa (design_system §5.8): viewBox fijo y en el CSS
+     width:100% + height:auto, asi la curva llena el ancho sin deformarse. Una
+     serie vacia NO se dibuja como un cero: es la linea de puntos. Un solo
+     dato se dibuja como el punto (con su halo): hay un valor, no hay serie. */
+  function curvaEmoSVG(vals, uid) {
+    var W = 200, H = 34, PADX = 8, PADY = 5;
+    var baseY = H - PADY;
+    var serie = (vals || []).map(function (v) { return Number(v) || 0; });
+    var max = serie.length ? Math.max.apply(null, serie) : 0;
+
+    if (serie.length < 2) {
+      if (serie.length === 1) {
+        var x1 = (W / 2).toFixed(1);
+        var y1 = (max > 0 ? baseY - (serie[0] / max) * (baseY - PADY) : baseY).toFixed(1);
+        return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="emo-kair-kpi__spark__svg" aria-hidden="true">' +
+          '<circle class="emo-kair-kpi__spark__halo" cx="' + x1 + '" cy="' + y1 + '" r="6" fill="currentColor" opacity="0.16" />' +
+          '<circle class="emo-kair-kpi__spark__dot" cx="' + x1 + '" cy="' + y1 + '" r="3.2" fill="currentColor" />' +
+          '</svg>';
+      }
+      return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="emo-kair-kpi__spark__svg" aria-hidden="true">' +
+        '<line x1="0" y1="' + baseY + '" x2="' + W + '" y2="' + baseY + '" stroke="var(--kair-border)" stroke-width="1.5" stroke-dasharray="3 4" />' +
+        '</svg>';
+    }
+
+    var paso = (W - PADX * 2) / (serie.length - 1);
+    var pts = serie.map(function (v, i) {
+      return { x: PADX + i * paso, y: max > 0 ? baseY - (v / max) * (baseY - PADY) : baseY };
+    });
+
+    var d = 'M ' + pts[0].x.toFixed(1) + ' ' + pts[0].y.toFixed(1);
+    for (var j = 1; j < pts.length - 1; j++) {
+      var mx = ((pts[j].x + pts[j + 1].x) / 2).toFixed(1);
+      var my = ((pts[j].y + pts[j + 1].y) / 2).toFixed(1);
+      d += ' Q ' + pts[j].x.toFixed(1) + ' ' + pts[j].y.toFixed(1) + ' ' + mx + ' ' + my;
+    }
+    var pen = pts[pts.length - 2];
+    var last = pts[pts.length - 1];
+    d += ' Q ' + pen.x.toFixed(1) + ' ' + pen.y.toFixed(1) + ' ' + last.x.toFixed(1) + ' ' + last.y.toFixed(1);
+    var area = d + ' L ' + last.x.toFixed(1) + ' ' + baseY + ' L ' + pts[0].x.toFixed(1) + ' ' + baseY + ' Z';
+
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="emo-kair-kpi__spark__svg" aria-hidden="true">' +
+      '<defs><linearGradient id="' + uid + '" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0%" stop-color="currentColor" stop-opacity="0.22" />' +
+      '<stop offset="100%" stop-color="currentColor" stop-opacity="0" />' +
+      '</linearGradient></defs>' +
+      '<path class="emo-kair-kpi__spark__area" d="' + area + '" fill="url(#' + uid + ')" />' +
+      '<path class="emo-kair-kpi__spark__line" d="' + d + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />' +
+      '<line class="emo-kair-kpi__spark__guide" x1="' + last.x.toFixed(1) + '" y1="0" x2="' + last.x.toFixed(1) + '" y2="' + last.y.toFixed(1) + '" stroke="currentColor" stroke-width="1" stroke-dasharray="2 3" opacity="0.35" />' +
+      '<circle class="emo-kair-kpi__spark__halo" cx="' + last.x.toFixed(1) + '" cy="' + last.y.toFixed(1) + '" r="6" fill="currentColor" opacity="0.16" />' +
+      '<circle class="emo-kair-kpi__spark__dot" cx="' + last.x.toFixed(1) + '" cy="' + last.y.toFixed(1) + '" r="3.2" fill="currentColor" />' +
+      '</svg>';
+  }
+
+  /* 📦1131 · Pinta una curva. Si la tarjeta no tiene numero, NO hay desglose:
+     se dibuja la linea de puntos. */
+  function setCurvaEmo(clave, serie, uid, tono, numero) {
+    var nodo = document.querySelector('[data-emo-spark="' + clave + '"]');
+    if (!nodo) return;
+    nodo.className = 'emo-kair-kpi__spark emo-kair-kpi__spark--' + (numero > 0 ? tono : 'slate');
+    var vals = (numero > 0) ? (serie && serie.values ? serie.values : []) : [];
+    nodo.innerHTML = curvaEmoSVG(vals, uid);
+  }
+
+  function setTextoEmo(sel, texto) {
+    var nodo = document.querySelector(sel);
+    if (nodo) nodo.textContent = texto;
+  }
+
+  /* 📦1131 · Los chips: el tono lo pone el dato, no la tarjeta. */
+  function setChipEmo(clave, tono, texto) {
+    var nodo = document.querySelector('[data-emo-chip="' + clave + '"]');
+    if (!nodo) return;
+    nodo.className = 'emo-kair-kpi__chip emo-kair-kpi__chip--' + tono;
+    nodo.textContent = texto;
+  }
+
+  /* 📦1131 · El pie de una tarjeta: el texto dice el numero que va a mostrar
+     (con el plural bien) y, si no hay nada, lo dice y se deshabilita (un
+     boton que no lleva a nada es peor que no tener boton). */
+  function setPieEmo(clave, texto, hay) {
+    var nodo = document.querySelector('[data-emo-foot-text="' + clave + '"]');
+    if (nodo) nodo.textContent = texto;
+    var boton = document.querySelector('.emo-kair-kpi__foot[data-emo-foot="' + clave + '"]');
+    if (boton) boton.disabled = !hay;
+  }
+
+  /* 📦1131 · Pinta las 4 tarjetas: chips, bajadas, curvas y pies. */
+  function pintarTarjetasEmo(r) {
+    var lista = S.certificados || [];
+    var esVigencia = function (c, estados) {
+      var e = estadoVigencia(c);
+      for (var i = 0; i < estados.length; i++) { if (e === estados[i]) return true; }
+      return false;
+    };
+    var vigs = lista.filter(function (c) { return esVigencia(c, ['vigente', 'sin-vencimiento']); });
+    var aten = lista.filter(function (c) { return esVigencia(c, ['por-vencer', 'aplazado']); });
+    var crit = lista.filter(function (c) { return esVigencia(c, ['vencido', 'no-apto']); });
+    var pct = function (n, total) { return Math.round((n / Math.max(1, total)) * 100); };
+
+    /* El chip del total dice cuantos son PERIODICOS: son los que hay que
+       renovar cada ano, y es el dato que el total a secas no dice. */
+    var periodicos = lista.filter(function (c) { return tipoVence(c && c.tipo); }).length;
+    setChipEmo('total', r.total > 0 ? 'blue' : 'slate', r.total > 0 ? periodicos + (periodicos === 1 ? ' periódico' : ' periódicos') : 'Sin datos');
+    var hayTotal = r.total > 0;
+    setChipEmo('vigente', hayTotal && r.vigentes > 0 ? 'green' : 'slate', hayTotal && r.vigentes > 0 ? pct(r.vigentes, r.total) + '% del total' : 'Sin datos');
+    setChipEmo('atencion', hayTotal && r.atencion > 0 ? 'amber' : 'slate', hayTotal && r.atencion > 0 ? pct(r.atencion, r.total) + '% del total' : 'Sin datos');
+    setChipEmo('criticos', hayTotal && r.criticos > 0 ? 'red' : 'slate', hayTotal && r.criticos > 0 ? pct(r.criticos, r.total) + '% del total' : 'Sin datos');
+
+    /* Las bajadas dicen la dimension de la curva. */
+    setTextoEmo('[data-emo-desc="total"]', 'Por tipo de evaluación');
+    setTextoEmo('[data-emo-desc="vigente"]', 'Por mes de vencimiento');
+    setTextoEmo('[data-emo-desc="atencion"]', 'Por concepto de aptitud');
+    setTextoEmo('[data-emo-desc="criticos"]', 'Por área');
+
+    /* Las curvas: cada una desglosa SU numero. */
+    setCurvaEmo('total', serieTipoEmo(lista), 'spk-emo-total', 'blue', r.total);
+    setCurvaEmo('vigente', serieVencimientoEmo(vigs), 'spk-emo-vigente', 'green', r.vigentes);
+    setCurvaEmo('atencion', serieConceptoEmo(aten), 'spk-emo-atencion', 'amber', r.atencion);
+    setCurvaEmo('criticos', serieAreaEmo(crit), 'spk-emo-criticos', 'red', r.criticos);
+
+    /* Los pies. */
+    setPieEmo('total', 'Ver los certificados', r.total > 0);
+    setPieEmo('vigente', r.vigentes === 0 ? 'Sin aptos y vigentes' : (r.vigentes === 1 ? 'Ver el 1 apto y vigente' : 'Ver los ' + r.vigentes + ' aptos y vigentes'), r.vigentes > 0);
+    setPieEmo('atencion', r.atencion === 0 ? 'Sin los que requieren atención' : (r.atencion === 1 ? 'Ver el 1 que requiere atención' : 'Ver los ' + r.atencion + ' que requieren atención'), r.atencion > 0);
+    setPieEmo('criticos', r.criticos === 0 ? 'Sin vencidos ni no aptos' : (r.criticos === 1 ? 'Ver el 1 vencido o no apto' : 'Ver los ' + r.criticos + ' vencidos o no aptos'), r.criticos > 0);
+  }
+
+  /* ══════════════ PIES DE LAS TARJETAS (📦1131) ══════════════
+     El pie lleva a la tabla CON EL FILTRO que cuenta esa tarjeta. Ese filtro
+     tiene que existir (trampa 259): por eso 'requieren-atencion' y
+     'vencidos-o-no-apto' son grupos NUEVOS del filtro de estado. */
+  function filtroDePieEmo(destino) {
+    if (destino === 'criticos') return 'vencidos-o-no-apto';
+    if (destino === 'atencion') return 'requieren-atencion';
+    if (destino === 'vigente') return 'vigente';
+    return 'todos';
+  }
+  function pieEmo(destino) {
+    S.estado = filtroDePieEmo(destino);
+    S.pagina = 1;
+    var fe = $('#f-estado'); if (fe) fe.value = S.estado;
+    irA('certificados');
+    renderTabla();
+    irATablaEmo();
+  }
+
+  /* 📦1131 · Lleva la vista a la tabla y la destella. Este modulo NO tiene
+     scroll propio: el scroll lo lleva el ancestro scrolleable. NUNCA
+     scrollIntoView (trampa 253). */
+  function irATablaEmo() {
+    var caja = cajaScrollEmo();
+    var objetivo = document.querySelector('#screen-certificados .emo-kair-card');
+    if (caja && caja.scrollTo) {
+      var destino = 0;
+      if (objetivo && objetivo.getBoundingClientRect && caja.getBoundingClientRect) {
+        var rc = caja.getBoundingClientRect();
+        var ro = objetivo.getBoundingClientRect();
+        destino = caja.scrollTop + (ro.top - rc.top) - 16;
+        if (destino < 0) destino = 0;
+        var tope = caja.scrollHeight - caja.clientHeight;
+        if (tope > 0 && destino > tope) destino = tope;
+      }
+      caja.scrollTo({ top: destino, behavior: 'smooth' });
+    }
+    destellarTablaEmo();
+  }
+
+  /* El primer ancestro que scrollea de verdad. */
+  function cajaScrollEmo() {
+    var n = containerRef;
+    while (n && n !== document.body) {
+      var ov = '';
+      try {
+        ov = (window.getComputedStyle && window.getComputedStyle(n)) ? (window.getComputedStyle(n).overflowY || '') : '';
+      } catch (e) { ov = ''; }
+      if ((ov === 'auto' || ov === 'scroll') && n.scrollHeight > n.clientHeight) return n;
+      n = n.parentElement;
+    }
+    return null;
+  }
+
+  /* El destello de la tabla al llegar. Es PROPIO de este modulo. */
+  function destellarTablaEmo() {
+    var card = document.querySelector('#screen-certificados .emo-kair-card');
+    if (!card || !card.classList) return;
+    card.classList.remove('emo-kpi-flash');
+    if (card.getBoundingClientRect) card.getBoundingClientRect();
+    card.classList.add('emo-kpi-flash');
+    setTimeout(function () { if (card.classList) card.classList.remove('emo-kpi-flash'); }, 1600);
+  }
+
   function chipConcepto(c) {
     var k = conceptoPorClave(c.concepto) || CONCEPTOS[0];
     return '<span class="emo-chip emo-chip--' + k.chip + '">' + escapeHtml(k.etiqueta) + '</span>';
@@ -297,6 +579,10 @@
         if (S.estado === 'recomendaciones' && c.concepto !== 'recomendaciones') return false;
         if (S.estado === 'aplazado' && e !== 'aplazado') return false;
         if (S.estado === 'no-apto' && e !== 'no-apto') return false;
+        /* 📦1131 · Los 2 GRUPOS que usan los pies de las tarjetas: cada pie
+           filtra EXACTAMENTE lo que cuenta su tarjeta (trampa 259). */
+        if (S.estado === 'requieren-atencion' && !(e === 'por-vencer' || e === 'aplazado')) return false;
+        if (S.estado === 'vencidos-o-no-apto' && !(e === 'vencido' || e === 'no-apto')) return false;
       }
       if (!q) return true;
       return (c.trabajador || '').toLowerCase().indexOf(q) >= 0 ||
@@ -329,6 +615,8 @@
     set('kpi-criticos', r.criticos);
     var v = $('#btn-ver-vencidos'); if (v) v.textContent = 'Ver vencidos (' + r.vencidos + ')';
     var p = $('#btn-ver-porvencer'); if (p) p.textContent = 'Ver por vencer (' + r.porVencer + ')';
+    /* 📦1131 · Los chips, las bajadas, las curvas y los pies de las 4 tarjetas. */
+    pintarTarjetasEmo(r);
   }
 
   function barras(sel, mapa) {
@@ -1042,12 +1330,10 @@
       return;
     }
     if ((el = buscar('data-jump'))) {
-      var destino = el.getAttribute('data-jump');
-      S.estado = (destino === 'criticos') ? 'no-apto' : (destino === 'atencion' ? 'por-vencer' : 'vigente');
-      S.pagina = 1;
-      var fe = $('#f-estado'); if (fe) fe.value = S.estado;
-      irA('certificados');
-      renderTabla();
+      /* 📦1131 · El atajo de la tarjeta y el pie hacen lo mismo (una sola
+         funcion): el pie detiene la propagacion, asi un click = una sola
+         navegacion. */
+      pieEmo(el.getAttribute('data-jump'));
       return;
     }
     if ((el = buscar('data-pg'))) {
@@ -1123,42 +1409,81 @@
 
       
       <div class="emo-kair-kpis" role="list" aria-label="Indicadores del módulo">
-        <div class="emo-kair-kpi" role="listitem">
-          <div class="emo-kair-kpi__icon emo-kair-kpi__icon--blue" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M12 10v6"/><path d="M9 13h6"/><path d="M8 2v4"/><path d="M16 2v4"/></svg>
+        <!-- 📦1131 · "Card dentro de card" (el diseño ya aprobado en Recursos
+             📦1113, Capacitaciones 📦1119, Objetivos y Metas 📦1120, el home de
+             Gestión Integral 📦1121, Evaluación Inicial 📦1122, Verificación
+             📦1123, Plan de Trabajo 📦1124, Archivo y Retención 📦1126,
+             Identificación y Evaluación de Bienes y Servicios 📦1127, Evaluación
+             y Selección de Proveedores 📦1128, Gestión del Cambio 📦1129 y el
+             home de Gestión de la Salud 📦1130): la EXTERNA toma el tono suave
+             (--kair-surface-2) y envuelve a la INTERNA (clara, --kair-surface),
+             que lleva rótulo, valor + chip, bajada y curva. El pie vive en la
+             EXTERNA, FUERA de la interna, y es el BOTÓN (la tarjeta sigue
+             siendo clicable como atajo de ratón).
+             Cada curva es el desglose de SU propio número y las 4 dimensiones
+             responden preguntas DISTINTAS:
+               · Total certificados → por TIPO de evaluación
+               · Aptos y vigentes   → por MES DE VENCIMIENTO (plan de renovación)
+               · Requieren atención → por CONCEPTO de aptitud
+               · Vencidos/no aptos  → por ÁREA (dónde hay que actuar)
+             "Sin dato" NO es un 0: una tarjeta sin desglose dibuja la línea de
+             puntos, nunca un cero inventado. -->
+        <article class="emo-kair-kpi emo-kair-kpi--v2" role="listitem" data-jump="total" title="Ver todos los certificados">
+          <div class="emo-kair-kpi__inner">
+            <span class="emo-kair-kpi__label">Total certificados</span>
+            <div class="emo-kair-kpi__top">
+              <div class="emo-kair-kpi__value" id="kpi-total">0</div>
+              <span class="emo-kair-kpi__chip emo-kair-kpi__chip--blue" data-emo-chip="total">—</span>
+            </div>
+            <p class="emo-kair-kpi__sub" data-emo-desc="total">Por tipo de evaluación</p>
+            <div class="emo-kair-kpi__spark" data-emo-spark="total"></div>
           </div>
-          <div>
-            <div class="emo-kair-kpi__value" id="kpi-total">0</div>
-            <div class="emo-kair-kpi__label">Total certificados</div>
+          <button type="button" class="emo-kair-kpi__foot" data-emo-foot="total">
+            <span data-emo-foot-text="total">Ver los certificados</span><span class="emo-kair-kpi__foot__arrow" aria-hidden="true">&rarr;</span>
+          </button>
+        </article>
+        <article class="emo-kair-kpi emo-kair-kpi--v2" role="listitem" data-jump="vigente" title="Ver certificados aptos y vigentes">
+          <div class="emo-kair-kpi__inner">
+            <span class="emo-kair-kpi__label">Aptos y vigentes</span>
+            <div class="emo-kair-kpi__top">
+              <div class="emo-kair-kpi__value" id="kpi-vigentes">0</div>
+              <span class="emo-kair-kpi__chip emo-kair-kpi__chip--green" data-emo-chip="vigente">—</span>
+            </div>
+            <p class="emo-kair-kpi__sub" data-emo-desc="vigente">Por mes de vencimiento</p>
+            <div class="emo-kair-kpi__spark" data-emo-spark="vigente"></div>
           </div>
-        </div>
-        <button class="emo-kair-kpi" role="listitem" type="button" data-jump="vigente" title="Ver certificados vigentes">
-          <div class="emo-kair-kpi__icon emo-kair-kpi__icon--green" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/></svg>
+          <button type="button" class="emo-kair-kpi__foot" data-emo-foot="vigente">
+            <span data-emo-foot-text="vigente">Ver los aptos y vigentes</span><span class="emo-kair-kpi__foot__arrow" aria-hidden="true">&rarr;</span>
+          </button>
+        </article>
+        <article class="emo-kair-kpi emo-kair-kpi--v2" role="listitem" data-jump="atencion" title="Ver certificados que requieren atención">
+          <div class="emo-kair-kpi__inner">
+            <span class="emo-kair-kpi__label">Requieren atención</span>
+            <div class="emo-kair-kpi__top">
+              <div class="emo-kair-kpi__value" id="kpi-atencion">0</div>
+              <span class="emo-kair-kpi__chip emo-kair-kpi__chip--amber" data-emo-chip="atencion">—</span>
+            </div>
+            <p class="emo-kair-kpi__sub" data-emo-desc="atencion">Por concepto de aptitud</p>
+            <div class="emo-kair-kpi__spark" data-emo-spark="atencion"></div>
           </div>
-          <div>
-            <div class="emo-kair-kpi__value" id="kpi-vigentes">0</div>
-            <div class="emo-kair-kpi__label">Aptos y vigentes</div>
+          <button type="button" class="emo-kair-kpi__foot" data-emo-foot="atencion">
+            <span data-emo-foot-text="atencion">Ver los que requieren atención</span><span class="emo-kair-kpi__foot__arrow" aria-hidden="true">&rarr;</span>
+          </button>
+        </article>
+        <article class="emo-kair-kpi emo-kair-kpi--v2" role="listitem" data-jump="criticos" title="Ver certificados vencidos o no aptos">
+          <div class="emo-kair-kpi__inner">
+            <span class="emo-kair-kpi__label">Vencidos o no aptos</span>
+            <div class="emo-kair-kpi__top">
+              <div class="emo-kair-kpi__value" id="kpi-criticos">0</div>
+              <span class="emo-kair-kpi__chip emo-kair-kpi__chip--red" data-emo-chip="criticos">—</span>
+            </div>
+            <p class="emo-kair-kpi__sub" data-emo-desc="criticos">Por área</p>
+            <div class="emo-kair-kpi__spark" data-emo-spark="criticos"></div>
           </div>
-        </button>
-        <button class="emo-kair-kpi" role="listitem" type="button" data-jump="atencion" title="Ver certificados que requieren atención">
-          <div class="emo-kair-kpi__icon emo-kair-kpi__icon--amber" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-          </div>
-          <div>
-            <div class="emo-kair-kpi__value" id="kpi-atencion">0</div>
-            <div class="emo-kair-kpi__label">Requieren atención</div>
-          </div>
-        </button>
-        <button class="emo-kair-kpi" role="listitem" type="button" data-jump="criticos" title="Ver certificados vencidos o no aptos">
-          <div class="emo-kair-kpi__icon emo-kair-kpi__icon--red" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
-          </div>
-          <div>
-            <div class="emo-kair-kpi__value" id="kpi-criticos">0</div>
-            <div class="emo-kair-kpi__label">Vencidos o no aptos</div>
-          </div>
-        </button>
+          <button type="button" class="emo-kair-kpi__foot" data-emo-foot="criticos">
+            <span data-emo-foot-text="criticos">Ver los vencidos o no aptos</span><span class="emo-kair-kpi__foot__arrow" aria-hidden="true">&rarr;</span>
+          </button>
+        </article>
       </div>
 
       
@@ -1293,12 +1618,14 @@
           <select class="emo-kair-select" id="f-estado" aria-label="Filtrar por estado">
             <option value="todos">Estado · Todos</option>
             <option value="vigente">Vigente</option>
-            <option value="porvencer">Por vencer</option>
+            <option value="por-vencer">Por vencer</option>
             <option value="vencido">Vencido</option>
             <option value="recomendaciones">Con recomendaciones</option>
             <option value="aplazado">Aplazado</option>
-            <option value="noapto">No apto</option>
-            <option value="historico">Histórico</option>
+            <option value="no-apto">No apto</option>
+            <!-- 📦1131 · Los 2 GRUPOS de los pies de las tarjetas -->
+            <option value="requieren-atencion">Requieren atención</option>
+            <option value="vencidos-o-no-apto">Vencidos o no aptos</option>
           </select>
           <div class="emo-kair-filters__count">
             <span id="f-contador" aria-live="polite">0 certificados</span>
@@ -1868,8 +2195,22 @@
       filtroEstado.innerHTML = '<option value="todos">Estado · Todos</option>' +
         '<option value="vigente">Vigente</option><option value="por-vencer">Por vencer</option>' +
         '<option value="vencido">Vencido</option><option value="recomendaciones">Con recomendaciones</option>' +
-        '<option value="aplazado">Aplazado</option><option value="no-apto">No apto</option>';
+        '<option value="aplazado">Aplazado</option><option value="no-apto">No apto</option>' +
+        /* 📦1131 · Los 2 GRUPOS que usan los pies de las tarjetas (trampa 259). */
+        '<option value="requieren-atencion">Requieren atención</option>' +
+        '<option value="vencidos-o-no-apto">Vencidos o no aptos</option>';
     }
+
+    /* 📦1131 · Los pies de las 4 tarjetas: son BOTONES (la tarjeta es el atajo de
+       raton). El pie detiene la propagacion para que un click no navegue dos veces. */
+    $all('.emo-kair-kpi__foot[data-emo-foot]').forEach(function (b) {
+      if (b.getAttribute('data-emo-bound')) return;
+      b.setAttribute('data-emo-bound', '1');
+      b.addEventListener('click', function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        pieEmo(b.getAttribute('data-emo-foot'));
+      });
+    });
 
     document.addEventListener('click', onClick);
     document.addEventListener('keydown', onKeydown);

@@ -2868,6 +2868,18 @@ A partir de v0.1.130, la barra de menú nativa de Windows (File / Edit / View / 
 
 **Dos defectos corregidos.** El denominador de Seguimientos era el grupo de casos **abiertos** (el "% de cumplimiento" podía dar más de 100 %) y una card **sin pie** dejaba su curva 42 px más abajo que las de al lado (ahora reserva la banda del pie). Test: `main/test-gestion-salud-cards-v2.js` (87/87 + 11 mordidas) · barrido amplio 88/0.
 
+## 📋 Evaluaciones médicas (3.1.4) — las cuatro tarjetas del resumen ya tienen la card dentro de card
+
+**El modelo.** Este **submódulo** no es un iframe: vive en `modules/gestion-salud/evaluaciones-medicas/evaluaciones-medicas-v2.js`, se pide desde el `index.html` del shell con **dos sellos** (`EMO-20261128-v9-cards`) y **inyecta su propio markup** (los **107 ids** del prototipo intactos). El CSS está en su propia hoja (scope `.emo-scope`) y el módulo tiene **modo oscuro propio** (ya existía). **No tiene scroll propio**: el scroll lo lleva el ancestro scrolleable de la app.
+
+**El diseño.** Las 4 tarjetas del resumen (Total certificados · Aptos y vigentes · Requieren atención · Vencidos o no aptos) son **card dentro de card**: la **externa** con el tono suave (token nuevo `--kair-surface-2`) y el pie, la **interna** (clara, `--kair-surface`) con rótulo, **valor + chip**, bajada y **curva**. El pie es el **botón** y vive **fuera** de la interna.
+
+**El reparto.** Las 3 tarjetas de estado son **excluyentes**: Total = Aptos y vigentes + Requieren atención + Vencidos o no aptos. Antes un "por vencer" contaba en dos grupos y la suma no daba el total.
+
+**Las curvas son 4 dimensiones DISTINTAS**, cada una sumando el número de su tarjeta: por **tipo**, por **mes de vencimiento**, por **concepto** y por **área**. Sin dato = **línea de puntos**.
+
+**Los pies filtran EXACTAMENTE** lo de su tarjeta: por eso el filtro de estado ganó 2 **grupos** nuevos (`requieren-atencion`, `vencidos-o-no-apto`). Test: `main/test-evaluaciones-medicas-cards-v2.js` (114/114 + 12 mordidas) · barrido amplio 89/0.
+
 ## 📋 Convenciones críticas
 
 ### Convención de commits (OBLIGATORIO)
