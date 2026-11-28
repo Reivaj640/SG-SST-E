@@ -11865,3 +11865,25 @@ y el clic de verdad afuera **si** cierra. 0 errores de consola.
 **Verificacion visual.** Maqueta con el archivo real (el modulo es un iframe: la maqueta simula al padre y responde el `leer-todos`) servida por HTTP y medida en el navegador embebido. A **1280 px**: las 4 cards **293 x 220** con el mismo `top` (105), la interna **269 x 166**, el pie **268 x 41**, el svg **231 x 39** (`viewBox` `0 0 200 34`). **Cero desbordes** (`scrollWidth` = `clientWidth` = 1270). Los 4 pies filtran la tabla como deben y la tabla destella. En oscuro: externa `#161C28`, interna `#1B2230`, texto `#E8EDF5`.
 
 **Bateria.** 106/106 + 29/29 (nuevo) + 61/61 (`test-archivo-retencion-premium.js`, actualizado en la misma ronda: fijaba el markup viejo). Barrido amplio: **84 verdes, 0 rojos**.
+
+**Identificacion y Evaluacion de Bienes y Servicios (2.9.1) - las 4 tarjetas de indicadores ya son una card dentro de otra**
+
+**El modelo.** Este modulo **no** es un iframe: vive en `modules/gestion-integral/evaluacion-proveedores/` y su CSS y su JS se piden desde el `index.html` del shell, con **dos sellos**. El HTML esta embebido en un template literal dentro de `evaluacion-proveedores.js`. Las 4 tarjetas (Total Evaluados, Aprobados, Pendientes, Rechazados) eran **cards planas**: icono + rotulo + numero. Los ids (`ep-kpi-total`, `ep-kpi-approved`, `ep-kpi-pending`, `ep-kpi-rejected`) se conservan.
+
+**Que cambio.** La **externa** toma el tono suave (`--ep-surface-2`, token nuevo) y envuelve a la **interna** (clara, `--ep-surface`), que lleva rotulo, **valor + chip**, bajada y **curva**. El pie vive en la externa, **fuera** de la interna. Salen los iconos: el color queda en el chip (las pastillas `.ep-pill--*` que el modulo ya tenia). Los **2 sellos** suben a `PROV-20261128-v3-cards`.
+
+**El estado NO viene del Excel: lo deriva el modulo del puntaje** (>= 80 aprobado, 1-49 rechazado, lo demas pendiente).
+
+**Las 4 curvas son honestas: cada una desglosa SU propio numero, y las dimensiones son distintas.** Total -> por **tipo** (Bien / Servicio); Aprobados -> por **tipo**; Pendientes -> por **mes de evaluacion** (+ "Sin fecha"), porque lo que importa ahi es la antiguedad de lo que falta; Rechazados -> por **tipo**. El reparto por tipo es **excluyente** y las series **suman** el numero de su tarjeta.
+
+**El chip del Total es el puntaje medio** de los evaluados (los pendientes sin puntuar no promedian): verde >= 80, ambar >= 50, rojo < 50, gris "Sin evaluados" si no hay ninguno. Los otros tres dicen el **porcentaje del total**.
+
+**"Sin dato" NO es un 0.** Sin desglose: **linea de puntos**, chip gris y ningun valor inventado.
+
+**Los pies usan el filtro que YA existia** (`ep-filter-status`), a diferencia de 📦1126, donde hubo que crear un filtro por tipo. El pie de Total limpia los filtros. Los pies mueven el scroll del **contenedor propio del modulo** (`.ep-content-scroll`) con `caja.scrollTo`, nunca `scrollIntoView` (trampa 253), y **destellan** la tabla con `ep-kpi-flash` (propio del modulo).
+
+**Dos detalles de redaccion que salieron midiendo.** Los pies decian "Ver los 1" y el aviso "1 evaluacion rechazado": ahora concuerdan ("Ver el 1", "1 evaluacion rechazada").
+
+**El CSS va en la hoja propia del modulo**, scopeado bajo `.evaluacion-proveedores .ep-kpis`, **solo con tokens** (`--ep-surface-2` nuevo; `--ep-surface` para la interna) y sin hex en el bloque nuevo. El **modo oscuro no se invento**: este modulo solo repinta el header en oscuro, asi que sus tokens no se invierten y las tarjetas se ven igual que en claro (queda anotado para el owner).
+
+**Bateria.** 100/100 + 22/22 (nuevo, `main/test-evaluacion-proveedores-cards-v2.js`). Barrido amplio: **85 verdes, 0 rojos**. Barrido de caracteres no latinos y de fin de linea: **0 problemas**.

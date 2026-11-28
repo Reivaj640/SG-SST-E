@@ -59,6 +59,8 @@
 
             // Inicializar eventos
             this.initEventListeners();
+            // 📦1127 · Los pies de las 4 tarjetas (el DOM ya esta montado)
+            this.initEpFoots();
 
  // Renderizar tabla inicial
   this.renderTable(this.suppliersData);
@@ -86,7 +88,7 @@
                 
                 console.log('[2.9.1][CONFIG] Empresa actual:', this.companyName);
                 
-                // Si还是没有 empresa, mostrar notificación
+                // Si todavia no hay empresa, mostrar la notificacion
                 if (!this.companyName) {
                     console.warn('[2.9.1][WARN] No se pudo determinar la empresa actual');
                 }
@@ -471,24 +473,76 @@
                 <div class="ep-content-scroll" id="ep-list-view">
                     <div class="ep-page">
                         <div class="ep-kpis">
-                            <div class="ep-kpi">
-                                <span class="ep-kpi__ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></span>
-                                <div class="ep-kpi__txt"><b id="ep-kpi-total">0</b><span>Total Evaluados</span></div>
-                            </div>
-                            <div class="ep-kpi">
-                                <span class="ep-kpi__ic ep-kpi__ic--green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg></span>
-                                <div class="ep-kpi__txt"><b id="ep-kpi-approved">0</b><span>Aprobados</span></div>
-                            </div>
-                            <div class="ep-kpi">
-                                <span class="ep-kpi__ic ep-kpi__ic--amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span>
-                                <div class="ep-kpi__txt"><b id="ep-kpi-pending">0</b><span>Pendientes</span></div>
-                            </div>
-                            <div class="ep-kpi">
-                                <span class="ep-kpi__ic ep-kpi__ic--red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg></span>
-                                <div class="ep-kpi__txt"><b id="ep-kpi-rejected">0</b><span>Rechazados</span></div>
-                            </div>
+                            <!-- 📦1127 · "Card dentro de card" (el diseño ya aprobado en
+                                 Recursos 📦1113, Capacitaciones 📦1119, Objetivos y Metas 📦1120,
+                                 el home de Gestión Integral 📦1121, Evaluación Inicial 📦1122,
+                                 Verificación 📦1123, Plan de Trabajo 📦1124 y Archivo y
+                                 Retención 📦1126): la EXTERNA con el tono suave y el pie, la
+                                 INTERNA (clara) con rótulo, valor + chip, bajada y curva.
+                                 Cada curva es el desglose de SU propio número:
+                                   · Total      → por tipo (bien / servicio)
+                                   · Aprobados  → por tipo
+                                   · Pendientes → por mes de evaluación (antigüedad)
+                                   · Rechazados → por tipo
+                                 "Sin dato" NO es un 0: una tarjeta sin desglose se dibuja
+                                 como línea de puntos, nunca como un cero inventado. -->
+                            <article class="ep-kpi ep-kpi--v2" id="ep-card-total">
+                                <div class="ep-kpi__inner">
+                                    <span class="ep-kpi__label">Total Evaluados</span>
+                                    <div class="ep-kpi__top">
+                                        <div class="ep-kpi__num" id="ep-kpi-total">0</div>
+                                        <span class="ep-pill ep-kpi__chip ep-pill--blue" id="ep-chip-total">—</span>
+                                    </div>
+                                    <p class="ep-kpi__sub" id="ep-desc-total">Evaluaciones por tipo</p>
+                                    <div class="ep-kpi__spark" id="ep-spark-total"></div>
+                                </div>
+                                <button type="button" class="ep-kpi__foot" data-ep-foot="total">
+                                    <span id="ep-foot-total">Ver las evaluaciones</span><span class="ep-kpi__foot__arrow" aria-hidden="true">&rarr;</span>
+                                </button>
+                            </article>
+                            <article class="ep-kpi ep-kpi--v2" id="ep-card-approved">
+                                <div class="ep-kpi__inner">
+                                    <span class="ep-kpi__label">Aprobados</span>
+                                    <div class="ep-kpi__top">
+                                        <div class="ep-kpi__num" id="ep-kpi-approved">0</div>
+                                        <span class="ep-pill ep-kpi__chip ep-pill--green" id="ep-chip-approved">—</span>
+                                    </div>
+                                    <p class="ep-kpi__sub" id="ep-desc-approved">Aprobados por tipo</p>
+                                    <div class="ep-kpi__spark" id="ep-spark-approved"></div>
+                                </div>
+                                <button type="button" class="ep-kpi__foot" data-ep-foot="approved">
+                                    <span id="ep-foot-approved">Ver los aprobados</span><span class="ep-kpi__foot__arrow" aria-hidden="true">&rarr;</span>
+                                </button>
+                            </article>
+                            <article class="ep-kpi ep-kpi--v2" id="ep-card-pending">
+                                <div class="ep-kpi__inner">
+                                    <span class="ep-kpi__label">Pendientes</span>
+                                    <div class="ep-kpi__top">
+                                        <div class="ep-kpi__num" id="ep-kpi-pending">0</div>
+                                        <span class="ep-pill ep-kpi__chip ep-pill--amber" id="ep-chip-pending">—</span>
+                                    </div>
+                                    <p class="ep-kpi__sub" id="ep-desc-pending">Pendientes por mes de evaluación</p>
+                                    <div class="ep-kpi__spark" id="ep-spark-pending"></div>
+                                </div>
+                                <button type="button" class="ep-kpi__foot" data-ep-foot="pending">
+                                    <span id="ep-foot-pending">Ver los pendientes</span><span class="ep-kpi__foot__arrow" aria-hidden="true">&rarr;</span>
+                                </button>
+                            </article>
+                            <article class="ep-kpi ep-kpi--v2" id="ep-card-rejected">
+                                <div class="ep-kpi__inner">
+                                    <span class="ep-kpi__label">Rechazados</span>
+                                    <div class="ep-kpi__top">
+                                        <div class="ep-kpi__num" id="ep-kpi-rejected">0</div>
+                                        <span class="ep-pill ep-kpi__chip ep-pill--slate" id="ep-chip-rejected">—</span>
+                                    </div>
+                                    <p class="ep-kpi__sub" id="ep-desc-rejected">Rechazados por tipo</p>
+                                    <div class="ep-kpi__spark" id="ep-spark-rejected"></div>
+                                </div>
+                                <button type="button" class="ep-kpi__foot" data-ep-foot="rejected">
+                                    <span id="ep-foot-rejected">Ver los rechazados</span><span class="ep-kpi__foot__arrow" aria-hidden="true">&rarr;</span>
+                                </button>
+                            </article>
                         </div>
-
                         <div class="ep-card">
                             <div class="ep-toolbar">
                                 <div class="ep-search">
@@ -1092,19 +1146,271 @@
         }
 
         /**
+         * 📦1127 · Las metricas de las 4 tarjetas (una sola verdad).
+         * El estado sale del Excel: Aprobado (puntaje >= 80), Rechazado
+         * (puntaje entre 1 y 49) y Pendiente (lo demas). El puntaje medio
+         * es el de los que SI fueron evaluados (puntaje > 0): un pendiente
+         * sin puntuar no promedia. */
+        metricsEp() {
+            const lista = this.suppliersData || [];
+            const st = { total: lista.length, approved: 0, pending: 0, rejected: 0, medio: null, evaluados: 0 };
+            let suma = 0;
+            lista.forEach(s => {
+                if (s.status === 'Aprobado') st.approved++;
+                else if (s.status === 'Pendiente') st.pending++;
+                else if (s.status === 'Rechazado') st.rejected++;
+                const score = Number(s.score) || 0;
+                if (score > 0) { suma += score; st.evaluados++; }
+            });
+            if (st.evaluados > 0) st.medio = Math.round(suma / st.evaluados);
+            return st;
+        }
+
+        /**
          * Actualiza las tarjetas KPI
          */
         updateMetrics() {
-            const total = this.suppliersData.length;
-            const approved = this.suppliersData.filter(s => s.status === 'Aprobado').length;
-            const pending = this.suppliersData.filter(s => s.status === 'Pendiente').length;
-            const rejected = this.suppliersData.filter(s => s.status === 'Rechazado').length;
-
+            const st = this.metricsEp();
             const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-            set('ep-kpi-total', total);
-            set('ep-kpi-approved', approved);
-            set('ep-kpi-pending', pending);
-            set('ep-kpi-rejected', rejected);
+            set('ep-kpi-total', st.total);
+            set('ep-kpi-approved', st.approved);
+            set('ep-kpi-pending', st.pending);
+            set('ep-kpi-rejected', st.rejected);
+            this.pintarCardsEp(st);
+        }
+
+        /* ============================================================
+           📦1127 · LAS CUATRO TARJETAS: CARD DENTRO DE CARD
+           Cada curva es el desglose de SU propio numero y las dimensiones
+           responden preguntas distintas:
+             · Total      → por TIPO (que se esta evaluando)
+             · Aprobados  → por TIPO (de los aprobados, que son)
+             · Pendientes → por MES DE EVALUACION (desde cuando esperan)
+             · Rechazados → por TIPO (de los rechazados, que son)
+           Las series SUMAN el numero de su tarjeta. Sin dato NO es un 0:
+           una tarjeta sin desglose dibuja la linea de puntos.
+           ============================================================ */
+
+        /** 📦1127 · Reparto por tipo (bien / servicio). Es EXCLUYENTE: cada
+         *  evaluacion cae en una sola bolsa, asi que la serie suma la lista. */
+        serieTipoEp(lista) {
+            const cuenta = { Bien: 0, Servicio: 0 };
+            (lista || []).forEach(s => {
+                const t = (s && s.type === 'Servicio') ? 'Servicio' : 'Bien';
+                cuenta[t]++;
+            });
+            return { labels: ['Bien', 'Servicio'], values: [cuenta.Bien, cuenta.Servicio] };
+        }
+
+        /** 📦1127 · Reparto por mes de evaluacion (la antiguedad de lo que
+         *  falta). Los que no tienen fecha van a "Sin fecha" (no es un 0). */
+        serieMesEp(lista) {
+            const cuenta = {};
+            let sinFecha = 0;
+            (lista || []).forEach(s => {
+                const iso = String((s && s.date) || '').trim();
+                const m = iso.match(/^(\d{4})-(\d{2})/);
+                if (m) {
+                    const clave = m[1] + '-' + m[2];
+                    cuenta[clave] = (cuenta[clave] || 0) + 1;
+                    return;
+                }
+                sinFecha++;
+            });
+            const labels = [], values = [];
+            Object.keys(cuenta).sort().forEach(k => { labels.push(k); values.push(cuenta[k]); });
+            if (sinFecha) { labels.push('Sin fecha'); values.push(sinFecha); }
+            return { labels: labels, values: values };
+        }
+
+        /** 📦1127 · Curva SVG nativa (design_system §5.8): viewBox fijo y en el
+         *  CSS width:100% + height:auto, asi la curva llena el ancho sin
+         *  deformarse. Una serie vacia NO se dibuja como un cero: es la linea
+         *  de puntos. */
+        curvaEpSVG(vals, uid) {
+            const W = 200, H = 34, PADX = 8, PADY = 5;
+            const baseY = H - PADY;
+            const serie = (vals || []).map(v => Number(v) || 0);
+            const max = serie.length ? Math.max.apply(null, serie) : 0;
+
+            if (serie.length < 2) {
+                if (serie.length === 1) {
+                    // Un solo dato: se dibuja el punto (con su halo), no una
+                    // linea de puntos. "Sin serie" seria mentir: hay un valor.
+                    const x1 = (W / 2).toFixed(1);
+                    const y1 = (max > 0 ? baseY - (serie[0] / max) * (baseY - PADY) : baseY).toFixed(1);
+                    return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="ep-kpi__spark__svg" aria-hidden="true">'
+                        + '<circle class="ep-kpi__spark__halo" cx="' + x1 + '" cy="' + y1 + '" r="6" fill="currentColor" opacity="0.16" />'
+                        + '<circle class="ep-kpi__spark__dot" cx="' + x1 + '" cy="' + y1 + '" r="3.2" fill="currentColor" />'
+                        + '</svg>';
+                }
+                return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="ep-kpi__spark__svg" aria-hidden="true">'
+                    + '<line x1="0" y1="' + baseY + '" x2="' + W + '" y2="' + baseY + '" stroke="var(--ep-border)" stroke-width="1.5" stroke-dasharray="3 4" />'
+                    + '</svg>';
+            }
+
+            const paso = (W - PADX * 2) / (serie.length - 1);
+            const pts = serie.map((v, i) => ({
+                x: PADX + i * paso,
+                y: max > 0 ? baseY - (v / max) * (baseY - PADY) : baseY
+            }));
+
+            let d = 'M ' + pts[0].x.toFixed(1) + ' ' + pts[0].y.toFixed(1);
+            for (let j = 1; j < pts.length - 1; j++) {
+                const mx = ((pts[j].x + pts[j + 1].x) / 2).toFixed(1);
+                const my = ((pts[j].y + pts[j + 1].y) / 2).toFixed(1);
+                d += ' Q ' + pts[j].x.toFixed(1) + ' ' + pts[j].y.toFixed(1) + ' ' + mx + ' ' + my;
+            }
+            const pen = pts[pts.length - 2];
+            const last = pts[pts.length - 1];
+            d += ' Q ' + pen.x.toFixed(1) + ' ' + pen.y.toFixed(1) + ' ' + last.x.toFixed(1) + ' ' + last.y.toFixed(1);
+            const area = d + ' L ' + last.x.toFixed(1) + ' ' + baseY + ' L ' + pts[0].x.toFixed(1) + ' ' + baseY + ' Z';
+
+            return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="ep-kpi__spark__svg" aria-hidden="true">'
+                + '<defs><linearGradient id="' + uid + '" x1="0" y1="0" x2="0" y2="1">'
+                + '<stop offset="0%" stop-color="currentColor" stop-opacity="0.22" />'
+                + '<stop offset="100%" stop-color="currentColor" stop-opacity="0" />'
+                + '</linearGradient></defs>'
+                + '<path class="ep-kpi__spark__area" d="' + area + '" fill="url(#' + uid + ')" />'
+                + '<path class="ep-kpi__spark__line" d="' + d + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />'
+                + '<line class="ep-kpi__spark__guide" x1="' + last.x.toFixed(1) + '" y1="0" x2="' + last.x.toFixed(1) + '" y2="' + last.y.toFixed(1) + '" stroke="currentColor" stroke-width="1" stroke-dasharray="2 3" opacity="0.35" />'
+                + '<circle class="ep-kpi__spark__halo" cx="' + last.x.toFixed(1) + '" cy="' + last.y.toFixed(1) + '" r="6" fill="currentColor" opacity="0.16" />'
+                + '<circle class="ep-kpi__spark__dot" cx="' + last.x.toFixed(1) + '" cy="' + last.y.toFixed(1) + '" r="3.2" fill="currentColor" />'
+                + '</svg>';
+        }
+
+        /** 📦1127 · El chip de una tarjeta: el tono lo pone el dato, no la
+         *  tarjeta. Reusa las pastillas del modulo (.ep-pill). */
+        setChipEp(id, tono, texto) {
+            const nodo = document.getElementById(id);
+            if (!nodo) return;
+            nodo.className = 'ep-pill ep-kpi__chip ep-pill--' + tono;
+            nodo.textContent = texto;
+        }
+
+        setTextEp(id, texto) {
+            const nodo = document.getElementById(id);
+            if (!nodo) return;
+            nodo.textContent = texto;
+        }
+
+        /** 📦1127 · Pinta las 4 tarjetas: chips, bajadas, curvas y los pies. */
+        pintarCardsEp(st) {
+            const lista = this.suppliersData || [];
+            const porEstado = estado => lista.filter(s => s.status === estado);
+            const pct = (n, total) => Math.round((n / Math.max(1, total)) * 100);
+
+            // Los chips
+            this.setChipEp('ep-chip-total',
+                st.medio === null ? 'slate' : (st.medio >= 80 ? 'green' : (st.medio >= 50 ? 'amber' : 'red')),
+                st.medio === null ? 'Sin evaluados' : 'Puntaje medio: ' + st.medio);
+            this.setChipEp('ep-chip-approved', st.approved > 0 ? 'green' : 'slate', pct(st.approved, st.total) + '% del total');
+            this.setChipEp('ep-chip-pending', st.pending > 0 ? 'amber' : 'slate', pct(st.pending, st.total) + '% del total');
+            this.setChipEp('ep-chip-rejected', st.rejected > 0 ? 'red' : 'slate', pct(st.rejected, st.total) + '% del total');
+
+            // Las bajadas
+            this.setTextEp('ep-desc-total', 'Evaluaciones por tipo');
+            this.setTextEp('ep-desc-approved', 'Aprobados por tipo');
+            this.setTextEp('ep-desc-pending', 'Pendientes por mes de evaluación');
+            this.setTextEp('ep-desc-rejected', 'Rechazados por tipo');
+
+            // Las curvas: cada una desglosa SU numero
+            this.setCurvaEp('ep-spark-total', this.serieTipoEp(lista), 'spk-ep-total', 'blue', st.total);
+            this.setCurvaEp('ep-spark-approved', this.serieTipoEp(porEstado('Aprobado')), 'spk-ep-approved', 'green', st.approved);
+            this.setCurvaEp('ep-spark-pending', this.serieMesEp(porEstado('Pendiente')), 'spk-ep-pending', 'amber', st.pending);
+            this.setCurvaEp('ep-spark-rejected', this.serieTipoEp(porEstado('Rechazado')), 'spk-ep-rejected', st.rejected > 0 ? 'red' : 'slate', st.rejected);
+
+            // Los pies
+            this.setTextEp('ep-foot-total', st.total === 1 ? 'Ver la 1' : 'Ver las ' + st.total);
+            this.setTextEp('ep-foot-approved', st.approved === 1 ? 'Ver el 1' : 'Ver los ' + st.approved);
+            this.setTextEp('ep-foot-pending', st.pending === 1 ? 'Ver el 1' : 'Ver los ' + st.pending);
+            this.setTextEp('ep-foot-rejected', st.rejected === 1 ? 'Ver el 1' : 'Ver los ' + st.rejected);
+        }
+
+        /** 📦1127 · Pinta una curva. Si la tarjeta no tiene numero, NO hay
+         *  desglose: se dibuja la linea de puntos. */
+        setCurvaEp(id, serie, uid, tono, numero) {
+            const nodo = document.getElementById(id);
+            if (!nodo) return;
+            nodo.className = 'ep-kpi__spark ep-kpi__spark--' + tono;
+            const vals = (numero > 0) ? (serie && serie.values ? serie.values : []) : [];
+            nodo.innerHTML = this.curvaEpSVG(vals, uid);
+        }
+
+        /* 📦1127 · Los pies de las 4 tarjetas: cada uno lleva a SU propio
+         *  detalle (la tabla). El boton se marca con data-ep-bound para no
+         *  enlazar dos veces el mismo pie. */
+        initEpFoots() {
+            const pies = this.container.querySelectorAll('.ep-kpi__foot[data-ep-foot]');
+            Array.prototype.forEach.call(pies, b => {
+                if (b.getAttribute('data-ep-bound')) return;
+                b.setAttribute('data-ep-bound', '1');
+                b.addEventListener('click', ev => {
+                    if (ev && ev.stopPropagation) ev.stopPropagation();
+                    const destino = b.getAttribute('data-ep-foot');
+                    if (destino === 'total') this.pieTotalEp();
+                    else this.pieEstadoEp(destino);
+                });
+            });
+        }
+
+        /** 📦1127 · Pie de Total: se limpian los filtros y se ve la tabla. */
+        pieTotalEp() {
+            const st = this.metricsEp();
+            const q = document.getElementById('ep-search-input');
+            const ft = document.getElementById('ep-filter-type');
+            const fs = document.getElementById('ep-filter-status');
+            if (q) q.value = '';
+            if (ft) ft.value = 'all';
+            if (fs) fs.value = 'all';
+            this.renderTable(this.getFiltered());
+            this.irATablaEp();
+            this.showNotification('Mostrando las ' + st.total + ' evaluaciones', 'info');
+        }
+
+        /** 📦1127 · Pies de Aprobados, Pendientes y Rechazados: la tabla se
+         *  filtra por el estado de la tarjeta (el filtro ya existia). */
+        pieEstadoEp(estado) {
+            const st = this.metricsEp();
+            const n = estado === 'approved' ? st.approved : (estado === 'pending' ? st.pending : st.rejected);
+            const etiqueta = estado === 'approved' ? 'Aprobado' : (estado === 'pending' ? 'Pendiente' : 'Rechazado');
+            const fs = document.getElementById('ep-filter-status');
+            if (fs) fs.value = etiqueta;
+            this.renderTable(this.getFiltered());
+            this.irATablaEp();
+            const fem = estado === 'approved' ? 'aprobada' : (estado === 'pending' ? 'pendiente' : 'rechazada');
+            this.showNotification(n + (n === 1 ? ' evaluación ' : ' evaluaciones ') + fem + ' en la tabla', 'info');
+        }
+
+        /** 📦1127 · Lleva la vista a la tabla y la destella. El scroll lo
+         *  lleva .ep-content-scroll (el modulo tiene scroll propio): NO se usa
+         *  scrollIntoView, que recorreria los ancestros scrolleables. */
+        irATablaEp() {
+            const caja = this.container.querySelector('.ep-content-scroll');
+            const objetivo = this.container.querySelector('.ep-card');
+            if (caja && caja.scrollTo) {
+                let destino = 0;
+                if (objetivo && objetivo.getBoundingClientRect && caja.getBoundingClientRect) {
+                    const rc = caja.getBoundingClientRect();
+                    const ro = objetivo.getBoundingClientRect();
+                    destino = caja.scrollTop + (ro.top - rc.top) - 16;
+                    if (destino < 0) destino = 0;
+                    const tope = caja.scrollHeight - caja.clientHeight;
+                    if (tope > 0 && destino > tope) destino = tope;
+                }
+                caja.scrollTo({ top: destino, behavior: 'smooth' });
+            }
+            this.destellarTablaEp();
+        }
+
+        /** 📦1127 · El destello de la tabla al llegar. Es PROPIO del modulo. */
+        destellarTablaEp() {
+            const card = this.container.querySelector('.ep-card');
+            if (!card || !card.classList) return;
+            card.classList.remove('ep-kpi-flash');
+            if (card.getBoundingClientRect) card.getBoundingClientRect(); // reflow: reinicia la animacion
+            card.classList.add('ep-kpi-flash');
+            setTimeout(() => { if (card.classList) card.classList.remove('ep-kpi-flash'); }, 1600);
         }
 
         /**

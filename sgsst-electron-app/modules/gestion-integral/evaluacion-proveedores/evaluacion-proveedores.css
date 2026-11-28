@@ -9,6 +9,8 @@
 .evaluacion-proveedores{
   --ep-bg:#FBFCFB;
   --ep-surface:#FFFFFF;
+  /* 📦1127 · el tono suave de la tarjeta externa (la interna usa --ep-surface) */
+  --ep-surface-2:#F4F7FA;
   --ep-text:#14213D;
   --ep-text2:#748096;
   --ep-text3:#9AA4B8;
@@ -105,15 +107,66 @@
 .evaluacion-proveedores .ep-pill--slate{background:var(--ep-slate-soft);color:var(--ep-slate)}
 
 /* ================= KPIs ================= */
+/* ================= KPIs v2 · card dentro de card (📦1127) =================
+   El diseño ya aprobado (Recursos 📦1113, Capacitaciones 📦1119, Objetivos y
+   Metas 📦1120, Gestión Integral 📦1121, Evaluación Inicial 📦1122,
+   Verificación 📦1123, Plan de Trabajo 📦1124 y Archivo y Retención 📦1126):
+   la EXTERNA toma el tono suave (--ep-surface-2) y envuelve a la INTERNA
+   (clara, --ep-surface), que lleva rótulo, valor + chip, bajada y curva. El
+   pie vive en la externa, FUERA de la interna.
+   Todo sale de los tokens de ESTE módulo: --ep-surface-2 y --ep-surface ya se
+   invierten solos si el módulo gana un modo oscuro completo (hoy el oscuro
+   solo cubre el header). El pie y su destello son PROPIOS: esta hoja no
+   carga el CSS de otro módulo. */
 .evaluacion-proveedores .ep-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px}
-.evaluacion-proveedores .ep-kpi{display:flex;align-items:center;gap:13px;background:var(--ep-surface);border:1px solid var(--ep-border);border-radius:var(--ep-radius);padding:16px 18px}
-.evaluacion-proveedores .ep-kpi__ic{width:42px;height:42px;border-radius:12px;background:var(--ep-slate-soft);color:var(--ep-slate);display:flex;align-items:center;justify-content:center;flex-shrink:0}
-.evaluacion-proveedores .ep-kpi__ic svg{width:20px;height:20px}
-.evaluacion-proveedores .ep-kpi__ic--green{background:var(--ep-green-soft);color:var(--ep-green)}
-.evaluacion-proveedores .ep-kpi__ic--amber{background:var(--ep-amber-soft);color:var(--ep-amber)}
-.evaluacion-proveedores .ep-kpi__ic--red{background:var(--ep-red-soft);color:var(--ep-red)}
-.evaluacion-proveedores .ep-kpi__txt b{font-family:var(--ep-font-title);font-size:26px;font-weight:800;display:block;line-height:1.1;letter-spacing:-.01em}
-.evaluacion-proveedores .ep-kpi__txt span{font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ep-text2)}
+.evaluacion-proveedores .ep-kpis .ep-kpi.ep-kpi--v2{
+  --epk-gap:clamp(8px,.85vw,11px);
+  --epk-pad-x:clamp(15px,1.6vw,18px);
+  display:flex; flex-direction:column; align-items:stretch; gap:0;
+  padding:var(--epk-gap) var(--epk-gap) 0;
+  min-height:clamp(206px,17vw,228px);
+  background:var(--ep-surface-2);
+  border:1px solid var(--ep-border);
+  border-radius:var(--ep-radius);
+  overflow:hidden; width:100%; text-align:left;
+  transition:var(--ep-t);
+}
+.evaluacion-proveedores .ep-kpis .ep-kpi.ep-kpi--v2:hover{border-color:var(--ep-blue);transform:translateY(-1px)}
+.evaluacion-proveedores .ep-kpis .ep-kpi.ep-kpi--v2 .ep-kpi__inner{
+  flex:1 1 auto; min-height:0; display:flex; flex-direction:column;
+  background:var(--ep-surface);
+  border:1px solid var(--ep-border);
+  border-radius:calc(var(--ep-radius) - 7px);
+  padding:clamp(14px,1.5vw,18px) var(--epk-pad-x) clamp(12px,1.3vw,15px);
+}
+.evaluacion-proveedores .ep-kpis .ep-kpi__label{font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ep-text2)}
+.evaluacion-proveedores .ep-kpis .ep-kpi__top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:clamp(8px,1.1vw,12px)}
+.evaluacion-proveedores .ep-kpis .ep-kpi__num{font-family:var(--ep-font-title);font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1.1;color:var(--ep-text)}
+.evaluacion-proveedores .ep-kpis .ep-kpi__chip{margin-left:auto}
+.evaluacion-proveedores .ep-kpis .ep-kpi__sub{margin:4px 0 0;font-size:11.5px;color:var(--ep-text2);line-height:1.4}
+.evaluacion-proveedores .ep-kpis .ep-kpi__spark{margin-top:auto;padding-top:12px;color:var(--ep-blue)}
+.evaluacion-proveedores .ep-kpis .ep-kpi__spark--green{color:var(--ep-green)}
+.evaluacion-proveedores .ep-kpis .ep-kpi__spark--amber{color:var(--ep-amber)}
+.evaluacion-proveedores .ep-kpis .ep-kpi__spark--red{color:var(--ep-red)}
+.evaluacion-proveedores .ep-kpis .ep-kpi__spark--slate{color:var(--ep-slate)}
+.evaluacion-proveedores .ep-kpis .ep-kpi__spark__svg{display:block;width:100%;height:auto;overflow:visible}
+.evaluacion-proveedores .ep-kpis .ep-kpi__foot{
+  margin:0 calc(var(--epk-gap) * -1); padding:11px calc(var(--epk-gap) + var(--epk-pad-x)) 13px;
+  width:100%; box-sizing:border-box; display:flex; align-items:center; justify-content:space-between; gap:8px;
+  background:none; border:0; border-top:1px solid var(--ep-border);
+  color:var(--ep-text2); font:700 12px var(--ep-font-body); text-align:left; cursor:pointer;
+  transition:color var(--ep-t);
+}
+.evaluacion-proveedores .ep-kpis .ep-kpi__foot:hover{color:var(--ep-blue)}
+.evaluacion-proveedores .ep-kpis .ep-kpi__foot__arrow{transition:transform var(--ep-t)}
+.evaluacion-proveedores .ep-kpis .ep-kpi__foot:hover .ep-kpi__foot__arrow{transform:translateX(3px)}
+.evaluacion-proveedores .ep-kpis .ep-kpi__foot:focus-visible{outline:2px solid var(--ep-blue);outline-offset:-2px}
+/* El destello del pie al llegar a la tabla. Es PROPIO de este módulo. */
+.evaluacion-proveedores .ep-card.ep-kpi-flash{animation:ep-kpi-flash 1.4s ease-out}
+@keyframes ep-kpi-flash{
+  0%{box-shadow:0 0 0 3px var(--ep-blue-soft)}
+  100%{box-shadow:0 0 0 3px transparent}
+}
 
 /* ================= CARDS ================= */
 .evaluacion-proveedores .ep-card{background:var(--ep-surface);border:1px solid var(--ep-border);border-radius:var(--ep-radius);padding:18px 20px;margin-bottom:16px}

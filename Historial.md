@@ -10973,3 +10973,41 @@ politica de la sesion dejo bloqueadas. **Sin push**: `origin/Dev` no se mueve ha
 **Verificación visual.** Maqueta servida por HTTP con el **archivo real** (el módulo es un iframe: la maqueta simula al padre y responde el `leer-todos`) y medida en el navegador embebido. A **1280 px**: las 4 cards miden **293 x 220** con el mismo `top` (105), la interna **269 x 166**, el pie **268 x 41** y el svg **231 x 39** (`viewBox` fijo `0 0 200 34`). **Cero desbordes**: `scrollWidth` = `clientWidth` = 1270. Los chips dicen "Sin definir: 102" (ámbar), "37% del total" (azul), "59% del total" (verde) y "0% del total" (gris); la 4.ª curva es la **línea de puntos** (0 muertos = sin desglose). Los **pies funcionan**: "Ver los 42" deja la tabla en 42 documentos con el filtro por tipo puesto, "Ver los 67" en 67 registros, "Ver los 114" limpia los filtros (114) y "Filtrar los muertos" deja la tabla vacía con el aviso "No hay registros con disposición Muerta". La tabla **destella** (`arc-kpi-flash`) al llegar. En **modo oscuro** los tokens se invierten solos: externa `#161C28`, interna `#1B2230`, texto `#E8EDF5`.
 
 **Batería.** 106/106 + 29/29 (nuevo) + 61/61 (el test existente, actualizado). Barrido amplio: **84 verdes, 0 rojos** (la lista pasó de 83 a 84 con el test de la ronda). Barrido de caracteres no latinos y de fin de línea: **0 problemas**.
+
+**Actualización 2026-11-28 (tarde, 4) — IDENTIFICACIÓN Y EVALUACIÓN DE BIENES Y SERVICIOS: las 4 tarjetas de indicadores del submódulo 2.9.1 ya son una card dentro de otra**
+
+**Lo que se pidió.** *"quiero que actualices ahora, identificaciones y evaluacion de bienes y servicio"*.
+
+**Lo que se encontró (leído, no supuesto).** El submódulo 2.9.1 vive en `sgsst-electron-app/modules/gestion-integral/evaluacion-proveedores/`: tres archivos (`evaluacion-proveedores.js` con el HTML embebido en un template literal, `evaluacion-proveedores.css` e `index.js`) y **no** es un iframe: el CSS y el JS se piden desde el `index.html` del shell, con **dos sellos** (`PROV-20261002-impeccable-fix` y `PROV-20260918-v2-header-fix`). Las 4 tarjetas (Total Evaluados, Aprobados, Pendientes y Rechazados) eran **cards planas**: icono + rótulo + número. Sus **ids** (`ep-kpi-total`, `ep-kpi-approved`, `ep-kpi-pending`, `ep-kpi-rejected`) se conservan.
+
+**El dato que manda en el diseño: el ESTADO NO VIENE DEL EXCEL.** El módulo lo **deriva del puntaje**: `>= 80` aprobado, `1-49` rechazado, lo demás pendiente. Y hay un detalle de scroll: el módulo tiene **scroll propio** (`.ep-content-scroll`, con `overflow-y: auto`), así que los pies **no** pueden usar `scrollIntoView` (trampa 253): mueven ese contenedor con `caja.scrollTo`.
+
+**Qué cambió.**
+1. Las 4 tarjetas pasan a ser la **"card dentro de card"** del diseño ya aprobado (Recursos 📦1113, Capacitaciones 📦1119, Objetivos y Metas 📦1120, el home de Gestión Integral 📦1121, Evaluación Inicial 📦1122, Verificación 📦1123, Plan de Trabajo 📦1124 y Archivo y Retención 📦1126): la **externa** toma el tono suave (`--ep-surface-2`, token **nuevo**) y envuelve a la **interna** (clara, `--ep-surface`), que lleva rótulo, **valor + chip**, bajada y **curva**. El pie vive en la externa, **fuera** de la interna.
+2. Salen los **iconos**: el color semántico queda en el **chip**, que reusa las pastillas que el módulo ya tenía (`.ep-pill--blue/green/amber/red/slate`).
+3. **No hubo que crear filtros**: a diferencia de 📦1126, aquí el filtro por estado **ya existía** (`ep-filter-status`), y es el que usan los tres pies de estado. El pie de Total limpia los filtros.
+4. Los **pies** van al detalle de su dato y **destellan** la tabla (`ep-kpi-flash`, **propio** del módulo): Total → tabla completa; Aprobados / Pendientes / Rechazados → el filtro por su estado. El scroll lo lleva `caja.scrollTo` sobre `.ep-content-scroll`, **nunca** `scrollIntoView`.
+5. Los **2 sellos** suben juntos a `PROV-20261128-v3-cards`.
+
+**Las 4 curvas son honestas: cada una desglosa SU propio número, y las dimensiones responden preguntas DISTINTAS.**
+- **Total Evaluados**: por **tipo** (Bien / Servicio).
+- **Aprobados**: por **tipo**.
+- **Pendientes**: por **mes de evaluación** (+ "Sin fecha"): no son "cosas evaluadas" sino "cosas por evaluar", y lo que interesa ahí es la **antigüedad** de lo que falta.
+- **Rechazados**: por **tipo**.
+El reparto por tipo es **excluyente** (cada evaluación es un Bien o un Servicio) y la serie **suma** el número de su tarjeta. Los meses van **ordenados**.
+
+**El chip del Total es el puntaje medio** de los evaluados (los pendientes sin puntuar **no promedian**): verde `>= 80`, ámbar `>= 50`, rojo `< 50`, y gris **"Sin evaluados"** cuando no hay ninguno. Los otros tres chips dicen el **porcentaje del total**.
+
+**"Sin dato" NO es un 0.** Una tarjeta sin desglose (por ejemplo 0 rechazados) dibuja la **línea de puntos**, su chip queda **gris** ("0% del total") y no se inventa ningún valor. El test monta un **segundo escenario** con un Excel sin rechazados para fijar ese estado.
+
+**Un detalle de redacción que salió en la verificación visual.** Los pies decían "Ver los 1" (el de Rechazados, cuando hay uno) y el aviso decía "1 evaluación rechazado" (género cruzado). Ahora los pies **concuerdan** ("Ver el 1", "Ver las 6", "Ver los 3") y el aviso concuerda con "evaluación" ("1 evaluación rechazada"). El test lo fija.
+
+**Lo que NO se cambió.** El **hero**: este módulo no tiene hero. La lógica de Excel (`XLSX.read` + `sheet_to_json`, con la fila 0 de encabezados), la derivación del estado por puntaje, la tabla, los filtros que ya existían (`ep-search-input`, `ep-filter-type`, `ep-filter-status`), el modal de evaluación con la matriz de 10 ítems, el drawer de escala, el guardado contra el Excel y los avisos. Los **tokens del módulo** (`--ep-*`) no se invierten en oscuro: el modo oscuro de este módulo es mínimo (solo repinta el header) y **no se inventó una isla de paleta** nueva (trampa 256). Queda anotado para el owner.
+
+**Un comentario con CJK que se limpió.** El archivo traía, desde 📦764, un comentario con caracteres CJK (una traducción a medias de una frase en chino). El barrido revisa los archivos que la ronda toca, así que se tradujo al español. Es **solo un comentario**: no cambia ninguna lógica.
+
+**Verificación visual.** Maqueta servida por HTTP con el **archivo real** (el `electronAPI` y el `XLSX` mockeados con 6 evaluaciones: 3 aprobadas, 2 pendientes, 1 rechazada) y medida en el navegador embebido. Las **4 tarjetas miden 289 x 220** con el mismo `top` (117), la interna **266 x 166**, el pie **266 x 41** y el svg **228 x 39** (`viewBox` fijo `0 0 200 34`). **Cero desbordes**: `scrollWidth` = `clientWidth` = 1250 (la tira, 1194). Los pies funcionan: "Ver el 1" deja la tabla en 1 proveedor con el filtro `Rechazado` puesto y la tabla **destella**, "Ver las 6" limpia los filtros (6 proveedores). En **modo oscuro** las tarjetas se ven igual que en claro, que es lo que ya hace **todo** el módulo (su oscuro solo cubre el header).
+
+**Batería.** 100/100 + 22/22 (test nuevo, `main/test-evaluacion-proveedores-cards-v2.js`). Barrido amplio: **85 verdes, 0 rojos** (la lista pasó de 84 a 85 con el test de la ronda). Barrido de caracteres no latinos y de fin de línea: **0 problemas**.
+
+**La trampa que encontró esta ronda (261): el entorno simulado del test puede quedarse con el archivo VIEJO y las mordidas no muerden nada.** El `crearEntorno()` recibía el JS mutado y **no lo guardaba**, así que el componente se montaba **siempre** con el archivo original: las mordidas de comportamiento (curvas, chips, pies) daban "0 checks rojos" y el test pasaba **sin comprobar nada**. El fix: el entorno recuerda el código que le pasan. También se le dio `className` por defecto al nodo falso (un elemento real siempre lo tiene): sin eso, una mutación que quitaba el pintado **reventaba** la corrida en vez de marcar rojo.
