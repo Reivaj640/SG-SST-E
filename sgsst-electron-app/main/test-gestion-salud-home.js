@@ -81,8 +81,9 @@ check('Adaptador: traduce los accidentes del backend (totalYear -> total)',
   /total:\s*accTotal/.test(homeLimpio));
 check('Adaptador: traduce los exámenes (totalYear -> totalExamenes, mesActual -> realizados)',
   /totalExamenes:\s*exaTotal/.test(homeLimpio) && /realizados:\s*num\(exa\.mesActual\)/.test(homeLimpio));
-check('Adaptador: traduce los seguimientos (totalAnio -> total, realizadosAnio -> completados)',
-  /total:\s*segTotal/.test(homeLimpio) && /completados:\s*segHechos/.test(homeLimpio));
+check('Adaptador: traduce los seguimientos (totalAnio + realizadosAnio -> total, realizadosAnio -> completados)',
+  /total:\s*segTotal\s*\+\s*segHechos/.test(homeLimpio) && /completados:\s*segHechos/.test(homeLimpio) &&
+  /pendientes:\s*segTotal/.test(homeLimpio));
 check('Adaptador: conserva los casos de ausentismo que sí informa el backend',
   /totalCasos:\s*num\(aus\.total\)/.test(homeLimpio));
 check('Adaptador: NO inventa trabajadores ni tasa de ausentismo (el backend no los da)',
@@ -113,7 +114,7 @@ check('Integridad: la hoja de estilos se sigue inyectando',
 check('Cache-bust: index.html carga el home con una versión propia',
   /gestion-salud-home\.js\?v=/.test(indexHtml));
 check('Cache-bust: la versión no es la vieja (se bumpeó al tocar el archivo)',
-  /gestion-salud-home\.js\?v=GESTION-SALUD-20260918-fix-home-cache/.test(indexHtml));
+  /gestion-salud-home\.js\?v=GESTION-SALUD-20261128-v2-cards/.test(indexHtml));
 
 /* ══════════════ Reporte ══════════════ */
 let failed = 0;

@@ -2856,6 +2856,18 @@ A partir de v0.1.130, la barra de menú nativa de Windows (File / Edit / View / 
 
 **Dos defectos corregidos.** El mes se sacaba con `new Date(ch.fecha)` (el ISO se parsea como UTC: el día 1 caía en el mes anterior) y ahora se **lee del texto**; y las métricas salen de **funciones puras** (`metricasGdc`, `bucketGdc`) que también usa la tabla y los filtros. Test: `main/test-gestion-cambio-cards-v2.js` (94/94 + 10 mordidas) · barrido amplio 87/0.
 
+## 📋 Home de Gestión de la Salud — las tres tarjetas del hero ya tienen la card dentro de card
+
+**El modelo.** Este **home** no es un iframe: vive en `modules/gestion-salud/gestion-salud-home.js` y se pide desde el `index.html` del shell, con **un sello** (`GESTION-SALUD-20261128-v2-cards`). El CSS **no está en una hoja**: el home lo inyecta en su propio `<style>` (scope `.gestion-salud-home`), igual que el home de Recursos. **Tiene scroll propio** (`.gestion-salud-home { overflow: hidden auto; }`).
+
+**El diseño.** Las 3 tarjetas del hero strip (Inducciones, Evaluaciones médicas, Seguimientos) son **card dentro de card**: la **externa** con el tono suave (`--kair-soft`) y el pie, la **interna** (clara, `--kair-card`) con rótulo, **valor + badge**, bajada y **curva**. La **barra de progreso** se fue: el badge dice lo que falta ("N pendientes", "Al día", "Sin datos") y su color avisa (verde / ámbar / rojo / **gris `slate`**, variante nueva). Sin dato = **línea de puntos**, nunca un 0.
+
+**Las curvas son la EVOLUCIÓN de los últimos 12 meses** (en un home la curva **no** es un desglose que sume el número de la card). Exámenes y seguimientos no traían serie: se agregó `mensual[12]` a los dos handlers IPC de `main.js` (campo nuevo, el contrato no se rompe).
+
+**El pie sale solo si el submódulo existe**: Evaluaciones médicas y Ausentismo llevan pie; Inducciones no (es de Recursos).
+
+**Dos defectos corregidos.** El denominador de Seguimientos era el grupo de casos **abiertos** (el "% de cumplimiento" podía dar más de 100 %) y una card **sin pie** dejaba su curva 42 px más abajo que las de al lado (ahora reserva la banda del pie). Test: `main/test-gestion-salud-cards-v2.js` (87/87 + 11 mordidas) · barrido amplio 88/0.
+
 ## 📋 Convenciones críticas
 
 ### Convención de commits (OBLIGATORIO)

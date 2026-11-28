@@ -11090,3 +11090,32 @@ Las 4 series **suman** el número de su tarjeta.
 - **266**: un filtro por **grupo** (varios estados a la vez) no encaja en un select que compara igualdad: hay que añadir la opción Y adaptar la comparación, y el filtro tiene que seguir el **mismo criterio** que la curva de la tarjeta.
 - **267**: el `disabled` de un pie tiene que caer en el **botón**, no en el `<span>` del texto: un span dentro de un botón **no** lo deshabilita (el pie seguía siendo clicable).
 - **268**: el mes de una fecha no se puede sacar con `new Date()`: el ISO se parsea como UTC y el día 1 se corría al mes anterior.
+
+---
+
+## 📦1130 · Home de Gestión de la Salud: las tres tarjetas del hero ya son una card dentro de otra
+
+**Qué llegó.** El home del módulo "Gestión de la Salud" tenía sus 3 indicadores del hero strip (Inducciones, Evaluaciones médicas y Seguimientos) como **cards planas**: rótulo + valor + bajada + **barra de progreso**. Ahora siguen el diseño ya aprobado (Recursos 📦1113, el home de Gestión Integral 📦1121 y los submódulos de las rondas 📦1122-📦1129): la **externa** toma el tono suave (`--kair-soft`) y envuelve a la **interna** (clara, `--kair-card`), que lleva rótulo, **valor + badge**, bajada y **curva**. El pie vive en la externa, **fuera** de la interna.
+
+**El badge reemplaza la barra.** Ahora el badge dice **lo que falta** ("N pendientes", "Al día") o **"Sin datos"** cuando no hay denominador, y su color avisa si el módulo va bien (verde >= 70 %, ámbar >= 40 %, rojo por debajo y **gris** cuando no hay dato). La variante **gris (`slate`)** es nueva en este repo: "sin dato" NO es un 0.
+
+**La curva de un HOME es la EVOLUCIÓN de los últimos 12 meses**, no un desglose que sume el número de la card (en un submódulo sí es un desglose). Las tres: Inducciones por mes de inducción registrada, Evaluaciones médicas por mes de examen realizado y Seguimientos por mes de caso cerrado.
+
+**Hubo que extender el backend.** Exámenes y seguimientos NO traían serie mensual (solo el total y el del mes): sin ella, dos de las tres cards quedarían siempre con la línea de puntos. Se agregó `mensual[12]` a los dos handlers IPC de `main.js` (`get-examenes-stats` y `get-salud-seguimientos-stats`). El contrato IPC **no se rompe**: es un campo nuevo y el adaptador del home lo mapea. El mes de los seguimientos se **lee del texto** de la celda (`MONTH_NAMES_ES.findIndex`), nunca de `new Date()`.
+
+**El pie sale solo si el submódulo existe.** Evaluaciones médicas lleva a "3.1.4 Evaluaciones médicas" y Seguimientos a "3.3.6 Medición del ausentismo por causa médica". **Inducciones NO lleva pie**: las inducciones son de Recursos, no son un submódulo de Salud, y no se inventa un destino (mismo criterio que el home de Recursos).
+
+**Un defecto real que se corrigió.** El denominador de la card de Seguimientos era el grupo de casos **abiertos** (`totalAnio`), no el **total** de casos: el backend separa los que siguen sin recuperar de los ya cerrados. Con ese denominador el "% de cumplimiento" podía dar **más de 100 %** y el badge "N pendientes" contaba mal. Ahora el total es **abiertos + cerrados** y los pendientes son los que el backend dice que siguen abiertos.
+
+**Un detalle visual que se corrigió.** Una card **sin pie** dejaba su curva 42 px más abajo que las de al lado. Ahora la card sin pie **reserva la banda del pie** (`--ksg-foot-h`): las 3 curvas quedan a la misma altura.
+
+**Lo que NO se cambió.** El **hero** ("Estado general" con el % de cumplimiento), el gráfico de indicadores (barras HTML), el radar de tareas, la grilla de submódulos, la caché de sesión (`window._saludHomeState`), el adaptador de nombres y los 7 submódulos del módulo.
+
+**Verificación visual.** Maqueta servida por HTTP con el **componente real** (el `electronAPI` mockeado con 108 inducciones, 40 exámenes y 12 seguimientos) y medida en el navegador embebido. Las **3 tarjetas miden 261 x 272**, la interna **237 x 218** y el pie **237 x 42**, con el svg **199 x 34** (`viewBox` fijo `0 0 200 34`). Las **3 curvas quedan a la misma altura** (top 293, bottom 327). **Cero desbordes** (`scrollWidth` = `clientWidth` en las 3). Los **pies funcionan** (click real): el de Evaluaciones médicas lleva a "3.1.4 Evaluaciones médicas" y el de Seguimientos a "3.3.6 Medición del ausentismo por causa médica"; el de Inducciones **no existe**. En **modo oscuro** los tokens se invierten solos: externa `#2F3A4D`, interna `#384151`, rótulo `#9FB0C4`, valor `#E9ECEF`, denominador `#AAB4C4`, badge verde `#12352A`/`#5EE0A8`, rojo `#3A1F24`/`#F79CA9`, ámbar `#3A2F10`/`#F5C451`, borde del pie `#374253`.
+
+**Batería.** 87/87 + 11 mordidas (test nuevo, `main/test-gestion-salud-cards-v2.js`). El test existente del home sigue en 26/26 (con su check del mapeo de seguimientos actualizado, trampa 248). Barrido amplio: **88 verdes, 0 rojos** (la lista pasó de 87 a 88 con el test de la ronda). Barrido de caracteres no latinos y de fin de línea: **0 problemas**.
+
+**Las trampas que encontró esta ronda (269-271).**
+- **269**: en un **home** la curva es la **evolución de los últimos 12 meses**, no un desglose que sume el número de la card (en un submódulo sí es un desglose).
+- **270**: una card **sin pie** tiene que **reservar la banda del pie**: si no, su curva queda más baja que las de al lado.
+- **271**: el denominador de una card tiene que ser el **total real**: si el backend separa "abiertos" de "cerrados", usar solo los abiertos como denominador hace que el "% de cumplimiento" pase de 100 %.

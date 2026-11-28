@@ -20683,6 +20683,8 @@ ipcMain.handle('get-salud-seguimientos-stats', async (event, companyName) => {
     const rawData = xlsx.utils.sheet_to_json(workbookAus.Sheets[sheetName], { header: 1 });
     
     let totalPendientesAnio = 0, totalRealizadosAnio = 0, totalPendientesMes = 0, totalRealizadosMes = 0;
+    // 📦1130 · Serie de 12 meses: seguimientos CERRADOS por mes de registro.
+    const mensual = new Array(12).fill(0);
     const today = new Date();
     const currentYear = today.getFullYear();
     const currentMonthIdx = today.getMonth();
@@ -20728,7 +20730,12 @@ ipcMain.handle('get-salud-seguimientos-stats', async (event, companyName) => {
             if (estado === 'recovered' || estado === 'recuperado' || estado === 'finalizado') isRealizado = true;
           }
 
-          if (isRealizado) totalRealizadosAnio++; else totalPendientesAnio++;
+          if (isRealizado) {
+            totalRealizadosAnio++;
+            // 📦1130 · El mes sale del TEXTO de la celda (nunca de new Date()).
+            const idxMes = mesVal ? MONTH_NAMES_ES.findIndex(m => m === mesVal || mesVal.startsWith(m)) : -1;
+            if (idxMes !== -1) mensual[idxMes]++;
+          } else totalPendientesAnio++;
           if (mesVal === currentMonthName) {
             if (isRealizado) totalRealizadosMes++; else totalPendientesMes++;
           }
@@ -20739,7 +20746,9 @@ ipcMain.handle('get-salud-seguimientos-stats', async (event, companyName) => {
     return {
       totalAnio: totalPendientesAnio, realizadosAnio: totalRealizadosAnio,
       totalMes: totalPendientesMes, realizadosMes: totalRealizadosMes,
-      year: currentYear, mes: currentMonthName
+      year: currentYear, mes: currentMonthName,
+      // 📦1130 · Serie de 12 meses para la curva del home de Salud.
+      mensual: mensual
     };
   });
 
@@ -20912,7 +20921,8 @@ ipcMain.handle('get-examenes-stats', async (event, companyName) => {
 
   const filePath = examenesFiles[companyName.toUpperCase()];
   if (!filePath || !fs.existsSync(filePath)) {
-    return { success: true, data: { totalYear: 0, mesActual: 0, year: new Date().getFullYear(), mes: '---' } };
+    // 📦1130 · `mensual`: serie de 12 meses para la curva del home de Salud.
+    return { success: true, data: { totalYear: 0, mesActual: 0, year: new Date().getFullYear(), mes: '---', mensual: Array(12).fill(0) } };
   }
 
   const cacheKey = `examenes_${companyName.toUpperCase()}`;
@@ -20944,6 +20954,8 @@ ipcMain.handle('get-examenes-stats', async (event, companyName) => {
 
       let totalCount = 0;
       let monthCount = 0;
+      // 📦1130 · Serie de 12 meses (examenes con fecha en el año en curso).
+      const mensual = new Array(12).fill(0);
 
       dataRows.forEach(row => {
         if (!row || row.length <= colFecha || !row[colFecha]) return;
@@ -20960,6 +20972,7 @@ ipcMain.handle('get-examenes-stats', async (event, companyName) => {
         if (fecha && !isNaN(fecha.getTime())) {
           if (fecha.getFullYear() === currentYear) {
             totalCount++;
+            mensual[fecha.getMonth()]++;
             if (fecha.getMonth() === currentMonth) {
               monthCount++;
             }
@@ -20971,11 +20984,12 @@ ipcMain.handle('get-examenes-stats', async (event, companyName) => {
         totalYear: totalCount,
         mesActual: monthCount,
         year: currentYear,
-        mes: monthNames[currentMonth]
+        mes: monthNames[currentMonth],
+        mensual: mensual
       };
     } catch (err) {
       console.error('[EXAMENES] Error calculando:', err);
-      return { totalYear: 0, mesActual: 0, year: new Date().getFullYear(), mes: 'ERROR' };
+      return { totalYear: 0, mesActual: 0, year: new Date().getFullYear(), mes: 'ERROR', mensual: Array(12).fill(0) };
     }
   });
 

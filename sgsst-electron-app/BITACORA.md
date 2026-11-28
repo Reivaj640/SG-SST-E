@@ -11909,6 +11909,9 @@ y el clic de verdad afuera **si** cierra. 0 errores de consola.
 **El CSS va en la hoja propia del modulo**, scopeado bajo `.evs-kpi-strip`, **solo con tokens**. El bloque va **antes** del `@media`: si fuera despues, ganaria por orden y la tira nunca se apilaria en movil. Se fueron las reglas muertas del diseno viejo (y con ellas un selector roto que dejo el minificador: `.evs-kpi-.evs-scope`).
 
 **Bateria.** 121/121 + 22/22 (nuevo, `main/test-evaluacion-seleccion-cards-v2.js`). Barrido amplio: **86 verdes, 0 rojos**. Barrido de caracteres no latinos y de fin de linea: **0 problemas**.
+
+**Gestion del Cambio (2.11.1) - las 4 tarjetas del dashboard ya son una card dentro de otra**
+
 **El modelo.** Este modulo **no** es un iframe: vive en `modules/gestion-integral/gestion-del-cambio/` y su CSS y su JS se piden desde el `index.html` del shell, con **dos sellos**. Todo el HTML va embebido en una **string** (`MARCADO`) dentro de `gestion-cambio-v2.js`. Las 4 tarjetas (Pendientes, Alto riesgo, Activos, Este mes) eran **cards planas**: icono + valor + rotulo. El modulo **tiene modo oscuro propio** (tokens `--gdc-*` + bloque `[data-theme="dark"]`) y **NO tiene scroll propio** (la pagina fluye en el documento).
 
 **Que cambio.** La **externa** toma el tono suave (`--gdc-surface-2`, token nuevo, declarado en claro y en oscuro) y envuelve a la **interna** (clara, `--gdc-surface`), que lleva rotulo, **valor + chip**, bajada y **curva**. El pie vive en la externa, **fuera** de la interna. Salen los iconos: el color queda en el chip (cinco pastillas nuevas, todas con los tokens del modulo). Los **2 sellos** suben a `GDC-20261128-v2-cards`.

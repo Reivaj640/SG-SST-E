@@ -181,9 +181,9 @@ class GestionSaludHome {
      *                                              original de este mismo archivo)
      *   examenes.totalExamenes  <- totalYear
      *   examenes.realizados     <- mesActual
-     *   seguimientos.total      <- totalAnio
-     *   seguimientos.completados<- realizadosAnio
-     *   seguimientos.pendientes <- totalAnio - realizadosAnio
+     *   seguimientos.total      <- totalAnio + realizadosAnio (TODOS los casos)
+     *   seguimientos.completados<- realizadosAnio (cerrados)
+     *   seguimientos.pendientes <- totalAnio (los que siguen abiertos)
      *   ausentismo.totalCasos   <- total          (dato NUEVO y correcto que antes se perdía;
      *                                              NO se inventa `totalTrabajadores` porque el
      *                                              backend no lo informa: se deja 0 para que el
@@ -239,12 +239,22 @@ class GestionSaludHome {
             examenes: {
                 totalExamenes: exaTotal,
                 realizados: num(exa.mesActual),
-                pendientes: Math.max(0, exaTotal - num(exa.mesActual))
+                pendientes: Math.max(0, exaTotal - num(exa.mesActual)),
+                // 📦1130 · Serie de 12 meses para la curva de la card.
+                mensual: Array.isArray(exa.mensual) ? exa.mensual : []
             },
             seguimientos: {
-                total: segTotal,
+                // 📦1130 · El backend separa los casos: `totalAnio` son los que
+                // SIGUEN abiertos (sin recuperar) y `realizadosAnio` los ya cerrados.
+                // El denominador de la card tiene que ser el TOTAL de casos
+                // (abiertos + cerrados): antes se usaba solo el grupo de abiertos,
+                // y con eso el "% de cumplimiento" podia dar mas de 100% y el
+                // badge "N pendientes" contaba mal.
+                total: segTotal + segHechos,
                 completados: segHechos,
-                pendientes: Math.max(0, segTotal - segHechos)
+                pendientes: segTotal,
+                // 📦1130 · Serie de 12 meses para la curva de la card.
+                mensual: Array.isArray(seg.mensual) ? seg.mensual : []
             },
             remisiones: rem && typeof rem === 'object' ? rem : {},
             indicadores: ind && typeof ind === 'object' ? ind : {}
@@ -1019,24 +1029,259 @@ Trabajadores con inducción al día
                 min-height: 0;
                 overflow-y: auto;
             }
+            /* =========================================
+               📦1130 · CARDS v2 "card dentro de card"
+               El diseño ya aprobado del home de Recursos
+               (📦1113): la EXTERNA lleva el tono suave y
+               envuelve a la INTERNA (clara), que es la que
+               lleva el diseño. El pie "Ver detalle" vive en
+               la externa, abajo, sobre el tono suave.
+               Todos los colores salen de los tokens del shell
+               (shared/kair-design-tokens.css): no hay ningun
+               color fijo, asi que el modo oscuro se invierte
+               solo.
+               ========================================= */
+            .gestion-salud-home .kair-metric-card--v2 {
+                --ksg-gap: clamp(8px, 0.85vw, 11px);
+                --ksg-pad-x: clamp(15px, 1.6vw, 18px);
+                /* La banda del pie: se reserva en TODAS las cards para que
+                   las 3 curvas del hero strip queden alineadas. */
+                --ksg-foot-h: 42px;
+                padding: var(--ksg-gap) var(--ksg-gap) 0;
+                min-height: clamp(200px, 17vw, 224px);
+                background: var(--kair-soft);
+                border-color: var(--kair-line);
+                gap: 0;
+            }
+            /* 📦1130 · Una card SIN pie (no hay submódulo destino) reserva la
+               banda del pie: su curva queda a la misma altura que las otras. */
+            .gestion-salud-home .kair-metric-card--v2.kair-metric-card--sin-pie {
+                padding-bottom: var(--ksg-foot-h);
+            }
+            .gestion-salud-home .kair-metric-card--v2 .kair-metric-inner {
+                flex: 1 1 auto;
+                min-height: 0;
+                display: flex;
+                flex-direction: column;
+                background: var(--kair-card);
+                border: 1px solid var(--kair-line);
+                border-radius: calc(var(--kair-radius-card) - 6px);
+                padding: clamp(14px, 1.5vw, 18px) var(--ksg-pad-x) clamp(12px, 1.3vw, 15px);
+            }
+            .gestion-salud-home .kair-metric-card--v2 .kair-metric-head {
+                display: block;
+            }
+            .gestion-salud-home .kair-metric-card--v2 .kair-metric-value {
+                display: flex;
+                align-items: baseline;
+                gap: 8px;
+                flex-wrap: wrap;
+                margin-top: clamp(9px, 1.2vw, 14px);
+            }
+            .gestion-salud-home .kair-metric-card--v2 .kair-metric-value small {
+                color: var(--kair-text-3);
+            }
+            .gestion-salud-home .kair-metric-card--v2 .kair-metric-desc {
+                margin: 4px 0 0;
+            }
+            .gestion-salud-home .kair-metric-badge {
+                font: 700 11px/1 var(--kair-font-ui);
+                letter-spacing: 0.2px;
+                padding: 4px 8px;
+                border-radius: var(--kair-radius-pill);
+                background: var(--kair-green-soft);
+                color: var(--kair-green-text);
+                white-space: nowrap;
+            }
+            .gestion-salud-home .kair-metric-badge--warning {
+                background: var(--kair-amber-soft);
+                color: var(--kair-amber-text);
+            }
+            .gestion-salud-home .kair-metric-badge--danger {
+                background: var(--kair-red-soft);
+                color: var(--kair-red-text);
+            }
+            /* 📦1130 · Variante nueva: "Sin datos" NO es un 0, es gris. */
+            .gestion-salud-home .kair-metric-badge--slate {
+                background: var(--kair-slate-soft);
+                color: var(--kair-slate);
+            }
+            /* La curva se pega al fondo de la card interna (margin-top:auto):
+               las 3 cards alinean su curva abajo. */
+            .gestion-salud-home .kair-spark {
+                margin-top: auto;
+                padding-top: 12px;
+                color: var(--kair-mint);
+            }
+            .gestion-salud-home .kair-metric-card--warning .kair-spark { color: var(--kair-amber); }
+            .gestion-salud-home .kair-metric-card--danger .kair-spark { color: var(--kair-red); }
+            .gestion-salud-home .kair-metric-card--slate .kair-spark { color: var(--kair-slate); }
+            .gestion-salud-home .kair-spark__svg {
+                display: block;
+                width: 100%;
+                height: auto;
+                overflow: visible;
+            }
+            .gestion-salud-home .kair-metric-foot {
+                min-height: var(--ksg-foot-h);
+                margin: 0 calc(var(--ksg-gap) * -1);
+                padding: 11px calc(var(--ksg-gap) + var(--ksg-pad-x)) 13px;
+                width: 100%;
+                box-sizing: border-box;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                background: none;
+                border: 0;
+                border-top: 1px solid var(--kair-line-soft);
+                color: var(--kair-muted);
+                font: 600 12px var(--kair-font-ui);
+                text-align: left;
+                cursor: pointer;
+                transition: var(--kair-transition);
+            }
+            .gestion-salud-home .kair-metric-foot:hover { color: var(--kair-blue); }
+            .gestion-salud-home .kair-metric-foot__arrow { transition: transform var(--kair-transition); }
+            .gestion-salud-home .kair-metric-foot:hover .kair-metric-foot__arrow { transform: translateX(3px); }
+            .gestion-salud-home .kair-metric-foot:focus-visible {
+                outline: 2px solid var(--kair-blue);
+                outline-offset: -2px;
+            }
         `;
         document.head.appendChild(style);
     }
 
+    // 📦1130 · Card KPI v2 (el diseño ya aprobado del home de Recursos 📦1113).
+    // Anatomía: rótulo · valor grande + badge · bajada · curva de 12 meses ·
+    // pie con la flecha al submódulo. La barra de progreso se fue: su dato
+    // (el % de cumplimiento) lo carga ahora el badge de color.
+    // Sin dato NO es un 0: si no hay denominador, el badge dice "Sin datos"
+    // y la curva dibuja la línea de puntos.
     renderMetricCard(opts) {
         var label = opts.label;
         var valueHTML = opts.valueHTML;
         var desc = opts.desc;
-        var progressPct = opts.progressPct;
-        var variant = opts.variant;
+        var variant = opts.variant || 'ok';
         var card = document.createElement('article');
-        card.className = 'kair-metric-card' + (variant && variant !== 'ok' ? ' kair-metric-card--' + variant : '');
+        // 📦1130 · Una card SIN pie (no hay submódulo destino) reserva la misma
+        // banda: así las 3 curvas del hero strip quedan a la misma altura.
+        var pie = this.buildMetricFooter(opts);
+        card.className = 'kair-metric-card kair-metric-card--v2'
+            + (variant !== 'ok' ? ' kair-metric-card--' + variant : '')
+            + (pie ? '' : ' kair-metric-card--sin-pie');
+
+        var badge = opts.badgeText
+            ? '<span class="kair-metric-badge kair-metric-badge--' + variant + '">' + opts.badgeText + '</span>'
+            : '';
+
         card.innerHTML = ''
-            + '<span class="kair-metric-head">' + label + '</span>'
-            + '<div class="kair-metric-value">' + valueHTML + '</div>'
-            + '<p class="kair-metric-desc">' + desc + '</p>'
-            + '<div class="kair-progress"><i style="width:' + Math.min(100, progressPct) + '%"></i></div>';
+            + '<div class="kair-metric-inner">'
+            + '  <span class="kair-metric-head">' + label + '</span>'
+            + '  <div class="kair-metric-value">' + valueHTML + badge + '</div>'
+            + '  <p class="kair-metric-desc">' + desc + '</p>'
+            + this.buildSparkline(opts.series, variant, opts.sparkId)
+            + '</div>'
+            + pie;
+
+        var pie = card.querySelector('[data-kair-metric-link]');
+        if (pie) {
+            var self = this;
+            pie.onclick = function () {
+                var destino = self.resolveSubmodule(opts.linkKey);
+                if (destino) self.handleSubmoduleClick(destino);
+            };
+        }
         return card;
+    }
+
+    // 📦1130 · Curva de los últimos 12 meses. SVG nativo (design_system §5.8).
+    // Sin dato no hay curva: se dibuja una línea de puntos, no un invento.
+    buildSparkline(series, variant, id) {
+        // Escala UNIFORME (nada de preserveAspectRatio="none": estirar el
+        // dibujo deformaba el punto final). El viewBox es 200x34 y el CSS pone
+        // width:100% + height:auto: la curva llena el ancho y el alto sale de la
+        // proporción, sin deformar nada.
+        var W = 200, H = 34, PADX = 4, PADY = 5;
+        var baseY = H - PADY;
+        var vals = [];
+        for (var i = 0; i < 12; i++) {
+            var v = Number(series && series[i]);
+            vals.push(isFinite(v) && v > 0 ? v : 0);
+        }
+        var max = Math.max.apply(null, vals);
+        var uid = 'spk-' + String(id || 'k').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
+        if (max <= 0) {
+            return '<div class="kair-spark kair-spark--empty" aria-hidden="true">'
+                + '<svg viewBox="0 0 ' + W + ' ' + H + '" class="kair-spark__svg">'
+                + '<line x1="0" y1="' + baseY + '" x2="' + W + '" y2="' + baseY + '" '
+                + 'stroke="var(--kair-line)" stroke-width="1.5" stroke-dasharray="3 4" />'
+                + '</svg></div>';
+        }
+
+        var pts = vals.map(function (v, i) {
+            return {
+                x: PADX + (i * (W - PADX * 2)) / 11,
+                y: baseY - (v / max) * (baseY - PADY)
+            };
+        });
+
+        // curva suave: control en cada punto y paso por el punto medio
+        var d = 'M ' + pts[0].x.toFixed(1) + ' ' + pts[0].y.toFixed(1);
+        for (var j = 1; j < pts.length - 1; j++) {
+            var mx = ((pts[j].x + pts[j + 1].x) / 2).toFixed(1);
+            var my = ((pts[j].y + pts[j + 1].y) / 2).toFixed(1);
+            d += ' Q ' + pts[j].x.toFixed(1) + ' ' + pts[j].y.toFixed(1) + ' ' + mx + ' ' + my;
+        }
+        var pen = pts[pts.length - 2];
+        var last = pts[pts.length - 1];
+        d += ' Q ' + pen.x.toFixed(1) + ' ' + pen.y.toFixed(1) + ' ' + last.x.toFixed(1) + ' ' + last.y.toFixed(1);
+
+        var area = d + ' L ' + last.x.toFixed(1) + ' ' + baseY + ' L ' + pts[0].x.toFixed(1) + ' ' + baseY + ' Z';
+
+        return '<div class="kair-spark" aria-hidden="true">'
+            + '<svg viewBox="0 0 ' + W + ' ' + H + '" class="kair-spark__svg">'
+            + '<defs><linearGradient id="' + uid + '" x1="0" y1="0" x2="0" y2="1">'
+            + '<stop offset="0%" stop-color="currentColor" stop-opacity="0.22" />'
+            + '<stop offset="100%" stop-color="currentColor" stop-opacity="0" />'
+            + '</linearGradient></defs>'
+            + '<path class="kair-spark__area" d="' + area + '" fill="url(#' + uid + ')" />'
+            + '<path class="kair-spark__line" d="' + d + '" fill="none" stroke="currentColor" stroke-width="2" '
+            + 'stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />'
+            + '<line class="kair-spark__guide" x1="' + last.x.toFixed(1) + '" y1="0" x2="' + last.x.toFixed(1) + '" y2="' + last.y.toFixed(1) + '" '
+            + 'stroke="currentColor" stroke-width="1" stroke-dasharray="2 3" opacity="0.35" />'
+            + '<circle class="kair-spark__halo" cx="' + last.x.toFixed(1) + '" cy="' + last.y.toFixed(1) + '" r="6" '
+            + 'fill="currentColor" opacity="0.16" />'
+            + '<circle class="kair-spark__dot" cx="' + last.x.toFixed(1) + '" cy="' + last.y.toFixed(1) + '" r="3.2" '
+            + 'fill="currentColor" />'
+            + '</svg></div>';
+    }
+
+    // 📦1130 · Pie de la card. Solo sale si el submódulo existe para esta
+    // empresa: la lista this.submodules ya viene filtrada por rol.
+    buildMetricFooter(opts) {
+        var destino = this.resolveSubmodule(opts.linkKey);
+        if (!destino) return '';
+        return '<button type="button" class="kair-metric-foot" data-kair-metric-link="' + (opts.linkKey || '') + '">'
+            + '<span>Ver detalle</span>'
+            + '<span class="kair-metric-foot__arrow" aria-hidden="true">&rarr;</span>'
+            + '</button>';
+    }
+
+    // 📦1130 · Busca el submódulo por una pista de texto ("evaluacion",
+    // "ausentismo") dentro de la lista ya filtrada.
+    resolveSubmodule(pista) {
+        if (!pista) return null;
+        var norm = function (s) {
+            return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        };
+        var k = norm(pista);
+        var lista = this.submodules || [];
+        for (var i = 0; i < lista.length; i++) {
+            if (norm(lista[i]).indexOf(k) >= 0) return lista[i];
+        }
+        return null;
     }
 
     buildRadarTasks() {
@@ -1244,26 +1489,46 @@ Trabajadores con inducción al día
         const induccionesPct = cumplimientoInducciones || 0;
         const examenesPct = cumplimientoExamenes || 0;
         const seguimientosPct = cumplimientoSeguimientos || 0;
+
+        /* 📦1130 · Cada card: badge con lo que falta + curva de 12 meses + pie.
+           El denominador en 0 es "sin datos": el badge lo dice y la curva
+           dibuja la línea de puntos (nunca un 0 inventado). */
+        const totalInducciones = (inducciones.totalTrabajadores || 0);
+        const pendInducciones = Math.max(0, totalInducciones - (inducciones.completadas || 0));
         health.appendChild(this.renderMetricCard({
             label: 'Inducciones',
-            valueHTML: (inducciones.completadas || 0) + ' <small style="font:500 15px DM Sans;color:#8791a1">/ ' + (inducciones.totalTrabajadores || 0) + '</small>',
+            valueHTML: (inducciones.completadas || 0) + ' <small style="font:500 15px DM Sans;color:var(--kair-text-3)">/ ' + totalInducciones + '</small>',
             desc: 'Personal con inducción al día',
-            progressPct: induccionesPct,
-            variant: induccionesPct >= 70 ? 'ok' : induccionesPct >= 40 ? 'warning' : 'danger'
+            badgeText: totalInducciones === 0 ? 'Sin datos' : (pendInducciones > 0 ? pendInducciones + ' pendientes' : 'Al día'),
+            variant: totalInducciones === 0 ? 'slate' : (induccionesPct >= 70 ? 'ok' : induccionesPct >= 40 ? 'warning' : 'danger'),
+            series: (inducciones && inducciones.mensual) || [],
+            sparkId: 'inducciones',
+            linkKey: 'inducci'
         }));
+        const totalExamenes = (examenes.totalExamenes || 0);
+        const pendExamenes = Math.max(0, totalExamenes - (examenes.realizados || 0));
         health.appendChild(this.renderMetricCard({
             label: 'Evaluaciones médicas',
-            valueHTML: (examenes.realizados || 0) + ' <small style="font:500 15px DM Sans;color:#8791a1">/ ' + (examenes.totalExamenes || 0) + '</small>',
+            valueHTML: (examenes.realizados || 0) + ' <small style="font:500 15px DM Sans;color:var(--kair-text-3)">/ ' + totalExamenes + '</small>',
             desc: 'Exámenes realizados',
-            progressPct: examenesPct,
-            variant: examenesPct >= 70 ? 'ok' : examenesPct >= 40 ? 'warning' : 'danger'
+            badgeText: totalExamenes === 0 ? 'Sin datos' : (pendExamenes > 0 ? pendExamenes + ' pendientes' : 'Al día'),
+            variant: totalExamenes === 0 ? 'slate' : (examenesPct >= 70 ? 'ok' : examenesPct >= 40 ? 'warning' : 'danger'),
+            series: examenes.mensual || [],
+            sparkId: 'examenes',
+            linkKey: 'evaluacion'
         }));
+        const totalSeguimientos = (seguimientos.total || 0);
+        // 📦1130 · El badge usa el conteo real de casos abiertos.
+        const pendSeguimientos = (seguimientos.pendientes || 0);
         health.appendChild(this.renderMetricCard({
             label: 'Seguimientos',
-            valueHTML: (seguimientos.completados || 0) + ' <small style="font:500 15px DM Sans;color:#8791a1">/ ' + (seguimientos.total || 0) + '</small>',
+            valueHTML: (seguimientos.completados || 0) + ' <small style="font:500 15px DM Sans;color:var(--kair-text-3)">/ ' + totalSeguimientos + '</small>',
             desc: 'Seguimientos completados',
-            progressPct: seguimientosPct,
-            variant: seguimientosPct >= 70 ? 'ok' : seguimientosPct >= 40 ? 'warning' : 'danger'
+            badgeText: totalSeguimientos === 0 ? 'Sin datos' : (pendSeguimientos > 0 ? pendSeguimientos + ' pendientes' : 'Al día'),
+            variant: totalSeguimientos === 0 ? 'slate' : (seguimientosPct >= 70 ? 'ok' : seguimientosPct >= 40 ? 'warning' : 'danger'),
+            series: seguimientos.mensual || [],
+            sparkId: 'seguimientos',
+            linkKey: 'ausentismo'
         }));
         container.appendChild(health);
 
