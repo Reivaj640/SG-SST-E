@@ -2535,6 +2535,28 @@ muestra el histórico completo (753 / 1 501 / 1 289 filas) y el orden es del má
 
 **Tests.** `main/test-capacitaciones-cards-v2.js` (46/46 + 10 mordidas: recorta los 4 métodos de la lógica viva y los ejecuta en un `vm`) · `main/test-capacitaciones-pickers.js` (152/152) · `main/test-capacitaciones-tema-894.js` (63/63).
 
+## 🎯 Objetivos y Metas (Gestión Integral 2.2.1) — las dos tarjetas del strip ya tienen la card dentro de card
+
+**El modelo.** Este submódulo **es un iframe real**: la lógica (`modules/gestion-integral/objetivos-sst/objetivos-sst-logic.js`) lo monta con un `<iframe>` y pide la vista (`objetivos-sst-view.html?v=OBJETIVOS-20261128-v5-cards`). La vista carga **tres** hojas y solo tres: `assets/css/bootstrap-icons.css`, `shared/kair-design-tokens.css` y `shared/kair-components.css`. Sus dos tarjetas usaban la clase compartida `.kair-metric-card` peladas (rótulo + valor): sin bajada, sin chip, sin curva y sin pie. Desde el 28-nov-2026 llevan el diseño de **card dentro de card** (el mismo de Recursos 📦1113, Inducciones 📦1114, Presupuesto 📦1117, Panel 📦1118 y Capacitaciones 📦1119): la **externa** con el tono suave y el pie "Ver detalle", la **interna** (clara) con rótulo, **valor + chip**, bajada y **curva**. El hero (`.kair-hero-card`: "Plan estratégico / Objetivos del SG-SST / 7 objetivos definidos") **no se tocó**.
+
+**El dialecto CSS.** El CSS de esta vista vive en su `<style>` inline y está scopeado bajo `.kair-premium-strip`: **no** se toca la clase compartida `.kair-metric-card` de `shared/kair-components.css` (la usan 7 módulos). Las clases del diseño (`.kair-metric-inner`, `.kair-metric-row`, `.kair-metric-badge`, `.kair-spark`, `.kair-metric-foot`) **no existen** en la hoja compartida: viven en el CSS de Capacitaciones, que este iframe **no carga**, así que se definieron aquí. El destello del pie es **propio** (`.obj-kpi-flash` + sus `@keyframes`): el de Capacitaciones (`.cap-kpi-flash`) tampoco está disponible en esta vista.
+
+**El dato de las curvas.** La serie sale de `this.groups` + `getIndicatorResultado()` — **la misma fuente y el mismo método que pinta la tabla** — y solo entran los indicadores con **% medido**: la regla es la de la tabla (`porcentajeReal > 0` y no es una tasa: frecuencia/severidad/accidentalidad, donde el número no es un %). Lo que no está medido **no se dibuja** (no es un 0) y con un solo valor medido la curva es **punto + halo**. La escala es de **porcentajes**: el techo es **100** y lo pasa el que dibuja (`_curvaSVG(vals, uid, tope)`), porque escalar al máximo de la serie haría leer 80 y 95 como 100/100.
+
+**Los chips.** Indicadores: "N de M medidos" (ámbar si faltan). Seguridad: "En regla · N%" / "En seguimiento · N%" / "Sin medir". El **umbral** es el del backend (`porcentajeReal >= 70`, `UMBRAL_CUMPLIMIENTO` en `main.js:17628`), pero el **denominador NO es el mismo**: el backend divide `cumplidos/total` y su `total` **incluye los indicadores sin dato** (`main.js:17937` y `17957`); la card divide sobre los **medidos**. Mismo umbral, otro denominador, otro número: el % de Prevención del home de Gestión Integral (`gestion-integral-home.js:1197`) puede ser **menor** que el de esta card. Es una **diferencia consciente** (un indicador sin dato no es un incumplimiento) y está anotada como pendiente de decisión.
+
+**Los pies.** Indicadores → la tabla de objetivos e indicadores; Seguridad → esa misma tabla con el **principio de Prevención resaltado** (`highlightPrinciple(1)`). Navegación **local** (no `postMessage`) y **no tocan los filtros**.
+
+**Lo que NO cambió.** El hero. La tabla. La clase compartida `.kair-metric-card`. El resto de vistas. El CSS nuevo es **solo tokens**, así que el modo oscuro se invierte solo (el shell escribe el `data-theme` del iframe: `renderer.js:1782-1792` y `7640-7653`) y **no hizo falta un bloque de tema nuevo**.
+
+**El sello vive en TRES sitios.** (1) La URL del iframe, en `objetivos-sst-logic.js`. (2) El `<script>` **dentro de la vista** (`objetivos-sst-viewer.js`), que **estaba sin sello**. (3) El `<script>` de la lógica en `index.html`. Los tres a `OBJETIVOS-20261128-v5-cards`: si sube (1) y (3) pero no (2), la app carga la vista nueva con el viewer viejo y el markup nuevo se queda sin lógica, sin error.
+
+**Tests.** `main/test-objetivos-cards-v2.js` (58/58 + 12 mordidas: recorta los 4 métodos nuevos del viewer vivo y los ejecuta en un `vm`) · barrido amplio 79 verdes / 0 rojos · barrido de caracteres no latinos y de fin de línea 0/0.
+
+**Pendientes vivos.** (1) El diseño de card dentro de card sigue en **Verificación, Mejoramiento, Salud, Peligros, Integral y Amenazas**, **de a uno**. En **Verificación** sus 3 cards ("Total Actividades", "Eficacia del Ciclo", "Hallazgos Críticos") **no tienen serie mensual real**: el avance por sección del ciclo RAD y los % por proceso son lo honesto, y "Hallazgos" no tiene serie. (2) **El % de Prevención de esta card y el del home de Gestión Integral no usan el mismo denominador** (aquí "medidos", allá "total"): decide el owner si se igualan y, si se igualan, se cambian los dos lados en la misma ronda.
+
+
+
 ## 📊 Medición del Ausentismo (3.3.6) — el home ya tiene cuatro tarjetas de indicador y la cuarta salió sin tocar el backend
 
 **El modelo.** Las tarjetas del home de "Medición del Ausentismo" se alimentan del handler `get-ausentismo-stats` (`main.js:20011`), que cruza **GI-FO-076** (el Excel oficial "AUSENTISMO POR ARL Y EPS") con **PRI.xlsx** (el registro de seguimiento) y clasifica cada caso: con cierre → Cerrado, con seguimiento sin cierre → Activo, sin registro en PRI → Pendiente. El handler devuelve `pendientes`, `activos`, `cerrados`, **`total`**, `year` y `mes`: **el total, el año y el mes ya viajaban y no se mostraban**.

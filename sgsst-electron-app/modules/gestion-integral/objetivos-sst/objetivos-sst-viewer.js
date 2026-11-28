@@ -297,6 +297,8 @@ class ObjetivosSSTViewer {
     // ═══════════════════════════════════════════════════════════════════════════
 
     updateUIWithData() {
+        // 📦1120 · Pies de las 2 tarjetas (ver detalle)
+        this._initKpiFoots();
         console.log('[objetivos-sst-viewer.js][updateUIWithData] Iniciando actualización de UI...');
         
         // Verificar que el DOM esté listo antes de renderizar
@@ -333,6 +335,202 @@ class ObjetivosSSTViewer {
         console.log('[objetivos-sst-viewer.js][updateUIWithData] Actualización de UI completada');
     }
 
+
+    /**
+     * 📦1120 · Las filas de indicadores con su resultado.
+     * Sale de los MISMOS datos que pinta la tabla (this.groups + this.resultados,
+     * leidos con getIndicatorResultado, que es el metodo de la tabla), asi que la
+     * curva y la tabla nunca se contradicen.
+     *   · medido = el indicador TIENE un % de cumplimiento, con la misma regla
+     *     que usa la tabla al pintar "(X%)": porcentajeReal > 0 y no es
+     *     frecuencia/severidad (alla el numero NO es un %, es una tasa).
+     *     Un "%" sin medir NO es un 0: es ausencia de dato y no se dibuja.
+     */
+    _seriesIndicadores() {
+        const filas = [];
+        (this.groups || []).forEach((g, gi) => {
+            (g.indicators || []).forEach((ind, ii) => {
+                const res = this.getIndicatorResultado(gi, ii);
+                const pct = Number(res.porcentajeReal) || 0;
+                const kw = res.keyword || '';
+                const esTasa = kw === 'frecuencia' || kw === 'severidad' ||
+                    kw === 'accidentalidad' || kw === 'severidad de accidentalidad';
+                filas.push({
+                    grupo: gi,
+                    indicador: ii,
+                    pct: pct,
+                    medido: pct > 0 && !esTasa
+                });
+            });
+        });
+        return filas;
+    }
+
+    /**
+     * 📦1120 · Curva SVG nativa (design_system §5.8). Escala UNIFORME: el
+     * viewBox es fijo y el CSS pone width:100% + height:auto, asi que la
+     * curva llena el ancho sin deformar el punto final (nada de
+     * preserveAspectRatio="none").
+     *
+     * El `tope` es el maximo de la escala: aqui es 100, porque los valores
+     * son PORCENTAJES de cumplimiento y su techo es 100. Sin tope fijo, una
+     * serie de 80 y 95 se dibujaria pegada al borde y pareceria 100/100.
+     * Sin dato no hay curva: se dibuja una linea de puntos, nunca un invento.
+     */
+    _curvaSVG(vals, uid, tope) {
+        const W = 200, H = 34, PADX = 8, PADY = 5;
+        const baseY = H - PADY;
+        let serie = (vals || []).map(v => Number(v) || 0);
+        if (tope) serie = serie.map(v => Math.max(0, Math.min(v, tope)));
+        const max = tope ? tope : (serie.length ? Math.max.apply(null, serie) : 0);
+
+        if (serie.length < 2) {
+            if (serie.length === 1) {
+                // Un solo dato: se dibuja el punto (con su halo), no una linea
+                // de puntos. "Sin serie" seria mentir: hay un valor medido.
+                const x = (W / 2).toFixed(1);
+                const y = (max > 0 ? baseY - (serie[0] / max) * (baseY - PADY) : baseY).toFixed(1);
+                return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="kair-spark__svg" aria-hidden="true">'
+                    + '<circle class="kair-spark__halo" cx="' + x + '" cy="' + y + '" r="6" fill="currentColor" opacity="0.16" />'
+                    + '<circle class="kair-spark__dot" cx="' + x + '" cy="' + y + '" r="3.2" fill="currentColor" />'
+                    + '</svg>';
+            }
+            return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="kair-spark__svg" aria-hidden="true">'
+                + '<line x1="0" y1="' + baseY + '" x2="' + W + '" y2="' + baseY + '" '
+                + 'stroke="var(--kair-line)" stroke-width="1.5" stroke-dasharray="3 4" />'
+                + '</svg>';
+        }
+
+        const paso = (W - PADX * 2) / (serie.length - 1);
+        const pts = serie.map((v, i) => ({
+            x: PADX + i * paso,
+            y: max > 0 ? baseY - (v / max) * (baseY - PADY) : baseY
+        }));
+
+        let d = 'M ' + pts[0].x.toFixed(1) + ' ' + pts[0].y.toFixed(1);
+        for (let j = 1; j < pts.length - 1; j++) {
+            const mx = ((pts[j].x + pts[j + 1].x) / 2).toFixed(1);
+            const my = ((pts[j].y + pts[j + 1].y) / 2).toFixed(1);
+            d += ' Q ' + pts[j].x.toFixed(1) + ' ' + pts[j].y.toFixed(1) + ' ' + mx + ' ' + my;
+        }
+        const pen = pts[pts.length - 2];
+        const last = pts[pts.length - 1];
+        d += ' Q ' + pen.x.toFixed(1) + ' ' + pen.y.toFixed(1) + ' ' + last.x.toFixed(1) + ' ' + last.y.toFixed(1);
+        const area = d + ' L ' + last.x.toFixed(1) + ' ' + baseY + ' L ' + pts[0].x.toFixed(1) + ' ' + baseY + ' Z';
+
+        return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="kair-spark__svg" aria-hidden="true">'
+            + '<defs><linearGradient id="' + uid + '" x1="0" y1="0" x2="0" y2="1">'
+            + '<stop offset="0%" stop-color="currentColor" stop-opacity="0.22" />'
+            + '<stop offset="100%" stop-color="currentColor" stop-opacity="0" />'
+            + '</linearGradient></defs>'
+            + '<path class="kair-spark__area" d="' + area + '" fill="url(#' + uid + ')" />'
+            + '<path class="kair-spark__line" d="' + d + '" fill="none" stroke="currentColor" stroke-width="2" '
+            + 'stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />'
+            + '<line class="kair-spark__guide" x1="' + last.x.toFixed(1) + '" y1="0" x2="' + last.x.toFixed(1) + '" y2="' + last.y.toFixed(1) + '" '
+            + 'stroke="currentColor" stroke-width="1" stroke-dasharray="2 3" opacity="0.35" />'
+            + '<circle class="kair-spark__halo" cx="' + last.x.toFixed(1) + '" cy="' + last.y.toFixed(1) + '" r="6" '
+            + 'fill="currentColor" opacity="0.16" />'
+            + '<circle class="kair-spark__dot" cx="' + last.x.toFixed(1) + '" cy="' + last.y.toFixed(1) + '" r="3.2" '
+            + 'fill="currentColor" />'
+            + '</svg>';
+    }
+
+    /**
+     * 📦1120 · Pinta los chips y las 2 curvas de las tarjetas de arriba.
+     * La tarjeta de Indicadores muestra el % de cumplimiento de los indicadores
+     * que TIENEN resultado medido: los que no estan medidos no son un 0, son
+     * ausencia de dato y no se dibujan. La de Seguridad, lo mismo pero con los
+     * indicadores de los objetivos de PREVENCION (principio 1), que es el
+     * principio de la seguridad.
+     *
+     * El % que se calcula para el chip de Seguridad es el MISMO que arma
+     * calculateObjetivosStats() en main.js: indicadores que cumplen (>= 70%)
+     * sobre indicadores medidos, con el umbral 70.
+     */
+    _pintarCurvas() {
+        const el = (id) => document.getElementById(id);
+        const UMBRAL = 70;
+        const filas = this._seriesIndicadores();
+        const total = filas.length;
+        const conDato = filas.filter(f => f.medido);
+
+        // ── Tarjeta 1 · Indicadores ────────────────────────────────────────
+        const chipInd = el('stat-indicadores-chip');
+        if (chipInd) {
+            if (conDato.length === 0) {
+                chipInd.textContent = 'Sin medir';
+                chipInd.className = 'kair-metric-badge kair-metric-badge--slate';
+            } else {
+                chipInd.textContent = conDato.length + ' de ' + total + ' medidos';
+                chipInd.className = 'kair-metric-badge' +
+                    (conDato.length === total ? '' : ' kair-metric-badge--warning');
+            }
+        }
+        const descInd = el('stat-indicadores-desc');
+        if (descInd) {
+            descInd.textContent = conDato.length > 0
+                ? ('Cumplimiento de ' + conDato.length + ' indicadores medidos')
+                : 'Sin indicadores medidos todavia';
+        }
+        const sparkInd = el('spark-indicadores');
+        if (sparkInd) {
+            sparkInd.innerHTML = this._curvaSVG(conDato.map(f => f.pct), 'spk-obj-indicadores', 100);
+        }
+
+        // ── Tarjeta 2 · Seguridad (principio 1 = Prevencion) ───────────────
+        const gruposPrev = [];
+        (this.groups || []).forEach((g, gi) => { if (g.principleId === 1) gruposPrev.push(gi); });
+        const filasPrev = conDato.filter(f => gruposPrev.indexOf(f.grupo) !== -1);
+        const cumplidosPrev = filasPrev.filter(f => f.pct >= UMBRAL).length;
+        const pctPrev = filasPrev.length ? Math.round((cumplidosPrev / filasPrev.length) * 100) : 0;
+        const chipSeg = el('stat-security-chip');
+        if (chipSeg) {
+            if (filasPrev.length === 0) {
+                chipSeg.textContent = 'Sin medir';
+                chipSeg.className = 'kair-metric-badge kair-metric-badge--slate';
+            } else {
+                chipSeg.textContent = (pctPrev >= UMBRAL ? 'En regla · ' : 'En seguimiento · ') + pctPrev + '%';
+                chipSeg.className = 'kair-metric-badge' +
+                    (pctPrev >= UMBRAL ? '' : ' kair-metric-badge--warning');
+            }
+        }
+        const descSeg = el('stat-seguridad-desc');
+        if (descSeg) {
+            descSeg.textContent = filasPrev.length > 0
+                ? ('Cumplimiento de ' + filasPrev.length + ' indicadores de prevencion')
+                : 'Sin indicadores de prevencion medidos';
+        }
+        const sparkSeg = el('spark-seguridad');
+        if (sparkSeg) {
+            sparkSeg.innerHTML = this._curvaSVG(filasPrev.map(f => f.pct), 'spk-obj-seguridad', 100);
+        }
+    }
+
+    /**
+     * 📦1120 · Pies de las 2 tarjetas. Cada uno lleva al detalle de SU dato:
+     * indicadores -> la tabla de objetivos e indicadores; seguridad -> esa
+     * misma tabla con el principio de Prevencion resaltado. Es navegacion
+     * local: NO habla con el padre por postMessage.
+     */
+    _initKpiFoots() {
+        if (this._piesInit) return;
+        this._piesInit = true;
+        document.querySelectorAll('.kair-metric-foot[data-obj-foot]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const destino = btn.getAttribute('data-obj-foot');
+                if (destino === 'seguridad' && this.activePrinciple !== 1) {
+                    this.highlightPrinciple(1);
+                }
+                const ancla = document.getElementById('objectivesBody');
+                const columna = ancla ? ancla.closest('.k-objectives-column') : null;
+                if (!columna) return;
+                columna.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                columna.classList.add('obj-kpi-flash');
+                setTimeout(() => columna.classList.remove('obj-kpi-flash'), 1400);
+            });
+        });
+    }
+
 updateStats() {
 const totalObjectives = this.groups.length;
 const totalIndicators = this.groups.reduce((s, g) => s + g.indicators.length, 0);
@@ -341,6 +539,8 @@ const el = (id) => document.getElementById(id);
 if (el('stat-objectives')) el('stat-objectives').textContent = totalObjectives;
 if (el('stat-indicators')) el('stat-indicators').textContent = totalIndicators;
 if (el('stat-security')) el('stat-security').textContent = securityCount;
+// 📦1120 · Los chips y las 2 curvas de las tarjetas de arriba.
+this._pintarCurvas();
 }
 
     // ═══════════════════════════════════════════════════════════════════════════

@@ -1044,7 +1044,116 @@ body { background: var(--kair-canvas, #fbfcfb); }
 
 @media (max-width: 720px) { .kair-premium-strip { grid-template-columns: 1fr 1fr; } .kair-premium-strip .kair-hero-card { grid-column: 1 / -1; } }
 @media (max-width: 640px) { .kair-premium-strip { grid-template-columns: 1fr; } .pres-header__right { width: 100%; } }
-    </style>
+    
+/* =====================================================
+   📦1120 · Card KPI v2 — la "card dentro de card"
+   El mismo diseño del piloto de Recursos (📦1113): la
+   EXTERNA toma el tono suave y envuelve a la INTERNA
+   (clara), que lleva el diseño: rótulo, valor + chip,
+   bajada y curva. El pie "Ver detalle" vive en la externa.
+   Todos los colores salen de tokens del shell, asi que el
+   modo oscuro se invierte solo: esta vista NO necesita un
+   bloque de tema nuevo (el html tiene data-theme y el
+   shell lo escribe en los iframes).
+   ===================================================== */
+.kair-premium-strip .kair-metric-card.kair-metric-card--v2 {
+    --koc-gap: clamp(8px, 0.85vw, 11px);
+    --koc-pad-x: clamp(15px, 1.6vw, 18px);
+    padding: var(--koc-gap) var(--koc-gap) 0;
+    min-height: clamp(200px, 17vw, 224px);
+    background: var(--kair-soft);
+    border-color: var(--kair-line);
+    gap: 0;
+    justify-content: flex-start;
+}
+.kair-premium-strip .kair-metric-card--v2 .kair-metric-inner {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--kair-card);
+    border: 1px solid var(--kair-line);
+    border-radius: calc(var(--kair-radius-card) - 6px);
+    padding: clamp(14px, 1.5vw, 18px) var(--koc-pad-x) clamp(12px, 1.3vw, 15px);
+}
+.kair-premium-strip .kair-metric-card--v2 .kair-metric-row {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: clamp(9px, 1.2vw, 14px);
+}
+.kair-premium-strip .kair-metric-card--v2 .kair-metric-value { margin-top: 0; }
+.kair-premium-strip .kair-metric-card--v2 .kair-metric-desc { margin: 4px 0 0; }
+.kair-premium-strip .kair-metric-badge {
+    font: 700 11px/1 var(--kair-font-ui);
+    letter-spacing: 0.2px;
+    padding: 4px 8px;
+    border-radius: var(--kair-radius-pill);
+    background: var(--kair-green-soft);
+    color: var(--kair-green-text);
+    white-space: nowrap;
+}
+.kair-premium-strip .kair-metric-badge--warning {
+    background: var(--kair-amber-soft);
+    color: var(--kair-amber-text);
+}
+.kair-premium-strip .kair-metric-badge--danger {
+    background: var(--kair-red-soft);
+    color: var(--kair-red-text);
+}
+.kair-premium-strip .kair-metric-badge--slate {
+    background: var(--kair-slate-soft);
+    color: var(--kair-slate);
+}
+/* La curva se pega al fondo de la card interna (margin-top:auto): las
+   2 cards alinean su curva abajo, como en la referencia. */
+.kair-premium-strip .kair-metric-card--v2 .kair-spark {
+    margin-top: auto;
+    padding-top: 12px;
+    color: var(--kair-mint);
+}
+.kair-premium-strip .kair-spark__svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+}
+.kair-premium-strip .kair-metric-foot {
+    margin: 0 calc(var(--koc-gap) * -1);
+    padding: 11px calc(var(--koc-gap) + var(--koc-pad-x)) 13px;
+    width: 100%;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: none;
+    border: 0;
+    border-top: 1px solid var(--kair-line-soft);
+    color: var(--kair-muted);
+    font: 600 12px var(--kair-font-ui);
+    text-align: left;
+    cursor: pointer;
+    transition: var(--kair-transition);
+}
+.kair-premium-strip .kair-metric-foot:hover { color: var(--kair-blue); }
+.kair-premium-strip .kair-metric-foot__arrow { transition: transform var(--kair-transition); }
+.kair-premium-strip .kair-metric-foot:hover .kair-metric-foot__arrow { transform: translateX(3px); }
+.kair-premium-strip .kair-metric-foot:focus-visible {
+    outline: 2px solid var(--kair-blue);
+    outline-offset: -2px;
+}
+/* 📦1120 · El destello del pie al llegar al detalle. Es SUYO: la clase
+   cap-kpi-flash vive en el CSS de Capacitaciones y esta vista (que es un
+   iframe aparte) no lo carga. */
+.k-objectives-column.obj-kpi-flash { animation: obj-kpi-flash 1.4s ease-out; }
+@keyframes obj-kpi-flash {
+    0% { box-shadow: 0 0 0 3px var(--kair-blue-soft); }
+    100% { box-shadow: 0 0 0 3px transparent; }
+}
+
+</style>
 </head>
 <body>
 
@@ -1088,13 +1197,39 @@ body { background: var(--kair-canvas, #fbfcfb); }
       <span class="lbl">objetivos definidos</span>
     </div>
   </div>
-  <div class="kair-metric-card">
-    <div class="kair-metric-head">Indicadores</div>
-    <div class="kair-metric-value" id="stat-indicators">0</div>
+  <!-- 📦1120 · Card KPI v2: la "card dentro de card" (el mismo diseño del piloto
+       de Recursos 📦1113, Inducciones 📦1114, Presupuesto 📦1117, Panel 📦1118 y
+       Capacitaciones 📦1119). La EXTERNA toma el tono suave y envuelve a la
+       INTERNA (clara), que lleva el diseño: rótulo, valor + chip, bajada y
+       curva. El pie "Ver detalle" vive en la externa, fuera de la interna.
+       EL HERO NO SE TOCA. -->
+  <div class="kair-metric-card kair-metric-card--v2" id="obj-card-indicadores">
+    <div class="kair-metric-inner">
+      <span class="kair-metric-head">Indicadores</span>
+      <div class="kair-metric-row">
+        <div class="kair-metric-value" id="stat-indicators">0</div>
+        <span class="kair-metric-badge kair-metric-badge--slate" id="stat-indicadores-chip">Sin medir</span>
+      </div>
+      <p class="kair-metric-desc" id="stat-indicadores-desc">Cumplimiento por indicador medido</p>
+      <div class="kair-spark" id="spark-indicadores"></div>
+    </div>
+    <button type="button" class="kair-metric-foot" data-obj-foot="indicadores">
+      <span>Ver detalle</span><span class="kair-metric-foot__arrow" aria-hidden="true">&rarr;</span>
+    </button>
   </div>
-  <div class="kair-metric-card">
-    <div class="kair-metric-head">Seguridad</div>
-    <div class="kair-metric-value" id="stat-security">0</div>
+  <div class="kair-metric-card kair-metric-card--v2" id="obj-card-seguridad">
+    <div class="kair-metric-inner">
+      <span class="kair-metric-head">Seguridad</span>
+      <div class="kair-metric-row">
+        <div class="kair-metric-value" id="stat-security">0</div>
+        <span class="kair-metric-badge kair-metric-badge--slate" id="stat-security-chip">Sin medir</span>
+      </div>
+      <p class="kair-metric-desc" id="stat-seguridad-desc">Cumplimiento de los indicadores de seguridad</p>
+      <div class="kair-spark" id="spark-seguridad"></div>
+    </div>
+    <button type="button" class="kair-metric-foot" data-obj-foot="seguridad">
+      <span>Ver detalle</span><span class="kair-metric-foot__arrow" aria-hidden="true">&rarr;</span>
+    </button>
   </div>
 </div>
 
@@ -1403,6 +1538,6 @@ body { background: var(--kair-canvas, #fbfcfb); }
         </div>
     </div>
 
-    <script src="./objetivos-sst-viewer.js"></script>
+    <script src="./objetivos-sst-viewer.js?v=OBJETIVOS-20261128-v5-cards"></script>
 </body>
 </html>
