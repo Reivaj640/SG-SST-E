@@ -11840,3 +11840,28 @@ y el clic de verdad afuera **si** cierra. 0 errores de consola.
 **Verificacion visual.** Maqueta con el archivo real (dato de vencidas coherente con su dataset: 87) servida por HTTP y medida en el navegador embebido. A **1280 px**: las 4 cards **292 x 220** con el mismo `top` (361), la interna **268 x 166**, el pie **268 x 41**, el svg **230 x 39** (`viewBox` `0 0 200 34`). **Cero desbordes** (`scrollWidth` = `clientWidth` = 1280). Los pies bajan el grafico (el contenedor `#plan-scroll` de 0 a 212 px; el documento no se mueve) y destellan; el de vencidas abre el Cronograma.
 
 **Bateria.** 117/117 + 22/22 (nuevo). `main/test-plan-scroll-895.js` (31/31). Barrido amplio: **82 verdes, 0 rojos**.
+
+
+**Archivo y Retencion Documental (2.5.1) - las 4 tarjetas de indicadores ya son una card dentro de otra**
+
+**El modelo.** Este modulo **es un iframe real**: `modules/gestion-integral/archivo-retencion/archivo-retencion.js` lo monta con un `<iframe>` (`index.html?v=ARCHIVO-20261128-v2-cards`). La vista (`index.html`) carga su CSS y su JS **con el mismo sello**, y **si tiene modo oscuro propio** (`:root` claro + los bloques `[data-theme="dark"]` y `[data-theme="dark-legacy"]`). Las 4 tarjetas (Total 114, Documentos 42, Registros 67 y Archivo muerto 0) eran **cards planas**: icono + numero + rotulo.
+
+**Que cambio.** La **externa** toma el tono suave (`--kair-surface-2`) y envuelve a la **interna** (clara, `--kair-surface`), que lleva rotulo, **valor + chip**, bajada y **curva**. El pie vive en la externa, **fuera** de la interna. Salen los iconos: el color queda en el chip. Los **3 sellos** suben a `ARCHIVO-20261128-v2-cards` (el iframe, el CSS y el JS).
+
+**El filtro por tipo (nuevo).** Aparece `f-tipo` en la barra de herramientas: es lo que permite que los pies de Documentos y de Registros lleven la tabla a su propio tipo. Es **aditivo** y simetrico con los filtros que ya habia (hoja y disposicion).
+
+**Las 4 curvas son honestas: cada una desglosa SU propio numero, y las 4 dimensiones son distintas.** Total -> por **disposicion final** (Sin definir / Obsoleto / Muerto, los 3 canonicos siempre; otra disposicion va a Otros); Documentos -> por **ano de creacion** (los que hay + Sin fecha); Registros -> por **tiempo de retencion** (plazos canonicos + Sin plazo + Otros); Archivo muerto -> por **tipo**, con reparto **excluyente** (un registro puede ser documento Y registro a la vez: ese caso va en "Ambos"). Las 4 series **suman** el numero de su tarjeta.
+
+**"Sin dato" NO es un 0.** Con 0 muertos no hay desglose: la curva es la **linea de puntos** (no un cero inventado), el chip dice "0% del total" (gris) y la bajada "Ninguno con disposicion Muerta".
+
+**Los pies.** Total -> limpia los filtros y muestra el archivo entero; Documentos -> filtra por tipo Documento; Registros -> filtra por tipo Registro; Archivo muerto -> el filtro de Muertos que ya existia. Los tres primeros bajan a la tabla y la **destellan** (`.kair-card.arc-kpi-flash`, propio del modulo). Navegacion **local**: no hay `postMessage` en los pies.
+
+**El CSS.** Vive en la hoja del propio modulo, scopeado bajo `.kpis`, solo con tokens (`--kair-surface-2` en la externa, `--kair-surface` en la interna) y **sin un solo hex**: el modo oscuro se invierte solo.
+
+**Lo que NO se toco.** La otra vista del modulo (`archivo-retencion-dashboard.html/js`) y su sello. La tabla, los filtros que ya existian, el modal, la edicion en linea, el guardado masivo, el puente con el contenedor y la logica de datos.
+
+**La prueba.** `main/test-archivo-retencion-cards-v2.js`: **106/106** + **29 mordidas**. No mira texto: **ejecuta la vista real** en un `vm` con un DOM simulado (que responde el puente) y juzga lo que produce. Ademas, **29 mutaciones sobre el codigo real** ponen el test en rojo.
+
+**Verificacion visual.** Maqueta con el archivo real (el modulo es un iframe: la maqueta simula al padre y responde el `leer-todos`) servida por HTTP y medida en el navegador embebido. A **1280 px**: las 4 cards **293 x 220** con el mismo `top` (105), la interna **269 x 166**, el pie **268 x 41**, el svg **231 x 39** (`viewBox` `0 0 200 34`). **Cero desbordes** (`scrollWidth` = `clientWidth` = 1270). Los 4 pies filtran la tabla como deben y la tabla destella. En oscuro: externa `#161C28`, interna `#1B2230`, texto `#E8EDF5`.
+
+**Bateria.** 106/106 + 29/29 (nuevo) + 61/61 (`test-archivo-retencion-premium.js`, actualizado en la misma ronda: fijaba el markup viejo). Barrido amplio: **84 verdes, 0 rojos**.

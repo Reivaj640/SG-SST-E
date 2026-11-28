@@ -53,7 +53,7 @@ class ArchivoRetencionComponent {
       // 📦760 — `v=` obligatorio: sin cache-bust, un rediseño del submódulo no se ve
       // hasta que el usuario limpia la caché. Bumpear junto con los ?v= internos
       // (archivo-retencion-view.css / .js) en index.html.
-      const viewerUrl = `modules/gestion-integral/archivo-retencion/index.html?v=ARCHIVO-20260918-premium&company=${encodeURIComponent(this.companyName)}&module=${encodeURIComponent(this.moduleName)}&submodule=${encodeURIComponent(this.submoduleName)}`;
+      const viewerUrl = `modules/gestion-integral/archivo-retencion/index.html?v=ARCHIVO-20261128-v2-cards&company=${encodeURIComponent(this.companyName)}&module=${encodeURIComponent(this.moduleName)}&submodule=${encodeURIComponent(this.submoduleName)}`;
       this.iframe.src = viewerUrl;
 
       console.log('[ArchivoRetencionComponent] 📄 iframe creado con URL:', viewerUrl.substring(0, 100) + '...');

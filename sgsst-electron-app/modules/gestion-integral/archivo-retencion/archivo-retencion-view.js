@@ -194,14 +194,15 @@
   /* ══════════════ ESTADO ══════════════ */
   var REGISTROS = [];
   var HOJAS = [];
-  var S = { q: '', hoja: '', disp: '', sort: { key: null, dir: 1 }, page: 1, size: 50, open: {}, editId: null, delId: null };
+  var S = { q: '', hoja: '', tipo: '', disp: '', sort: { key: null, dir: 1 }, page: 1, size: 50, open: {}, editId: null, delId: null };
   var companyName = '';
 
   function visibles() {
     var q = norm(S.q), out = [];
     REGISTROS.forEach(function (r) {
       if (S.hoja && r.hoja !== S.hoja) return;
-      if (S.disp === 'muerto' && r.disp !== 'Muerto') return;
+      if (S.tipo && r.tipo.indexOf(S.tipo) < 0) return;
+      if (S.disp === 'muerto' && norm(r.disp) !== 'muerto') return;
       if (S.disp === 'sindef' && r.disp !== '') return;
       if (q && norm(r.desc).indexOf(q) < 0 && norm(r.codigo).indexOf(q) < 0) return;
       out.push(r);
@@ -224,8 +225,8 @@
   function $(id) { return document.getElementById(id); }
   var el = {
     main: $('main'), skel: $('skel'),
-    kpiTotal: $('kpi-total'), kpiDoc: $('kpi-doc'), kpiReg: $('kpi-reg'), kpiM: $('kpi-m'), kpiMChip: $('kpi-m-chip'), kpiMuerto: $('kpi-muerto'),
-    q: $('f-q'), qClear: $('q-clear'), hoja: $('f-hoja'), disp: $('f-disp'), btnClear: $('btn-clear'), btnNuevo: $('btn-nuevo'),
+    kpiTotal: $('kpi-total'), kpiDoc: $('kpi-doc'), kpiReg: $('kpi-reg'), kpiM: $('kpi-m'), kpiCardMuerto: $('kpi-card-muerto'),
+    q: $('f-q'), qClear: $('q-clear'), hoja: $('f-hoja'), tipo: $('f-tipo'), disp: $('f-disp'), btnClear: $('btn-clear'), btnNuevo: $('btn-nuevo'),
     tbody: $('tbody'), empty: $('empty'), btnEmptyClear: $('btn-empty-clear'),
     size: $('f-size'), footCount: $('foot-count'), pager: $('pager'),
     ovForm: $('ov-form'), mTitle: $('m-title'), mDesc: $('m-desc'), fldDesc: $('fld-desc'), mCod: $('m-cod'), mRev: $('m-rev'),
@@ -243,8 +244,8 @@
     REGISTROS.forEach(function (r) {
       if (r.tipo.indexOf('Documento') >= 0) st.doc++;
       if (r.tipo.indexOf('Registro') >= 0) st.reg++;
-      if (r.disp === 'Muerto') st.muertos++;
-      if (r.disp === '') st.sinDisp++;
+      if (norm(r.disp) === 'muerto') st.muertos++;
+      if (!String(r.disp || '').trim()) st.sinDisp++;
     });
     return st;
   }
@@ -255,7 +256,278 @@
     el.kpiDoc.textContent = st.doc;
     el.kpiReg.textContent = st.reg;
     el.kpiM.textContent = st.muertos;
-    el.kpiMChip.textContent = Math.round(st.muertos / Math.max(1, st.total) * 100) + '% del total';
+    pintarCardsArc(st);
+  }
+
+  /* ══════════════════════════════════════════════════════════════
+     📦1126 · LAS CUATRO TARJETAS: CARD DENTRO DE CARD
+     Cada curva desglosa SU propio número (una sola verdad) y las cuatro
+     dimensiones son DISTINTAS, para que cada tarjeta conteste una pregunta
+     diferente:
+       · Total      → por disposición final (Sin definir · Obsoleto · Muerto)
+       · Documentos → por año de creación
+       · Registros  → por tiempo de retención
+       · Muertos    → por tipo, con reparto EXCLUYENTE (un registro puede
+                     ser documento Y registro a la vez: ese caso va en
+                     la bolsa Ambos, no se cuenta dos veces)
+     Sin dato NO es un 0: una tarjeta sin desglose dibuja la línea de
+     puntos, nunca un cero inventado.
+     ══════════════════════════════════════════════════════════════ */
+  var TIPOS_FILTRO = ['Documento', 'Registro', 'Interno', 'Externo'];
+  var ORDEN_RETENCION = ['1 año', '2 años', '3 años', '5 años', '10 años', '20 años', 'Indefinido'];
+  var DISPOSICIONES_CANONICAS = ['Sin definir', 'Obsoleto', 'Muerto'];
+
+  function pctArc(n, total) { return Math.round((n / Math.max(1, total)) * 100); }
+
+  /** 📦1126 · Total → por disposición final. Los 3 bloques canónicos están
+   *  SIEMPRE (que Muerto sea 0 también es un dato); cualquier otra
+   *  disposición que llegue del Excel va a Otros. */
+  function serieDisposicion() {
+    var cuenta = {}, otros = 0;
+    DISPOSICIONES_CANONICAS.forEach(function (d) { cuenta[d] = 0; });
+    REGISTROS.forEach(function (r) {
+      var d = String(r.disp || '').trim();
+      if (!d) { cuenta['Sin definir']++; return; }
+      var n = norm(d);
+      if (n === 'muerto') { cuenta['Muerto']++; return; }
+      if (n === 'obsoleto') { cuenta['Obsoleto']++; return; }
+      otros++;
+    });
+    var labels = DISPOSICIONES_CANONICAS.slice();
+    var values = DISPOSICIONES_CANONICAS.map(function (d) { return cuenta[d]; });
+    if (otros) { labels.push('Otros'); values.push(otros); }
+    return { labels: labels, values: values };
+  }
+
+  /** 📦1126 · Documentos → por año de creación. Solo los años que hay. */
+  function serieAnios() {
+    var cuenta = {}, sinFecha = 0;
+    REGISTROS.forEach(function (r) {
+      if (r.tipo.indexOf('Documento') < 0) return;
+      var iso = String(r.fcre || '').trim();
+      var m = iso.match(/^(\d{4})/);
+      if (m) { cuenta[m[1]] = (cuenta[m[1]] || 0) + 1; return; }
+      sinFecha++;
+    });
+    var labels = [], values = [];
+    Object.keys(cuenta).sort().forEach(function (a) { labels.push(a); values.push(cuenta[a]); });
+    if (sinFecha) { labels.push('Sin fecha'); values.push(sinFecha); }
+    return { labels: labels, values: values };
+  }
+
+  /** 📦1126 · Registros → por tiempo de retención. Los plazos canónicos van en
+   *  su orden; lo que no es un plazo conocido va a Otros y los que no
+   *  tienen plazo a Sin plazo. */
+  function serieRetencion() {
+    var cuenta = {}, otros = 0, sinPlazo = 0;
+    REGISTROS.forEach(function (r) {
+      if (r.tipo.indexOf('Registro') < 0) return;
+      var ret = String(r.ret || '').trim();
+      if (!ret) { sinPlazo++; return; }
+      var clave = '';
+      for (var i = 0; i < ORDEN_RETENCION.length; i++) {
+        if (norm(ret) === norm(ORDEN_RETENCION[i])) { clave = ORDEN_RETENCION[i]; break; }
+      }
+      if (clave) { cuenta[clave] = (cuenta[clave] || 0) + 1; return; }
+      otros++;
+    });
+    var labels = [], values = [];
+    ORDEN_RETENCION.forEach(function (k) {
+      if (cuenta[k]) { labels.push(k); values.push(cuenta[k]); }
+    });
+    if (sinPlazo) { labels.push('Sin plazo'); values.push(sinPlazo); }
+    if (otros) { labels.push('Otros'); values.push(otros); }
+    return { labels: labels, values: values };
+  }
+
+  /** 📦1126 · Muertos → por tipo, con reparto EXCLUYENTE: la serie suma el
+   *  número de la tarjeta (un registro que es documento Y registro cuenta
+   *  como Ambos). */
+  function serieTipoMuerto() {
+    var cuenta = { 'Documento': 0, 'Registro': 0, 'Ambos': 0, 'Otros': 0 };
+    REGISTROS.forEach(function (r) {
+      if (norm(r.disp) !== 'muerto') return;
+      var esDoc = r.tipo.indexOf('Documento') >= 0;
+      var esReg = r.tipo.indexOf('Registro') >= 0;
+      if (esDoc && esReg) cuenta['Ambos']++;
+      else if (esDoc) cuenta['Documento']++;
+      else if (esReg) cuenta['Registro']++;
+      else cuenta['Otros']++;
+    });
+    var labels = [], values = [];
+    ['Documento', 'Registro', 'Ambos', 'Otros'].forEach(function (k) {
+      if (cuenta[k]) { labels.push(k); values.push(cuenta[k]); }
+    });
+    return { labels: labels, values: values };
+  }
+
+  /** 📦1126 · Curva SVG nativa (design_system §5.8): viewBox fijo y en el CSS
+   *  width:100% + height:auto, así la curva llena el ancho sin deformarse.
+   *  Una serie vacía NO se dibuja como un cero: es la línea de puntos. */
+  function curvaArcSVG(vals, uid) {
+    var W = 200, H = 34, PADX = 8, PADY = 5;
+    var baseY = H - PADY;
+    var serie = (vals || []).map(function (v) { return Number(v) || 0; });
+    var max = serie.length ? Math.max.apply(null, serie) : 0;
+
+    if (serie.length < 2) {
+      if (serie.length === 1) {
+        // Un solo dato: se dibuja el punto (con su halo), no una línea de
+        // puntos. Sin serie sería mentir: hay un valor medido.
+        var x1 = (W / 2).toFixed(1);
+        var y1 = (max > 0 ? baseY - (serie[0] / max) * (baseY - PADY) : baseY).toFixed(1);
+        return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="kair-kpi__spark__svg" aria-hidden="true">'
+          + '<circle class="kair-kpi__spark__halo" cx="' + x1 + '" cy="' + y1 + '" r="6" fill="currentColor" opacity="0.16" />'
+          + '<circle class="kair-kpi__spark__dot" cx="' + x1 + '" cy="' + y1 + '" r="3.2" fill="currentColor" />'
+          + '</svg>';
+      }
+      return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="kair-kpi__spark__svg" aria-hidden="true">'
+        + '<line x1="0" y1="' + baseY + '" x2="' + W + '" y2="' + baseY + '" stroke="var(--kair-border)" stroke-width="1.5" stroke-dasharray="3 4" />'
+        + '</svg>';
+    }
+
+    var paso = (W - PADX * 2) / (serie.length - 1);
+    var pts = serie.map(function (v, i) {
+      return { x: PADX + i * paso, y: max > 0 ? baseY - (v / max) * (baseY - PADY) : baseY };
+    });
+
+    var d = 'M ' + pts[0].x.toFixed(1) + ' ' + pts[0].y.toFixed(1);
+    for (var j = 1; j < pts.length - 1; j++) {
+      var mx = ((pts[j].x + pts[j + 1].x) / 2).toFixed(1);
+      var my = ((pts[j].y + pts[j + 1].y) / 2).toFixed(1);
+      d += ' Q ' + pts[j].x.toFixed(1) + ' ' + pts[j].y.toFixed(1) + ' ' + mx + ' ' + my;
+    }
+    var pen = pts[pts.length - 2];
+    var last = pts[pts.length - 1];
+    d += ' Q ' + pen.x.toFixed(1) + ' ' + pen.y.toFixed(1) + ' ' + last.x.toFixed(1) + ' ' + last.y.toFixed(1);
+    var area = d + ' L ' + last.x.toFixed(1) + ' ' + baseY + ' L ' + pts[0].x.toFixed(1) + ' ' + baseY + ' Z';
+
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="kair-kpi__spark__svg" aria-hidden="true">'
+      + '<defs><linearGradient id="' + uid + '" x1="0" y1="0" x2="0" y2="1">'
+      + '<stop offset="0%" stop-color="currentColor" stop-opacity="0.22" />'
+      + '<stop offset="100%" stop-color="currentColor" stop-opacity="0" />'
+      + '</linearGradient></defs>'
+      + '<path class="kair-kpi__spark__area" d="' + area + '" fill="url(#' + uid + ')" />'
+      + '<path class="kair-kpi__spark__line" d="' + d + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />'
+      + '<line class="kair-kpi__spark__guide" x1="' + last.x.toFixed(1) + '" y1="0" x2="' + last.x.toFixed(1) + '" y2="' + last.y.toFixed(1) + '" stroke="currentColor" stroke-width="1" stroke-dasharray="2 3" opacity="0.35" />'
+      + '<circle class="kair-kpi__spark__halo" cx="' + last.x.toFixed(1) + '" cy="' + last.y.toFixed(1) + '" r="6" fill="currentColor" opacity="0.16" />'
+      + '<circle class="kair-kpi__spark__dot" cx="' + last.x.toFixed(1) + '" cy="' + last.y.toFixed(1) + '" r="3.2" fill="currentColor" />'
+      + '</svg>';
+  }
+
+  /** 📦1126 · El chip de una tarjeta: el tono lo pone el dato, no la tarjeta. */
+  function setChipArc(nodo, tono, texto) {
+    if (!nodo) return;
+    nodo.className = 'kair-kpi__chip ' + tono;
+    nodo.textContent = texto;
+  }
+  function setTextArc(nodo, texto) {
+    if (!nodo) return;
+    nodo.textContent = texto;
+  }
+  function setCurvaArc(nodo, values, uid, tono, numero) {
+    if (!nodo) return;
+    nodo.className = 'kair-kpi__spark ' + tono;
+    // Si la tarjeta no tiene número, NO hay desglose: línea de puntos.
+    var serie = (numero > 0) ? (values || []) : [];
+    nodo.innerHTML = curvaArcSVG(serie, uid);
+  }
+
+  /** 📦1126 · Pinta las 4 tarjetas: chips, bajadas, curvas y el texto de los pies. */
+  function pintarCardsArc(st) {
+    var disp = serieDisposicion();
+    var anios = serieAnios();
+    var ret = serieRetencion();
+    var tip = serieTipoMuerto();
+
+    setChipArc($('kpi-chip-total'), st.sinDisp > 0 ? 'kair-kpi__chip--amber' : 'kair-kpi__chip--green', 'Sin definir: ' + st.sinDisp);
+    setChipArc($('kpi-chip-doc'), 'kair-kpi__chip--blue', pctArc(st.doc, st.total) + '% del total');
+    setChipArc($('kpi-chip-reg'), 'kair-kpi__chip--green', pctArc(st.reg, st.total) + '% del total');
+    setChipArc($('kpi-chip-m'), st.muertos > 0 ? 'kair-kpi__chip--red' : 'kair-kpi__chip--slate', pctArc(st.muertos, st.total) + '% del total');
+
+    setTextArc($('kpi-desc-total'), 'Registros por disposición final');
+    setTextArc($('kpi-desc-doc'), 'Documentos por año de creación');
+    setTextArc($('kpi-desc-reg'), 'Registros por tiempo de retención');
+    setTextArc($('kpi-desc-m'), st.muertos > 0 ? 'Muertos por tipo' : 'Ninguno con disposición Muerta');
+
+    setCurvaArc($('kpi-spark-total'), disp.values, 'spk-arc-total', 'kair-kpi__spark--blue', st.total);
+    setCurvaArc($('kpi-spark-doc'), anios.values, 'spk-arc-doc', 'kair-kpi__spark--blue', st.doc);
+    setCurvaArc($('kpi-spark-reg'), ret.values, 'spk-arc-reg', 'kair-kpi__spark--green', st.reg);
+    setCurvaArc($('kpi-spark-m'), tip.values, 'spk-arc-m', st.muertos > 0 ? 'kair-kpi__spark--red' : 'kair-kpi__spark--slate', st.muertos);
+
+    setTextArc($('kpi-foot-total'), 'Ver los ' + st.total);
+    setTextArc($('kpi-foot-doc'), 'Ver los ' + st.doc);
+    setTextArc($('kpi-foot-reg'), 'Ver los ' + st.reg);
+    setTextArc($('kpi-foot-m'), st.muertos > 0 ? 'Filtrar los ' + st.muertos : 'Filtrar los muertos');
+  }
+
+  /* 📦1126 · Los pies de las 4 tarjetas: cada uno lleva a SU propio detalle
+   *  (la tabla). Es navegación LOCAL de la página: no hay postMessage. El
+   *  botón se marca con data-arc-bound para no enlazar dos veces el mismo pie. */
+  function initArcFoots() {
+    var botones = document.querySelectorAll('.kpis .kair-kpi__foot[data-arc-foot]');
+    Array.prototype.forEach.call(botones, function (b) {
+      if (b.getAttribute('data-arc-bound')) return;
+      b.setAttribute('data-arc-bound', '1');
+      b.addEventListener('click', function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        var destino = this.getAttribute('data-arc-foot');
+        if (destino === 'total') pieTotal();
+        else if (destino === 'doc') pieTipo('Documento');
+        else if (destino === 'reg') pieTipo('Registro');
+        else if (destino === 'muerto') pieMuertos();
+      });
+    });
+  }
+
+  /** 📦1126 · Pie de Total: se limpian los filtros y se muestra el archivo. */
+  function pieTotal() {
+    var st = stats();
+    limpiarFiltros();
+    irATabla();
+    toast('Mostrando los ' + st.total + ' registros del archivo', 'info');
+    klog('DOC', 'KPI_FOOT', 'OK', { pie: 'total' });
+  }
+
+  /** 📦1126 · Pie de Documentos y de Registros: la tabla se filtra por el
+   *  tipo de la tarjeta (el filtro por tipo es el que las hace visibles). */
+  function pieTipo(tipo) {
+    var st = stats();
+    var n = tipo === 'Documento' ? st.doc : st.reg;
+    S.tipo = tipo; S.disp = ''; S.hoja = ''; S.q = ''; S.page = 1;
+    el.q.value = ''; el.hoja.value = ''; el.disp.value = ''; el.tipo.value = tipo;
+    renderTable(); renderFiltros();
+    irATabla();
+    toast(n + ' ' + (tipo === 'Documento' ? 'documentos' : 'registros') + ' en la tabla', 'info');
+    klog('DOC', 'KPI_FOOT', 'OK', { pie: tipo.toLowerCase() });
+  }
+
+  /** 📦1126 · Pie de Archivo muerto: el filtro de Muertos que ya existía. */
+  function pieMuertos() {
+    var st = stats();
+    S.tipo = ''; S.disp = 'muerto'; S.hoja = ''; S.q = ''; S.page = 1;
+    el.q.value = ''; el.hoja.value = ''; el.disp.value = 'muerto'; el.tipo.value = '';
+    renderTable(); renderFiltros();
+    irATabla();
+    toast(st.muertos > 0 ? st.muertos + ' registros con disposición Muerta' : 'No hay registros con disposición Muerta', 'info');
+    klog('DOC', 'KPI_FOOT', 'OK', { pie: 'muerto' });
+  }
+
+  /** 📦1126 · Lleva la vista a la tabla y la destella, para que se vea a
+   *  dónde jumped el filtro. El destello es PROPIO de este módulo. */
+  function irATabla() {
+    var wrap = document.querySelector('.tablewrap');
+    if (wrap && wrap.scrollIntoView) wrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    destellarTabla();
+  }
+
+  function destellarTabla() {
+    var card = document.querySelector('.tablewrap .kair-card');
+    if (!card || !card.classList) return;
+    card.classList.remove('arc-kpi-flash');
+    if (card.getBoundingClientRect) card.getBoundingClientRect(); // reflow: reinicia la animación
+    card.classList.add('arc-kpi-flash');
+    setTimeout(function () { if (card.classList) card.classList.remove('arc-kpi-flash'); }, 1600);
   }
 
   function fCell(k, v, dash) {
@@ -369,8 +641,17 @@
     });
   }
 
+  /** 📦1126 · El filtro por tipo (nuevo): lo usan los pies de Documentos y
+   *  de Registros para llevar la tabla a su propio tipo. */
+  function renderTipoOptions() {
+    var h = '<option value="">Tipo: todos</option>';
+    TIPOS_FILTRO.forEach(function (t) { h += '<option value="' + esc(t) + '">' + esc(t) + '</option>'; });
+    el.tipo.innerHTML = h;
+    if (S.tipo) el.tipo.value = S.tipo;
+  }
+
   function renderFiltros() {
-    var activa = S.q || S.hoja || S.disp;
+    var activa = S.q || S.hoja || S.tipo || S.disp;
     el.btnClear.hidden = !activa;
     el.qClear.hidden = !S.q;
   }
@@ -621,11 +902,12 @@
   el.qClear.addEventListener('click', function () { el.q.value = ''; S.q = ''; S.page = 1; renderTable(); renderFiltros(); el.q.focus(); });
 
   el.hoja.addEventListener('change', function () { S.hoja = el.hoja.value; S.page = 1; renderTable(); renderFiltros(); klog('DOC', 'FILTER_HOJA', 'OK', { hoja: S.hoja || 'todas' }); });
+  el.tipo.addEventListener('change', function () { S.tipo = el.tipo.value; S.page = 1; renderTable(); renderFiltros(); klog('DOC', 'FILTER_TIPO', 'OK', { tipo: S.tipo || 'todos' }); });
   el.disp.addEventListener('change', function () { S.disp = el.disp.value; S.page = 1; renderTable(); renderFiltros(); klog('DOC', 'FILTER_DISP', 'OK', { disp: S.disp || 'todas' }); });
 
   function limpiarFiltros() {
-    S.q = ''; S.hoja = ''; S.disp = ''; S.page = 1;
-    el.q.value = ''; el.hoja.value = ''; el.disp.value = '';
+    S.q = ''; S.hoja = ''; S.tipo = ''; S.disp = ''; S.page = 1;
+    el.q.value = ''; el.hoja.value = ''; el.tipo.value = ''; el.disp.value = '';
     renderTable(); renderFiltros();
     klog('DOC', 'FILTER_CLEAR', 'OK');
   }
@@ -768,15 +1050,10 @@
     if (k === 'f') { ev.preventDefault(); el.q.focus(); el.q.select(); }
   });
 
-  /* ── KPI "Archivo muerto" → filtra la tabla ── */
-  el.kpiMuerto.addEventListener('click', function () {
-    S.disp = 'muerto'; S.page = 1;
-    el.disp.value = 'muerto';
-    renderTable(); renderFiltros();
-    var wrap = document.querySelector('.tablewrap');
-    if (wrap) wrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    toast('Filtro aplicado: archivo muerto', 'info');
-    klog('DOC', 'KPI_FILTER', 'OK', { disp: 'muerto' });
+  /* ── 📦1126 · La tarjeta "Archivo muerto" → filtra la tabla (igual que
+     antes, pero ahora la tarjeta es un article con el pie adentro). ── */
+  el.kpiCardMuerto.addEventListener('click', function () {
+    pieMuertos();
   });
 
   /* ── Topbar ── */
@@ -801,6 +1078,8 @@
     var params = new URLSearchParams(window.location.search);
     companyName = params.get('company') || '';
     if (el.chipEmp) el.chipEmp.textContent = companyName || 'Empresa';
+    renderTipoOptions();
+    initArcFoots();
     klog('INIT', 'BOOT', 'OK', { company: companyName });
     // Avisa al contenedor que el iframe está listo (handshake que ya existía)
     notifyParent('iframe-ready', {});

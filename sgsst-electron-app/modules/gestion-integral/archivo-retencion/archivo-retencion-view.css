@@ -128,24 +128,77 @@ svg { display: block; }
 .kair-chip-emp svg { color: var(--kair-text-3); }
 .kair-top__sep { width: 1px; height: 24px; background: var(--kair-border); flex: none; }
 
-/* ══════════════ KPI STRIP (tarjetas) ══════════════ */
+/* ══════════════ KPI STRIP v2 · card dentro de card (📦1126) ══════════════
+   El diseño ya aprobado (Recursos 📦1113, Capacitaciones 📦1119, Objetivos y
+   Metas 📦1120, Gestión Integral 📦1121, Evaluación Inicial 📦1122,
+   Verificación 📦1123 y Plan de Trabajo 📦1124): la EXTERNA toma el tono
+   suave (--kair-surface-2) y envuelve a la INTERNA (clara, --kair-surface),
+   que lleva rótulo, valor + chip, bajada y curva. El pie vive en la externa,
+   FUERA de la interna.
+   Todo sale de los tokens de ESTE módulo: --kair-surface-2 y --kair-surface
+   ya se invierten solos en los dos modos oscuros (el CSS no escribe un solo
+   hex). El pie y su destello son PROPIOS: esta hoja no carga el CSS de otro
+   módulo. */
 .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; padding: 16px 28px 4px; }
-.kair-kpi {
-  background: var(--kair-surface); border: 1px solid var(--kair-border); border-radius: var(--kair-r-md);
-  padding: 16px 18px; display: flex; align-items: center; gap: 14px; text-align: left;
-  transition: var(--kair-t); box-shadow: var(--kair-sh-sm); width: 100%;
+.kpis .kair-kpi.kair-kpi--v2 {
+  --kar-gap: clamp(8px, .85vw, 11px);
+  --kar-pad-x: clamp(15px, 1.6vw, 18px);
+  display: flex; flex-direction: column; align-items: stretch; gap: 0;
+  padding: var(--kar-gap) var(--kar-gap) 0;
+  min-height: clamp(206px, 17vw, 228px);
+  background: var(--kair-surface-2);
+  border: 1px solid var(--kair-border);
+  border-radius: var(--kair-r-md);
+  overflow: hidden; width: 100%; text-align: left;
+  transition: var(--kair-t); box-shadow: var(--kair-sh-sm);
 }
-.kair-kpi:hover { border-color: var(--kair-blue-soft2); box-shadow: var(--kair-sh-md); transform: translateY(-1px); }
-.kair-kpi.is-clickable { cursor: pointer; }
-.kair-kpi__ico {
-  width: 42px; height: 42px; border-radius: var(--kair-r-sm); background: var(--kair-blue-soft);
-  color: var(--kair-blue); display: flex; align-items: center; justify-content: center; flex: none;
+.kpis .kair-kpi--v2:hover { border-color: var(--kair-blue-soft2); box-shadow: var(--kair-sh-md); transform: translateY(-1px); }
+.kpis .kair-kpi--v2.is-clickable { cursor: pointer; }
+.kpis .kair-kpi--v2 .kair-kpi__inner {
+  flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column;
+  background: var(--kair-surface);
+  border: 1px solid var(--kair-border);
+  border-radius: calc(var(--kair-r-md) - 7px);
+  padding: clamp(14px, 1.5vw, 18px) var(--kar-pad-x) clamp(12px, 1.3vw, 15px);
 }
-.kair-kpi__ico.is-slate { background: var(--kair-slate-soft); color: var(--kair-slate); }
-.kair-kpi__ico.is-green { background: var(--kair-green-soft); color: var(--kair-green-d); }
-.kair-kpi__n { font-family: var(--kair-font-t); font-size: 26px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
-.kair-kpi__l { font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--kair-text-2); margin-top: 3px; }
-.kair-kpi__s { font-size: 12px; color: var(--kair-text-3); margin-top: 1px; display: flex; align-items: center; gap: 6px; }
+.kpis .kair-kpi--v2 .kair-kpi__label { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--kair-text-2); }
+.kpis .kair-kpi--v2 .kair-kpi__top { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-top: clamp(8px, 1.1vw, 12px); }
+.kpis .kair-kpi--v2 .kair-kpi__num { font-family: var(--kair-font-t); font-size: 26px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; color: var(--kair-text); }
+.kpis .kair-kpi--v2 .kair-kpi__chip { margin-left: auto; }
+.kpis .kair-kpi--v2 .kair-kpi__sub { margin: 4px 0 0; font-size: 11.5px; color: var(--kair-text-2); line-height: 1.4; }
+.kpis .kair-kpi--v2 .kair-kpi__spark { margin-top: auto; padding-top: 12px; color: var(--kair-blue); }
+.kpis .kair-kpi--v2 .kair-kpi__spark--green { color: var(--kair-green-d); }
+.kpis .kair-kpi--v2 .kair-kpi__spark--amber { color: var(--kair-amber-d); }
+.kpis .kair-kpi--v2 .kair-kpi__spark--red { color: var(--kair-red-d); }
+.kpis .kair-kpi--v2 .kair-kpi__spark--slate { color: var(--kair-slate); }
+.kpis .kair-kpi--v2 .kair-kpi__spark__svg { display: block; width: 100%; height: auto; overflow: visible; }
+.kpis .kair-kpi__chip {
+  display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px;
+  font-size: 10.5px; font-weight: 600; white-space: nowrap;
+  background: var(--kair-slate-soft); color: var(--kair-slate);
+}
+.kpis .kair-kpi__chip--blue { background: var(--kair-blue-soft); color: var(--kair-blue); }
+.kpis .kair-kpi__chip--green { background: var(--kair-green-soft); color: var(--kair-green-d); }
+.kpis .kair-kpi__chip--amber { background: var(--kair-amber-soft); color: var(--kair-amber-d); }
+.kpis .kair-kpi__chip--red { background: var(--kair-red-soft); color: var(--kair-red-d); }
+.kpis .kair-kpi__chip--slate { background: var(--kair-slate-soft); color: var(--kair-slate); }
+.kpis .kair-kpi--v2 .kair-kpi__foot {
+  margin: 0 calc(var(--kar-gap) * -1); padding: 11px calc(var(--kar-gap) + var(--kar-pad-x)) 13px;
+  width: 100%; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  background: none; border: 0; border-top: 1px solid var(--kair-border);
+  color: var(--kair-text-2); font: 600 12px var(--kair-font-b); text-align: left; cursor: pointer;
+  transition: color var(--kair-t);
+}
+.kpis .kair-kpi--v2 .kair-kpi__foot:hover { color: var(--kair-blue); }
+.kpis .kair-kpi--v2 .kair-kpi__foot__arrow { transition: transform var(--kair-t); }
+.kpis .kair-kpi--v2 .kair-kpi__foot:hover .kair-kpi__foot__arrow { transform: translateX(3px); }
+.kpis .kair-kpi--v2 .kair-kpi__foot:focus-visible { outline: 2px solid var(--kair-blue); outline-offset: -2px; }
+/* El destello del pie al llegar a la tabla. Es PROPIO de este módulo. */
+.kair-card.arc-kpi-flash { animation: arc-kpi-flash 1.4s ease-out; }
+@keyframes arc-kpi-flash {
+  0% { box-shadow: 0 0 0 3px var(--kair-blue-soft); }
+  100% { box-shadow: 0 0 0 3px transparent; }
+}
 
 /* ══════════════ TOOLBAR ══════════════ */
 .tools { display: flex; align-items: center; gap: 10px; padding: 14px 28px; flex-wrap: wrap; }
@@ -447,8 +500,8 @@ tr.kair-row.is-dirty:hover > td { background: #F9EED6; }
    herencia (si alguien cambia un token de posición, no se rompen en silencio). */
 [data-theme="dark"] .kair-top,
 [data-theme="dark-legacy"] .kair-top { color: var(--kair-text); }
-[data-theme="dark"] .kair-kpi,
-[data-theme="dark-legacy"] .kair-kpi { background: var(--kair-surface); border-color: var(--kair-border); }
+[data-theme="dark"] .kair-kpi .kair-kpi__inner,
+[data-theme="dark-legacy"] .kair-kpi .kair-kpi__inner { background: var(--kair-surface); border-color: var(--kair-border); }
 [data-theme="dark"] .kair-card,
 [data-theme="dark-legacy"] .kair-card { background: var(--kair-surface); border-color: var(--kair-border); }
 [data-theme="dark"] .kair-empty,

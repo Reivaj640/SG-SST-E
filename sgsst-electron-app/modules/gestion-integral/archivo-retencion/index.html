@@ -28,7 +28,7 @@
     opciones y editar Tipo o Disposición Final no se guardaba.
     ═══════════════════════════════════════════════════════════════════
   -->
-  <link rel="stylesheet" href="archivo-retencion-view.css?v=ARCHIVO-20260918-premium">
+  <link rel="stylesheet" href="archivo-retencion-view.css?v=ARCHIVO-20261128-v2-cards">
 </head>
 <body>
 <div class="kair-app">
@@ -76,44 +76,75 @@
   <div id="main" hidden>
 
     <!-- ══════════ TARJETAS DE INDICADORES ══════════ -->
+    <!-- 📦1126 · "Card dentro de card" (el diseño ya aprobado en Recursos
+         📦1113, Capacitaciones 📦1119, Objetivos y Metas 📦1120, el home de
+         Gestión Integral 📦1121, Evaluación Inicial 📦1122, Verificación
+         📦1123 y Plan de Trabajo 📦1124): la EXTERNA con el tono suave y el
+         pie, la INTERNA (clara) con rótulo, valor + chip, bajada y curva.
+         Cada curva es el desglose de SU propio número:
+           · Total → por disposición final
+           · Documentos → por año de creación
+           · Registros → por tiempo de retención
+           · Archivo muerto → por tipo
+         "Sin dato" NO es un 0: una serie vacía se dibuja como línea de
+         puntos, nunca como un cero inventado. -->
     <section class="kpis" aria-label="Indicadores del archivo">
-      <div class="kair-kpi">
-        <div class="kair-kpi__ico">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8M16 17H8M10 9H8"/></svg>
+      <article class="kair-kpi kair-kpi--v2" id="kpi-card-total">
+        <div class="kair-kpi__inner">
+          <span class="kair-kpi__label">Total</span>
+          <div class="kair-kpi__top">
+            <div class="kair-kpi__num" id="kpi-total">—</div>
+            <span class="kair-kpi__chip kair-kpi__chip--blue" id="kpi-chip-total">—</span>
+          </div>
+          <p class="kair-kpi__sub" id="kpi-desc-total">Registros por disposición final</p>
+          <div class="kair-kpi__spark" id="kpi-spark-total"></div>
         </div>
-        <div>
-          <div class="kair-kpi__n" id="kpi-total">—</div>
-          <div class="kair-kpi__l">Total</div>
+        <button type="button" class="kair-kpi__foot" data-arc-foot="total">
+          <span id="kpi-foot-total">Ver el total</span><span class="kair-kpi__foot__arrow" aria-hidden="true">&rarr;</span>
+        </button>
+      </article>
+      <article class="kair-kpi kair-kpi--v2" id="kpi-card-doc">
+        <div class="kair-kpi__inner">
+          <span class="kair-kpi__label">Documentos</span>
+          <div class="kair-kpi__top">
+            <div class="kair-kpi__num" id="kpi-doc">—</div>
+            <span class="kair-kpi__chip kair-kpi__chip--blue" id="kpi-chip-doc">—</span>
+          </div>
+          <p class="kair-kpi__sub" id="kpi-desc-doc">Documentos por año de creación</p>
+          <div class="kair-kpi__spark" id="kpi-spark-doc"></div>
         </div>
-      </div>
-      <div class="kair-kpi">
-        <div class="kair-kpi__ico">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <button type="button" class="kair-kpi__foot" data-arc-foot="doc">
+          <span id="kpi-foot-doc">Ver los documentos</span><span class="kair-kpi__foot__arrow" aria-hidden="true">&rarr;</span>
+        </button>
+      </article>
+      <article class="kair-kpi kair-kpi--v2" id="kpi-card-reg">
+        <div class="kair-kpi__inner">
+          <span class="kair-kpi__label">Registros</span>
+          <div class="kair-kpi__top">
+            <div class="kair-kpi__num" id="kpi-reg">—</div>
+            <span class="kair-kpi__chip kair-kpi__chip--green" id="kpi-chip-reg">—</span>
+          </div>
+          <p class="kair-kpi__sub" id="kpi-desc-reg">Registros por tiempo de retención</p>
+          <div class="kair-kpi__spark" id="kpi-spark-reg"></div>
         </div>
-        <div>
-          <div class="kair-kpi__n" id="kpi-doc">—</div>
-          <div class="kair-kpi__l">Documentos</div>
+        <button type="button" class="kair-kpi__foot" data-arc-foot="reg">
+          <span id="kpi-foot-reg">Ver los registros</span><span class="kair-kpi__foot__arrow" aria-hidden="true">&rarr;</span>
+        </button>
+      </article>
+      <article class="kair-kpi kair-kpi--v2 is-clickable" id="kpi-card-muerto" title="Filtrar archivo muerto en la tabla">
+        <div class="kair-kpi__inner">
+          <span class="kair-kpi__label">Archivo muerto</span>
+          <div class="kair-kpi__top">
+            <div class="kair-kpi__num" id="kpi-m">—</div>
+            <span class="kair-kpi__chip kair-kpi__chip--slate" id="kpi-chip-m">—</span>
+          </div>
+          <p class="kair-kpi__sub" id="kpi-desc-m">Muertos por tipo</p>
+          <div class="kair-kpi__spark" id="kpi-spark-m"></div>
         </div>
-      </div>
-      <div class="kair-kpi">
-        <div class="kair-kpi__ico is-green">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>
-        </div>
-        <div>
-          <div class="kair-kpi__n" id="kpi-reg">—</div>
-          <div class="kair-kpi__l">Registros</div>
-        </div>
-      </div>
-      <button class="kair-kpi is-clickable" id="kpi-muerto" title="Filtrar archivo muerto en la tabla">
-        <div class="kair-kpi__ico is-slate">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg>
-        </div>
-        <div>
-          <div class="kair-kpi__n" id="kpi-m">—</div>
-          <div class="kair-kpi__l">Archivo muerto</div>
-          <div class="kair-kpi__s"><span id="kpi-m-chip">—</span></div>
-        </div>
-      </button>
+        <button type="button" class="kair-kpi__foot" data-arc-foot="muerto">
+          <span id="kpi-foot-m">Filtrar los muertos</span><span class="kair-kpi__foot__arrow" aria-hidden="true">&rarr;</span>
+        </button>
+      </article>
     </section>
 
     <!-- ══════════ BÚSQUEDA Y FILTROS ══════════ -->
@@ -126,6 +157,7 @@
         </button>
       </div>
       <select class="kair-select" id="f-hoja" aria-label="Filtrar por hoja"></select>
+      <select class="kair-select" id="f-tipo" aria-label="Filtrar por tipo"></select>
       <select class="kair-select" id="f-disp" aria-label="Filtrar por disposición final">
         <option value="">Disposición: todas</option>
         <option value="muerto">Archivo muerto</option>
@@ -324,6 +356,6 @@
   <div id="toasts" aria-live="polite"></div>
 
 </div>
-<script src="archivo-retencion-view.js?v=ARCHIVO-20260918-premium"></script>
+<script src="archivo-retencion-view.js?v=ARCHIVO-20261128-v2-cards"></script>
 </body>
 </html>

@@ -154,8 +154,24 @@ check('HTML: tiene barra superior con migas de pan (breadcrumb)',
 check('HTML: tiene las 4 tarjetas de indicadores', (html.match(/class="kair-kpi[ "]/g) || []).length >= 4,
   'encontradas: ' + (html.match(/class="kair-kpi[ "]/g) || []).length);
 check('HTML: el indicador de archivo muerto es clicable (filtra la tabla)',
-  /class="kair-kpi is-clickable" id="kpi-muerto"/.test(html));
-check('HTML: tiene el filtro por disposición final', /id="f-disp"/.test(html));
+  /class="kair-kpi kair-kpi--v2 is-clickable" id="kpi-card-muerto"/.test(html));
+check('HTML: las 4 tarjetas son card dentro de card (la interna envuelve a la clara)',
+  (html.match(/<div class="kair-kpi__inner">/g) || []).length === 4,
+  'internas: ' + (html.match(/<div class="kair-kpi__inner">/g) || []).length);
+check('HTML: el pie de cada tarjeta vive FUERA de la interna',
+  (html.match(/<\/div>\s*<button type="button" class="kair-kpi__foot"/g) || []).length === 4,
+  'pies fuera: ' + (html.match(/<\/div>\s*<button type="button" class="kair-kpi__foot"/g) || []).length);
+check('HTML: cada tarjeta lleva rotulo, valor, chip, bajada y curva',
+  (html.match(/class="kair-kpi__label"/g) || []).length === 4 &&
+  (html.match(/class="kair-kpi__num"/g) || []).length === 4 &&
+  (html.match(/class="kair-kpi__chip/g) || []).length === 4 &&
+  (html.match(/class="kair-kpi__sub"/g) || []).length === 4 &&
+  (html.match(/class="kair-kpi__spark"/g) || []).length === 4);
+check('HTML: los 4 pies son botones con su destino',
+  (html.match(/<button type="button" class="kair-kpi__foot" data-arc-foot="/g) || []).length === 4);
+check('HTML: tiene el filtro por disposicion final', /id="f-disp"/.test(html));
+check('HTML: tiene el filtro por tipo (nuevo, lo usan los pies de Documentos y Registros)',
+  /id="f-tipo"/.test(html));
 check('HTML: tiene el botón "Limpiar" filtros', /id="btn-clear"/.test(html));
 check('HTML: la tabla tiene las 11 columnas de siempre', (html.match(/<th[ >]/g) || []).length === 11,
   'encontradas: ' + (html.match(/<th[ >]/g) || []).length);
@@ -263,6 +279,21 @@ check('JS: la edición en línea marca la fila como "sin guardar"',
   /_dirty\s*=\s*true/.test(js) && /is-dirty/.test(js));
 check('JS: hay guardado masivo contra el Excel', /async function guardarCambios/.test(js));
 check('JS: los atajos Ctrl+N y Ctrl+F siguen', /k === 'n'/.test(js) && /k === 'f'/.test(js));
+check('CSS: la tira de tarjetas v2 esta scopeada bajo .kpis',
+  /\.kpis \.kair-kpi\.kair-kpi--v2/.test(css) && /\.kair-kpi__inner/.test(css));
+check('CSS: el destello del pie es PROPIO del modulo (arc-kpi-flash)',
+  /\.kair-card\.arc-kpi-flash/.test(css) && /@keyframes arc-kpi-flash/.test(css));
+check('CSS: la curva se dibuja con width:100% y height:auto (escala uniforme)',
+  /\.kair-kpi__spark__svg\s*\{[^}]*width:\s*100%/.test(css) &&
+  /\.kair-kpi__spark__svg\s*\{[^}]*height:\s*auto/.test(css));
+check('JS: las curvas son SVG nativas (no hay canvas)',
+  /function curvaArcSVG/.test(js) && !/getContext\(/.test(js));
+check('JS: cada curva desglosa SU propio numero (las 4 series)',
+  ['serieDisposicion', 'serieAnios', 'serieRetencion', 'serieTipoMuerto'].every(function (f) {
+    return js.indexOf('function ' + f) >= 0;
+  }));
+check('JS: los pies de las tarjetas llevan a su detalle',
+  /function initArcFoots/.test(js) && /data-arc-foot/.test(js));
 check('CSS: las celdas editables tienen estilo propio',
   /\.kair-cell-edit/.test(css) && /\.kair-row\.is-dirty/.test(css));
 
