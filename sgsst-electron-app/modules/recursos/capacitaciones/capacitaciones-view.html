@@ -106,23 +106,53 @@
       </div>
     </article>
 
-    <article class="kair-metric-card kair-metric-card--danger">
-      <span class="kair-metric-head">Ejecución del plan</span>
-      <div class="kair-metric-value"><span id="metric-comp">0</span> <small>/ <span id="metric-total">0</span></small></div>
-      <p class="kair-metric-desc">Actividades ejecutadas del programa</p>
-      <div class="kair-progress"><i id="metric-comp-bar" style="width:0%"></i></div>
+    <!-- 📦1119 · Card KPI v2: la "card dentro de card" (el mismo diseño del
+         piloto de Recursos 📦1113). La EXTERNA toma el tono suave y envuelve a
+         la INTERNA (blanca), que es la que lleva el diseño: rótulo, valor +
+         chip, bajada y curva. El pie "Ver detalle" vive en la externa, fuera
+         de la interna. La barra de progreso se fue: su dato (el %) lo carga
+         ahora el chip. EL HERO NO SE TOCA. -->
+    <article class="kair-metric-card kair-metric-card--v2 kair-metric-card--danger" id="cap-kpi-ejecucion">
+      <div class="kair-metric-inner">
+        <span class="kair-metric-head">Ejecución del plan</span>
+        <div class="kair-metric-row">
+          <div class="kair-metric-value"><span id="metric-comp">0</span> <small>/ <span id="metric-total">0</span></small></div>
+          <span class="kair-metric-badge" id="metric-comp-chip">0%</span>
+        </div>
+        <p class="kair-metric-desc">Actividades ejecutadas del programa</p>
+        <div class="kair-spark" id="spark-ejecucion"></div>
+      </div>
+      <button type="button" class="kair-metric-foot" data-cap-foot="ejecucion">
+        <span>Ver detalle</span><span class="kair-metric-foot__arrow" aria-hidden="true">&rarr;</span>
+      </button>
     </article>
-    <article class="kair-metric-card kair-metric-card--warning">
-      <span class="kair-metric-head">Pendientes</span>
-      <div class="kair-metric-value" id="metric-pend">0</div>
-      <p class="kair-metric-desc">Requieren gestión este período</p>
-      <div class="kair-progress"><i id="metric-pend-bar" style="width:0%"></i></div>
+    <article class="kair-metric-card kair-metric-card--v2 kair-metric-card--warning" id="cap-kpi-pendientes">
+      <div class="kair-metric-inner">
+        <span class="kair-metric-head">Pendientes</span>
+        <div class="kair-metric-row">
+          <div class="kair-metric-value" id="metric-pend">0</div>
+          <span class="kair-metric-badge" id="metric-pend-chip">Requieren gestión</span>
+        </div>
+        <p class="kair-metric-desc">Requieren gestión este período</p>
+        <div class="kair-spark" id="spark-pendientes"></div>
+      </div>
+      <button type="button" class="kair-metric-foot" data-cap-foot="pendientes">
+        <span>Ver detalle</span><span class="kair-metric-foot__arrow" aria-hidden="true">&rarr;</span>
+      </button>
     </article>
-    <article class="kair-metric-card kair-metric-card--info">
-      <span class="kair-metric-head">Asistencia</span>
-      <div class="kair-metric-value" id="metric-asist">N/D</div>
-      <p class="kair-metric-desc" id="metric-asist-desc">Sin datos de asistencia</p>
-      <div class="kair-progress"><i id="metric-asist-bar" style="width:0%"></i></div>
+    <article class="kair-metric-card kair-metric-card--v2" id="cap-kpi-asistencia">
+      <div class="kair-metric-inner">
+        <span class="kair-metric-head">Asistencia</span>
+        <div class="kair-metric-row">
+          <div class="kair-metric-value" id="metric-asist">N/D</div>
+          <span class="kair-metric-badge kair-metric-badge--slate" id="metric-asist-chip">Sin datos</span>
+        </div>
+        <p class="kair-metric-desc" id="metric-asist-desc">Sin datos de asistencia</p>
+        <div class="kair-spark" id="spark-asistencia"></div>
+      </div>
+      <button type="button" class="kair-metric-foot" data-cap-foot="asistencia">
+        <span>Ver detalle</span><span class="kair-metric-foot__arrow" aria-hidden="true">&rarr;</span>
+      </button>
     </article>
   </div>
 

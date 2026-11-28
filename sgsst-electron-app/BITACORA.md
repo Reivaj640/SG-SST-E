@@ -11656,3 +11656,29 @@ y el clic de verdad afuera **si** cierra. 0 errores de consola.
 **Lo que NO se cambio.** El hero. La clase compartida `.kair-metric-card` de `shared/kair-components.css` (la usan 7 modulos). Las graficas. El resto del shell.
 
 **Bateria.** 48/48 + 9/9 (nuevo) · 62/62 (tema del 885) · 73/73 (empresa 893) · 35/35 (fila del hero) · 109/109 (tokens y tema). Barrido amplio: **77 verdes, 0 rojos**. Barrido de caracteres no latinos y de fin de linea: **0 problemas**.
+
+## 📦 Cards del Programa de Capacitacion: la card dentro de card en el dashboard de 1.2.1 (2026-11-28)
+
+**Lo que se pidio.** Con una captura del dashboard de "Programa de Capacitacion" (Recursos 1.2.1): "continua con programa de capacitaciones, no toques el hero". O sea, el mismo diseno de **card dentro de card** que ya quedo en Recursos (📦1113), Inducciones (📦1114), Presupuesto (📦1117) y Panel de Control (📦1118), y **el hero intacto**.
+
+**Lo que se encontro (leido, no supuestos).** Este modulo **no es un iframe**: `CapacitacionesComponent` lo monta **en linea** en el shell, y su HTML se pide por `fetch('./modules/recursos/capacitaciones/capacitaciones-view.html?v=...')` desde la propia logica. Sus 3 tarjetas usaban la clase **compartida** `.kair-metric-card` (la usan 7 modulos) con rotulo + valor + bajada + **barra de progreso** (`kair-progress > i`). El hero (`.cap-hero`: eyebrow, titulo, mensaje, barra y score) vive en el mismo strip y **no se toco**.
+
+**Que cambio.**
+1. La **externa** (`kair-metric-card--v2`) toma el tono suave y envuelve a la **interna** (`kair-metric-inner`, blanca): la interna lleva rotulo, **valor + chip**, bajada y **curva**; el **pie "Ver detalle"** vive en la externa, **fuera** de la interna.
+2. La **barra sale** y su dato pasa al **chip**: "11% del plan" (rojo si el plan va bajo), "Requieren gestion" (ambar) o "Al dia" (verde), y "Sin datos" (neutro) para la asistencia.
+3. Entra la **curva SVG nativa** (`_curvaSVG`): `viewBox` fijo, `width:100%` + `height:auto` (escala uniforme, nunca `preserveAspectRatio="none"`), con area + linea + halo + punto final + guia.
+4. **Una sola fuente de la serie**: `_seriesMensuales()` calcula `completadas[mes]`, `pendientes[mes]`, el **acumulado** de ejecutadas (que termina en el mismo numero que la card) y el **promedio de participantes por mes**. **Las cards y las graficas de Chart.js la usan las dos**: dos fuentes se contradicen en pantalla.
+5. Los **pies** llevan al detalle de su dato: ejecucion -> el grafico de ejecucion mensual; pendientes -> "En tu radar"; asistencia -> el listado. Es navegacion **local** (no `postMessage`) y **no toca los filtros**: los desplegables de esta vista son propios (📦1107) y no se resincronizan solos.
+
+**El 0 puede ser un dato o la falta de uno.** La curva de **asistencia** es el promedio de participantes por mes; si ninguna actividad tiene participantes registrados, todos los meses dan 0, y eso no es "cero participantes cada mes": es que **no hay dato**. La serie lo declara (`asistenciaConDatos`) y la curva se dibuja como **linea de puntos**, nunca como una curva plana en el piso. En las ejecutadas y las pendientes el 0 si es real (no se hizo nada ese mes).
+
+**El sello vive en dos sitios.** Como el modulo pide su propio HTML por `fetch`, hay **dos sellos**: el del HTML va dentro de la logica (`capacitaciones-view.html?v=CAP-20261128-v5-cards`) y el del `<script>` en `index.html` (`capacitaciones-logic.js?v=CAP-20261128-v5-cards`). Suben **juntos**. El CSS del modulo se recarga en runtime (`?r=Date.now()`), asi que su sello estatico no importa.
+
+**El test del 📦1107 se actualizo, no se debilito.** `test-capacitaciones-pickers.js` anclaba el sello viejo en los checks **y en las mutaciones**: al bumpear, la mutacion se quedo con el literal viejo, dejo de mutar y el test aviso "151/152 · mutante vacio". Se actualizo el ancla de la mutacion -> **152/152**. Y el contador de bloques de tema oscuro del modulo **sigue en 47**: las reglas nuevas son **solo tokens**, asi que el modo oscuro se invierte solo y no hizo falta un bloque de tema nuevo.
+
+**La prueba.** `main/test-capacitaciones-cards-v2.js`: **46/46** + **10 mordidas**. No mira texto: recorta los 4 metodos de la logica viva (`_seriesMensuales`, `_curvaSVG`, `_pintarCurvas`, `_initKpiFoots`) y los **ejecuta en un `vm`** con un DOM minimo, y juzga lo que producen. Lo que mira: la estructura de card dentro de card con el pie **fuera** de la interna, que las barras se fueron, que el **hero quedo intacto**, que la curva escala uniforme y no se estira, que **sin dato no hay curva**, que **la card y el grafico usan la misma serie**, que los pies van a su destino y **no** hablan con el padre, que el CSS es scopeado y **sin colores fijos**, y que los sellos son los de esta ronda.
+
+**Lo que NO se cambio.** El hero. Las graficas (siguen siendo Chart.js). El listado, los filtros y el modal. La clase compartida `.kair-metric-card` de `shared/kair-components.css`.
+
+**Bateria.** 46/46 + 10/10 (nuevo) · 152/152 (pickers) · 63/63 (tema 894) · 29/29 (esqueleto) · 20/20 (desborde del grafico) · 43/43 (grafico bien). Barrido amplio: **78 verdes, 0 rojos**. Barrido de caracteres no latinos y de fin de linea: **0 problemas**.
+

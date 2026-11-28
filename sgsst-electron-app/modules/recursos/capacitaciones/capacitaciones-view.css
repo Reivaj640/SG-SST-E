@@ -1929,3 +1929,113 @@ select.k-form-control {
 [data-theme^="dark"] .cap-dd__menu {
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
 }
+
+/* =====================================================
+   📦1119 · Card KPI v2 — la "card dentro de card"
+   El mismo diseño del piloto de Recursos (📦1113): la
+   EXTERNA toma el tono suave y envuelve a la INTERNA
+   (blanca), que lleva el diseño: rótulo, valor + chip,
+   bajada y curva. El pie "Ver detalle" vive en la externa.
+   Todos los colores salen de tokens del shell, asi que el
+   modo oscuro se invierte solo: este modulo NO necesita
+   un bloque de tema nuevo (el contador de bloques
+   oscuros del test 894 / pickers sigue en 47).
+   ===================================================== */
+.capacitaciones-container .kair-metric-card--v2 {
+    --kcc-gap: clamp(8px, 0.85vw, 11px);
+    --kcc-pad-x: clamp(15px, 1.6vw, 18px);
+    padding: var(--kcc-gap) var(--kcc-gap) 0;
+    min-height: clamp(200px, 17vw, 224px);
+    background: var(--kair-soft);
+    border-color: var(--kair-line);
+    gap: 0;
+}
+.capacitaciones-container .kair-metric-card--v2 .kair-metric-inner {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--kair-card);
+    border: 1px solid var(--kair-line);
+    border-radius: calc(var(--kair-radius-card) - 6px);
+    padding: clamp(14px, 1.5vw, 18px) var(--kcc-pad-x) clamp(12px, 1.3vw, 15px);
+}
+.capacitaciones-container .kair-metric-card--v2 .kair-metric-row {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: clamp(9px, 1.2vw, 14px);
+}
+.capacitaciones-container .kair-metric-card--v2 .kair-metric-value { margin-top: 0; }
+.capacitaciones-container .kair-metric-card--v2 .kair-metric-desc { margin: 4px 0 0; }
+.capacitaciones-container .kair-metric-badge {
+    font: 700 11px/1 var(--kair-font-ui);
+    letter-spacing: 0.2px;
+    padding: 4px 8px;
+    border-radius: var(--kair-radius-pill);
+    background: var(--kair-green-soft);
+    color: var(--kair-green-text);
+    white-space: nowrap;
+}
+.capacitaciones-container .kair-metric-badge--warning {
+    background: var(--kair-amber-soft);
+    color: var(--kair-amber-text);
+}
+.capacitaciones-container .kair-metric-badge--danger {
+    background: var(--kair-red-soft);
+    color: var(--kair-red-text);
+}
+.capacitaciones-container .kair-metric-badge--slate {
+    background: var(--kair-slate-soft);
+    color: var(--kair-slate);
+}
+/* La curva se pega al fondo de la card interna (margin-top:auto): las
+   3 cards alinean su curva abajo, como en la referencia. */
+.capacitaciones-container .kair-metric-card--v2 .kair-spark {
+    margin-top: auto;
+    padding-top: 12px;
+    color: var(--kair-mint);
+}
+.capacitaciones-container .kair-metric-card--warning .kair-spark { color: var(--kair-amber); }
+.capacitaciones-container .kair-metric-card--danger .kair-spark { color: var(--kair-red); }
+.capacitaciones-container .kair-spark__svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+}
+.capacitaciones-container .kair-metric-foot {
+    margin: 0 calc(var(--kcc-gap) * -1);
+    padding: 11px calc(var(--kcc-gap) + var(--kcc-pad-x)) 13px;
+    width: 100%;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: none;
+    border: 0;
+    border-top: 1px solid var(--kair-line-soft);
+    color: var(--kair-muted);
+    font: 600 12px var(--kair-font-ui);
+    text-align: left;
+    cursor: pointer;
+    transition: var(--kair-transition);
+}
+.capacitaciones-container .kair-metric-foot:hover { color: var(--kair-blue); }
+.capacitaciones-container .kair-metric-foot__arrow { transition: transform var(--kair-transition); }
+.capacitaciones-container .kair-metric-foot:hover .kair-metric-foot__arrow { transform: translateX(3px); }
+.capacitaciones-container .kair-metric-foot:focus-visible {
+    outline: 2px solid var(--kair-blue);
+    outline-offset: -2px;
+}
+/* El pie lleva al detalle: la tarjeta de destino se destella un instante
+   para que se vea a donde se fue. */
+.capacitaciones-container .cap-kpi-flash {
+    animation: cap-kpi-flash 1.4s ease-out;
+}
+@keyframes cap-kpi-flash {
+    0% { box-shadow: 0 0 0 3px var(--kair-blue-soft); }
+    100% { box-shadow: 0 0 0 3px transparent; }
+}

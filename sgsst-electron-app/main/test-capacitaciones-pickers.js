@@ -305,15 +305,15 @@ function correrCon(src, html, css, htmlIndex) {
   an('11a) index.html carga capacitaciones-logic.js con ?v=',
     /capacitaciones-logic\.js\?v=[A-Za-z0-9-]+/.test(htmlIndex));
   an('11b) el ?v= es el de esta ronda',
-    htmlIndex.indexOf('capacitaciones-logic.js?v=CAP-20261126-v4-filtros') >= 0);
+    htmlIndex.indexOf('capacitaciones-logic.js?v=CAP-20261128-v5-cards') >= 0);
   an('11c) el ?v= anterior ya no esta',
-    htmlIndex.indexOf('capacitaciones-logic.js?v=CAP-20261126-v3-pickers-tipo') < 0 &&
+    htmlIndex.indexOf('capacitaciones-logic.js?v=CAP-20261126-v4-filtros') < 0 &&
     htmlIndex.indexOf('capacitaciones-logic.js?v=CAP-20261126-v2-pickers') < 0 &&
     htmlIndex.indexOf('capacitaciones-logic.js?v=CAP-20260915-v11-periodo-stretch') < 0);
   an('11d) el HTML de la vista tambien lleva sello nuevo (se pide por fetch)',
-    /capacitaciones-view\.html\?v=CAP-20261126-v4-filtros/.test(src));
+    /capacitaciones-view\.html\?v=CAP-20261128-v5-cards/.test(src));
   an('11e) el sello viejo del fetch ya no esta',
-    !/capacitaciones-view\.html\?v=CAP-20261126-v3-pickers-tipo/.test(src) &&
+    !/capacitaciones-view\.html\?v=CAP-20261126-v4-filtros/.test(src) &&
     !/capacitaciones-view\.html\?v=CAP-20261126-v2-pickers/.test(src) &&
     !/capacitaciones-view\.html\?v=CAP-20260915-v11-periodo-stretch/.test(src));
 
@@ -423,9 +423,9 @@ const MUTACIONES = [
     src, html, css.replace('.cap-cal__grid', '.cap-cal__grid-x'), htmlIndex],
   ['el cache-bust no sube',
     src, html, css,
-    htmlIndex.replace('capacitaciones-logic.js?v=CAP-20261126-v4-filtros', 'capacitaciones-logic.js?v=CAP-20261126-v3-pickers-tipo')],
+    htmlIndex.replace('capacitaciones-logic.js?v=CAP-20261128-v5-cards', 'capacitaciones-logic.js?v=CAP-20261126-v4-filtros')],
   ['el HTML de la vista se pide con el sello viejo',
-    src.replace('capacitaciones-view.html?v=CAP-20261126-v4-filtros', 'capacitaciones-view.html?v=CAP-20261126-v3-pickers-tipo'),
+    src.replace('capacitaciones-view.html?v=CAP-20261128-v5-cards', 'capacitaciones-view.html?v=CAP-20261126-v4-filtros'),
     html, css, htmlIndex],
   ['la rejilla se centra antes de mostrar el menu (no hay medidas)',
     src.replace('menu.hidden = false;', 'menu.hidden = true;'), html, css, htmlIndex],

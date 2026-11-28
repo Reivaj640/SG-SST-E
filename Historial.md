@@ -10703,3 +10703,40 @@ politica de la sesion dejo bloqueadas. **Sin push**: `origin/Dev` no se mueve ha
 **Lo que NO se cambió.** El hero. La clase compartida `.kair-metric-card` de `shared/kair-components.css` (la usan 7 módulos). Las gráficas. El resto del shell.
 
 **Batería.** 48/48 + 9/9 (nuevo) · 62/62 (tema del 885) · 73/73 (empresa 893) · 35/35 (fila del hero) · 109/109 (tokens y tema). Barrido amplio: **77 verdes, 0 rojos**. Barrido de caracteres no latinos y de fin de línea: **0 problemas**.
+**Actualización 2026-11-28 (mañana) — LO QUE QUEDA ABIERTO DE ESTA RONDA (y el estado de la lista de siempre)**
+
+**1 · El KPI de PRIC no lo produce nadie (y la curva nueva lo dejó a la vista).** `pric_active` lo lee el panel (`renderer.js:5192`), pero **ningún handler del backend lo asigna**: en todo `main.js` no aparece la palabra `pric`. La tarjeta "Casos PRIC activos" muestra **0**, el chip dice **"Bajo control"** y la bajada dice **"Sin casos en seguimiento actualmente"** — y eso **ya era así antes de esta ronda** (el `renderDashKpis` viejo leía la misma clave). Lo que cambió es que **ahora se ve**: la serie `pric_monthly` no existe, así que la curva es la **línea de puntos** ("sin dato"), nunca un invento. **Queda por decidir**: de dónde sale ese número de verdad (¿el SQLite de `main/seguimiento-incapacidad-bridge.js`?) o si la tarjeta se baja del panel. **No es un defecto de las cards**: es un dato que nadie produce.
+
+**2 · La clave interna `'pric'` está en un mapa y no en el otro (riesgo latente, no un bug activo).** `MODULE_TASK_MAP` lista `'pric'` como submódulo de "Gestión de la Salud" (`renderer.js:5283`), pero el `moduleMap` de `navigateToModule` **no** lo conoce: si algún día una tarea del panel llega con `data-module="pric"`, su clic pediría el módulo `'pric'`, que no existe, y **no daría error: no pasaría nada**. Hoy ningún backend genera una tarea con ese módulo (en `main.js` no hay ni una palabra `pric`), así que no rompe nada — es la misma clase de hueco que arregló el 📦829 para `afiliacion`.
+
+**3 · El `.zip` de gestión humana: ya no está.** `sgsst-electron-app/modules/gestion-humana.zip` (250 KB) **no aparece** en el árbol y **git nunca lo tuvo trackeado** (así que no dejó rastro en el historial). `.gitignore` **no tiene ninguna regla para `*.zip`**: si el archivo vuelve a aparecer, hay que decidir (ignorar / mover / borrar) antes de que se cuele en un commit.
+
+**4 · El cifrado del disco del servidor sigue sin resolver (LUKS).** El disco del `kair-server` sigue **sin cifrar** (LVM sin LUKS): los permisos del usuario no son cifrado, y el respaldo diario depende de que la laptop esté encendida. Es un punto de seguridad del servidor, no de la app.
+
+**5 · El lunes 30-nov-2026 entra la plantilla real del contrato.** `contrato-base-2026.pdf` no está en esta máquina: en la app hay una sola plantilla viva (`autorizacion_datos`). Cuando llegue, se ajusta el **mapa de etiquetas del tipo `contrato`** en `main/gh-plantilla-campos.js` — un archivo, sin tocar código (ya quedó anotado en el 📦1110).
+
+**6 · El diseño de la "card dentro de card" sigue en los otros módulos.** Quedan **Verificación, Mejoramiento, Salud, Peligros, Integral y Amenazas**. El plan acordado: **de a uno**, empezando por **Verificación** — cada módulo tiene su dialecto CSS y su propio dato real, y hay que mirar su captura antes de commitear.
+**Actualización 2026-11-28 (mañana, 2) — LAS CARDS DEL PROGRAMA DE CAPACITACIÓN: la "card dentro de card" en el dashboard de 1.2.1**
+
+**Lo que se pidió.** Con una captura del dashboard de "Programa de Capacitación" (Recursos 1.2.1): **"continúa con programa de capacitaciones, no toques el hero"**. O sea, el mismo diseño de **card dentro de card** que ya quedó en Recursos (📦1113), Inducciones (📦1114), Presupuesto (📦1117) y Panel de Control (📦1118), y **el hero intacto**.
+
+**Lo que se encontró (leído, no supuestos).** Este módulo **no es un iframe**: `CapacitacionesComponent` lo monta **en línea** en el shell, y su HTML se pide por `fetch('./modules/recursos/capacitaciones/capacitaciones-view.html?v=…')` desde la propia lógica. Sus 3 tarjetas usaban la clase **compartida** `.kair-metric-card` (la usan 7 módulos) con rótulo + valor + bajada + **barra de progreso** (`kair-progress > i`). El hero (`.cap-hero`: eyebrow, título, mensaje, barra y score) vive en el mismo strip y **no se tocó**.
+
+**Qué cambió.**
+1. La **externa** (`kair-metric-card--v2`) toma el tono suave y envuelve a la **interna** (`kair-metric-inner`, blanca): la interna lleva rótulo, **valor + chip**, bajada y **curva**; el **pie "Ver detalle →"** vive en la externa, **fuera** de la interna.
+2. La **barra sale** y su dato pasa al **chip**: "11% del plan" (rojo si el plan va bajo), "Requieren gestión" (ámbar) o "Al día" (verde), y "Sin datos" (neutro) para la asistencia.
+3. Entra la **curva SVG nativa** (`_curvaSVG`): `viewBox` fijo, `width:100%` + `height:auto` (escala uniforme, nunca `preserveAspectRatio="none"`), con área + línea + halo + punto final + guía.
+4. **Una sola fuente de la serie**: `_seriesMensuales()` calcula `completadas[mes]`, `pendientes[mes]`, el **acumulado** de ejecutadas (que termina en el mismo número que la card) y el **promedio de participantes por mes**. **Las cards y las gráficas de Chart.js la usan las dos**: dos fuentes se contradicen en pantalla.
+5. Los **pies** llevan al detalle de su dato: ejecución → el gráfico de ejecución mensual; pendientes → "En tu radar"; asistencia → el listado. Es navegación **local** (no `postMessage`) y **no toca los filtros**: los desplegables de esta vista son propios (📦1107) y no se resincronizan solos.
+
+**El 0 puede ser un dato o la falta de uno.** La curva de **asistencia** es el promedio de participantes por mes; si ninguna actividad tiene participantes registrados, todos los meses dan 0 — y eso no es "cero participantes cada mes": es que **no hay dato**. La serie lo declara (`asistenciaConDatos`) y la curva se dibuja como **línea de puntos**, nunca como una curva plana en el piso. En las ejecutadas y las pendientes el 0 sí es real (no se hizo nada ese mes).
+
+**El sello vive en dos sitios.** Como el módulo pide su propio HTML por `fetch`, hay **dos sellos**: el del HTML va dentro de la lógica (`capacitaciones-view.html?v=CAP-20261128-v5-cards`) y el del `<script>` en `index.html` (`capacitaciones-logic.js?v=CAP-20261128-v5-cards`). Suben **juntos**. El CSS del módulo se recarga en runtime (`?r=Date.now()`), así que su sello estático no importa.
+
+**El test del 📦1107 se actualizó, no se debilitó.** `test-capacitaciones-pickers.js` anclaba el sello viejo en los checks **y en las mutaciones**: al bumpear, la mutación se quedó con el literal viejo, dejó de mutar y el test avisó "151/152 · mutante vacío". Se actualizó el ancla de la mutación → **152/152**. Y el contador de bloques de tema oscuro del módulo **sigue en 47**: las reglas nuevas son **solo tokens**, así que el modo oscuro se invierte solo y no hizo falta un bloque de tema nuevo.
+
+**La prueba.** `main/test-capacitaciones-cards-v2.js`: **46/46** + **10 mordidas**. No mira texto: recorta los 4 métodos de la lógica viva (`_seriesMensuales`, `_curvaSVG`, `_pintarCurvas`, `_initKpiFoots`) y los **ejecuta en un `vm`** con un DOM mínimo, y juzga lo que producen. Lo que mira: la estructura de card dentro de card con el pie **fuera** de la interna, que las barras se fueron, que el **hero quedó intacto**, que la curva escala uniforme y no se estira, que **sin dato no hay curva**, que **la card y el gráfico usan la misma serie**, que los pies van a su destino y **no** hablan con el padre, que el CSS es scopeado y **sin colores fijos**, y que los sellos son los de esta ronda.
+
+**Lo que NO se cambió.** El hero. Las gráficas (siguen siendo Chart.js). El listado, los filtros y el modal. La clase compartida `.kair-metric-card` de `shared/kair-components.css`.
+
+**Batería.** 46/46 + 10/10 (nuevo) · 152/152 (pickers) · 63/63 (tema 894) · 29/29 (esqueleto) · 20/20 (desborde del gráfico) · 43/43 (gráfico bien). Barrido amplio: **78 verdes, 0 rojos**. Barrido de caracteres no latinos y de fin de línea: **0 problemas**.

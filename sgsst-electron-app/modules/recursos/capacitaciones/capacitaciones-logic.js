@@ -187,7 +187,7 @@ class CapacitacionesComponent {
         this._syncTheme();
         this._watchTheme();
 
-        fetch('./modules/recursos/capacitaciones/capacitaciones-view.html?v=CAP-20261126-v4-filtros')
+        fetch('./modules/recursos/capacitaciones/capacitaciones-view.html?v=CAP-20261128-v5-cards')
             .then(response => response.text())
             .then(html => {
                 this.container.innerHTML = html;
@@ -853,6 +853,9 @@ class CapacitacionesComponent {
   // Radar → ir al listado completo
   document.getElementById('link-ver-listado')?.addEventListener('click', () => this.switchView('trainings'));
 
+  // 📦1119 · Pies de las 3 metric cards (ver detalle)
+  this._initKpiFoots();
+
   // Modal "Nuevo período": crear + actualizar placeholder del nombre al cambiar vigencia
   document.getElementById('btn-period-create')?.addEventListener('click', () => this._confirmCreatePeriod());
   document.getElementById('period-year')?.addEventListener('change', (e) => {
@@ -1380,6 +1383,132 @@ class CapacitacionesComponent {
     // --- RENDERIZADO UI ---
 
   /**
+   * 📦1119 · Series mensuales reales de las 3 cards del dashboard.
+   * Sale de la MISMA lista que las cards y las gráficas (filteredCapacitaciones),
+   * asi que el numero de la card y su curva nunca se contradicen.
+   *   · completadas[mes]  → actividades ejecutadas ese mes
+   *   · pendientes[mes]   → actividades pendientes de ese mes
+   *   · ejecAcum          → acumulado de ejecutadas (termina en el % de la card)
+   *   · asistencia[mes]   → promedio de participantes de las actividades de ese mes
+   */
+  _seriesMensuales() {
+      const completadas = Array(12).fill(0);
+      const pendientes = Array(12).fill(0);
+      const sumaPart = Array(12).fill(0);
+      const conPart = Array(12).fill(0);
+      (this.filteredCapacitaciones || []).forEach(cap => {
+          const d = new Date(cap.fechaProgramada);
+          if (isNaN(d.getTime())) return;
+          const m = d.getMonth();
+          if (m < 0 || m > 11) return;
+          if (cap.estado === 'completed') completadas[m]++;
+          else pendientes[m]++;
+          const p = parseInt(cap.participantes) || 0;
+          if (p > 0) { sumaPart[m] += p; conPart[m]++; }
+      });
+      const ejecAcum = [];
+      let acc = 0;
+      completadas.forEach(v => { acc += v; ejecAcum.push(acc); });
+      const asistencia = conPart.map((c, i) => c > 0 ? Math.round(sumaPart[i] / c) : 0);
+      // Si ninguna actividad tiene participantes, la asistencia NO es "cero":
+      // es ausencia de dato, y su curva va como linea de puntos.
+      const asistenciaConDatos = conPart.some(c => c > 0);
+      return { completadas, pendientes, ejecAcum, asistencia, asistenciaConDatos };
+  }
+
+  /**
+   * 📦1119 · Curva SVG nativa (design_system §5.8). Escala UNIFORME: el
+   * viewBox es fijo y el CSS pone width:100% + height:auto, asi que la
+   * curva llena el ancho sin deformar el punto final (nada de
+   * preserveAspectRatio="none"). Sin dato no hay curva: se dibuja una
+   * linea de puntos, nunca un invento.
+   */
+  _curvaSVG(vals, uid) {
+      const W = 200, H = 34, PADX = 8, PADY = 5;
+      const baseY = H - PADY;
+      const serie = (vals || []).map(v => Number(v) || 0);
+      const max = serie.length ? Math.max.apply(null, serie) : 0;
+
+      if (serie.length < 2) {
+          return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="kair-spark__svg" aria-hidden="true">'
+              + '<line x1="0" y1="' + baseY + '" x2="' + W + '" y2="' + baseY + '" '
+              + 'stroke="var(--kair-line)" stroke-width="1.5" stroke-dasharray="3 4" />'
+              + '</svg>';
+      }
+
+      const paso = (W - PADX * 2) / (serie.length - 1);
+      const pts = serie.map((v, i) => ({
+          x: PADX + i * paso,
+          y: max > 0 ? baseY - (v / max) * (baseY - PADY) : baseY
+      }));
+
+      let d = 'M ' + pts[0].x.toFixed(1) + ' ' + pts[0].y.toFixed(1);
+      for (let j = 1; j < pts.length - 1; j++) {
+          const mx = ((pts[j].x + pts[j + 1].x) / 2).toFixed(1);
+          const my = ((pts[j].y + pts[j + 1].y) / 2).toFixed(1);
+          d += ' Q ' + pts[j].x.toFixed(1) + ' ' + pts[j].y.toFixed(1) + ' ' + mx + ' ' + my;
+      }
+      const pen = pts[pts.length - 2];
+      const last = pts[pts.length - 1];
+      d += ' Q ' + pen.x.toFixed(1) + ' ' + pen.y.toFixed(1) + ' ' + last.x.toFixed(1) + ' ' + last.y.toFixed(1);
+      const area = d + ' L ' + last.x.toFixed(1) + ' ' + baseY + ' L ' + pts[0].x.toFixed(1) + ' ' + baseY + ' Z';
+
+      return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="kair-spark__svg" aria-hidden="true">'
+          + '<defs><linearGradient id="' + uid + '" x1="0" y1="0" x2="0" y2="1">'
+          + '<stop offset="0%" stop-color="currentColor" stop-opacity="0.22" />'
+          + '<stop offset="100%" stop-color="currentColor" stop-opacity="0" />'
+          + '</linearGradient></defs>'
+          + '<path class="kair-spark__area" d="' + area + '" fill="url(#' + uid + ')" />'
+          + '<path class="kair-spark__line" d="' + d + '" fill="none" stroke="currentColor" stroke-width="2" '
+          + 'stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />'
+          + '<line class="kair-spark__guide" x1="' + last.x.toFixed(1) + '" y1="0" x2="' + last.x.toFixed(1) + '" y2="' + last.y.toFixed(1) + '" '
+          + 'stroke="currentColor" stroke-width="1" stroke-dasharray="2 3" opacity="0.35" />'
+          + '<circle class="kair-spark__halo" cx="' + last.x.toFixed(1) + '" cy="' + last.y.toFixed(1) + '" r="6" '
+          + 'fill="currentColor" opacity="0.16" />'
+          + '<circle class="kair-spark__dot" cx="' + last.x.toFixed(1) + '" cy="' + last.y.toFixed(1) + '" r="3.2" '
+          + 'fill="currentColor" />'
+          + '</svg>';
+  }
+
+  /**
+   * 📦1119 · Pinta las 3 curvas de las cards. Sin dato no hay curva:
+   * se dibuja la linea de puntos (la asistencia sin registros).
+   */
+  _pintarCurvas() {
+      const s = this._seriesMensuales();
+      const ejec = document.getElementById('spark-ejecucion');
+      if (ejec) ejec.innerHTML = this._curvaSVG(s.ejecAcum, 'spk-cap-ejecucion');
+      const pend = document.getElementById('spark-pendientes');
+      if (pend) pend.innerHTML = this._curvaSVG(s.pendientes, 'spk-cap-pendientes');
+      const asist = document.getElementById('spark-asistencia');
+      if (asist) asist.innerHTML = s.asistenciaConDatos
+        ? this._curvaSVG(s.asistencia, 'spk-cap-asistencia')
+        : this._curvaSVG([], 'spk-cap-asistencia');
+  }
+
+  /**
+   * 📦1119 · Pies de las 3 cards. Cada uno lleva al detalle de SU dato:
+   * ejecucion → el gráfico de ejecución mensual; pendientes → "En tu radar";
+   * asistencia → el listado (donde se registra la asistencia).
+   * Es navegación local: NO habla con el padre por postMessage.
+   */
+  _initKpiFoots() {
+      document.querySelectorAll('.kair-metric-foot[data-cap-foot]').forEach(btn => {
+          btn.addEventListener('click', () => {
+              const destino = btn.getAttribute('data-cap-foot');
+              if (destino === 'asistencia') { this.switchView('trainings'); return; }
+              const ancla = destino === 'ejecucion' ? '#trainingChart' : '#radar-list';
+              const target = document.querySelector(ancla);
+              const tarjeta = target ? target.closest('.kair-card') : null;
+              if (!tarjeta) return;
+              tarjeta.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              tarjeta.classList.add('cap-kpi-flash');
+              setTimeout(() => tarjeta.classList.remove('cap-kpi-flash'), 1400);
+          });
+      });
+  }
+
+  /**
    * Actualiza el HERO + las 3 metric cards del dashboard premium.
    * Usa filteredCapacitaciones (consistente con las gráficas: los filtros
    * del listado también se reflejan aquí).
@@ -1431,34 +1560,50 @@ class CapacitacionesComponent {
     const heroBar = document.getElementById('hero-progress-bar');
     if (heroBar) heroBar.style.width = `${progress}%`;
 
-    // --- METRIC CARDS ---
+    // --- METRIC CARDS (📦1119 · card dentro de card) ---
+    // La barra de progreso se fue: su dato (el %) lo carga ahora el chip.
     const compEl = document.getElementById('metric-comp');
     if (compEl) compEl.textContent = completed;
     const totEl = document.getElementById('metric-total');
     if (totEl) totEl.textContent = total;
-    const compBar = document.getElementById('metric-comp-bar');
-    if (compBar) compBar.style.width = `${progress}%`;
+    const compChip = document.getElementById('metric-comp-chip');
+    if (compChip) {
+      compChip.textContent = progress + '% del plan';
+      compChip.className = 'kair-metric-badge ' + (progress >= 80 ? '' : progress >= 50 ? 'kair-metric-badge--warning' : 'kair-metric-badge--danger');
+    }
 
     const pendEl = document.getElementById('metric-pend');
     if (pendEl) pendEl.textContent = pending;
-    const pendBar = document.getElementById('metric-pend-bar');
-    if (pendBar) pendBar.style.width = total > 0 ? `${Math.round((pending / total) * 100)}%` : '0%';
+    const pendChip = document.getElementById('metric-pend-chip');
+    if (pendChip) {
+      pendChip.textContent = pending > 0 ? 'Requieren gestión' : 'Al día';
+      pendChip.className = 'kair-metric-badge ' + (pending > 0 ? 'kair-metric-badge--warning' : '');
+    }
 
     // Asistencia: si hay participantes registrados, mostrar promedio; si no, N/D
     const asistEl     = document.getElementById('metric-asist');
     const asistDescEl = document.getElementById('metric-asist-desc');
-    const asistBar    = document.getElementById('metric-asist-bar');
+    const asistChip   = document.getElementById('metric-asist-chip');
     const withParts   = this.filteredCapacitaciones.filter(c => (parseInt(c.participantes) || 0) > 0);
     if (withParts.length > 0) {
       const avg = Math.round(withParts.reduce((a, c) => a + (parseInt(c.participantes) || 0), 0) / withParts.length);
       if (asistEl) asistEl.textContent = `~${avg}`;
       if (asistDescEl) asistDescEl.textContent = 'Promedio de participantes por actividad';
-      if (asistBar) asistBar.style.width = `${Math.round((withParts.length / Math.max(1, total)) * 100)}%`;
+      if (asistChip) {
+        asistChip.textContent = withParts.length + ' con registro';
+        asistChip.className = 'kair-metric-badge';
+      }
     } else {
       if (asistEl) asistEl.textContent = 'N/D';
       if (asistDescEl) asistDescEl.textContent = 'Sin datos de asistencia';
-      if (asistBar) asistBar.style.width = '0%';
+      if (asistChip) {
+        asistChip.textContent = 'Sin datos';
+        asistChip.className = 'kair-metric-badge kair-metric-badge--slate';
+      }
     }
+
+    // 📦1119 · Las 3 curvas de las cards (dato real, sin inventar).
+    this._pintarCurvas();
 
     this._updatePeriodBadge();
   }
@@ -2191,20 +2336,13 @@ class CapacitacionesComponent {
   }
 
   updateCharts() {
-    // Acumulados mensuales (para el line chart) y por-mes (para el bar chart)
-    const completedData = Array(12).fill(0);
-    const pendingData = Array(12).fill(0);
-    const totalPerMonth = Array(12).fill(0);
-
-    this.filteredCapacitaciones.forEach(cap => {
-      const date = new Date(cap.fechaProgramada);
-      if (!isNaN(date.getTime())) {
-        const month = date.getMonth();
-        totalPerMonth[month]++;
-        if (cap.estado === 'completed') completedData[month]++;
-        else pendingData[month]++;
-      }
-    });
+    // 📦1119 · Una sola fuente de la serie mensual: la que usan las cards Y
+    // las gráficas. Si el que dibuja y el que calcula dijeran cosas
+    // distintas, la curva de la card y la barra del gráfico se contradirian.
+    const s = this._seriesMensuales();
+    const completedData = s.completadas;
+    const pendingData = s.pendientes;
+    const totalPerMonth = completedData.map((v, i) => v + pendingData[i]);
 
     if (this.chartInstance) {
       this.chartInstance.data.datasets[0].data = completedData;
