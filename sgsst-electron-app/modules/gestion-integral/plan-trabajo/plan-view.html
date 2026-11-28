@@ -21,7 +21,7 @@
     Actividad + Confirmar eliminación.
   - DATASET COHERENTE: un solo dataset mensual (E/P por mes) reproduce los
     KPIs exactos de la captura (254 programadas, 119 realizadas, 135
-    pendientes, 41 vencidas, 47%) y deriva las gráficas de avance, trimestral,
+    pendientes, 87 vencidas, 47%) y deriva las gráficas de avance, trimestral,
     mes×estado y radar. La gráfica "Actividades por Estado" conserva los
     valores literales de la app original (15/135/119).
   - 📦1124 · LAS 4 TARJETAS DEL DASHBOARD: "card dentro de card" (el diseño
@@ -893,7 +893,7 @@ svg{display:block;flex-shrink:0}
    Dataset mensual único (E = ejecutadas, P = planificadas/pendientes):
      reproduce EXACTAMENTE los KPIs de la captura:
        Programadas 254 = Σ(E+P) · Realizadas 119 = ΣE · Pendientes 135 = ΣP
-       % ejecutado = 119/254 = 47% · Vencidas 41 (dato literal del KPI)
+       % ejecutado = 119/254 = 47% · Vencidas 87 = ΣP de Ene-Oct (meses ya cerrados)
    y deriva: Avance Mensual (E/(E+P) por mes), Cumplimiento Trimestral,
    Actividades por Mes y Estado y el Radar Anual.
    "Actividades por Estado" conserva los valores literales de la app original
@@ -949,7 +949,7 @@ var DEMO_CATEGORIAS = [
   {n:'Higiene Industrial',                e:1,  p:3},
   {n:'Verificaci\u00f3n y Mejoramiento',      e:3,  p:7}
 ];
-var DEMO_KPI = { programadas:254, realizadas:119, pendientes:135, vencidas:41, pct:47 };
+var DEMO_KPI = { programadas:254, realizadas:119, pendientes:135, vencidas:87, pct:47 };
 var DEMO_ARBOL = [
   { tipo:'folder', nombre:'Medicina Preventiva y del Trabajo', abierto:true, hijos:[
     { id:1,  nombre:'Revisi\u00f3n y actualizaci\u00f3n de procedimientos', resp:'Profesional SST', obs:'', est:{2:'C',4:'C'} },
@@ -1826,7 +1826,7 @@ tabCron.addEventListener('click', function(){ switchTab('cron'); });
 
 $('#btn-ver-vencidas').addEventListener('click', function(){
   switchTab('cron');
-  toast('El filtro de vencidas (41) se activará al integrar con los datos reales.', 'info');
+  toast('El filtro de vencidas (87) se activará al integrar con los datos reales.', 'info');
 });
 $('#btn-volver').addEventListener('click', function(){
   if (window.parent && window.parent !== window && window.parent.postMessage){

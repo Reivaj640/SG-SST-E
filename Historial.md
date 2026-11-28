@@ -10921,3 +10921,19 @@ politica de la sesion dejo bloqueadas. **Sin push**: `origin/Dev` no se mueve ha
 **Verificación visual.** Maqueta con el archivo **real** (con el dato de vencidas coherente con su dataset: 87) servida por HTTP y medida en el navegador embebido. A **1280 px**: las 4 cards miden **292 x 220** con el mismo `top` (361), la interna **268 x 166**, el pie **268 x 41** y el svg **230 x 39** (`viewBox` fijo `0 0 200 34`). **Cero desbordes**: `scrollWidth` = `clientWidth` = 1280. Los chips dicen "Año 2026" (azul), "47% del plan" (verde), "53% restante" (ámbar) y "Requieren acción" (rojo). El pie de programadas **baja el gráfico** (el contenedor `#plan-scroll` va de 0 a 212 px, el documento **no** se mueve y las tabs siguen arriba) y **destella**; el de vencidas **abre el Cronograma** y avisa "87 actividades vencidas".
 
 **Batería.** 117/117 + 22/22 (nuevo) + 16/16 mordidas sobre el código real. `main/test-plan-scroll-895.js` (31/31). Barrido amplio: **82 verdes, 0 rojos**. Barrido de caracteres no latinos y de fin de línea: **0 problemas**.
+
+**Actualización 2026-11-28 (tarde, 2) — EL LITERAL DE VENCIDAS DEL DATASET DE MUESTRA: de 41 a 87**
+
+**Lo que se pidió.** *"Corrige DEMO_KPI.vencidas de 41 a 87 y verifica que la curva del Plan de Trabajo se dibuje."*
+
+**El problema.** La tarjeta de "Vencidas" muestra `KPI.vencidas`. En la app real ese número se **calcula** (las pendientes de los meses ya cerrados) y su curva lo desglosa sin problema. En el **dataset de muestra** era un **literal** (`41`) que **no cuadraba** con su propio reparto mensual (las P de Ene-Oct suman **87**): la serie no sumaba el número, así que el módulo no la dibujaba y la tarjeta caía en **"Sin desglose"**, con la curva en línea de puntos, en gris, y la bajada "El plan no desglosa las vencidas".
+
+**Qué cambió.** `DEMO_KPI.vencidas` pasa de `41` a **87** (= ΣP de Ene-Oct = 1+1+0+0+2+13+9+19+21+21). Se actualizaron también sus **tres menciones**, para que el módulo no se contradiga: la cabecera del archivo, la cabecera de los datos ("Vencidas 87 = ΣP de Ene-Oct (meses ya cerrados)") y el toast del CTA del hero ("El filtro de vencidas (87)…").
+
+**Verificado en el navegador.** Con el archivo **real** servido por HTTP: la 4.ª tarjeta muestra **87**, el chip dice **"Requieren acción"** (rojo), la bajada dice **"Vencidas por mes (meses ya cerrados)"**, la curva se dibuja **roja** (línea + área + guía + punto final, `viewBox` `0 0 200 34`) y **ya no** es la línea de puntos. La leyenda del hero dice "Vencidas · 87". Las otras tres curvas siguen intactas. La maqueta ya no necesita parchear el dato: ahora es **copia directa** del archivo del repo.
+
+**El arreglo queda bloqueado por el test.** `main/test-plan-kpi-cards-v2.js` gana un invariante nuevo: el literal de vencidas tiene que ser una **suma de meses YA CERRADOS** (un prefijo de las P del reparto mensual: 1, 2, 2, 2, 4, 17, 26, 45, 66, 87, 111, 135). Con 41 ese check cae. El check es **independiente de la fecha**: no exige que el literal sea el de hoy, sino que sea un desglose coherente. Mordida nueva: **"el literal de vencidas del dataset deja de cuadrar con su reparto mensual"** (87 → 41) → el test se pone rojo.
+
+**Batería.** 120/120 + 23/23 (nuevo) + 17/17 mordidas sobre el código real. `main/test-plan-scroll-895.js` (31/31). Barrido amplio: **83 verdes, 0 rojos** (la lista pasó de 82 a 83 con el test de la ronda). Barrido de caracteres no latinos y de fin de línea: **0 problemas**.
+
+**Un pendiente que se anota (no se tocó).** El literal depende de la **fecha**: 87 son los meses cerrados a 28-nov-2026 (Ene-Oct). En **diciembre** los meses cerrados incluyen noviembre, esa misma serie suma **111** y el literal vuelve a descuadrar → la tarjeta cae otra vez en "Sin desglose". La corrección durable es **derivar** el dato de los meses cerrados (el módulo ya lo sabe) en vez de escribir un número; queda anotado como decisión para diciembre.

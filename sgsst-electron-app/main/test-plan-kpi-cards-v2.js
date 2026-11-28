@@ -657,6 +657,40 @@ async function correr(plan, logic) {
         logic.indexOf('v=PLAN-20260916-v3-fullwidth') === -1,
         (logic.match(/plan-view\.html\?v=([^&'"]+)/) || [])[1] || 'sin sello');
 
+    // ── 9 · El dato de muestra tiene que cuadrar con su propio reparto ────
+    // El literal de vencidas del dataset de muestra es el numero de las
+    // pendientes de los meses YA CERRADOS. No puede ser un numero suelto:
+    // si no, la curva no puede desglosarlo y la tarjeta cae en "Sin
+    // desglose". El check es independiente de la fecha: exige que el
+    // literal sea SOME prefijo de las P (los meses cerrados de algun mes).
+    const demoMes = (function () {
+        const i = src.indexOf('var DEMO_POR_MES');
+        if (i < 0) return null;
+        const j = src.indexOf('];', i);
+        if (j < 0) return null;
+        const out = [];
+        const re = /\{e:(\d+),p:(\d+)\}/g;
+        let m;
+        while ((m = re.exec(src.slice(i, j))) !== null) out.push({ e: Number(m[1]), p: Number(m[2]) });
+        return out;
+    })();
+    const demoVenc = (function () {
+        const m = /var DEMO_KPI\s*=\s*\{[^}]*vencidas:(\d+)/.exec(src);
+        return m ? Number(m[1]) : null;
+    })();
+    const prefijos = [];
+    if (demoMes) {
+        let acc = 0;
+        demoMes.forEach(function (m) { acc += m.p; prefijos.push(acc); });
+    }
+    ok('9) el dataset de muestra trae su reparto mensual de 12 meses',
+        !!demoMes && demoMes.length === 12, demoMes ? 'meses=' + demoMes.length : 'no se encontro');
+    ok('9) el literal de vencidas es una suma de meses YA CERRADOS',
+        demoVenc !== null && prefijos.indexOf(demoVenc) !== -1,
+        'literal=' + demoVenc + ' | prefijos=' + prefijos.join(','));
+    ok('9) el literal de vencidas no es un 0 (sin dato no es un numero)',
+        demoVenc !== null && demoVenc > 0, 'literal=' + demoVenc);
+
     return checks;
 }
 
@@ -708,6 +742,8 @@ async function correr(plan, logic) {
             f => { f.plan = f.plan.split('<div class="kair-kpi__spark" id="kpi-spark-prog"></div>').join('<canvas id="kpi-spark-prog"></canvas>'); }],
         ['el chip de vencidas miente',
             f => { f.plan = f.plan.split("setChipKpi('kpi-chip-venc', '', 'Sin desglose');").join("setChipKpi('kpi-chip-venc', '', 'Requieren acci\\u00f3n');"); }],
+        ['el literal de vencidas del dataset deja de cuadrar con su reparto mensual',
+            f => { f.plan = f.plan.split('vencidas:87').join('vencidas:41'); }],
         ['la bajada de vencidas miente',
             f => { f.plan = f.plan.split("'Vencidas por mes (meses ya cerrados)'").join("'Vencidas por mes'"); }],
         ['una tarjeta cambia de rotulo',
