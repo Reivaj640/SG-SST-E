@@ -127,15 +127,8 @@
 .ev-scope .kpi-card { display: flex; align-items: center; gap: 14px; background: var(--kair-surface); border: 1px solid var(--kair-border); border-radius: var(--kair-r-md); padding: 16px 18px; box-shadow: var(--kair-sh-sm); text-align: left; transition: var(--kair-t); width: 100%; }
 .ev-scope .kpi-card.is-click { cursor: pointer; }
 .ev-scope .kpi-card.is-click:hover { border-color: var(--kair-blue-soft2); box-shadow: var(--kair-sh-md); transform: translateY(-1px); }
-.ev-scope .kpi-ico { width: 42px; height: 42px; border-radius: var(--kair-r-sm); display: flex; align-items: center; justify-content: center; flex: none; }
-.ev-scope .kpi-ico svg { width: 20px; height: 20px; }
-.ev-scope .kpi-ico--blue { background: var(--kair-blue-soft); color: var(--kair-blue); }
-.ev-scope .kpi-ico--red { background: var(--kair-red-soft); color: var(--kair-red-d); }
-.ev-scope .kpi-ico--amber { background: var(--kair-amber-soft); color: var(--kair-amber-d); }
-.ev-scope .kpi-body { flex: 1; min-width: 0; }
 .ev-scope .kpi-val { font-family: var(--kair-font-t); font-size: 26px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
 .ev-scope .kpi-lbl { font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--kair-text-2); margin-top: 3px; }
-.ev-scope .kpi-side { flex: none; }
 
 /* ══════════ CHIPS / BADGES ══════════ */
 .ev-scope .chip { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
@@ -516,3 +509,127 @@
 [data-theme="dark"] .ev-scope .toast,
 [data-theme="dark-legacy"] .ev-scope .toast,
 .ev-scope.toast { background: var(--kair-surface); }
+
+/* ══════════════════════════════════════════════════════════════════
+   📦1122 · CARDS "DENTRO DE CARD" DE LA TIRA DE INDICADORES
+   El diseño ya aprobado (Recursos 📦1113, Inducciones 📦1114,
+   Presupuesto 📦1117, Panel de Control 📦1118, Programa de
+   Capacitación 📦1119, Objetivos y Metas 📦1120 y el home de Gestión
+   Integral 📦1121): la EXTERNA toma el tono suave y envuelve a la
+   INTERNA (clara), que lleva el diseño (rótulo, valor + chip, bajada
+   y curva). El pie vive en la externa, fuera de la interna.
+
+   Las reglas van scopeadas bajo `.ev-scope .kpi-strip` y con MAS
+   especificidad que las de la tira vieja (`.ev-scope .kpi-card`), que
+   quedan para la parte plana del módulo.
+
+   Los tonos salen de TOKENS (nunca de colores fijos), así que el modo
+   oscuro se invierte solo: este bloque no define ningun tema nuevo.
+   ══════════════════════════════════════════════════════════════════ */
+.ev-scope .kpi-strip .kpi-card.kpi-card--v2 {
+  --evk-gap: clamp(8px, 0.85vw, 11px);
+  --evk-pad-x: clamp(15px, 1.6vw, 18px);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: var(--evk-gap) var(--evk-gap) 0;
+  min-height: clamp(200px, 17vw, 224px);
+  background: var(--kair-soft);
+  border: 1px solid var(--kair-line);
+  border-radius: var(--kair-r-md);
+  box-shadow: var(--kair-sh-sm);
+  text-align: left;
+  overflow: hidden;
+}
+.ev-scope .kpi-strip .kpi-card.kpi-card--v2.is-click:hover {
+  border-color: var(--kair-blue-soft2);
+  box-shadow: var(--kair-sh-md);
+  transform: translateY(-1px);
+}
+.ev-scope .kpi-strip .kpi-card--v2 .kpi-inner {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--kair-card);
+  border: 1px solid var(--kair-line);
+  border-radius: calc(var(--kair-r-md) - 6px);
+  padding: clamp(14px, 1.5vw, 18px) var(--evk-pad-x) clamp(12px, 1.3vw, 15px);
+}
+.ev-scope .kpi-strip .kpi-card--v2 .kpi-lbl {
+  margin: 0;
+  color: var(--kair-text-2);
+  text-transform: uppercase;
+  letter-spacing: .65px;
+  font-size: clamp(9px, .75vw, 10px);
+  font-weight: 700;
+}
+.ev-scope .kpi-strip .kpi-card--v2 .kpi-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: clamp(9px, 1.2vw, 14px);
+}
+.ev-scope .kpi-strip .kpi-card--v2 .kpi-val {
+  margin: 0;
+  font-family: var(--kair-font-t);
+  font-size: clamp(20px, 2.2vw, 28px);
+  font-weight: 800;
+  letter-spacing: -.04em;
+  line-height: 1.05;
+  color: var(--kair-ink);
+}
+.ev-scope .kpi-strip .kpi-card--v2 .kpi-desc {
+  margin: 4px 0 0;
+  color: var(--kair-muted);
+  font-size: clamp(11px, 1vw, 12px);
+  line-height: 1.4;
+}
+.ev-scope .kpi-strip .kpi-card--v2 .kpi-spark {
+  margin-top: auto;
+  padding-top: 12px;
+  color: var(--kair-green);
+}
+.ev-scope .kpi-strip .kpi-card--v2 .kpi-spark--warning { color: var(--kair-amber); }
+.ev-scope .kpi-strip .kpi-card--v2 .kpi-spark--danger { color: var(--kair-red); }
+.ev-scope .kpi-strip .kpi-card--v2 .kpi-spark--slate { color: var(--kair-slate); }
+.ev-scope .kpi-strip .kpi-card--v2 .kpi-spark__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.ev-scope .kpi-strip .kpi-foot {
+  margin: 0 calc(var(--evk-gap) * -1);
+  padding: 11px calc(var(--evk-gap) + var(--evk-pad-x)) 13px;
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: none;
+  border: 0;
+  color: var(--kair-muted);
+  font: 600 12px var(--kair-font-b);
+  text-align: left;
+  cursor: pointer;
+  transition: var(--kair-t);
+}
+.ev-scope .kpi-strip .kpi-foot:hover { color: var(--kair-blue); }
+.ev-scope .kpi-strip .kpi-foot__arrow { transition: transform var(--kair-t); }
+.ev-scope .kpi-strip .kpi-foot:hover .kpi-foot__arrow { transform: translateX(3px); }
+.ev-scope .kpi-strip .kpi-foot:focus-visible {
+  outline: 2px solid var(--kair-blue);
+  outline-offset: -2px;
+}
+/* 📦1122 · El destello del pie al llegar al detalle. Es PROPIO del modulo:
+   las clases .obj-kpi-flash y .gi-kpi-flash viven en otros modulos que
+   este no carga. */
+.ev-scope .card.ev-kpi-flash { animation: ev-kpi-flash 1.4s ease-out; }
+@keyframes ev-kpi-flash {
+  0% { box-shadow: 0 0 0 3px var(--kair-blue-soft); }
+  100% { box-shadow: 0 0 0 3px transparent; }
+}

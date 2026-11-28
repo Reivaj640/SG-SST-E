@@ -230,13 +230,10 @@
   function renderDashboard() {
     var d = S.evaluacion;
     var pct = d ? d.pct : 0;
-    var pendientes = S.planes.filter(function (p) { return p.estado !== 'Completado'; }).length;
-    var criticos = d ? d.criticos : 0;
 
-    $q('#kv-cumplimiento').textContent = pct + '%';
-    $q('#kchip-cumplimiento').textContent = pct + '%';
-    $q('#kv-criticos').textContent = criticos;
-    $q('#kv-planes').textContent = pendientes;
+    /* 📦1122 · Las 3 tarjetas de la tira (card dentro de card): valor,
+       chip, bajada y curva. */
+    pintarKpiCards();
     $q('#gauge-val').textContent = pct + '%';
 
     var arc = $q('#gauge-arc');
@@ -284,6 +281,311 @@
 
     /* Balance PHVA: solo si el informe lo trae */
     renderPhva(d && d.phva);
+  }
+
+
+  /* ══════════════════════════════════════════════════════════════════
+     📦1122 · LAS TRES TARJETAS DE LA TIRA (card dentro de card)
+     Las 3 tarjetas del dashboard (Cumplimiento, Hallazgos críticos y
+     Planes pendientes) ya no son una etiqueta con un numero: son la
+     "card dentro de card" del diseño aprobado (Recursos 📦1113,
+     Inducciones 📦1114, Presupuesto 📦1117, Panel de Control 📦1118,
+     Programa de Capacitación 📦1119, Objetivos y Metas 📦1120 y el
+     home de Gestión Integral 📦1121). La EXTERNA toma el tono suave y
+     envuelve a la INTERNA (clara), que lleva el diseño: rótulo, valor
+     + chip, bajada y curva. El pie vive en la externa, fuera de la
+     interna.
+     ══════════════════════════════════════════════════════════════════ */
+
+  /**
+   * 📦1122 · El tono del chip de cumplimiento. Usa EXACTAMENTE los umbrales
+   * del medidor de este modulo (COLOR_ALTO 80, COLOR_MEDIO 50): el color no
+   * cambia, solo donde se lee.
+   */
+  function tonoCumplimiento(pct) {
+    if (pct >= 80) return 'green';
+    if (pct >= 50) return 'amber';
+    return 'red';
+  }
+
+  /** 📦1122 · Pone el texto y el tono de un chip. */
+  function setChip(id, tone, texto) {
+    var el = $q(id);
+    if (!el) return;
+    el.className = 'chip chip--' + tone;
+    el.textContent = texto;
+  }
+
+  /** 📦1122 · Pone el texto de una bajada. */
+  function setTexto(id, texto) {
+    var el = $q(id);
+    if (!el) return;
+    el.textContent = texto;
+  }
+
+  /**
+   * 📦1122 · Los capitulos del estandar. El codigo de cada estandar es
+   * "1.1.1" (ver utils/evaluacionPdfParser.js): el primer segmento es el
+   * capitulo. Se agrupan por ese capitulo y se ordenan numericamente.
+   */
+  function capitulos(estandares) {
+    var mapa = {};
+    var orden = [];
+    var i, e, cap, g;
+    for (i = 0; i < estandares.length; i++) {
+      e = estandares[i];
+      cap = String(e.c || '').split('.')[0];
+      if (!cap) continue;
+      if (!mapa[cap]) {
+        mapa[cap] = { cap: cap, total: 0, cumplen: 0, criticos: 0 };
+        orden.push(cap);
+      }
+      g = mapa[cap];
+      g.total += 1;
+      if (e.estado === 'cumple') g.cumplen += 1;
+      if (e.estado !== 'cumple' && Number(e.max) >= 4) g.criticos += 1;
+    }
+    orden.sort(function (a, b) { return (parseInt(a, 10) || 0) - (parseInt(b, 10) || 0); });
+    var salida = [];
+    for (i = 0; i < orden.length; i++) salida.push(mapa[orden[i]]);
+    return salida;
+  }
+
+  /**
+   * 📦1122 · Las 3 series de la tira. Cada una sale de los MISMOS datos que
+   * pinta el numero de su tarjeta (una sola verdad):
+   *   · Cumplimiento: el % de cada capitulo del estandar. El denominador es el
+   *     MISMO del numero grande (los estandares que cumplen sobre los del
+   *     capitulo), porque asi lo calcula el backend.
+   *   · Hallazgos criticos: los criticos de cada capitulo, con la MISMA
+   *     definicion del numero (no cumple y puntaje maximo 4 o mas).
+   *   · Planes pendientes: los planes pendientes de cada mes de vencimiento.
+   */
+  function seriesKpi() {
+    var d = S.evaluacion;
+    var est = (d && Array.isArray(d.estandares)) ? d.estandares : [];
+    var caps = capitulos(est);
+    var pctSerie = [];
+    var critSerie = [];
+    var i, g;
+    for (i = 0; i < caps.length; i++) {
+      g = caps[i];
+      if (g.total > 0) pctSerie.push(Math.round((g.cumplen / g.total) * 100));
+      critSerie.push(g.criticos);
+    }
+    var pendientes = S.planes.filter(function (p) { return p.estado !== 'Completado'; });
+    var porMes = {};
+    var sinFecha = 0;
+    for (i = 0; i < pendientes.length; i++) {
+      var iso = String(pendientes[i].fechaISO || '');
+      var mes = /^\d{4}-\d{2}/.test(iso) ? iso.slice(0, 7) : '';
+      if (!mes) { sinFecha += 1; continue; }
+      porMes[mes] = (porMes[mes] || 0) + 1;
+    }
+    var meses = Object.keys(porMes).sort();
+    var planSerie = [];
+    for (i = 0; i < meses.length; i++) planSerie.push(porMes[meses[i]]);
+    return { pct: pctSerie, crit: critSerie, planes: planSerie, sinFecha: sinFecha };
+  }
+
+  /**
+   * 📦1122 · Curva SVG nativa (design_system §5.8). Escala UNIFORME: el viewBox
+   * es fijo y el CSS pone width:100% + height:auto, asi que la curva llena el
+   * ancho sin deformar el punto final.
+   * El `tope` es el maximo de la escala: la curva de cumplimiento es un
+   * PORCENTAJE, asi que su techo es 100. Sin tope fijo, una serie de 80 y 95
+   * se dibujaria pegada al borde y pareceria 100/100.
+   * Sin dato no hay curva: se dibuja una linea de puntos, nunca un invento.
+   */
+  function curvaSVG(vals, uid, tope) {
+    var W = 200, H = 34, PADX = 8, PADY = 5;
+    var baseY = H - PADY;
+    var serie = (vals || []).map(function (v) { return Number(v) || 0; });
+    if (tope) serie = serie.map(function (v) { return Math.max(0, Math.min(v, tope)); });
+    var max = tope ? tope : (serie.length ? Math.max.apply(null, serie) : 0);
+
+    if (serie.length < 2) {
+      if (serie.length === 1) {
+        // Un solo dato: se dibuja el punto (con su halo), no una linea de
+        // puntos. "Sin serie" seria mentir: hay un valor medido.
+        var x1 = (W / 2).toFixed(1);
+        var y1 = (max > 0 ? baseY - (serie[0] / max) * (baseY - PADY) : baseY).toFixed(1);
+        return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="kpi-spark__svg" aria-hidden="true">'
+          + '<circle class="kpi-spark__halo" cx="' + x1 + '" cy="' + y1 + '" r="6" fill="currentColor" opacity="0.16" />'
+          + '<circle class="kpi-spark__dot" cx="' + x1 + '" cy="' + y1 + '" r="3.2" fill="currentColor" />'
+          + '</svg>';
+      }
+      return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="kpi-spark__svg" aria-hidden="true">'
+        + '<line x1="0" y1="' + baseY + '" x2="' + W + '" y2="' + baseY + '" '
+        + 'stroke="var(--kair-line)" stroke-width="1.5" stroke-dasharray="3 4" />'
+        + '</svg>';
+    }
+
+    var paso = (W - PADX * 2) / (serie.length - 1);
+    var pts = serie.map(function (v, i) {
+      return { x: PADX + i * paso, y: max > 0 ? baseY - (v / max) * (baseY - PADY) : baseY };
+    });
+
+    var d = 'M ' + pts[0].x.toFixed(1) + ' ' + pts[0].y.toFixed(1);
+    for (var j = 1; j < pts.length - 1; j++) {
+      var mx = ((pts[j].x + pts[j + 1].x) / 2).toFixed(1);
+      var my = ((pts[j].y + pts[j + 1].y) / 2).toFixed(1);
+      d += ' Q ' + pts[j].x.toFixed(1) + ' ' + pts[j].y.toFixed(1) + ' ' + mx + ' ' + my;
+    }
+    var pen = pts[pts.length - 2];
+    var last = pts[pts.length - 1];
+    d += ' Q ' + pen.x.toFixed(1) + ' ' + pen.y.toFixed(1) + ' ' + last.x.toFixed(1) + ' ' + last.y.toFixed(1);
+    var area = d + ' L ' + last.x.toFixed(1) + ' ' + baseY + ' L ' + pts[0].x.toFixed(1) + ' ' + baseY + ' Z';
+
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="kpi-spark__svg" aria-hidden="true">'
+      + '<defs><linearGradient id="' + uid + '" x1="0" y1="0" x2="0" y2="1">'
+      + '<stop offset="0%" stop-color="currentColor" stop-opacity="0.22" />'
+      + '<stop offset="100%" stop-color="currentColor" stop-opacity="0" />'
+      + '</linearGradient></defs>'
+      + '<path class="kpi-spark__area" d="' + area + '" fill="url(#' + uid + ')" />'
+      + '<path class="kpi-spark__line" d="' + d + '" fill="none" stroke="currentColor" stroke-width="2" '
+      + 'stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />'
+      + '<line class="kpi-spark__guide" x1="' + last.x.toFixed(1) + '" y1="0" x2="' + last.x.toFixed(1) + '" y2="' + last.y.toFixed(1) + '" '
+      + 'stroke="currentColor" stroke-width="1" stroke-dasharray="2 3" opacity="0.35" />'
+      + '<circle class="kpi-spark__halo" cx="' + last.x.toFixed(1) + '" cy="' + last.y.toFixed(1) + '" r="6" '
+      + 'fill="currentColor" opacity="0.16" />'
+      + '<circle class="kpi-spark__dot" cx="' + last.x.toFixed(1) + '" cy="' + last.y.toFixed(1) + '" r="3.2" '
+      + 'fill="currentColor" />'
+      + '</svg>';
+  }
+
+  /** 📦1122 · La clase de la curva segun el tono del chip. */
+  function claseSpark(tone) {
+    if (tone === 'amber') return 'kpi-spark--warning';
+    if (tone === 'red') return 'kpi-spark--danger';
+    if (tone === 'slate') return 'kpi-spark--slate';
+    return '';
+  }
+
+  /**
+   * 📦1122 · Pinta las 3 curvas de la tira. El tono de cada curva es el de su
+   * chip, y la de cumplimiento tiene TECHO 100 (es un porcentaje).
+   */
+  function pintarCurvas(series, tonos) {
+    var ids = ['spark-cumplimiento', 'spark-criticos', 'spark-planes'];
+    var datos = [series.pct, series.crit, series.planes];
+    var topes = [100, null, null];
+    for (var i = 0; i < ids.length; i++) {
+      var el = $q('#' + ids[i]);
+      if (!el) continue;
+      var sufijo = claseSpark(tonos[i]);
+      el.className = 'kpi-spark' + (sufijo ? ' ' + sufijo : '');
+      el.innerHTML = curvaSVG(datos[i], 'spk-' + ids[i], topes[i]);
+    }
+  }
+
+  /**
+   * 📦1122 · Pinta las 3 tarjetas de la tira: valor, chip, bajada y curva.
+   * Los chips usan el vocabulario del modulo (chip--green / --amber / --red /
+   * --slate) y dicen "Sin datos" cuando no hay nada que medir: sin dato no
+   * es un 0.
+   */
+  function pintarKpiCards() {
+    var d = S.evaluacion;
+    var est = (d && Array.isArray(d.estandares)) ? d.estandares : [];
+    var total = est.length;
+    var cumplen = 0, parciales = 0, i;
+    for (i = 0; i < est.length; i++) {
+      if (est[i].estado === 'cumple') cumplen += 1;
+      else if (est[i].estado === 'parcial') parciales += 1;
+    }
+    var noCumplen = total - cumplen - parciales;
+    var pct = d ? (Number(d.pct) || 0) : 0;
+    var criticos = d ? (Number(d.criticos) || 0) : 0;
+    var totalPlanes = S.planes.length;
+    var pendientes = 0;
+    for (i = 0; i < S.planes.length; i++) {
+      if (S.planes[i].estado !== 'Completado') pendientes += 1;
+    }
+    var series = seriesKpi();
+
+    /* 1 · Cumplimiento */
+    var vC = $q('#kv-cumplimiento');
+    if (vC) vC.textContent = pct + '%';
+    var tonoCum = 'slate';
+    if (total > 0) {
+      tonoCum = tonoCumplimiento(pct);
+      setChip('#kchip-cumplimiento', tonoCum, cumplen + ' de ' + total + ' cumplen');
+      setTexto('#kdesc-cumplimiento', 'Sobre ' + total + ' estándares evaluados');
+    } else {
+      setChip('#kchip-cumplimiento', 'slate', 'Sin datos');
+      setTexto('#kdesc-cumplimiento', 'Cargue un informe para medir');
+    }
+
+    /* 2 · Hallazgos críticos */
+    var vK = $q('#kv-criticos');
+    if (vK) vK.textContent = String(criticos);
+    var tonoCrit = 'slate';
+    if (total > 0) {
+      tonoCrit = criticos > 0 ? 'red' : ((noCumplen > 0 || parciales > 0) ? 'amber' : 'green');
+      var txtCrit = noCumplen > 0 ? (noCumplen + ' no cumplen')
+        : (parciales > 0 ? (parciales + ' parciales') : 'Sin hallazgos');
+      setChip('#kchip-criticos', tonoCrit, txtCrit);
+      setTexto('#kdesc-criticos', criticos > 0 ? 'Puntaje 4 o más sin cumplir' : 'Ningún puntaje 4 o más');
+    } else {
+      setChip('#kchip-criticos', 'slate', 'Sin datos');
+      setTexto('#kdesc-criticos', 'Cargue un informe para ver los hallazgos');
+    }
+
+    /* 3 · Planes pendientes */
+    var vP = $q('#kv-planes');
+    if (vP) vP.textContent = String(pendientes);
+    var tonoPlan = 'slate';
+    if (totalPlanes > 0) {
+      tonoPlan = pendientes > 0 ? 'amber' : 'green';
+      setChip('#kchip-planes', tonoPlan,
+        pendientes > 0 ? ((totalPlanes - pendientes) + ' completados') : 'Todo al día');
+      setTexto('#kdesc-planes',
+        'Vencen por mes' + (series.sinFecha ? ' · ' + series.sinFecha + ' sin fecha' : ''));
+    } else {
+      setChip('#kchip-planes', 'slate', 'Sin datos');
+      setTexto('#kdesc-planes', 'Cree un plan de acción para seguir los hallazgos');
+    }
+
+    pintarCurvas(series, [tonoCum, tonoCrit, tonoPlan]);
+  }
+
+  /**
+   * 📦1122 · Los pies de las 3 tarjetas. Cada uno va al detalle de SU dato:
+   * cumplimiento -> el medidor de "Estado General de Cumplimiento"; criticos ->
+   * la pestana de Hallazgos; planes -> la pestana de Planes de Accion. Es
+   * navegacion LOCAL de este modulo: no hay postMessage.
+   * El boton se marca con data-ev-bound para no enlazar dos veces el mismo pie
+   * cuando la vista se vuelve a montar.
+   */
+  function initKpiFoots() {
+    var botones = $$('.kpi-foot[data-ev-foot]');
+    for (var i = 0; i < botones.length; i++) {
+      if (botones[i].getAttribute('data-ev-bound')) continue;
+      botones[i].setAttribute('data-ev-bound', '1');
+      botones[i].addEventListener('click', function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        var destino = this.getAttribute('data-ev-foot');
+        var ancla = null;
+        if (destino === 'cumplimiento') {
+          var gauge = $q('#gauge-val');
+          ancla = gauge && gauge.closest ? gauge.closest('.card') : null;
+        } else if (destino === 'criticos') {
+          setTab('hallazgos');
+          ancla = $q('#hall-scroll');
+        } else if (destino === 'planes') {
+          setTab('planes');
+          ancla = $q('#plan-scroll');
+        }
+        if (!ancla) return;
+        var tarjeta = ancla.closest ? (ancla.closest('.card') || ancla) : ancla;
+        if (tarjeta.scrollIntoView) tarjeta.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (tarjeta.classList) {
+          tarjeta.classList.add('ev-kpi-flash');
+          setTimeout(function () { tarjeta.classList.remove('ev-kpi-flash'); }, 1400);
+        }
+      });
+    }
   }
 
   function renderPhva(phva) {
@@ -1147,34 +1449,56 @@
     <!-- ══════════ VISTA DASHBOARD ══════════ -->
     <section class="kair-view" id="view-dashboard" role="tabpanel" aria-labelledby="tab-dashboard">
       <div class="kpi-strip">
-        <div class="kpi-card" id="kpi-cumplimiento">
-          <div class="kpi-ico kpi-ico--blue" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9"/><path d="M12 12 17.5 6.5"/></svg>
+        <!-- 📦1122 · Las 3 tarjetas de la tira: la "card dentro de card" del
+             diseño ya aprobado (Recursos 📦1113, Inducciones 📦1114,
+             Presupuesto 📦1117, Panel de Control 📦1118, Programa de
+             Capacitación 📦1119, Objetivos y Metas 📦1120 y el home de
+             Gestión Integral 📦1121). La EXTERNA toma el tono suave y
+             envuelve a la INTERNA (clara), que lleva el diseño: rótulo,
+             valor + chip, bajada y curva. El pie vive en la externa, fuera
+             de la interna. El medidor de cumplimiento NO se toca. -->
+        <article class="kpi-card kpi-card--v2" id="kpi-cumplimiento">
+          <div class="kpi-inner">
+            <span class="kpi-lbl">Cumplimiento</span>
+            <div class="kpi-row">
+              <div class="kpi-val" id="kv-cumplimiento">0%</div>
+              <span class="chip chip--slate" id="kchip-cumplimiento">Sin datos</span>
+            </div>
+            <p class="kpi-desc" id="kdesc-cumplimiento">Cargue un informe para medir</p>
+            <div class="kpi-spark" id="spark-cumplimiento"></div>
           </div>
-          <div class="kpi-body">
-            <div class="kpi-val" id="kv-cumplimiento">0%</div>
-            <div class="kpi-lbl">Cumplimiento</div>
+          <button type="button" class="kpi-foot" data-ev-foot="cumplimiento">
+            <span>Ver estado general</span><span class="kpi-foot__arrow" aria-hidden="true">&rarr;</span>
+          </button>
+        </article>
+        <article class="kpi-card kpi-card--v2 is-click" id="kpi-criticos">
+          <div class="kpi-inner">
+            <span class="kpi-lbl">Hallazgos críticos</span>
+            <div class="kpi-row">
+              <div class="kpi-val" id="kv-criticos">0</div>
+              <span class="chip chip--slate" id="kchip-criticos">Sin datos</span>
+            </div>
+            <p class="kpi-desc" id="kdesc-criticos">Cargue un informe para ver los hallazgos</p>
+            <div class="kpi-spark" id="spark-criticos"></div>
           </div>
-          <div class="kpi-side"><span class="chip chip--blue" id="kchip-cumplimiento">0%</span></div>
-        </div>
-        <button type="button" class="kpi-card is-click" id="kpi-criticos" title="Ir a Hallazgos">
-          <div class="kpi-ico kpi-ico--red" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 4.1 2.9 17a2 2 0 0 0 1.7 3h14.8a2 2 0 0 0 1.7-3L13.7 4.1a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+          <button type="button" class="kpi-foot" data-ev-foot="criticos">
+            <span>Ver hallazgos</span><span class="kpi-foot__arrow" aria-hidden="true">&rarr;</span>
+          </button>
+        </article>
+        <article class="kpi-card kpi-card--v2 is-click" id="kpi-planes">
+          <div class="kpi-inner">
+            <span class="kpi-lbl">Planes pendientes</span>
+            <div class="kpi-row">
+              <div class="kpi-val" id="kv-planes">0</div>
+              <span class="chip chip--slate" id="kchip-planes">Sin datos</span>
+            </div>
+            <p class="kpi-desc" id="kdesc-planes">Cree un plan de acción para seguir los hallazgos</p>
+            <div class="kpi-spark" id="spark-planes"></div>
           </div>
-          <div class="kpi-body">
-            <div class="kpi-val" id="kv-criticos">0</div>
-            <div class="kpi-lbl">Hallazgos críticos</div>
-          </div>
-        </button>
-        <button type="button" class="kpi-card is-click" id="kpi-planes" title="Ir a Planes de Acción">
-          <div class="kpi-ico kpi-ico--amber" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12"/><path d="M6 21h12"/><path d="M7 3v3.5a4 4 0 0 0 1.2 2.9L11 12l-2.8 2.6A4 4 0 0 0 7 17.5V21"/><path d="M17 3v3.5a4 4 0 0 1-1.2 2.9L13 12l2.8 2.6A4 4 0 0 1 17 17.5V21"/></svg>
-          </div>
-          <div class="kpi-body">
-            <div class="kpi-val" id="kv-planes">0</div>
-            <div class="kpi-lbl">Planes pendientes</div>
-          </div>
-        </button>
+          <button type="button" class="kpi-foot" data-ev-foot="planes">
+            <span>Ver planes</span><span class="kpi-foot__arrow" aria-hidden="true">&rarr;</span>
+          </button>
+        </article>
       </div>
 
       <div class="dash-grid">
@@ -1611,6 +1935,7 @@
     on('#kpi-criticos', 'click', function () { setTab('hallazgos'); });
     on('#kpi-planes', 'click', function () { setTab('planes'); });
     on('#kpi-cumplimiento', 'click', function () { setTab('dashboard'); });
+    initKpiFoots();
     on('#form-cancel', 'click', function () { closeOverlay('modal-form'); });
     on('#form-save', 'click', guardarForm);
     on('#f-estado', 'change', validarForm);

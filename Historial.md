@@ -10811,3 +10811,43 @@ politica de la sesion dejo bloqueadas. **Sin push**: `origin/Dev` no se mueve ha
 2. **El % de la card y el % del backend no usan el mismo denominador**: el chip de Objetivos es `objetivos.porcentaje` (`cumplidos/total` de todo el módulo, el mismo del backend) y la curva es el % de cada principio (cada uno con su denominador): la curva **no suma** el chip, muestra el detalle detrás de él.
 
 **Batería.** 38/38 + 14/14 (nuevo). Barrido amplio: **80 verdes, 0 rojos**. Barrido de caracteres no latinos y de fin de línea: **0 problemas**.
+
+**Actualización 2026-11-28 (mañana, 5) — LAS CARDS DEL DASHBOARD DE EVALUACIÓN INICIAL: la "card dentro de card" en el submódulo 2.3.1**
+
+**Lo que se pidió.** Con la captura del dashboard de "Evaluación Inicial del SG-SST": **"procede a actualizar, evaluacion inicial del SG-SST, al terminar procede con el comit y push"**.
+
+**Lo que se encontró (leído, no supuesto).** El submódulo **2.3.1 no es un iframe**: se monta en el **shell** (`renderer.js` le pasa un contenedor) y su HTML lo arma el propio componente, embebido en `evaluacion-inicial-view.js` (`marcadoVista()`). Su CSS es `evaluacion-inicial-view.css`, **scopeado bajo `.ev-scope`**, y el módulo tiene **su propia isla de tokens**: un bloque `:root` en claro y dos bloques oscuros (`[data-theme="dark"] .ev-scope` y `[data-theme="dark-legacy"] .ev-scope`). La tira era `.kpi-strip` con 3 tarjetas **planas**: icono + número + rótulo (+ un chip repetidor en la primera).
+
+**Qué cambió.**
+1. Las 3 tarjetas (Cumplimiento, Hallazgos críticos y Planes pendientes) pasan a ser la **"card dentro de card"** del diseño ya aprobado (Recursos 📦1113, Inducciones 📦1114, Presupuesto 📦1117, Panel 📦1118, Capacitaciones 📦1119, Objetivos y Metas 📦1120 y el home de Gestión Integral 📦1121): la **externa** con el tono suave y el pie, la **interna** (clara) con rótulo, **valor + chip**, bajada y **curva**. El pie vive en la externa, fuera de la interna.
+2. Salen los **iconos** y entra la **curva SVG nativa** (`curvaSVG`, `viewBox` fijo `0 0 200 34`, `width:100%` + `height:auto` → escala uniforme).
+3. Los **chips** usan el vocabulario del módulo (`chip--green` / `--amber` / `--red` / `--slate`) y el tono sale de los **umbrales del propio medidor** (≥80 verde, ≥50 ámbar, si no rojo).
+4. Los **pies** van al detalle de su dato: cumplimiento → el medidor de "Estado General de Cumplimiento" (scroll + destello propio `.ev-kpi-flash`); críticos → la pestaña de Hallazgos; planes → la pestaña de Planes de Acción. Navegación **local**: no hay `postMessage`.
+5. El **medidor no se tocó**: ni el arco, ni su valor, ni su chip, ni el "Balance Ciclo PHVA".
+
+**Las 3 curvas son reales y cada una sale de la MISMA fuente que el número de su tarjeta.**
+- **Cumplimiento**: el **% de cada capítulo del estándar** (el código del estándar es "1.1.1": el primer segmento es el capítulo). El denominador es **el mismo del número grande** (los que cumplen sobre los del capítulo), porque así lo calcula el backend (`cumplidos / totalItems`, en `utils/evaluacionPdfParser.js`).
+- **Hallazgos críticos**: los **críticos de cada capítulo**, con la **misma definición** del número (no cumple y puntaje máximo ≥ 4): la curva **suma** el número grande.
+- **Planes pendientes**: los **planes pendientes de cada mes de vencimiento**. Los que no tienen fecha se cuentan aparte ("N sin fecha" en la bajada) y **no** se inventan un mes.
+
+**Solo una curva es porcentaje.** La de cumplimiento tiene **techo fijo 100** (como en Objetivos 📦1120 y el home 📦1121): las otras dos son **conteos**, y su escala es el máximo de la serie.
+
+**Sin dato NO es un 0.** Sin informe cargado, el chip dice **"Sin datos"** y la curva es la **línea de puntos**; sin planes, pasa lo mismo.
+
+**El CSS nuevo es SOLO tokens, así que el modo oscuro se invierte solo.** No hizo falta un bloque de tema nuevo: el módulo ya tiene sus dos bloques oscuros y las superficies (`--kair-card`, `--kair-soft`, `--kair-line`) vienen del shell. Las reglas nuevas viven en `.ev-scope .kpi-strip ...`, con más especificidad que las de la tira vieja, que quedan para la parte plana.
+
+**El sello vive en DOS sitios.** El módulo se carga en el shell (`index.html`) y su `index.html` propio es la página de desarrollo: los dos subir su sello a `EVAL-20261128-v3-cards` (hoja y script).
+
+**La prueba.** `main/test-evaluacion-inicial-cards-v2.js`: **55/55** + **17 mordidas**. No mira texto: recorta los comentarios y ejecuta el JS real en un `vm`. Y el test lab del módulo (`tools/lab/test-evaluacion-inicial-v2.js`) **fijaba el markup viejo** (`class="kpi-card is-click"`): se actualizó en la misma ronda y se le sumó un check de "3 cards dentro de card".
+
+**Prueba del propio test contra el CÓDIGO REAL.** 7 mutaciones sobre el archivo vivo (el scope del CSS, el techo fijo, el denominador, los umbrales del chip, el destino del pie, la definición de crítico y la pestaña equivocada): **las 7 ponen el test en rojo** y el archivo quedó restaurado.
+
+**Un bug que solo se vio en la maqueta.** `pintarCurvas` buscaba los ids **sin** almohadilla (`$q('spark-cumplimiento')`): el buscador del componente es `querySelector`, y un selector sin `#` busca una **etiqueta** y devuelve `null`. Las curvas no se pintaban, sin error. Se corrigió y el mock del test quedo **estricto** (como el `querySelector` real), con una mordida nueva que cubre el caso.
+
+**Lo que NO se cambió.** El medidor de cumplimiento. El Balance PHVA. Las pestañas. Las tablas de Hallazgos y de Planes. Los 5 modales. El backend (`main.js`, `utils/evaluacionPdfParser.js`). La clase compartida `.kair-metric-card` y `shared/kair-components.css`.
+
+**Verificación visual.** Maqueta con el markup, el CSS y la lógica **REALES** (se ejecuta la lógica viva del módulo) servida por HTTP y medida en el navegador embebido. A 1760 px: la tira mide **1697 x 266 px** y las 3 cards **556 x 266**, todas con el mismo `top` (133): **alineadas**. La interna mide 533 x 214, el pie 533 x 40 y el svg 495 x 84. **Cero desbordes**. En `dark`: externa `#2f3a4d`, interna `#384151`, curva `#e8b455`; en `dark-legacy`: externa `#242424`, interna `#292929`.
+
+**Un hallazgo que queda anotado (preexistente, no se tocó).** El módulo define sus tokens en `:root` y el shell también: en **claro** gana el shell (`--kair-text-2` = `#4d5b75`) y en **oscuro** gana el bloque del módulo dentro de `.ev-scope` (`#98a4b8`), así que el rótulo de las tarjetas cambia un poco entre temas. Es el comportamiento de la isla de tokens del módulo, no de esta ronda.
+
+**Batería.** 55/55 + 17/17 (nuevo). Barrido amplio: **81 verdes, 0 rojos**. Barrido de caracteres no latinos y de fin de línea: **0 problemas**.

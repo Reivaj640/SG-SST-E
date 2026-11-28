@@ -67,7 +67,15 @@ check('HTML: tiene el chip del PDF activo en las pestañas', /id="chip-pdf"/.tes
 check('HTML: tiene las 3 tarjetas de indicadores', (html.match(/class="kpi-card/g) || []).length === 3,
   'encontradas: ' + (html.match(/class="kpi-card/g) || []).length);
 check('HTML: los indicadores de críticos y planes son clicables',
-  /class="kpi-card is-click" id="kpi-criticos"/.test(html) && /class="kpi-card is-click" id="kpi-planes"/.test(html));
+  /class="kpi-card kpi-card--v2 is-click" id="kpi-criticos"/.test(html) &&
+  /class="kpi-card kpi-card--v2 is-click" id="kpi-planes"/.test(html));
+check('HTML: las 3 tarjetas son card dentro de card (interna + pie fuera)',
+  (html.match(/class="kpi-inner"/g) || []).length === 3 &&
+  (html.match(/class="kpi-foot" data-ev-foot=/g) || []).length === 3 &&
+  (html.match(/class="kpi-spark"/g) || []).length === 3,
+  'internas: ' + (html.match(/class="kpi-inner"/g) || []).length +
+  ' · pies: ' + (html.match(/class="kpi-foot" data-ev-foot=/g) || []).length +
+  ' · curvas: ' + (html.match(/class="kpi-spark"/g) || []).length);
 check('HTML: el medidor es un SVG (no un lienzo)',
   /<svg viewBox="0 0 220 122"/.test(html) && html.indexOf('<canvas') < 0);
 check('HTML: el medidor tiene su arco con la clase de color', /class="gauge-arc" id="gauge-arc"/.test(html));

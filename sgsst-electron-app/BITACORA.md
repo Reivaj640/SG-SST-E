@@ -11754,3 +11754,32 @@ y el clic de verdad afuera **si** cierra. 0 errores de consola.
 2. **El % de la card y el % del backend no usan el mismo denominador**: el chip de Objetivos es `objetivos.porcentaje` (`cumplidos/total` de todo el modulo, el mismo del backend) y la curva es el % de cada principio (cada uno con su denominador): la curva **no suma** el chip, muestra el detalle detras de el.
 
 **Bateria.** 38/38 + 14/14 (nuevo). Barrido amplio: **80 verdes, 0 rojos**. Barrido de caracteres no latinos y de fin de linea: **0 problemas**.
+
+## 📦 Cards del dashboard de Evaluacion Inicial del SG-SST
+
+**La ronda (28-nov-2026).** El submodulo **2.3.1 Evaluacion Inicial del SG-SST** recibio el diseño de **card dentro de card** (el mismo de Recursos 📦1113, Inducciones 📦1114, Presupuesto 📦1117, Panel de Control 📦1118, Programa de Capacitacion 📦1119, Objetivos y Metas 📦1120 y el home de Gestion Integral 📦1121). La **externa** (`kpi-card--v2`) toma el tono suave y envuelve a la **interna** (`kpi-inner`, clara): la interna lleva rotulo, **valor + chip**, bajada y **curva**; el **pie** ("Ver estado general", "Ver hallazgos", "Ver planes") vive en la externa, **fuera** de la interna.
+
+**El modelo del modulo (leido, no supuesto).** No es un iframe: se monta en el shell (`renderer.js` le pasa un contenedor) y el marcado lo inyecta el propio componente (`marcadoVista()` en `evaluacion-inicial-view.js`). El CSS es `evaluacion-inicial-view.css`, scopeado bajo `.ev-scope`, y el modulo tiene **su propia isla de tokens** (`:root` en claro + `[data-theme="dark"] .ev-scope` y `[data-theme="dark-legacy"] .ev-scope`). La tira era `.kpi-strip` con 3 tarjetas planas: icono + numero + rotulo.
+
+**Los datos de las 3 curvas.** Cada curva sale de la **misma fuente que el numero de su tarjeta**: (1) **Cumplimiento**: el **% de cada capitulo del estandar** (el codigo es "1.1.1": el primer segmento es el capitulo), con el **mismo denominador** del numero grande (`cumplidos / totalItems`); (2) **Hallazgos criticos**: los criticos de cada capitulo, con la **misma definicion** del numero (no cumple y puntaje maximo 4 o mas), asi que la curva **suma** el numero; (3) **Planes pendientes**: los planes pendientes de cada **mes de vencimiento**; los que no tienen fecha se cuentan aparte ("N sin fecha") y no se inventan un mes.
+
+**Solo el cumplimiento es porcentaje.** Su curva tiene **techo fijo 100** (como en 📦1120 y 📦1121): las otras dos son conteos y su escala es el maximo de la serie.
+
+**Los chips usan el vocabulario del modulo** (`chip--green` / `--amber` / `--red` / `--slate`) y los umbrales son los **del propio medidor** (>= 80 verde, >= 50 ambar, si no rojo). Sin dato, el chip dice **"Sin datos"** y la curva es la **linea de puntos**.
+
+**Los pies.** Cumplimiento -> el medidor de "Estado General de Cumplimiento" (scroll + destello propio `.ev-kpi-flash`, con sus `@keyframes`); criticos -> la pestana de Hallazgos; planes -> la pestana de Planes de Accion. Navegacion **local** del modulo: no hay `postMessage`.
+
+**El destello tiene que ser PROPIO del modulo.** La clase `.ev-kpi-flash` vive en `evaluacion-inicial-view.css`, que es lo unico que este modulo carga: las clases `.obj-kpi-flash` y `.gi-kpi-flash` de otros modulos no entran (trampa 234).
+
+**El buscador del componente es `querySelector`.** Un id **sin** almohadilla (`$q('spark-cumplimiento')`) devuelve `null` en silencio: `querySelector` busca una **etiqueta**, no un id. Las curvas se veian vacias, sin error, y solo la maqueta lo delato. El mock del test quedo estricto, como el `querySelector` real.
+
+**Lo que NO se toco.** El medidor (arco, valor, chip y "Balance Ciclo PHVA"). Las pestanas. Las tablas de Hallazgos y de Planes. Los 5 modales. El backend. La clase compartida `.kair-metric-card` y `shared/kair-components.css`.
+
+**La prueba.** `main/test-evaluacion-inicial-cards-v2.js`: **55/55** + **17 mordidas**. Ademas, **7 mutaciones sobre el codigo real** (el scope del CSS, el techo fijo, el denominador, los umbrales del chip, el destino del pie, la definicion de critico y la pestana equivocada) ponen el test en rojo, y el archivo queda restaurado.
+
+**El test lab se actualizo en la misma ronda.** `tools/lab/test-evaluacion-inicial-v2.js` fijaba el markup viejo (`class="kpi-card is-click" id="kpi-criticos"`): con el diseño nuevo ese check es rojo por diseno, asi que se actualizo y se le sumo un check de "3 cards dentro de card".
+
+**Verificacion visual.** Maqueta con el markup, el CSS y la logica **REALES**, servida por HTTP y medida en el navegador embebido. A 1760 px: la tira mide **1697 x 266 px** y las 3 cards **556 x 266**, todas con el mismo `top` (133). La interna 533 x 214, el pie 533 x 40, el svg 495 x 84. **Cero desbordes**. En `dark`: externa `#2f3a4d`, interna `#384151`. En `dark-legacy`: externa `#242424`, interna `#292929`.
+
+**Bateria.** 55/55 + 17/17 (nuevo). Barrido amplio: **81 verdes, 0 rojos**.
+
