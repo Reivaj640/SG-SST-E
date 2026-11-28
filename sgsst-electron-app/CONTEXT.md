@@ -2587,6 +2587,23 @@ muestra el histórico completo (753 / 1 501 / 1 289 filas) y el orden es del má
 
 **Tests.** `main/test-evaluacion-inicial-cards-v2.js` (55/55 + 17 mordidas: recorta los comentarios y ejecuta el JS real en un `vm`) · `tools/lab/test-evaluacion-inicial-v2.js` (65/65: el check del markup viejo se actualizó en esta ronda y se le sumó uno de "card dentro de card").
 
+
+## 📋 Verificación (6.1) — las tres tarjetas de la tira del hero ya tienen la card dentro de card
+
+**El modelo.** El home de "Verificación" (`modules/verificacion/verificacion-home.js`, clase `VerificacionHome`) **no es un iframe**: se monta en el **shell** (`renderer.js` le pasa un contenedor) y su CSS **no está en una hoja**: `injectStyles()` estaba **vacío** y todo salía de `shared/kair-components.css`. El contenedor lleva la clase `verificacion-home` (el ámbito del CSS nuevo). La tira es `.kair-health` con un hero (`.kair-hero-card`, "CUMPLIMIENTO DE VERIFICACIÓN") + 3 `.kair-metric-card` **planas** (rótulo + valor + bajada + barra `.kair-progress`). Desde el 28-nov-2026 llevan el diseño de **card dentro de card**: la **externa** (`.kair-metric-card--v2`) con el tono suave y el pie, la **interna** (`.kair-metric-inner`, clara) con rótulo, **valor + chip**, bajada y **curva**. El **hero no se tocó**.
+
+**El dato de las curvas.** Cada curva es el **desglose de su propio número, en su unidad**: (1) **Total Actividades (31)**: las **actividades de cada proceso** (18 + 4 + 6 + 3) — la serie **suma** el número; (2) **Eficacia del Ciclo (72%)**: el **% de cada proceso** (78 · 75 · 67 · 67) — el número es su **promedio** y la curva tiene **techo fijo 100**; (3) **Hallazgos Críticos (3)**: los **hallazgos por estado** (3 · 7 · 24) — el **primer punto** es el número. Si el número de la eficacia viniera de un **ciclo real**, ese promedio ya no lo desglosa: la serie queda vacía (línea de puntos) y el chip dice "Ciclo real".
+
+**Los pies.** Actividades → el gráfico "Cumplimiento por submódulo" (scroll + destello propio `.ver-kpi-flash`); eficacia → el submódulo **6.1.3 Revisión de la alta Dirección** (el **título EXACTO** del maestro de `renderer.js`); hallazgos → el panel "En tu radar". Navegación **local** del shell: no hay `postMessage`.
+
+**El CSS vive en `injectStyles()`**, scopeado bajo `.verificacion-home .kair-health`, **solo tokens** (el oscuro se invierte solo) y **sin hex**. `shared/kair-components.css` y `shared/kair-skeleton.js` no se tocaron (los usan 7 módulos). El **esqueleto** dibuja las métricas con la clase real `.kair-metric-card`, así que tiene su propia regla de alto en el ámbito del módulo: si la card crece, el esqueleto crece en la misma ronda.
+
+**Un dato que NO se cambió.** El backend de 6.1.3 (`main/revision-alta-direccion-bridge.js`, handler `cargarTodo`) **no devuelve `cicloActivo`**: el home **siempre** muestra el **estimado** (el promedio de los 4 procesos). El submódulo 6.1.3 sí deriva el ciclo activo de `revisiones` (`revision-alta-direccion-component.js:808-813`); ese patrón **no se aplicó** al home en esta ronda y queda anotado como decisión pendiente.
+
+**El sello vive en UN sitio** (`index.html`): `VERIFICACION-20261128-v2-cards`.
+
+**Tests.** `main/test-verificacion-cards-v2.js` (52/52 + 17 mordidas: carga el home vivo en un `vm` con un DOM mínimo y lo ejecuta) · 12 mutaciones sobre el código real · barrido amplio 82/0.
+
 ## 📊 Medición del Ausentismo (3.3.6) — el home ya tiene cuatro tarjetas de indicador y la cuarta salió sin tocar el backend
 
 **El modelo.** Las tarjetas del home de "Medición del Ausentismo" se alimentan del handler `get-ausentismo-stats` (`main.js:20011`), que cruza **GI-FO-076** (el Excel oficial "AUSENTISMO POR ARL Y EPS") con **PRI.xlsx** (el registro de seguimiento) y clasifica cada caso: con cierre → Cerrado, con seguimiento sin cierre → Activo, sin registro en PRI → Pendiente. El handler devuelve `pendientes`, `activos`, `cerrados`, **`total`**, `year` y `mes`: **el total, el año y el mes ya viajaban y no se mostraban**.

@@ -97,8 +97,143 @@ class VerificacionHome {
 
 
     injectStyles() {
-        /* 📦736 · Usar design system compartido de shared/kair-components.css.
-           Sin CSS legacy hardcoded en este módulo — todo proviene de los tokens. */
+        /* 📦736 · El diseño base del módulo viene del design system compartido
+           (shared/kair-components.css).
+           📦1123 · Y de aquí sale SOLO el bloque de la "card dentro de card" de la
+           tira del hero: el diseño ya aprobado en Recursos 📦1113, Capacitaciones
+           📦1119, Objetivos y Metas 📦1120, Gestión Integral 📦1121 y Evaluación
+           Inicial 📦1122. El resto sigue viniendo de los tokens. */
+        const styleId = 'k-air-verificacion-styles-v2';
+        const oldStyle = document.getElementById(styleId);
+        if (oldStyle) oldStyle.remove();
+
+        const style = document.createElement('style');
+        style.id = styleId;
+        style.textContent = `
+            /* =====================================================
+               📦1123 · Card KPI v2 — la "card dentro de card" de la
+               tira del hero. El mismo diseño del piloto de Recursos
+               (📦1113) y de las rondas de Gestión Integral (📦1121) y
+               Evaluación Inicial (📦1122): la EXTERNA toma el tono
+               suave y envuelve a la INTERNA (clara), que lleva el
+               diseño (rótulo, valor + chip, bajada y curva). El pie
+               vive en la externa, fuera de la interna.
+               Todos los colores salen de tokens: el modo oscuro se
+               invierte solo y este módulo NO necesita un bloque de
+               tema nuevo.
+               ===================================================== */
+            .verificacion-home .kair-health .kair-metric-card.kair-metric-card--v2 {
+                --kvr-gap: clamp(8px, 0.85vw, 11px);
+                --kvr-pad-x: clamp(15px, 1.6vw, 18px);
+                padding: var(--kvr-gap) var(--kvr-gap) 0;
+                min-height: clamp(200px, 17vw, 224px);
+                background: var(--kair-soft);
+                border-color: var(--kair-line);
+                gap: 0;
+                justify-content: flex-start;
+            }
+            /* 📦1123 · El esqueleto (skeleton) usa la clase REAL .kair-metric-card,
+               así que su alto tiene que ser el de la card nueva: si no, al llegar
+               los datos TODO salta de lugar. El alto vive en el ámbito del módulo
+               (styles.css es de los 7 homes y no se toca). */
+            .verificacion-home .kair-health .kair-metric-card {
+                min-height: clamp(200px, 17vw, 224px);
+            }
+            .verificacion-home .kair-health .kair-metric-card--v2 .kair-metric-inner {
+                flex: 1 1 auto;
+                min-height: 0;
+                display: flex;
+                flex-direction: column;
+                background: var(--kair-card);
+                border: 1px solid var(--kair-line);
+                border-radius: calc(var(--kair-radius-card) - 6px);
+                padding: clamp(14px, 1.5vw, 18px) var(--kvr-pad-x) clamp(12px, 1.3vw, 15px);
+            }
+            .verificacion-home .kair-health .kair-metric-card--v2 .kair-metric-row {
+                display: flex;
+                align-items: baseline;
+                gap: 8px;
+                flex-wrap: wrap;
+                margin-top: clamp(9px, 1.2vw, 14px);
+            }
+            .verificacion-home .kair-health .kair-metric-card--v2 .kair-metric-value { margin-top: 0; }
+            .verificacion-home .kair-health .kair-metric-card--v2 .kair-metric-desc { margin: 4px 0 0; }
+            .verificacion-home .kair-health .kair-metric-card--v2 .kair-metric-unit {
+                font: 600 clamp(13px, 1.2vw, 16px) var(--kair-font-ui);
+                color: var(--kair-muted);
+                margin-left: 2px;
+            }
+            .verificacion-home .kair-health .kair-metric-badge {
+                font: 700 11px/1 var(--kair-font-ui);
+                letter-spacing: 0.2px;
+                padding: 4px 8px;
+                border-radius: var(--kair-radius-pill);
+                background: var(--kair-green-soft);
+                color: var(--kair-green-text);
+                white-space: nowrap;
+            }
+            .verificacion-home .kair-health .kair-metric-badge--warning {
+                background: var(--kair-amber-soft);
+                color: var(--kair-amber-text);
+            }
+            .verificacion-home .kair-health .kair-metric-badge--danger {
+                background: var(--kair-red-soft);
+                color: var(--kair-red-text);
+            }
+            .verificacion-home .kair-health .kair-metric-badge--slate {
+                background: var(--kair-slate-soft);
+                color: var(--kair-slate);
+            }
+            /* La curva se pega al fondo de la card interna (margin-top:auto): las
+               3 cards alinean su curva abajo, como en la referencia. */
+            .verificacion-home .kair-health .kair-metric-card--v2 .kair-spark {
+                margin-top: auto;
+                padding-top: 12px;
+                color: var(--kair-mint);
+            }
+            .verificacion-home .kair-health .kair-metric-card--v2 .kair-spark--warning { color: var(--kair-amber); }
+            .verificacion-home .kair-health .kair-metric-card--v2 .kair-spark--danger { color: var(--kair-red); }
+            .verificacion-home .kair-health .kair-metric-card--v2 .kair-spark--slate { color: var(--kair-slate); }
+            .verificacion-home .kair-health .kair-spark__svg {
+                display: block;
+                width: 100%;
+                height: auto;
+                overflow: visible;
+            }
+            .verificacion-home .kair-health .kair-metric-foot {
+                margin: 0 calc(var(--kvr-gap) * -1);
+                padding: 11px calc(var(--kvr-gap) + var(--kvr-pad-x)) 13px;
+                width: 100%;
+                box-sizing: border-box;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                background: none;
+                border: 0;
+                border-top: 1px solid var(--kair-line-soft);
+                color: var(--kair-muted);
+                font: 600 12px var(--kair-font-ui);
+                text-align: left;
+                cursor: pointer;
+                transition: var(--kair-transition);
+            }
+            .verificacion-home .kair-health .kair-metric-foot:hover { color: var(--kair-blue); }
+            .verificacion-home .kair-health .kair-metric-foot__arrow { transition: transform var(--kair-transition); }
+            .verificacion-home .kair-health .kair-metric-foot:hover .kair-metric-foot__arrow { transform: translateX(3px); }
+            .verificacion-home .kair-health .kair-metric-foot:focus-visible {
+                outline: 2px solid var(--kair-blue);
+                outline-offset: -2px;
+            }
+            /* 📦1123 · El destello del pie al llegar al detalle. Es SUYO: las clases
+               .gi-kpi-flash y .ev-kpi-flash viven en otros módulos que este no carga. */
+            .verificacion-home .kair-card.ver-kpi-flash { animation: ver-kpi-flash 1.4s ease-out; }
+            @keyframes ver-kpi-flash {
+                0% { box-shadow: 0 0 0 3px var(--kair-blue-soft); }
+                100% { box-shadow: 0 0 0 3px transparent; }
+            }
+        `;
+        document.head.appendChild(style);
     }
 
 
@@ -154,29 +289,51 @@ class VerificacionHome {
         `;
         health.appendChild(heroCard);
 
+        // 📦1123 · Las 3 tarjetas de la tira pasan a "card dentro de card". La barra
+        // de progreso sale y su dato pasa al CHIP: el tono sale de las MISMAS reglas
+        // que usaba la barra, así que el color no cambia, solo dónde se lee.
+        const tonoAct = cumplimientoGeneral >= 70 ? '' : cumplimientoGeneral >= 40 ? 'warning' : 'danger';
+        const tonoEfi = eficacia >= 80 ? '' : eficacia >= 50 ? 'warning' : 'danger';
+        const tonoHall = hallazgos.criticos > 0 ? 'danger' : '';
+        // 📦1123 · Sin ciclo real, la eficacia es el PROMEDIO de los % por proceso:
+        // por eso la curva de esa tarjeta son esos mismos 4 porcentajes (su promedio
+        // es el número grande). Si el número viene de un ciclo real, ese promedio ya
+        // no lo desglosa: la serie queda vacía y la curva se dibuja como línea de
+        // puntos. Sin dato NO es un 0.
+        const cicloReal = this.cicloActivoProgreso > 0;
+
         health.appendChild(this.renderMetricCard({
-            title: 'Total Actividades',
-            value: totalActividades,
-            desc: totalCompletados + ' completadas · ' + totalPendientes + ' pendientes',
-            progress: cumplimientoGeneral,
-            state: cumplimientoGeneral >= 70 ? '' : cumplimientoGeneral >= 40 ? 'warning' : 'danger'
+            id: 'ver-card-actividades',
+            label: 'Total Actividades',
+            valueHTML: String(totalActividades),
+            desc: totalPendientes + ' pendientes en ' + submStats.length + ' procesos',
+            chipHTML: this._chipHTML(tonoAct, totalCompletados + ' de ' + totalActividades + ' completadas'),
+            sparkId: 'ver-spark-actividades',
+            foot: 'actividades'
         }));
         health.appendChild(this.renderMetricCard({
-            title: 'Eficacia del Ciclo',
-            value: eficacia + '%',
+            id: 'ver-card-eficacia',
+            label: 'Eficacia del Ciclo',
+            valueHTML: eficacia + '<span class="kair-metric-unit">%</span>',
             desc: this.cicloActivoId ? 'Ciclo: ' + this.cicloActivoId : 'Estimado por cumplimiento',
-            progress: eficacia,
-            state: eficacia >= 80 ? '' : eficacia >= 50 ? 'warning' : 'danger'
+            chipHTML: this._chipHTML(tonoEfi, cicloReal ? 'Ciclo real' : submStats.length + ' procesos promediados'),
+            sparkId: 'ver-spark-eficacia',
+            foot: 'eficacia'
         }));
         health.appendChild(this.renderMetricCard({
-            title: 'Hallazgos Críticos',
-            value: hallazgos.criticos,
-            desc: hallazgos.abiertos + ' abiertos · ' + hallazgos.cerrados + ' cerrados',
-            progress: hallazgos.criticos > 0 ? 30 : 100,
-            state: hallazgos.criticos > 0 ? 'danger' : ''
+            id: 'ver-card-hallazgos',
+            label: 'Hallazgos Críticos',
+            valueHTML: String(hallazgos.criticos),
+            desc: 'Hallazgos por estado de cierre',
+            chipHTML: this._chipHTML(tonoHall, hallazgos.abiertos + ' abiertos · ' + hallazgos.cerrados + ' cerrados'),
+            sparkId: 'ver-spark-hallazgos',
+            foot: 'hallazgos'
         }));
 
         container.appendChild(health);
+        // 📦1123 · Las curvas y los pies de las 3 tarjetas de la tira.
+        this._pintarCurvas(this._serieTira(submStats, hallazgos), [tonoAct, tonoEfi, tonoHall]);
+        this._initKpiFoots();
 
         // ── 2. Content grid (chart SVG + radar panel) ───────────────
         const content = document.createElement('div');
@@ -191,11 +348,12 @@ class VerificacionHome {
                     <div class="kair-card-hint">% de actividades completadas en cada proceso de verificación</div>
                 </div>
             </div>
-            <div class="kair-chart kair-chart--flow">${this.renderChartVerificacion(submStats)}</div>
+            <div class="kair-chart kair-chart--flow" id="ver-chart-cumplimiento">${this.renderChartVerificacion(submStats)}</div>
         `;
         content.appendChild(chartCard);
 
         const radarCard = document.createElement('div');
+        radarCard.id = 'ver-radar';
         radarCard.className = 'kair-card';
         radarCard.innerHTML = `
             <div class="kair-row-title">
@@ -374,19 +532,205 @@ class VerificacionHome {
     }
 
     /**
-     * Construye una métrica del hero strip (3 unidades).
+     * 📦1123 · La tarjeta de métrica de la tira del hero, ahora "card dentro de
+     * card". La EXTERNA (kair-metric-card--v2) toma el tono suave y envuelve a
+     * la INTERNA (kair-metric-inner, clara), que lleva el diseño: rótulo, valor
+     * + chip, bajada y curva. El pie "Ver detalle" vive en la externa, FUERA de
+     * la interna (es la regla del piloto de Recursos 📦1113).
      */
-    renderMetricCard({ title, value, desc, progress, state }) {
-        const card = document.createElement('div');
-        const stateClass = state ? ` kair-metric-card--${state}` : '';
-        card.className = `kair-metric-card${stateClass}`;
-        card.innerHTML = `
-            <div class="kair-metric-head">${title}</div>
-            <div class="kair-metric-value">${value}</div>
-            <div class="kair-metric-desc">${desc}</div>
-            <div class="kair-progress"><i style="width: ${progress}%"></i></div>
-        `;
+    renderMetricCard(opts) {
+        const card = document.createElement('article');
+        card.className = 'kair-metric-card kair-metric-card--v2';
+        if (opts.id) card.id = opts.id;
+        card.innerHTML = ''
+            + '<div class="kair-metric-inner">'
+            + '  <span class="kair-metric-head">' + (opts.label || '') + '</span>'
+            + '  <div class="kair-metric-row">'
+            + '    <div class="kair-metric-value">' + (opts.valueHTML || '') + '</div>'
+            + '    ' + (opts.chipHTML || '')
+            + '  </div>'
+            + '  <p class="kair-metric-desc">' + (opts.desc || '') + '</p>'
+            + '  <div class="kair-spark" id="' + (opts.sparkId || '') + '"></div>'
+            + '</div>'
+            + '<button type="button" class="kair-metric-foot" data-ver-foot="' + (opts.foot || '') + '">'
+            + '  <span>Ver detalle</span><span class="kair-metric-foot__arrow" aria-hidden="true">&rarr;</span>'
+            + '</button>';
         return card;
+    }
+
+    /**
+     * 📦1123 · El chip de la tarjeta. El tono decide el color: sin tono es el
+     * verde (que ya trae el chip base), 'warning' ámbar, 'danger' rojo y
+     * 'slate' el neutro de "sin dato".
+     */
+    _chipHTML(tone, text) {
+        return '<span class="kair-metric-badge' + (tone ? ' kair-metric-badge--' + tone : '') + '">' + text + '</span>';
+    }
+
+    /**
+     * 📦1123 · Las 3 series de la tira. Cada una es el desglose de SU propio
+     * número, en su unidad (una sola verdad):
+     *   · Total Actividades: las actividades de cada proceso. La serie SUMA el
+     *     número grande (31 = 18 + 4 + 6 + 3).
+     *   · Eficacia del Ciclo: el % de cada proceso. El número grande es su
+     *     PROMEDIO y la curva tiene TECHO 100 (es un porcentaje). Si el número
+     *     viene de un ciclo real, ese promedio ya no lo desglosa: la serie
+     *     queda vacía y la curva se dibuja como línea de puntos (sin dato NO
+     *     es un 0).
+     *   · Hallazgos Críticos: los hallazgos por estado. El PRIMER punto de la
+     *     serie ES el número grande.
+     */
+    _serieTira(submStats, hallazgos) {
+        const act = [];
+        const pct = [];
+        for (let i = 0; i < submStats.length; i++) {
+            act.push(submStats[i].total);
+            pct.push(submStats[i].total > 0 ? Math.round((submStats[i].completados / submStats[i].total) * 100) : 0);
+        }
+        const hayCicloReal = this.cicloActivoProgreso > 0;
+        return {
+            act: act,
+            efi: hayCicloReal ? [] : pct,
+            hall: [hallazgos.criticos, hallazgos.abiertos, hallazgos.cerrados]
+        };
+    }
+
+    /**
+     * 📦1123 · Curva SVG nativa (design_system §5.8). Escala UNIFORME: el viewBox
+     * es fijo y el CSS pone width:100% + height:auto, así que la curva llena el
+     * ancho sin deformar el punto final.
+     * El `tope` es el máximo de la escala: la curva de eficacia es un
+     * PORCENTAJE, así que su techo es 100. Sin tope fijo, una serie de 80 y 95
+     * se dibujaría pegada al borde y parecería 100/100.
+     * Sin dato no hay curva: se dibuja una línea de puntos, nunca un invento.
+     */
+    _curvaSVG(vals, uid, tope) {
+        const W = 200, H = 34, PADX = 8, PADY = 5;
+        const baseY = H - PADY;
+        let serie = (vals || []).map(function (v) { return Number(v) || 0; });
+        if (tope) serie = serie.map(function (v) { return Math.max(0, Math.min(v, tope)); });
+        const max = tope ? tope : (serie.length ? Math.max.apply(null, serie) : 0);
+
+        if (serie.length < 2) {
+            if (serie.length === 1) {
+                // Un solo dato: se dibuja el punto (con su halo), no una línea de
+                // puntos. "Sin serie" sería mentir: hay un valor medido.
+                const x1 = (W / 2).toFixed(1);
+                const y1 = (max > 0 ? baseY - (serie[0] / max) * (baseY - PADY) : baseY).toFixed(1);
+                return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="kair-spark__svg" aria-hidden="true">'
+                    + '<circle class="kair-spark__halo" cx="' + x1 + '" cy="' + y1 + '" r="6" fill="currentColor" opacity="0.16" />'
+                    + '<circle class="kair-spark__dot" cx="' + x1 + '" cy="' + y1 + '" r="3.2" fill="currentColor" />'
+                    + '</svg>';
+            }
+            return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="kair-spark__svg" aria-hidden="true">'
+                + '<line x1="0" y1="' + baseY + '" x2="' + W + '" y2="' + baseY + '" '
+                + 'stroke="var(--kair-line)" stroke-width="1.5" stroke-dasharray="3 4" />'
+                + '</svg>';
+        }
+
+        const paso = (W - PADX * 2) / (serie.length - 1);
+        const pts = serie.map(function (v, i) {
+            return { x: PADX + i * paso, y: max > 0 ? baseY - (v / max) * (baseY - PADY) : baseY };
+        });
+
+        let d = 'M ' + pts[0].x.toFixed(1) + ' ' + pts[0].y.toFixed(1);
+        for (let j = 1; j < pts.length - 1; j++) {
+            const mx = ((pts[j].x + pts[j + 1].x) / 2).toFixed(1);
+            const my = ((pts[j].y + pts[j + 1].y) / 2).toFixed(1);
+            d += ' Q ' + pts[j].x.toFixed(1) + ' ' + pts[j].y.toFixed(1) + ' ' + mx + ' ' + my;
+        }
+        const pen = pts[pts.length - 2];
+        const last = pts[pts.length - 1];
+        d += ' Q ' + pen.x.toFixed(1) + ' ' + pen.y.toFixed(1) + ' ' + last.x.toFixed(1) + ' ' + last.y.toFixed(1);
+        const area = d + ' L ' + last.x.toFixed(1) + ' ' + baseY + ' L ' + pts[0].x.toFixed(1) + ' ' + baseY + ' Z';
+
+        return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="kair-spark__svg" aria-hidden="true">'
+            + '<defs><linearGradient id="' + uid + '" x1="0" y1="0" x2="0" y2="1">'
+            + '<stop offset="0%" stop-color="currentColor" stop-opacity="0.22" />'
+            + '<stop offset="100%" stop-color="currentColor" stop-opacity="0" />'
+            + '</linearGradient></defs>'
+            + '<path class="kair-spark__area" d="' + area + '" fill="url(#' + uid + ')" />'
+            + '<path class="kair-spark__line" d="' + d + '" fill="none" stroke="currentColor" stroke-width="2" '
+            + 'stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />'
+            + '<line class="kair-spark__guide" x1="' + last.x.toFixed(1) + '" y1="0" x2="' + last.x.toFixed(1) + '" y2="' + last.y.toFixed(1) + '" '
+            + 'stroke="currentColor" stroke-width="1" stroke-dasharray="2 3" opacity="0.35" />'
+            + '<circle class="kair-spark__halo" cx="' + last.x.toFixed(1) + '" cy="' + last.y.toFixed(1) + '" r="6" '
+            + 'fill="currentColor" opacity="0.16" />'
+            + '<circle class="kair-spark__dot" cx="' + last.x.toFixed(1) + '" cy="' + last.y.toFixed(1) + '" r="3.2" '
+            + 'fill="currentColor" />'
+            + '</svg>';
+    }
+
+    /** 📦1123 · La clase de la curva según el tono del chip. */
+    _claseSpark(tone) {
+        if (tone === 'warning') return 'kair-spark--warning';
+        if (tone === 'danger') return 'kair-spark--danger';
+        if (tone === 'slate') return 'kair-spark--slate';
+        return '';
+    }
+
+    /**
+     * 📦1123 · Pinta las 3 curvas de la tira. El tono de cada curva es el de su
+     * chip; la de eficacia tiene TECHO 100 (es un porcentaje) y las otras dos se
+     * escalan contra el máximo de su propia serie.
+     */
+    _pintarCurvas(series, tonos) {
+        const ids = ['ver-spark-actividades', 'ver-spark-eficacia', 'ver-spark-hallazgos'];
+        const datos = [series.act, series.efi, series.hall];
+        const topes = [null, 100, null];
+        for (let i = 0; i < ids.length; i++) {
+            const el = document.getElementById(ids[i]);
+            if (!el) continue;
+            const sufijo = this._claseSpark(tonos[i]);
+            el.className = 'kair-spark' + (sufijo ? ' ' + sufijo : '');
+            el.innerHTML = this._curvaSVG(datos[i], 'spk-' + ids[i], topes[i]);
+        }
+    }
+
+    /**
+     * 📦1123 · Los pies de las 3 tarjetas. Cada uno va al detalle de SU dato:
+     * actividades -> el gráfico "Cumplimiento por submódulo" (scroll + destello);
+     * eficacia -> el submódulo 6.1.3 Revisión de la alta Dirección (de donde sale
+     * el % del ciclo); hallazgos -> el panel "En tu radar" (scroll + destello).
+     * Es navegación LOCAL del shell: no hay postMessage.
+     */
+    _initKpiFoots() {
+        const self = this;
+        const botones = document.querySelectorAll('.verificacion-home .kair-metric-foot[data-ver-foot]');
+        for (let i = 0; i < botones.length; i++) {
+            botones[i].addEventListener('click', function () {
+                const destino = this.getAttribute('data-ver-foot');
+                if (destino === 'actividades' || destino === 'hallazgos') {
+                    const ancla = document.getElementById(destino === 'actividades' ? 'ver-chart-cumplimiento' : 'ver-radar');
+                    if (!ancla) return;
+                    const tarjeta = ancla.closest ? ancla.closest('.kair-card') : null;
+                    if (ancla.scrollIntoView) ancla.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    if (tarjeta && tarjeta.classList) {
+                        tarjeta.classList.add('ver-kpi-flash');
+                        setTimeout(function () { tarjeta.classList.remove('ver-kpi-flash'); }, 1400);
+                    }
+                } else if (destino === 'eficacia') {
+                    const sub = self._submoduloPorCodigo('6.1.3');
+                    if (!sub) return;
+                    if (typeof showSubmoduleContent === 'function') {
+                        showSubmoduleContent(self.container, self.moduleName, sub);
+                    }
+                }
+            });
+        }
+    }
+
+    /**
+     * 📦1123 · El submódulo del maestro que empieza por el código dado. Se usa
+     * el título EXACTO del maestro (renderer.js) porque es la llave con la que
+     * showSubmoduleContent abre el submódulo.
+     */
+    _submoduloPorCodigo(codigo) {
+        for (let i = 0; i < this.submodules.length; i++) {
+            const s = String(this.submodules[i] || '');
+            if (s.indexOf(codigo) === 0) return s;
+        }
+        return null;
     }
 
     /**

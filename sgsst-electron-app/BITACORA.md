@@ -11783,3 +11783,32 @@ y el clic de verdad afuera **si** cierra. 0 errores de consola.
 
 **Bateria.** 55/55 + 17/17 (nuevo). Barrido amplio: **81 verdes, 0 rojos**.
 
+## 📋 Home de Verificacion
+
+**La ronda (28-nov-2026).** El home de **Verificacion** (`modules/verificacion/verificacion-home.js`, clase `VerificacionHome`) recibio el diseno de **card dentro de card** (el mismo de Recursos 📦1113, Inducciones 📦1114, Presupuesto 📦1117, Panel de Control 📦1118, Programa de Capacitacion 📦1119, Objetivos y Metas 📦1120, el home de Gestion Integral 📦1121 y Evaluacion Inicial 📦1122). La **externa** (`.kair-metric-card--v2`) toma el tono suave y envuelve a la **interna** (`.kair-metric-inner`, clara): la interna lleva rotulo, **valor + chip**, bajada y **curva**; el **pie** ("Ver detalle") vive en la externa, **fuera** de la interna.
+
+**El modelo del home (leido, no supuesto).** No es un iframe: se monta en el shell (`renderer.js` le pasa un contenedor) y su HTML lo arma el propio componente. Su CSS **no esta en una hoja**: `injectStyles()` estaba **vacio** y todo salia de `shared/kair-components.css`. El contenedor lleva la clase `verificacion-home` (linea 53), que es el ambito del CSS nuevo. La tira es `.kair-health` con un hero (`.kair-hero-card`, "CUMPLIMIENTO DE VERIFICACION") + 3 `.kair-metric-card` **planas** (rotulo + valor + bajada + barra `.kair-progress`).
+
+**Los datos de las 3 curvas.** Cada curva es el **desglose de SU propio numero, en su unidad**: (1) **Total Actividades (31)**: las **actividades de cada proceso** (18 + 4 + 6 + 3) - la serie **suma** el numero grande; (2) **Eficacia del Ciclo (72%)**: el **% de cada proceso** (78 - 75 - 67 - 67) - el numero grande es su **promedio** y la curva tiene **techo fijo 100** (es un porcentaje); (3) **Hallazgos Criticos (3)**: los **hallazgos por estado** (3 criticos - 7 abiertos - 24 cerrados) - el **primer punto** de la serie **es** el numero grande.
+
+**"Sin dato" NO es un 0.** Si el numero de la eficacia viniera de un **ciclo real** (y no del promedio de los procesos), ese promedio ya no lo desglosa: la serie queda vacia, la curva se dibuja como **linea de puntos** y el chip dice **"Ciclo real"**.
+
+**El backend NO devuelve `cicloActivo`.** El handler `cargarTodo` de `main/revision-alta-direccion-bridge.js` devuelve `revisiones`, `actas`, `indicadores`, `documentos`, `autoImport`, `fuente` y `seedIndicadores`: por eso el home **siempre** muestra el **estimado** (el promedio de los 4 procesos) y su bajada dice "Estimado por cumplimiento". El submodulo 6.1.3 si deriva el ciclo activo de `revisiones` (`revision-alta-direccion-component.js:808-813`): ese patron **no se aplico** al home en esta ronda (cambiaria el numero de una tarjeta sin que se pidiera) y queda anotado como decision pendiente.
+
+**Los pies.** Actividades -> el grafico "Cumplimiento por submodulo" (scroll + destello propio `.ver-kpi-flash`); eficacia -> el submodulo **6.1.3 Revision de la alta Direccion** (el **titulo EXACTO** del maestro de `renderer.js`); hallazgos -> el panel "En tu radar" (scroll + destello). Navegacion **local** del shell: no hay `postMessage`.
+
+**El CSS vive en `injectStyles()`**, scopeado bajo `.verificacion-home .kair-health`, **solo tokens** (el oscuro se invierte solo) y **sin un solo hex**. `shared/kair-components.css` y `shared/kair-skeleton.js` **no se tocaron** (los usan 7 modulos).
+
+**El esqueleto tiene que crecer con la card.** `KairSkeleton.home()` dibuja las metricas con la clase **real** `.kair-metric-card`: hay una regla propia en el ambito del modulo (`min-height: clamp(200px, 17vw, 224px)`) para que al llegar los datos no salte todo de lugar. `styles.css` es de los 7 homes y no se toca.
+
+**La barra salio y su dato paso al chip.** El tono sale de las **mismas reglas** que usaba la barra (>= 70 verde / >= 40 ambar / si no rojo; en la de eficacia >= 80 / >= 50): el color no cambia, solo donde se lee.
+
+**Lo que NO se toco.** El hero. El grafico "Cumplimiento por submodulo" (sigue siendo el de barras HTML). El panel "En tu radar". La grilla de submodulos. `renderCumplimientoChart()` (el Chart.js legacy). La logica de datos (`submStats`, `hallazgos`).
+
+**La prueba.** `main/test-verificacion-cards-v2.js`: **52/52** + **17 mordidas**. No mira texto: **carga el home vivo en un `vm`** con un DOM minimo y lo **ejecuta** (`renderMainArea`), y juzga lo que produce. Ademas, **12 mutaciones sobre el codigo real** (el scope, un color fijo, la barra de vuelta, el SVG estirado, la curva que se inventa el dato, la serie que ya no suma, el techo, el ciclo real, el destino del pie, el esqueleto, el destello y el sello) ponen el test en rojo, y el archivo queda restaurado.
+
+**Un bug que solo aparece cuando el codigo corre.** La serie de la curva se declaraba `const` y despues se reasignaba (`serie = serie.map(...)`): en el modulo real eso es un `TypeError` ("Assignment to constant variable") que **rompe el home entero** al pintar las curvas. Un test que mira el texto no lo ve; uno que **ejecuta** el home, si.
+
+**Verificacion visual.** Maqueta con el markup, el CSS y la logica **REALES** (se ejecuta `render()` del archivo vivo), servida por HTTP y medida en el navegador embebido. A **1280 px** de viewport: la tira mide **1217 x 231 px** con 5 columnas de 228 px (el hero ocupa 2), el hero **471 x 231** y las 3 cards **228 x 231**, todas con el mismo `top` (93): **alineadas**. La interna 204 x 177, el pie 204 x 41, el svg 166 x 28. **Cero desbordes** (`scrollWidth` = `clientWidth` = 1265). En `dark`: externa `#2f3a4d`, interna `#384151`; en `dark-legacy`: externa `#242424`, interna `#292929`. Cada curva toma el tono de su chip. Los pies desplazan el contenedor (225.9 y 201.2 px) y el destello se quita solo a los 1400 ms.
+
+**Bateria.** 52/52 + 17/17 (nuevo). Barrido amplio: **82 verdes, 0 rojos**.
