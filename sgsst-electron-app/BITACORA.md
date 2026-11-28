@@ -11812,3 +11812,31 @@ y el clic de verdad afuera **si** cierra. 0 errores de consola.
 **Verificacion visual.** Maqueta con el markup, el CSS y la logica **REALES** (se ejecuta `render()` del archivo vivo), servida por HTTP y medida en el navegador embebido. A **1280 px** de viewport: la tira mide **1217 x 231 px** con 5 columnas de 228 px (el hero ocupa 2), el hero **471 x 231** y las 3 cards **228 x 231**, todas con el mismo `top` (93): **alineadas**. La interna 204 x 177, el pie 204 x 41, el svg 166 x 28. **Cero desbordes** (`scrollWidth` = `clientWidth` = 1265). En `dark`: externa `#2f3a4d`, interna `#384151`; en `dark-legacy`: externa `#242424`, interna `#292929`. Cada curva toma el tono de su chip. Los pies desplazan el contenedor (225.9 y 201.2 px) y el destello se quita solo a los 1400 ms.
 
 **Bateria.** 52/52 + 17/17 (nuevo). Barrido amplio: **82 verdes, 0 rojos**.
+
+## 📋 Plan de Trabajo Anual SST
+
+**La ronda (28-nov-2026).** El submodulo 2.4.1 ("Plan de Trabajo Anual SST") recibio el diseno de **card dentro de card** (el mismo de Recursos 📦1113, Capacitaciones 📦1119, Objetivos y Metas 📦1120, el home de Gestion Integral 📦1121, Evaluacion Inicial 📦1122 y Verificacion 📦1123) en sus **4 tarjetas del "Dashboard de Avance"** (Programadas, Realizadas, Pendientes y Vencidas). La **externa** (`.kair-kpi--v2`) toma el tono suave y envuelve a la **interna** (`.kair-kpi__inner`, clara): la interna lleva rotulo, **valor + chip**, bajada y **curva**; el **pie** ("Ver detalle") vive en la externa, **fuera** de la interna. El **hero no se toco** (lo pidio el owner).
+
+**El modelo del modulo (leido, no supuesto).** Es un **iframe real**: `modules/gestion-integral/plan-trabajo/plan-trabajo-logic.js` monta `plan-view.html` en un `<iframe>`. `plan-view.html` es un documento **autocontenido** (HTML + CSS + JS inline): su CSS **no esta en ninguna hoja**, no carga el CSS de otros modulos y **no tiene modo oscuro** (no hay `data-theme` ni `prefers-color-scheme`), solo su `:root` claro con tokens propios.
+
+**Los datos de las 4 curvas.** Cada curva es el **desglose de SU propio numero**: (1) **Programadas (254)**: el total de cada mes (ejecutadas + planificadas) - la serie **suma** el numero; (2) **Realizadas (119)**: las ejecutadas de cada mes - la serie **suma** el numero; (3) **Pendientes (135)**: las planificadas de cada mes - la serie **suma** el numero; (4) **Vencidas**: las planificadas de los meses **ya cerrados** - la curva **solo se dibuja si esa serie suma el numero que se muestra**.
+
+**"Sin dato" NO es un 0.** El numero de vencidas se calcula en la app real (86 = 86), pero en el **dataset de muestra** es un **literal** (41) que no cuadra con su reparto mensual (87). Cuando no cuadra: la curva **no se dibuja** (linea de puntos, en gris), el chip dice **"Sin desglose"** y la bajada dice **"El plan no desglosa las vencidas"**. El literal de la muestra **no se cambio**.
+
+**El techo del scroll del modulo.** `plan-view.html` no scrollea el documento: el scroll lo lleva `#plan-scroll` (`overflow:auto`) y el titulo y las tabs quedan fijos. `main/test-plan-scroll-895.js` lo vigila: que **no** aparezca `scrollIntoView(`, que **no** se toque `window.scrollTo` ni `document.body.scrollTop`, y que haya **exactamente una** escritura de `scrollTop` (la del Gantt). El pie mueve **solo** `#plan-scroll` con `caja.scrollTo({top, behavior:'smooth'})`, con margen de 24 px y recorte a 0 y al maximo del contenedor.
+
+**La trampa de los nombres.** El test 895 **muta el archivo buscando textos exactos** (`"if (desired < 0) desired = 0;"`, `"var SCROLL_MARGIN = 24;"`, `"var scR = sc.getBoundingClientRect();"`). Si el codigo nuevo usa esos mismos nombres, la mutacion pega en el codigo nuevo y el test **deja de detectar el defecto que vigila** (15/17). Por eso el pie usa nombres propios: `caja`, `destino`, `tope`, `margen`, `rectCaja`, `rectObj`.
+
+**Los pies.** Programadas -> "Actividades por Estado" (`#ch-estado`); realizadas -> "Avance Mensual" (`#ch-avance`); pendientes -> "Actividades por Mes y Estado" (`#ch-mes`); vencidas -> la pestana **Cronograma** con un aviso que dice cuantas hay. Navegacion **local** del iframe: no hay `postMessage` en los pies.
+
+**El CSS.** Vive en el `<style>` del propio modulo, scopeado bajo `.kair-kpis`, solo con tokens (`--kair-border-soft` en la externa, `--kair-surface` en la interna) y **sin un solo hex**. El destello del pie es **propio** (`.kair-card.plan-kpi-flash` + `@keyframes plan-kpi-flash`): esta pagina no carga el CSS de ningun otro modulo.
+
+**El sello vive en UN sitio.** La vista se carga en un iframe, no con un `<script>` del `index.html`: su sello esta en `plan-trabajo-logic.js` (`?v=PLAN-20260916-v3-fullwidth` -> `?v=PLAN-20261128-v4-kpi-cards`).
+
+**Lo que NO se toco.** El hero. Los 6 graficos y el panel "En tu radar". La logica de datos (`computeDerived`, `KPI`, `POR_MES`). El dataset de muestra. `plan-home.html/js` y el viewer legacy `plan-viewer.js`.
+
+**La prueba.** `main/test-plan-kpi-cards-v2.js`: **117/117** + **22 mordidas**. No mira texto: **recorta las funciones del archivo vivo** y las **ejecuta en un `vm`** con un DOM minimo y una **fecha fija** (el test no puede depender del dia en que corre). Ademas, **16 mutaciones sobre el codigo real** ponen el test en rojo y el archivo queda restaurado.
+
+**Verificacion visual.** Maqueta con el archivo real (dato de vencidas coherente con su dataset: 87) servida por HTTP y medida en el navegador embebido. A **1280 px**: las 4 cards **292 x 220** con el mismo `top` (361), la interna **268 x 166**, el pie **268 x 41**, el svg **230 x 39** (`viewBox` `0 0 200 34`). **Cero desbordes** (`scrollWidth` = `clientWidth` = 1280). Los pies bajan el grafico (el contenedor `#plan-scroll` de 0 a 212 px; el documento no se mueve) y destellan; el de vencidas abre el Cronograma.
+
+**Bateria.** 117/117 + 22/22 (nuevo). `main/test-plan-scroll-895.js` (31/31). Barrido amplio: **82 verdes, 0 rojos**.

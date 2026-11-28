@@ -24,6 +24,15 @@
     pendientes, 41 vencidas, 47%) y deriva las gráficas de avance, trimestral,
     mes×estado y radar. La gráfica "Actividades por Estado" conserva los
     valores literales de la app original (15/135/119).
+  - 📦1124 · LAS 4 TARJETAS DEL DASHBOARD: "card dentro de card" (el diseño
+    ya aprobado en Recursos 📦1113, Capacitaciones 📦1119, Objetivos 📦1120,
+    Gestión Integral 📦1121, Evaluación Inicial 📦1122 y Verificación 📦1123):
+    la EXTERNA con el tono suave y el pie, la INTERNA (clara) con rótulo,
+    valor + chip, bajada y curva. El HERO NO SE TOCA. Cada curva es el
+    desglose de SU propio número: programadas, realizadas y pendientes por
+    mes (la serie SUMA el número) y vencidas de los meses ya cerrados (solo
+    si esa serie suma el número que se muestra: si el dato viene de otra
+    fuente, la curva NO inventa el desglose).
   - Textos originales preservados 1:1 (títulos, KPIs, "Árbol de Actividades",
     "Seleccione Periodo", "Clonar Plan Actual a Nuevo Año", "Crear Nueva
     Actividad", "Abrir Carpeta de Evidencias", "Eliminar Actividad", árbol de
@@ -178,22 +187,65 @@ svg{display:block;flex-shrink:0}
 .kair-hero__cta:hover{background:rgba(255,255,255,.18)}
 
 /* ================= 8. KPI CARDS ================= */
+/* 📦1124 · Las 4 tarjetas del plan pasan a la "card dentro de card" (el mismo
+   diseño de Recursos 📦1113, Capacitaciones 📦1119, Objetivos y Metas 📦1120,
+   Gestión Integral 📦1121, Evaluación Inicial 📦1122 y Verificación 📦1123):
+   la EXTERNA toma el tono suave y envuelve a la INTERNA (clara), que lleva
+   rótulo, valor + chip, bajada y curva. El pie vive en la externa, FUERA de
+   la interna. El HERO no se toca.
+   Todos los colores salen de los tokens de ESTE módulo: la página no tiene
+   modo oscuro propio (es un iframe sin data-theme), asi que no hay bloque de
+   tema nuevo que escribir. */
 .kair-kpis{margin-top:14px;display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
-.kair-kpi{
-  background:var(--kair-surface);border:1px solid var(--kair-border);border-radius:var(--kair-radius-lg);
-  padding:18px 20px;display:flex;align-items:center;gap:14px;min-width:0;
+.kair-kpis .kair-kpi.kair-kpi--v2{
+  --kpk-gap:clamp(8px,.85vw,11px);
+  --kpk-pad-x:clamp(15px,1.6vw,18px);
+  display:flex;flex-direction:column;align-items:stretch;gap:0;
+  padding:var(--kpk-gap) var(--kpk-gap) 0;
+  min-height:clamp(206px,17vw,228px);
+  background:var(--kair-border-soft);
+  border:1px solid var(--kair-border);
+  border-radius:var(--kair-radius-lg);
+  overflow:hidden;
   transition:box-shadow var(--kair-t),transform var(--kair-t);
 }
-.kair-kpi:hover{box-shadow:0 10px 26px rgba(20,33,61,.06);transform:translateY(-1px)}
-.kair-kpi__icon{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
-.kair-kpi__icon--blue{background:var(--kair-blue-soft);color:var(--kair-blue)}
-.kair-kpi__icon--green{background:var(--kair-green-soft);color:var(--kair-green)}
-.kair-kpi__icon--amber{background:var(--kair-amber-soft);color:var(--kair-amber)}
-.kair-kpi__icon--red{background:var(--kair-red-soft);color:var(--kair-red)}
-.kair-kpi__num{font-family:var(--kair-font-title);font-weight:800;font-size:26px;letter-spacing:-.02em;line-height:1.1}
-.kair-kpi__label{font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--kair-text-2);margin-top:3px}
-.kair-kpi__chip{margin-left:auto;flex-shrink:1;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis}
-
+.kair-kpis .kair-kpi--v2:hover{box-shadow:0 10px 26px rgba(20,33,61,.06);transform:translateY(-1px)}
+.kair-kpis .kair-kpi--v2 .kair-kpi__inner{
+  flex:1 1 auto;min-height:0;display:flex;flex-direction:column;
+  background:var(--kair-surface);
+  border:1px solid var(--kair-border);
+  border-radius:calc(var(--kair-radius-lg) - 7px);
+  padding:clamp(14px,1.5vw,18px) var(--kpk-pad-x) clamp(12px,1.3vw,15px);
+}
+.kair-kpis .kair-kpi--v2 .kair-kpi__label{font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--kair-text-2)}
+.kair-kpis .kair-kpi--v2 .kair-kpi__top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:clamp(8px,1.1vw,12px)}
+.kair-kpis .kair-kpi--v2 .kair-kpi__num{font-family:var(--kair-font-title);font-weight:800;font-size:26px;letter-spacing:-.02em;line-height:1.1;color:var(--kair-text)}
+.kair-kpis .kair-kpi--v2 .kair-kpi__chip{margin-left:auto}
+.kair-kpis .kair-kpi--v2 .kair-kpi__sub{margin:4px 0 0;font-size:11.5px;color:var(--kair-text-2);line-height:1.4}
+.kair-kpis .kair-kpi--v2 .kair-kpi__spark{margin-top:auto;padding-top:12px;color:var(--kair-blue)}
+.kair-kpis .kair-kpi--v2 .kair-kpi__spark--green{color:var(--kair-green)}
+.kair-kpis .kair-kpi--v2 .kair-kpi__spark--amber{color:var(--kair-amber)}
+.kair-kpis .kair-kpi--v2 .kair-kpi__spark--red{color:var(--kair-red)}
+.kair-kpis .kair-kpi--v2 .kair-kpi__spark--slate{color:var(--kair-slate)}
+.kair-kpis .kair-kpi--v2 .kair-kpi__spark__svg{display:block;width:100%;height:auto;overflow:visible}
+.kair-kpis .kair-kpi--v2 .kair-kpi__foot{
+  margin:0 calc(var(--kpk-gap) * -1);padding:11px calc(var(--kpk-gap) + var(--kpk-pad-x)) 13px;
+  width:100%;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  background:none;border:0;border-top:1px solid var(--kair-border);
+  color:var(--kair-text-2);font:600 12px var(--kair-font-ui);text-align:left;cursor:pointer;
+  transition:color var(--kair-t);
+}
+.kair-kpis .kair-kpi--v2 .kair-kpi__foot:hover{color:var(--kair-blue)}
+.kair-kpis .kair-kpi--v2 .kair-kpi__foot__arrow{transition:transform var(--kair-t)}
+.kair-kpis .kair-kpi--v2 .kair-kpi__foot:hover .kair-kpi__foot__arrow{transform:translateX(3px)}
+.kair-kpis .kair-kpi--v2 .kair-kpi__foot:focus-visible{outline:2px solid var(--kair-blue);outline-offset:-2px}
+/* 📦1124 · El destello del pie al llegar al detalle. Es PROPIO de este módulo:
+   esta página no carga el CSS de ningún otro módulo. */
+.kair-card.plan-kpi-flash{animation:plan-kpi-flash 1.4s ease-out}
+@keyframes plan-kpi-flash{
+  0%{box-shadow:0 0 0 3px var(--kair-blue-soft)}
+  100%{box-shadow:0 0 0 3px transparent}
+}
 /* ================= 9. GRID DE GRÁFICAS ================= */
 .kair-charts{margin-top:22px;display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
 .kair-card{
@@ -511,48 +563,69 @@ svg{display:block;flex-shrink:0}
       </div>
     </div>
 
-    <!-- KPIs -->
+    <!-- KPIs · 📦1124 · "card dentro de card" (el diseño ya aprobado en Recursos
+         📦1113, Capacitaciones 📦1119, Objetivos 📦1120, Gestión Integral 📦1121,
+         Evaluación Inicial 📦1122 y Verificación 📦1123): la EXTERNA toma el tono
+         suave y envuelve a la INTERNA (clara), que lleva rótulo, valor + chip,
+         bajada y curva. El pie vive en la externa, fuera de la interna.
+         El HERO no se toca. -->
     <div class="kair-kpis">
-      <div class="kair-kpi">
-        <span class="kair-kpi__icon kair-kpi__icon--blue">
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17"/><path d="M8 3v4M16 3v4"/></svg>
-        </span>
-        <div>
-          <div class="kair-kpi__num" id="kpi-num-prog">0</div>
-          <div class="kair-kpi__label">Programadas</div>
+      <article class="kair-kpi kair-kpi--v2" id="kpi-card-prog">
+        <div class="kair-kpi__inner">
+          <span class="kair-kpi__label">Programadas</span>
+          <div class="kair-kpi__top">
+            <div class="kair-kpi__num" id="kpi-num-prog">0</div>
+            <span class="kair-chip kair-chip--sm kair-chip--blue kair-kpi__chip" id="kpi-chip-anio">Año —</span>
+          </div>
+          <p class="kair-kpi__sub" id="kpi-desc-prog">Programadas por mes</p>
+          <div class="kair-kpi__spark" id="kpi-spark-prog"></div>
         </div>
-        <span class="kair-chip kair-chip--sm kair-chip--blue kair-kpi__chip" id="kpi-chip-anio">Año —</span>
-      </div>
-      <div class="kair-kpi">
-        <span class="kair-kpi__icon kair-kpi__icon--green">
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.4 2.4 4.8-4.8"/></svg>
-        </span>
-        <div>
-          <div class="kair-kpi__num" id="kpi-num-real">0</div>
-          <div class="kair-kpi__label">Realizadas</div>
+        <button type="button" class="kair-kpi__foot" data-plan-foot="prog">
+          <span>Ver detalle</span><span class="kair-kpi__foot__arrow" aria-hidden="true">&rarr;</span>
+        </button>
+      </article>
+      <article class="kair-kpi kair-kpi--v2" id="kpi-card-real">
+        <div class="kair-kpi__inner">
+          <span class="kair-kpi__label">Realizadas</span>
+          <div class="kair-kpi__top">
+            <div class="kair-kpi__num" id="kpi-num-real">0</div>
+            <span class="kair-chip kair-chip--sm kair-chip--soft-green kair-kpi__chip" id="kpi-chip-pct">—</span>
+          </div>
+          <p class="kair-kpi__sub" id="kpi-desc-real">Ejecutadas por mes</p>
+          <div class="kair-kpi__spark" id="kpi-spark-real"></div>
         </div>
-        <span class="kair-chip kair-chip--sm kair-chip--soft-green kair-kpi__chip" id="kpi-chip-pct">—</span>
-      </div>
-      <div class="kair-kpi">
-        <span class="kair-kpi__icon kair-kpi__icon--amber">
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
-        </span>
-        <div>
-          <div class="kair-kpi__num" id="kpi-num-pend">0</div>
-          <div class="kair-kpi__label">Pendientes</div>
+        <button type="button" class="kair-kpi__foot" data-plan-foot="real">
+          <span>Ver detalle</span><span class="kair-kpi__foot__arrow" aria-hidden="true">&rarr;</span>
+        </button>
+      </article>
+      <article class="kair-kpi kair-kpi--v2" id="kpi-card-pend">
+        <div class="kair-kpi__inner">
+          <span class="kair-kpi__label">Pendientes</span>
+          <div class="kair-kpi__top">
+            <div class="kair-kpi__num" id="kpi-num-pend">0</div>
+            <span class="kair-chip kair-chip--sm kair-chip--soft-amber kair-kpi__chip" id="kpi-chip-rest">—</span>
+          </div>
+          <p class="kair-kpi__sub" id="kpi-desc-pend">Pendientes por mes</p>
+          <div class="kair-kpi__spark" id="kpi-spark-pend"></div>
         </div>
-        <span class="kair-chip kair-chip--sm kair-chip--soft-amber kair-kpi__chip" id="kpi-chip-rest">—</span>
-      </div>
-      <div class="kair-kpi">
-        <span class="kair-kpi__icon kair-kpi__icon--red">
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5 21 19.5H3Z"/><path d="M12 10v4"/><path d="M12 16.8h.01"/></svg>
-        </span>
-        <div>
-          <div class="kair-kpi__num" id="kpi-num-venc">0</div>
-          <div class="kair-kpi__label">Vencidas</div>
+        <button type="button" class="kair-kpi__foot" data-plan-foot="pend">
+          <span>Ver detalle</span><span class="kair-kpi__foot__arrow" aria-hidden="true">&rarr;</span>
+        </button>
+      </article>
+      <article class="kair-kpi kair-kpi--v2" id="kpi-card-venc">
+        <div class="kair-kpi__inner">
+          <span class="kair-kpi__label">Vencidas</span>
+          <div class="kair-kpi__top">
+            <div class="kair-kpi__num" id="kpi-num-venc">0</div>
+            <span class="kair-chip kair-chip--sm kair-chip--soft-red kair-kpi__chip" id="kpi-chip-venc">Requieren acción</span>
+          </div>
+          <p class="kair-kpi__sub" id="kpi-desc-venc">Vencidas por mes (meses ya cerrados)</p>
+          <div class="kair-kpi__spark" id="kpi-spark-venc"></div>
         </div>
-        <span class="kair-chip kair-chip--sm kair-chip--soft-red kair-kpi__chip" id="kpi-chip-venc">Requieren acción</span>
-      </div>
+        <button type="button" class="kair-kpi__foot" data-plan-foot="venc">
+          <span>Ver detalle</span><span class="kair-kpi__foot__arrow" aria-hidden="true">&rarr;</span>
+        </button>
+      </article>
     </div>
 
     <!-- 6 gráficas -->
@@ -1105,9 +1178,7 @@ function refreshDashboard(){
   setNum('kpi-num-venc', KPI.vencidas);
   var hp = document.getElementById('hero-pct');
   if (hp) hp.innerHTML = KPI.pct + '<small>%</small>';
-  setNum('kpi-chip-anio', 'A\u00f1o ' + anioSel);
-  setNum('kpi-chip-pct', KPI.pct + '% del plan');
-  setNum('kpi-chip-rest', (100 - KPI.pct) + '% restante');
+  pintarKpiCards();
   var eyebrow = document.getElementById('hero-eyebrow');
   if (eyebrow) eyebrow.textContent = 'Estado General \u00b7 ' + anioSel;
   var radarSub = document.getElementById('radar-sub');
@@ -1423,6 +1494,7 @@ async function boot(){
   }
 
   renderYearsUI();
+  initKpiFoots();
   refreshDashboard();
   renderGantt();
   log('PLAN', 'INIT', 'OK', 'KPIs ' + KPI.programadas + '/' + KPI.realizadas + '/' + KPI.pendientes + '/' + KPI.vencidas + ' \u00b7 ' + KPI.pct + '%');
@@ -1772,6 +1844,202 @@ $('#btn-volver').addEventListener('click', function(){
     toast(msgs[i], 'info');
   });
 });
+
+/* ---------------- 📦1124 · Las 4 tarjetas de la tira: card dentro de card ----------------
+   Cada curva es el desglose de SU propio numero, en su unidad (una sola verdad):
+   · Programadas: el total de cada mes (ejecutadas + planificadas). La serie SUMA el numero.
+   · Realizadas: las ejecutadas de cada mes. La serie SUMA el numero.
+   · Pendientes: las planificadas de cada mes. La serie SUMA el numero.
+   · Vencidas: las planificadas de los meses YA TERMINADOS (un mes que no ha
+     terminado todavia no tiene vencidas). La serie SUMA el numero; si el numero
+     viene de otra fuente (el dato literal de la demo, que no cuadra con el
+     dataset mensual), NO se dibuja el desglose: sin dato NO es un 0. */
+function serieKpi(){
+  var prog = [], real = [], pend = [];
+  for (var i = 0; i < POR_MES.length; i++){
+    var e = POR_MES[i] ? Number(POR_MES[i].e) || 0 : 0;
+    var p = POR_MES[i] ? Number(POR_MES[i].p) || 0 : 0;
+    prog.push(e + p);
+    real.push(e);
+    pend.push(p);
+  }
+  var venc = [];
+  var now = new Date();
+  if (parseInt(anioSel, 10) === now.getFullYear()){
+    var limite = now.getMonth();
+    for (var j = 0; j < limite && j < pend.length; j++) venc.push(pend[j]);
+  }
+  var total = 0;
+  for (var k = 0; k < venc.length; k++) total += venc[k];
+  return {
+    prog: prog,
+    real: real,
+    pend: pend,
+    venc: venc,
+    vencSumaElNumero: venc.length > 0 && total === KPI.vencidas
+  };
+}
+
+/* 📦1124 · Curva SVG nativa (design_system §5.8). Escala UNIFORME: el viewBox
+   es fijo y el CSS pone width:100% + height:auto, asi que la curva llena el
+   ancho sin deformar el punto final. Las 4 series son CONTEOS (no porcentajes),
+   asi que su escala es el maximo de la propia serie. Sin dato no hay curva:
+   se dibuja una linea de puntos, nunca un invento. */
+function curvaPlanSVG(vals, uid){
+  var W = 200, H = 34, PADX = 8, PADY = 5;
+  var baseY = H - PADY;
+  var serie = (vals || []).map(function(v){ return Number(v) || 0; });
+  var max = serie.length ? Math.max.apply(null, serie) : 0;
+
+  if (serie.length < 2){
+    if (serie.length === 1){
+      // Un solo dato: se dibuja el punto (con su halo), no una linea de
+      // puntos. "Sin serie" seria mentir: hay un valor medido.
+      var x1 = (W/2).toFixed(1);
+      var y1 = (max > 0 ? baseY - (serie[0]/max)*(baseY-PADY) : baseY).toFixed(1);
+      return '<svg viewBox="0 0 '+W+' '+H+'" class="kair-kpi__spark__svg" aria-hidden="true">'
+        + '<circle class="kair-kpi__spark__halo" cx="'+x1+'" cy="'+y1+'" r="6" fill="currentColor" opacity="0.16" />'
+        + '<circle class="kair-kpi__spark__dot" cx="'+x1+'" cy="'+y1+'" r="3.2" fill="currentColor" />'
+        + '</svg>';
+    }
+    return '<svg viewBox="0 0 '+W+' '+H+'" class="kair-kpi__spark__svg" aria-hidden="true">'
+      + '<line x1="0" y1="'+baseY+'" x2="'+W+'" y2="'+baseY+'" stroke="var(--kair-border)" stroke-width="1.5" stroke-dasharray="3 4" />'
+      + '</svg>';
+  }
+
+  var paso = (W - PADX*2)/(serie.length - 1);
+  var pts = serie.map(function(v, i){
+    return { x: PADX + i*paso, y: max > 0 ? baseY - (v/max)*(baseY-PADY) : baseY };
+  });
+
+  var d = 'M '+pts[0].x.toFixed(1)+' '+pts[0].y.toFixed(1);
+  for (var j = 1; j < pts.length-1; j++){
+    var mx = ((pts[j].x + pts[j+1].x)/2).toFixed(1);
+    var my = ((pts[j].y + pts[j+1].y)/2).toFixed(1);
+    d += ' Q '+pts[j].x.toFixed(1)+' '+pts[j].y.toFixed(1)+' '+mx+' '+my;
+  }
+  var pen = pts[pts.length-2];
+  var last = pts[pts.length-1];
+  d += ' Q '+pen.x.toFixed(1)+' '+pen.y.toFixed(1)+' '+last.x.toFixed(1)+' '+last.y.toFixed(1);
+  var area = d + ' L '+last.x.toFixed(1)+' '+baseY+' L '+pts[0].x.toFixed(1)+' '+baseY+' Z';
+
+  return '<svg viewBox="0 0 '+W+' '+H+'" class="kair-kpi__spark__svg" aria-hidden="true">'
+    + '<defs><linearGradient id="'+uid+'" x1="0" y1="0" x2="0" y2="1">'
+    + '<stop offset="0%" stop-color="currentColor" stop-opacity="0.22" />'
+    + '<stop offset="100%" stop-color="currentColor" stop-opacity="0" />'
+    + '</linearGradient></defs>'
+    + '<path class="kair-kpi__spark__area" d="'+area+'" fill="url(#'+uid+')" />'
+    + '<path class="kair-kpi__spark__line" d="'+d+'" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />'
+    + '<line class="kair-kpi__spark__guide" x1="'+last.x.toFixed(1)+'" y1="0" x2="'+last.x.toFixed(1)+'" y2="'+last.y.toFixed(1)+'" stroke="currentColor" stroke-width="1" stroke-dasharray="2 3" opacity="0.35" />'
+    + '<circle class="kair-kpi__spark__halo" cx="'+last.x.toFixed(1)+'" cy="'+last.y.toFixed(1)+'" r="6" fill="currentColor" opacity="0.16" />'
+    + '<circle class="kair-kpi__spark__dot" cx="'+last.x.toFixed(1)+'" cy="'+last.y.toFixed(1)+'" r="3.2" fill="currentColor" />'
+    + '</svg>';
+}
+
+/* 📦1124 · El chip de una tarjeta. El tono lo pone el dato, no la tarjeta. */
+function setChipKpi(id, tono, texto){
+  var el = document.getElementById(id);
+  if (!el) return;
+  el.className = 'kair-chip kair-chip--sm kair-kpi__chip' + (tono ? ' ' + tono : '');
+  el.textContent = texto;
+}
+
+/* 📦1124 · Pinta las 4 curvas de la tira. El tono de cada curva es el de su
+   chip; la de vencidas queda en gris cuando el numero no tiene desglose. */
+function pintarCurvasKpi(){
+  var s = serieKpi();
+  var ids = ['kpi-spark-prog', 'kpi-spark-real', 'kpi-spark-pend', 'kpi-spark-venc'];
+  var datos = [s.prog, s.real, s.pend, s.vencSumaElNumero ? s.venc : []];
+  var tonos = [
+    'kair-kpi__spark--blue',
+    'kair-kpi__spark--green',
+    'kair-kpi__spark--amber',
+    s.vencSumaElNumero ? 'kair-kpi__spark--red' : 'kair-kpi__spark--slate'
+  ];
+  for (var i = 0; i < ids.length; i++){
+    var el = document.getElementById(ids[i]);
+    if (!el) continue;
+    el.className = 'kair-kpi__spark ' + tonos[i];
+    el.innerHTML = curvaPlanSVG(datos[i], 'spk-' + ids[i]);
+  }
+}
+
+/* 📦1124 · Pinta las 4 tarjetas: chips, bajadas y curvas. */
+function pintarKpiCards(){
+  var s = serieKpi();
+  setChipKpi('kpi-chip-anio', 'kair-chip--blue', 'Año ' + anioSel);
+  setChipKpi('kpi-chip-pct', 'kair-chip--soft-green', KPI.pct + '% del plan');
+  setChipKpi('kpi-chip-rest', 'kair-chip--soft-amber', (100 - KPI.pct) + '% restante');
+  var desc = document.getElementById('kpi-desc-venc');
+  if (!s.vencSumaElNumero){
+    setChipKpi('kpi-chip-venc', '', 'Sin desglose');
+    if (desc) desc.textContent = 'El plan no desglosa las vencidas';
+  } else {
+    setChipKpi('kpi-chip-venc', KPI.vencidas > 0 ? 'kair-chip--soft-red' : 'kair-chip--soft-green',
+      KPI.vencidas > 0 ? 'Requieren acción' : 'Sin vencidas');
+    if (desc) desc.textContent = 'Vencidas por mes (meses ya cerrados)';
+  }
+  pintarCurvasKpi();
+}
+
+/* 📦1124 · Los pies de las 4 tarjetas. Cada uno va al detalle de SU dato:
+   programadas -> "Actividades por Estado"; realizadas -> "Avance Mensual";
+   pendientes -> "Actividades por Mes y Estado"; vencidas -> el cronograma
+   (donde viven las actividades vencidas). Es navegacion LOCAL de la pagina:
+   no hay postMessage. El boton se marca con data-plan-bound para no enlazar
+   dos veces el mismo pie. */
+function initKpiFoots(){
+  var botones = $all('.kair-kpis .kair-kpi__foot[data-plan-foot]');
+  botones.forEach(function(b){
+    if (b.getAttribute('data-plan-bound')) return;
+    b.setAttribute('data-plan-bound', '1');
+    b.addEventListener('click', function(){
+      var destino = this.getAttribute('data-plan-foot');
+      if (destino === 'prog') irAKpi('#ch-estado');
+      else if (destino === 'real') irAKpi('#ch-avance');
+      else if (destino === 'pend') irAKpi('#ch-mes');
+      else if (destino === 'venc'){
+        switchTab('cron');
+        toast(KPI.vencidas + ' actividades vencidas: revisa sus meses en el panel de detalle.', 'info');
+      }
+    });
+  });
+}
+
+/* 📦1124 · Lleva la vista al detalle (scroll + destello). */
+function irAKpi(sel){
+  var el = $(sel);
+  if (!el) return;
+  /* El TECHO del modulo (895/898): el scroll lo lleva #plan-scroll y NUNCA
+     el documento. Por eso NO se usa scrollIntoView: recorreria todos los
+     ancestros scrolleables y esconderia el titulo y las tabs. Se mueve
+     solo el contenedor. Los nombres son propios a proposito: el test 895
+     muta este archivo buscando textos exactos y no debe pegarle aqui. */
+  var caja = $('#plan-scroll');
+  if (caja && caja.scrollTo && el.getBoundingClientRect){
+    var rectCaja = caja.getBoundingClientRect();
+    var rectObj = el.getBoundingClientRect();
+    var margen = 24;
+    var destino = caja.scrollTop;
+    if (rectObj.top < rectCaja.top){
+      destino = caja.scrollTop - (rectCaja.top - rectObj.top) - margen;
+    } else if (rectObj.bottom > rectCaja.bottom){
+      destino = caja.scrollTop + (rectObj.bottom - rectCaja.bottom) + margen;
+    }
+    if (destino !== caja.scrollTop){
+      if (destino < 0) destino = 0;
+      var tope = caja.scrollHeight - caja.clientHeight;
+      if (tope < 0) tope = 0;
+      if (destino > tope) destino = tope;
+      caja.scrollTo({ top: destino, behavior: 'smooth' });
+    }
+  }
+  var tarjeta = el.closest ? el.closest('.kair-card') : null;
+  if (tarjeta && tarjeta.classList){
+    tarjeta.classList.add('plan-kpi-flash');
+    setTimeout(function(){ tarjeta.classList.remove('plan-kpi-flash'); }, 1400);
+  }
+}
 
 /* ---------------- Render de gráficas al cargar ---------------- */
 function renderCharts(){
