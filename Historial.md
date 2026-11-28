@@ -11011,3 +11011,43 @@ El reparto por tipo es **excluyente** (cada evaluación es un Bien o un Servicio
 **Batería.** 100/100 + 22/22 (test nuevo, `main/test-evaluacion-proveedores-cards-v2.js`). Barrido amplio: **85 verdes, 0 rojos** (la lista pasó de 84 a 85 con el test de la ronda). Barrido de caracteres no latinos y de fin de línea: **0 problemas**.
 
 **La trampa que encontró esta ronda (261): el entorno simulado del test puede quedarse con el archivo VIEJO y las mordidas no muerden nada.** El `crearEntorno()` recibía el JS mutado y **no lo guardaba**, así que el componente se montaba **siempre** con el archivo original: las mordidas de comportamiento (curvas, chips, pies) daban "0 checks rojos" y el test pasaba **sin comprobar nada**. El fix: el entorno recuerda el código que le pasan. También se le dio `className` por defecto al nodo falso (un elemento real siempre lo tiene): sin eso, una mutación que quitaba el pintado **reventaba** la corrida en vez de marcar rojo.
+
+**Actualización 2026-11-28 (tarde, 5) — EVALUACIÓN Y SELECCIÓN DE PROVEEDORES Y CONTRATISTAS: las 4 tarjetas del dashboard del submódulo 2.10.1 ya son una card dentro de otra**
+
+**Lo que se pidió.** *"continua evaluacion y selecion de oriveedores y contratistas"*, con la captura del dashboard del módulo.
+
+**Lo que se encontró (leído, no supuesto).** El submódulo 2.10.1 vive en `sgsst-electron-app/modules/gestion-integral/evaluacion-seleccion/`: seis archivos (`evaluacion-seleccion-v2.js` con **todo** el HTML embebido en una string llamada `MARKUP_RAW`, `evaluacion-seleccion-v2.css`, `index.js` no existe: el registro vive en el shell, y los tres servicios `asociados-service.js`, `evaluaciones-service.js` y `noconformidades-service.js` más `kair-utils.js`). **No** es un iframe: el CSS y el JS se piden desde el `index.html` del shell, con **dos sellos** (`EVS-20260918-tabs-underline` y `EVS-20260918-volver-callback`). Las 4 tarjetas (Asociados registrados, Evaluaciones pendientes, Reevaluaciones del mes y No conformidades activas) eran **cards planas**: icono + valor + rótulo, y **tres de las cuatro eran `<button>`** (navegables).
+
+**El módulo tiene modo oscuro PROPIO** (a diferencia del 2.9.1): tokens `--kair-*` en `.evs-scope` y su bloque `[data-theme="dark"] .evs-scope, [data-theme="dark-legacy"] .evs-scope` que los invierte. Por eso el token nuevo del tono suave se declara en **los dos** bloques y la tarjeta se invierte sola.
+
+**El módulo NO tiene scroll propio:** la página fluye en el documento (`.evs-scope{min-height:100vh}`). El único `scrollIntoView` del módulo es **preexistente** y está en `setTab()` (trae la pestaña activa a la vista), no en las tarjetas. Por eso los pies **no scrollean**: cambian de pestaña.
+
+**Los datos.** El estado de un asociado **no viene del servicio**: el módulo lo deriva del puntaje de su última evaluación (`>= 3.1` Bueno, `>= 2.6` Regular, lo demás Deficiente). El servicio guarda el tipo en **MAYÚSCULAS** (`PROVEEDOR` / `CONTRATISTA`) y el volcado local lo normaliza; la serie por tipo acepta las dos formas. Los asociados **sí** tienen `fechaRegistro`, pero el volcado local no la copiaba: ahora sí (hace falta para la curva de los pendientes).
+
+**Qué cambió.**
+1. Las 4 tarjetas pasan a ser la **"card dentro de card"** del diseño ya aprobado (Recursos 📦1113, Capacitaciones 📦1119, Objetivos y Metas 📦1120, el home de Gestión Integral 📦1121, Evaluación Inicial 📦1122, Verificación 📦1123, Plan de Trabajo 📦1124, Archivo y Retención 📦1126 e Identificación y Evaluación de Bienes y Servicios 📦1127): la **externa** toma el tono suave (`--kair-surface-2`, token **nuevo**) y envuelve a la **interna** (clara, `--kair-surface`), que lleva rótulo, **valor + chip**, bajada y **curva**. El pie vive en la externa, **fuera** de la interna.
+2. Salen los **iconos**: el color semántico queda en el **chip** (el módulo no tenía pastillas reusables, así que se crean cinco: `evs-kpi__chip--blue/green/amber/red/slate`, todas con los tokens del módulo).
+3. Las tres tarjetas que eran `<button>` **dejan de serlo**: ahora son `<article>` y el **pie es el botón**. El botón dentro de un botón es HTML inválido (y el click se dispararía dos veces). La tarjeta entera sigue siendo clicable como **atajo de ratón** (el pie detiene la propagación: un click = una navegación).
+4. Los **pies** llevan a **su** detalle: Asociados → **Registro**, Pendientes → **Evaluación**, Reevaluaciones → **Reevaluación**, No conformidades → **No Conformidades** (además con el filtro "Abiertas"). La de Asociados **ganó** navegación: antes no era clicable.
+5. Los **2 sellos** suben juntos a `EVS-20261128-v3-cards`.
+
+**Las 4 curvas son honestas: cada una desglosa SU propio número, y las dimensiones responden preguntas DISTINTAS.**
+- **Asociados registrados (N)**: por **tipo** (Proveedor / Contratista). Reparto **excluyente**.
+- **Evaluaciones pendientes (P)**: por **mes de registro** del asociado (+ "Sin fecha"): lo que falta y **desde cuándo espera** (la misma lógica de los pendientes del 2.9.1).
+- **Reevaluaciones del mes (R)**: por **resultado** (Bueno / Regular / Deficiente).
+- **No conformidades activas (NC)**: por **estado** (Abierta / En seguimiento).
+Las 4 series **suman** el número de su tarjeta.
+
+**Los chips.** El de Asociados dice el **porcentaje evaluados** (verde `>= 80`, ámbar `>= 50`, rojo `< 50`, gris "Sin asociados"). El de Pendientes y el de No conformidades, el **porcentaje del total** (ámbar / rojo / gris). El de Reevaluaciones dice **el mes** ("nov 2026"), que es el dato que le da sentido a "del mes".
+
+**"Sin dato" NO es un 0.** Una tarjeta sin desglose dibuja la **línea de puntos**, su chip queda **gris** y no se inventa ningún valor. El test monta un **segundo escenario** sin datos para fijar ese estado.
+
+**Lo que NO se cambió.** El **hero**: este módulo no tiene hero (empieza con la tira de tarjetas). La lógica de Excel/servicios, el volcado local, las seis pestañas, la tabla de registro, la matriz de criterios, el modal de evaluar, el drawer de escala, las no conformidades (con su seguimiento y su cierre), los reportes y la exportación a CSV. El **modo oscuro no se inventó**: el módulo ya tenía el suyo y las tarjetas se invierten con sus tokens.
+
+**Un defecto preexistente que se limpió.** El minificador del CSS había roto un selector: `.evs-kpi-.evs-scope{min-width:0;flex:1}` (la clase real era `.evs-kpi-body`, que el markup viejo usaba). Como las reglas del diseño viejo se fueron con esta ronda, el selector roto se fue con ellas.
+
+**Verificación visual.** Maqueta servida por HTTP con el **archivo real** (los tres servicios mockeados con 4 asociados, 2 evaluaciones de selección, 2 reevaluaciones —una del mes actual— y 2 no conformidades) y medida en el navegador embebido. Las **4 tarjetas miden 292 x 219** con el mismo `top` (165), la interna **268 x 166**, el pie **268 x 41** y el svg **230 x 39** (`viewBox` fijo `0 0 200 34`). **Cero desbordes**: `scrollWidth` = `clientWidth` = 1265 (la tira, 1209). Los **pies funcionan**: "Ver los 4" → Registro, "Ver las 2" → Evaluación, "Ver la 1" → Reevaluación y "Ver la 1" → No Conformidades **con el filtro "Abiertas"** (la tabla queda en "Mostrando 1 de 2 no conformidades"). El atajo de la tarjeta también funciona. En **modo oscuro** los tokens se invierten solos: externa `#161C28`, interna `#1B2230`, texto `#E8EDF5`, chip ámbar `rgba(232,180,85,.16)`.
+
+**Batería.** 121/121 + 22/22 (test nuevo, `main/test-evaluacion-seleccion-cards-v2.js`). Barrido amplio: **86 verdes, 0 rojos** (la lista pasó de 85 a 86 con el test de la ronda). Barrido de caracteres no latinos y de fin de línea: **0 problemas**.
+
+**La trampa que encontró esta ronda (263): el defecto de la trampa 261 se repite como si las ideas se copian.** El test nuevo repetía el mismo error que la trampa 261 documenta: `crearEntorno()` recibía el JS mutado y **no lo guardaba**, así que el componente se montaba **siempre** con el archivo original y las mordidas de **comportamiento** (curvas, chips, pies) no mordían nada. El test pasaba **sin comprobar**. Es la prueba de que una trampa documentada hay que **aplicarla**, no solo escribirla: el fix (el entorno recuerda el código) lo dejó en 121/121 con las 22 mordidas mordiendo de verdad.

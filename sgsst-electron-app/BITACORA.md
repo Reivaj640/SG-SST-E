@@ -11887,3 +11887,25 @@ y el clic de verdad afuera **si** cierra. 0 errores de consola.
 **El CSS va en la hoja propia del modulo**, scopeado bajo `.evaluacion-proveedores .ep-kpis`, **solo con tokens** (`--ep-surface-2` nuevo; `--ep-surface` para la interna) y sin hex en el bloque nuevo. El **modo oscuro no se invento**: este modulo solo repinta el header en oscuro, asi que sus tokens no se invierten y las tarjetas se ven igual que en claro (queda anotado para el owner).
 
 **Bateria.** 100/100 + 22/22 (nuevo, `main/test-evaluacion-proveedores-cards-v2.js`). Barrido amplio: **85 verdes, 0 rojos**. Barrido de caracteres no latinos y de fin de linea: **0 problemas**.
+
+**Evaluacion y Seleccion de Proveedores y Contratistas (2.10.1) - las 4 tarjetas del dashboard ya son una card dentro de otra**
+
+**El modelo.** Este modulo **no** es un iframe: vive en `modules/gestion-integral/evaluacion-seleccion/` y su CSS y su JS se piden desde el `index.html` del shell, con **dos sellos**. Todo el HTML va embebido en una **string** (`MARKUP_RAW`) dentro de `evaluacion-seleccion-v2.js`. Las 4 tarjetas (Asociados registrados, Evaluaciones pendientes, Reevaluaciones del mes, No conformidades activas) eran **cards planas**: icono + valor + rotulo, y **tres de las cuatro eran `<button>`**. El modulo **tiene modo oscuro propio** (tokens `--kair-*` + bloque `[data-theme="dark"]`) y **NO tiene scroll propio** (la pagina fluye en el documento).
+
+**Que cambio.** La **externa** toma el tono suave (`--kair-surface-2`, token nuevo, declarado en claro y en oscuro) y envuelve a la **interna** (clara, `--kair-surface`), que lleva rotulo, **valor + chip**, bajada y **curva**. El pie vive en la externa, **fuera** de la interna. Salen los iconos: el color queda en el chip (cinco pastillas nuevas, todas con los tokens del modulo). Los **2 sellos** suben a `EVS-20261128-v3-cards`.
+
+**Las 3 tarjetas que eran boton dejan de serlo** (un boton dentro de un boton es HTML invalido y el click se dispararia dos veces): ahora son `<article>` y **el pie es el boton**. La tarjeta entera sigue clicable como atajo de raton; el pie detiene la propagacion, asi que un click = una navegacion.
+
+**Las 4 curvas son honestas: cada una desglosa SU propio numero, y las dimensiones son distintas.** Asociados -> por **tipo** (Proveedor / Contratista, reparto excluyente); Pendientes -> por **mes de registro** del asociado (+ "Sin fecha"), porque lo que importa ahi es la antiguedad de lo que falta; Reevaluaciones del mes -> por **resultado** (Bueno / Regular / Deficiente); No conformidades activas -> por **estado** (Abierta / En seguimiento). Las 4 series **suman** el numero de su tarjeta.
+
+**Los chips.** Asociados -> el **porcentaje evaluados**; Pendientes y No conformidades -> el **porcentaje del total**; Reevaluaciones -> **el mes** ("nov 2026"), que es lo que le da sentido a "del mes".
+
+**"Sin dato" NO es un 0.** Sin desglose: **linea de puntos**, chip gris y ningun valor inventado.
+
+**Los pies llevan a SU detalle** (aqui no hay tabla a la que bajar: el destino es una **pestana**): Asociados -> Registro, Pendientes -> Evaluacion, Reevaluaciones -> Reevaluacion, No conformidades -> No Conformidades **con el filtro "Abiertas"**. La de Asociados **gano** navegacion: antes no era clicable.
+
+**Dos detalles de datos.** El **estado** de un asociado no viene del servicio: el modulo lo deriva del puntaje. Y el servicio guarda el tipo en **MAYUSCULAS** (`PROVEEDOR` / `CONTRATISTA`): la serie por tipo acepta las dos formas.
+
+**El CSS va en la hoja propia del modulo**, scopeado bajo `.evs-kpi-strip`, **solo con tokens**. El bloque va **antes** del `@media`: si fuera despues, ganaria por orden y la tira nunca se apilaria en movil. Se fueron las reglas muertas del diseno viejo (y con ellas un selector roto que dejo el minificador: `.evs-kpi-.evs-scope`).
+
+**Bateria.** 121/121 + 22/22 (nuevo, `main/test-evaluacion-seleccion-cards-v2.js`). Barrido amplio: **86 verdes, 0 rojos**. Barrido de caracteres no latinos y de fin de linea: **0 problemas**.

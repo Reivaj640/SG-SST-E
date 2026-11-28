@@ -2639,6 +2639,17 @@ muestra el histórico completo (753 / 1 501 / 1 289 filas) y el orden es del má
 **Los pies.** Total → tabla completa (limpia filtros); Aprobados / Pendientes / Rechazados → el filtro por estado **que ya existía** (`ep-filter-status`). El scroll lo lleva `caja.scrollTo` sobre `.ep-content-scroll` (**nunca** `scrollIntoView`) y la tabla **destella** (`ep-kpi-flash`, propio del módulo).
 
 **El CSS** va en la hoja propia del módulo, scopeado bajo `.evaluacion-proveedores .ep-kpis`, **solo con tokens**. El modo oscuro del módulo es **mínimo** (solo repinta el header): sus tokens no se invierten y las tarjetas se ven igual que en claro. Test: `main/test-evaluacion-proveedores-cards-v2.js` (100/100 + 22/22) · barrido amplio 85/0.
+## 📋 Evaluación y Selección de Proveedores y Contratistas (2.10.1) — las cuatro tarjetas del dashboard ya tienen la card dentro de card
+
+**El modelo.** Este submódulo **no** es un iframe: vive en `modules/gestion-integral/evaluacion-seleccion/` y su CSS y su JS se piden desde el `index.html` del shell, con **dos sellos** (`EVS-20261128-v3-cards`). Todo el HTML va embebido en una **string** (`MARKUP_RAW`) dentro de `evaluacion-seleccion-v2.js`; el markup se busca **con las comillas escapadas**. El módulo tiene **modo oscuro propio** (tokens `--kair-*` + bloque `[data-theme="dark"]`) y **NO tiene scroll propio**: los pies cambian de pestaña, no scrollean. El **estado** de un asociado lo deriva el módulo del **puntaje** (no viene del servicio).
+
+**El diseño.** Las 4 tarjetas (Asociados registrados, Evaluaciones pendientes, Reevaluaciones del mes, No conformidades activas) son **card dentro de card**: la **externa** (`.evs-kpi--v2`) toma el tono suave (`--kair-surface-2`, token nuevo) y envuelve a la **interna** (clara, `--kair-surface`), que lleva rótulo, **valor + chip**, bajada y **curva**; el **pie vive en la externa, fuera de la interna**. Las tres que eran `<button>` **dejan de serlo** (un botón dentro de un botón es inválido): el **pie es el botón** y la tarjeta es un `<article>` clicable como atajo (el pie detiene la propagación).
+
+**Las curvas.** Asociados por **tipo** (Proveedor / Contratista, excluyente); Pendientes por **mes de registro** (+ "Sin fecha"); Reevaluaciones del mes por **resultado**; No conformidades activas por **estado**. Cada serie **suma** el número de su tarjeta. Sin dato = **línea de puntos**, nunca un 0.
+
+**Los pies.** Asociados → Registro; Pendientes → Evaluación; Reevaluaciones → Reevaluación; No conformidades → No Conformidades con el filtro "Abiertas".
+
+**El CSS** va en la hoja propia del módulo, scopeado bajo `.evs-kpi-strip`, **solo con tokens**, y el bloque nuevo va **antes** del `@media` (si no, el responsive no aplica). Test: `main/test-evaluacion-seleccion-cards-v2.js` (121/121 + 22/22) · barrido amplio 86/0.
 ## 📊 Medición del Ausentismo (3.3.6) — el home ya tiene cuatro tarjetas de indicador y la cuarta salió sin tocar el backend
 
 **El modelo.** Las tarjetas del home de "Medición del Ausentismo" se alimentan del handler `get-ausentismo-stats` (`main.js:20011`), que cruza **GI-FO-076** (el Excel oficial "AUSENTISMO POR ARL Y EPS") con **PRI.xlsx** (el registro de seguimiento) y clasifica cada caso: con cierre → Cerrado, con seguimiento sin cierre → Activo, sin registro en PRI → Pendiente. El handler devuelve `pendientes`, `activos`, `cerrados`, **`total`**, `year` y `mes`: **el total, el año y el mes ya viajaban y no se mostraban**.
