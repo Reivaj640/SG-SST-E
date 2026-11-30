@@ -1,7 +1,8 @@
 <!-- modules/gestion-humana/permisos/index.html
      📦758 · Vista "Permisos y Estados" — Estilo demo Tempoactiva
      Estructura:
-       - 5 KPIs (Permisos Activos, Incapacidades, Maternidad, Paternidad, Luto)
+       - 5 CARDS v2 (Permisos Activos, Incapacidades, Maternidad, Paternidad,
+         Luto): rotulo + valor + chip + bajada + curva de 12 meses
        - Header sección + botón "Registrar Permiso / Estado"
        - 2 filtros dropdown (tipo + estado)
        - Grid de cards (3 columnas) con tipo, estado, fechas, motivo, soporte, finalizar
@@ -10,7 +11,7 @@
 
 <div class="pe-wrapper" id="pe-wrapper">
   <div class="pe-kpi-section">
-    <div id="pe-kpi-bar" class="pe-kpi-bar"></div>
+    <div id="pe-kpi-bar" class="pe-kpi-bar gh-cards gh-cards--5"></div>
   </div>
 
   <div class="pe-section-head">

@@ -11363,3 +11363,64 @@ Las 4 series **suman** el número de su tarjeta.
 **Batería.** Test propio nuevo `main/test-gestion-humana-dashboard-cards-compactas.js`: **19/19 checks + 9 mordidas, las 9 muerden** (entre ellas: que la variante compacta le **gane** al CSS del módulo, que el Dashboard pida la curva baja, que el helper escale el padding y los radios con el alto, que el chip no empuje la fila y que el Resumen no cambie). El test de la 📦1142 se adaptó (el grid compacto y la curva de alto 12) y sigue en **33/33 + 9 mordidas**. Batería de Gestión Humana: **19/19**. Batería amplia: **96 verdes / 3 rojos**, los 3 de entorno (el Python embebido sin stdlib, 2 tests, y el binding nativo de `@napi-rs/canvas` que necesita `pdfjs-dist` en `test-plantillas-editar.js`: ninguno toca esta ronda). Barrido CJK/EOL: **0**.
 
 **Lo que NO se hizo.** El CSS del módulo no se tocó (el Resumen conserva su card alta y su curva de 34). El módulo de "Gestión del Personal" sigue con su barra de 7 KPIs.
+## 📦1144 · Gestión Humana: Selección y Contratación con las cards del módulo
+
+**Lo que pidió el owner.** Las dos capturas de las vistas "Selección" y "Contratación": sus indicadores seguían con la **barra vieja** de 4 números planos, mientras el Dashboard ya tenía las cards del módulo (📦1142, compactadas en la 📦1143). El módulo se veía de dos maneras.
+
+**La decisión que se le preguntó (y su respuesta).** En la vista de Contratación, "¿En proceso" cuenta todos los procesos en curso o solo los de las etapas 4 a 6 que esa pantalla muestra?". **El owner eligió solo las etapas 4 a 6**: el número tiene que cuadrar con el tablero de abajo. (Al revisar el código se vio que el filtro `_scopeFilter` ya se aplicaba al cargar los datos: la pregunta servía para dejarlo explícito y no cambiar el número.)
+
+**Las 4 cards de cada vista (ningún número de la barra se pierde):**
+- **Selección** — Candidatos en selección (los que entraron), Memo por recibir, Por contactar y Exámenes por coordinar. Cada curva cuenta **la fecha de su etapa** (`memo_fecha`, `contacto_fecha`, `examenes_fecha`: el bridge las escribe cuando se marca el paso), así que son REALES, no inventadas.
+- **Contratación** — Total procesos, En proceso (el desglose de las etapas 4 a 6), Completados (curva de los cierres por S400) e Ingresan esta semana (curva de los ingresos programados).
+
+**El pie ya no cambia de vista: lleva a la sección de la MISMA pantalla.** El pie de la card "Memo por recibir" baja a la columna del memo y la marca un instante (la clase `gh-destacado` la quita el mismo temporizador). En Contratación lleva al bloque de los procesos, al de los completados o al resumen. Ojo: el contrato de la card (trampa 296) dice que el pie es el BOTÓN, no a dónde tiene que ir: eso lo decide quien la pinta.
+
+**El CSS compacto se mudó al archivo COMPARTIDO del módulo** (`shared/kpi-cards.css`): lo usan las 3 pantallas y no son 3 copias que se desincronizan. El grid pasó a `repeat(auto-fit, minmax(240px, 1fr))`: el mismo grid sirve para las 3 cards del Dashboard y para las 4 de cada vista (con `auto-fit` las pistas vacías se colapsan y las 3 cards del Dashboard se estiran a llenar el ancho). El CSS del módulo (`gh-metric--v2`) NO se tocó: el Resumen sigue con su card alta.
+
+**Un chip que no cabe hace crecer la card.** El desglose de "En proceso" ("1 en firma - 1 en afiliaciones - 0 en activación", 238 px) no cabía en la card de 282 px: la fila saltaba de línea y la card crecía 25 px (141 px en vez de 116). Se abrevió ("1 firma - 1 afiliación - 0 activación", 181 px) y las 8 cards quedaron en **116 px**. Medido en el navegador, no estimado: viewport 1280, **sin scroll horizontal**, y **nada desbordado** (ni chips, ni rótulos, ni bajadas).
+
+**Verificación visual.** Maqueta con el componente y los CSS reales del repo, en **claro y en oscuro**: las 8 cards (4 por vista) con sus curvas, sus chips y sus pies, encima de su tablero real.
+
+**Batería.** Test propio nuevo `main/test-gestion-humana-vistas-cards-v2.js`: **27/27 checks + 8 mordidas, las 8 muerden** (entre ellas: que cada curva cuente la fecha de SU paso y no la de creación, que "en proceso" cuente solo las etapas 4 a 6, y que el pie baje a su sección). Los 4 tests afectados por la mudanza del CSS y los sellos se adaptaron. Batería de Gestión Humana: **20/20**. Batería amplia: **97 verdes / 3 rojos**, los 3 de entorno (el Python embebido sin stdlib, 2 tests, y el binding nativo de `@napi-rs/canvas` que necesita `pdfjs-dist` en `test-plantillas-editar.js`: ninguno toca esta ronda). Barrido CJK/EOL: **0**.
+
+**Lo que NO se hizo.** El módulo de "Gestión del Personal" sigue con su barra de 7 KPIs (decisión del owner en la 📦1142). El Resumen no cambia. La vista "Firma electrónica" no se tocó.
+
+## 📦1145 · Gestión Humana: las cuatro pantallas del módulo "Gestión del Personal" con las cards
+
+**Lo que pidió el owner.** Las 4 capturas de las pantallas del módulo "Gestión del Personal" (Dashboard, Vacaciones, Permisos y Estados y Comunicación): sus indicadores seguían con la **barra vieja** de números planos, mientras el Dashboard de ingreso ya tenía las cards del módulo. El módulo se veía de dos maneras.
+
+**El owner cambió la decisión de la 📦1142.** En la 📦1142 el módulo de personal se dejó con su barra (para no tocar lo que no se había pedido); en esta ronda el owner pidió las cards también para él. Lo que se le preguntó fue qué contar en el Dashboard: **eligió 3 cards con la historia**, no 7 cards (una por número):
+- **Total personal** — el valor es el total; el chip desglosa "N activos - N retirados" y la curva cuenta **las altas por mes** (`fechaIngreso`).
+- **Ausencias de hoy** — el valor son las ausencias de hoy (incapacitados + maternidad + en vacaciones + permisos activos); el chip desglosa los dos primeros y la bajada los otros dos. Es un estado de HOY: **su curva es la línea de puntos** (trampa 269).
+- **Vacaciones registradas** — el valor son las solicitudes registradas; el chip dice cuántas hay aprobadas y la curva cuenta **las solicitudes por mes** (`fechaSolicitud`).
+
+Los pies del Dashboard van a vistas **hermanas del módulo** por el bus (`personal`, `permisos`, `vacaciones`): es el mismo camino validado de la 📦1142 (trampa 292).
+
+**Las otras tres pantallas (1 KPI → 1 card).**
+- **Vacaciones (4)** — Pendientes (curva de las **solicitudes** por mes), Aprobadas (curva de las **aprobaciones**), Disfrutadas (curva de los **inicios**) y Por notificar a cliente (estado de hoy, sin curva; el chip dice cuántas ya se avisaron). El pie **cambia el tab** de la tabla (solicitada / aprobada / disfrutada) y baja a ella.
+- **Permisos y Estados (5)** — Permisos activos, Incapacidades, Maternidad, Paternidad y Luto. Cada curva cuenta **la fecha de inicio de SU tipo** (y el histórico, no solo lo que está abierto hoy: un permiso finalizado sigue contando en la curva de su tipo). El pie **deja la lista en el filtro** que explica ese número (los mismos N que cuenta la card) y baja a ella.
+- **Comunicación (4)** — Anuncios activos (curva de las **publicaciones**), Urgentes (curva de las publicaciones urgentes), Mensajes recibidos y Mensajes enviados (curva del `createdAt`). El pie **cambia el tab** (anuncios / mensajes) y baja al contenido.
+
+**El "bajar y marcar" es UNO, no tres.** El helper compartido ganó `GHKpiCards.irA(contenedor, ancla)`: baja a la sección, la marca con `gh-destacado` un instante y el mismo temporizador la suelta. Las tres vistas nuevas lo llaman; las dos de la 📦1144 conservan el suyo (esa ronda ya estaba cerrada).
+
+**El grid bajó a 220 px y hay un modificador para las 5 cards.** Con `minmax(240px, 1fr)` las 5 cards de Permisos quedaban **4 + 1** (una sola en la fila de abajo, con un hueco al lado). El grid compartido bajó a `minmax(220px, 1fr)` y esa vista lleva el modificador `gh-cards--5`: **5 en una fila** y, cuando no caben, **3 + 2** (nunca una sola en la última fila).
+
+**Medido en el navegador (no estimado).** Viewport 1280: Dashboard **3 cards de 380 px** (122 px de alto), Vacaciones **4 de 282 px** (116 px), Permisos **5 de 223 px** (126 px) y Comunicación **4 de 282 px** (116 px). **Sin scroll horizontal** (1280 = 1280) y nada desbordado.
+
+**Verificación visual.** Maqueta con los componentes y los CSS reales del repo, en **claro y en oscuro**: las 16 cards con sus curvas, sus chips y sus pies, encima de sus tablas reales.
+
+**Batería.** Test propio nuevo `main/test-gestion-humana-personal-cards-v2.js`: **34/34 checks + 8 mordidas, las 8 muerden** (entre ellas: que cada curva cuente SU fecha, que el pie de Permisos filtre la lista, y que el grid no vuelva a 240 px). Se adaptaron 4 tests de rondas anteriores: 2 fijaban el estado viejo del módulo de personal (el owner cambió esa decisión) y 4 fijaban sellos viejos. Batería de Gestión Humana: **21/21**. Batería amplia: **97 verdes / 3 rojos**, los 3 de entorno (el Python embebido sin stdlib, 2 tests, y el binding nativo de `@napi-rs/canvas`; ninguno toca esta ronda). Barrido CJK/EOL: **0**.
+
+**Lo que NO se hizo.** El Resumen (home) del módulo no cambia. La vista "Firma electrónica" no se tocó. La vista "Documentos" sigue con la barra vieja (tiene su propio `GHKPIBar`). El pie de la card no navega a otra vista salvo en el Dashboard: en las otras tres pantallas lleva al dato de la MISMA pantalla.
+
+## 📦1146 · Gestión Humana: el Dashboard de "Gestión del Personal" sin accesos rápidos
+
+**Lo que pidió el owner.** Una captura del final del Dashboard de "Gestión del Personal": la fila de **ACCESO RÁPIDO** (Base de Personal, Vacaciones, Permisos y Estados y Comunicación) repetía el camino que ya hacen las 3 cards de arriba por su pie.
+
+**Qué se quitó y qué no.** El módulo de "Gestión del Personal" ya no pinta esa fila: se oculta la SECCION entera (con su título, no solo las cards; si no, quedaba el rótulo "Acceso rápido" sin nada debajo). El módulo de "Selección y Contratación" conserva sus 3 accesos (Selección, Contratación y Firma electrónica), porque ese módulo sí tiene vistas que sus cards no llevan. El oculto es con `display`, como el archivo ya oculta las filas de charts.
+
+**Los números de la fila no se pierden.** El total (que decía "773 personas registradas") está en la card "Total personal"; los permisos activos y los de vacaciones están en la bajada de la card "Ausencias de hoy". Lo que sí se pierde es el atajo a "Comunicación": esa vista se sigue entrando por la pestaña del módulo.
+
+**Batería.** Test propio nuevo `main/test-gestion-humana-dashboard-sin-accesos.js`: **9/9 checks + 4 mordidas, las 4 muerden** (entre ellas: que el módulo de personal no pinte los accesos, que el de ingreso no los pierda, y que se oculte la sección entera y no solo el grid). Se adaptaron 2 checks del test de módulos del dashboard (fijaban que el personal tuviera 4 accesos). Batería de Gestión Humana: **22/22**. Barrido CJK/EOL: **0**.
+
+**Lo que NO se hizo.** No se tocó el CSS de los accesos rápidos (los usa el módulo de ingreso) ni la sección del HTML (el módulo de ingreso la necesita: lo que cambia es quién la oculta).

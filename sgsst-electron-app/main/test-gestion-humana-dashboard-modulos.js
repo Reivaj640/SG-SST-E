@@ -113,7 +113,7 @@ function contenedorFalso() {
     const filas = [nodo('row-personal'), nodo('row-personal'), nodo('row-ingreso'), nodo('row-ingreso')];
     // Los nodos que el dashboard busca por id: si no existen, el componente
     // se sale por el `if (!x) return` y no pinta nada.
-    ['db-kpi-bar', 'db-quick-access-grid',
+    ['db-kpi-bar', 'db-quick-access', 'db-quick-access-grid',
      'db-chart-cargo', 'db-chart-estado', 'db-chart-antiguedad', 'db-chart-eps',
      'db-chart-etapas', 'db-chart-pipeline', 'db-chart-estados-proceso', 'db-chart-ingresos-mes'
     ].forEach(nodo);
@@ -122,6 +122,9 @@ function contenedorFalso() {
         filas: filas,
         querySelector: function (sel) {
             if (sel.charAt(0) === '#') return nodos[sel.slice(1)] || null;
+            // 📦1146 · La seccion de accesos rapidos se busca por clase (es lo
+            // que hace el dashboard para ocultarla en el modulo de personal).
+            if (sel === '.db-quick-access') return nodos['db-quick-access'] || null;
             return null;
         },
         querySelectorAll: function (sel) {
@@ -339,9 +342,16 @@ function correr(A) {
                 cards1.indexOf('Total Personal') < 0 &&
                 etiquetas1.length === 0,
                 (cards1.match(/gh-metric__label">([^<]*)/g) || []).join(' | '));
-            ok('14) el modulo 2 pinta los KPIs de personal',
-                etiquetas2.indexOf('Total Personal') >= 0 && etiquetas2.indexOf('En Selección') < 0,
-                etiquetas2.join(' | '));
+            // 📦1145 · El modulo 2 ya NO pinta la barra: ahora pinta sus 3
+            // CARDS v2 con la historia del trabajador.
+            const cards2 = db2.cont.nodos['db-kpi-bar'].innerHTML;
+            const rot2 = (cards2.match(/gh-metric__label">([^<]*)/g) || []).map(function (s) { return s.split('">')[1]; });
+            ok('14) el modulo 2 pinta las 3 CARDS v2 del personal (no la barra)',
+                (cards2.match(/<article class="gh-metric gh-metric--v2/g) || []).length === 3 &&
+                rot2.indexOf('Total personal') >= 0 && rot2.indexOf('Ausencias de hoy') >= 0 &&
+                rot2.indexOf('Vacaciones registradas') >= 0 &&
+                rot2.indexOf('En proceso') < 0 && etiquetas2.length === 0,
+                rot2.join(' | '));
 
             const k = db1.inst._computeKpis();
             ok('15) las metricas de ingreso cuentan bien',
@@ -359,8 +369,9 @@ function correr(A) {
             const grid2 = db2.cont.nodos['db-quick-access-grid'];
             const vistas1 = vistasDe(home, mod1) || [];
             const vistas2 = vistasDe(home, mod2) || [];
-            ok('16) el modulo 1 tiene accesos y el modulo 2 tambien',
-                grid1.children.length === 3 && grid2.children.length === 4,
+            ok('16) el modulo 1 tiene sus 3 accesos y el modulo 2 ya NO tiene accesos',
+                grid1.children.length === 3 && grid2.children.length === 0 &&
+                db2.cont.nodos['db-quick-access'].style.display === 'none',
                 'm1=' + grid1.children.length + ' m2=' + grid2.children.length);
             // El onclick de cada acceso manda su vista al bus del shell.
             var destinos1 = [];
@@ -380,10 +391,12 @@ function correr(A) {
             ok('18) el dashboard de ingreso NO ofrece vistas del modulo de personal',
                 vistas1Ok, grid1.innerHTML.replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').slice(0, 160));
 
-            const vistas2Ok = grid2.innerHTML.indexOf('Vacaciones') >= 0 &&
-                grid2.innerHTML.indexOf('Permisos y Estados') >= 0 &&
+            // 📦1146 · El modulo de personal ya no ofrece accesos rapidos.
+            const vistas2Ok = grid2.children.length === 0 &&
+                grid2.innerHTML.indexOf('Vacaciones') < 0 &&
+                grid2.innerHTML.indexOf('Permisos y Estados') < 0 &&
                 grid2.innerHTML.indexOf('Selección') < 0 && grid2.innerHTML.indexOf('Contratación') < 0;
-            ok('19) el dashboard de personal NO ofrece vistas del modulo de ingreso',
+            ok('19) el dashboard de personal NO ofrece accesos rapidos',
                 vistas2Ok, grid2.innerHTML.replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').slice(0, 160));
 
             ok('20) las vistas validas son las del perfil del home',
@@ -425,8 +438,8 @@ function correr(A) {
                 eolDe(db) + '/' + eolDe(dbHtml) + '/' + eolDe(A.helper));
             ok('27) el dashboard compila', compila(db));
             ok('28) el index.html de la app carga el dashboard con el sello nuevo',
-                /dashboard\/index\.js\?v=GH-20261130-cards-v3/.test(idx) &&
-                /dashboard\/index\.css\?v=GH-20261130-cards-v3/.test(idx));
+                /dashboard\/index\.js\?v=GH-20261130-cards-v5/.test(idx) &&
+                /dashboard\/index\.css\?v=GH-20261130-cards-v4/.test(idx));
 
             return {
                 total: checks.length,
@@ -600,7 +613,7 @@ correr(ORIGINAL).then(function (res) {
         }
         console.log('\n✅ El dashboard se bifurca por módulo:');
         console.log('   · "Selección y Contratación" → métricas de ingreso y sus accesos');
-        console.log('   · "Gestión del Personal" → métricas de personal y sus accesos');
+        console.log('   · "Gestión del Personal" → métricas de personal (sin accesos rápidos)');
         console.log('   · cada módulo pide SOLO los datos que usa');
         console.log('=======================================');
     });

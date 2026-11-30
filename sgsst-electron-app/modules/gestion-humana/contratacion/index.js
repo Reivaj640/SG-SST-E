@@ -183,7 +183,7 @@ class ContratacionComponent {
       if (r.ok) return await r.text();
     } catch (e) { console.warn('[Contratacion] fetch HTML falló, usando fallback inline:', e.message); }
     return '<div class="ct-wrapper" id="ct-wrapper">' +
-      '<div class="ct-kpi-section"><div id="ct-kpi-bar" class="ct-kpi-bar"></div></div>' +
+      '<div class="ct-kpi-section"><div id="ct-kpi-bar" class="ct-kpi-bar gh-cards"></div></div>' +
       '<div class="ct-section-head">' +
         '<div class="ct-section-head__text"><h2 class="ct-section-head__title">Procesos de Contratación</h2>' +
         '<p class="ct-section-head__sub">Workflow paso a paso desde recepción del memo hasta activación en S400</p></div>' +
@@ -203,7 +203,7 @@ class ContratacionComponent {
     var newBtn = this.container.querySelector('#ct-new-btn');
     if (newBtn) newBtn.onclick = function () { self._openCreateModal(); };
 
-    this._renderKpiBar();
+    this._renderCards();
     this._renderEnProceso();
     this._renderCompletados();
 
@@ -212,22 +212,113 @@ class ContratacionComponent {
   }
 
   _renderAll() {
-    this._renderKpiBar();
+    this._renderCards();
     this._renderEnProceso();
     this._renderCompletados();
   }
 
-  _renderKpiBar() {
+  // 📦1144 · Las CARDS v2 de la vista (el mismo lenguaje del Dashboard).
+  // OJO: esta pantalla solo muestra las etapas 4 a 6 y los completados
+  // (el filtro vive en `_scopeFilter` y se aplica al cargar), asi que sus
+  // numeros cuentan ESO, no todo el módulo.
+  _renderCards() {
     var bar = this.container.querySelector('#ct-kpi-bar');
-    if (!bar || !window.GHKPIBar) return;
+    if (!bar || !window.GHKpiCards) return;
+    var self = this;
+    window.GHKpiCards.render(bar, this._cardsContratacion(), function (vista, item) {
+      self._irA(item.ancla);
+    });
+  }
+
+  // 📦1144 · Las 4 cards de la contratación.
+  _cardsContratacion() {
+    var cs = this.contrataciones || [];
     var k = this._kpis();
-    var kpis = [
-      { icon: 'fa-folder-open',  color: '#174ea6', bg: '#e8f0fe', value: k.total,        label: 'Total Procesos' },
-      { icon: 'fa-spinner',      color: '#b06000', bg: '#fff3cd', value: k.enProceso,    label: 'En Proceso' },
-      { icon: 'fa-circle-check', color: '#28a745', bg: '#d4edda', value: k.completados,  label: 'Completados' },
-      { icon: 'fa-calendar-day', color: '#0d9488', bg: '#ccfbf1', value: k.estaSemana,   label: 'Ingresan Esta Semana' }
+    var f = window.GHKpiCards.fmt;
+    var ultimoMes = function (serie) { return (serie && serie.length) ? (serie[11] || 0) : 0; };
+    // Las series: los que entraron, los que se cerraron y los ingresos
+    // programados, todo por mes.
+    var iniciados = window.GHKpiCards.serie12Meses(cs, function (c) { return c.createdAt || c.fechaIngreso; });
+    var cerrados = window.GHKpiCards.serie12Meses(cs.filter(function (c) { return c.estado === 'completado'; }), function (c) { return c.s400Fecha || c.updatedAt; });
+    var ingresos = window.GHKpiCards.serie12Meses(cs, function (c) { return c.fechaIngreso; });
+    // El desglose de las etapas 4 a 6 (lo que esta pantalla muestra).
+    var porPaso = { 4: 0, 5: 0, 6: 0 };
+    (k.enProcesoList || []).forEach(function (c) {
+      var p = c.pasoActual || 1;
+      if (porPaso[p] !== undefined) porPaso[p]++;
+    });
+    var pctCierre = k.total > 0 ? Math.round((k.completados / k.total) * 100) : 0;
+    return [
+      {
+        clave: 'ct-total',
+        sparkH: 12,
+        label: 'Total procesos',
+        value: k.total,
+        chipTone: k.total > 0 ? 'ok' : 'slate',
+        chipTexto: k.total > 0 ? f(ultimoMes(iniciados)) + ' este mes' : 'Sin procesos',
+        sub: 'procesos iniciados · últimos 12 meses',
+        serie: iniciados,
+        pieTexto: 'Ver procesos',
+        ancla: '#ct-en-proceso'
+      },
+      {
+        clave: 'ct-proceso',
+        sparkH: 12,
+        label: 'En proceso',
+        value: k.enProceso,
+        chipTone: k.enProceso > 0 ? 'warn' : 'ok',
+        chipTexto: k.enProceso > 0
+          ? f(porPaso[4]) + ' firma - ' + f(porPaso[5]) + ' afiliación - ' + f(porPaso[6]) + ' activación'
+          : 'Al dia',
+        sub: 'etapas 4 a 6 · estado de hoy',
+        // Sin serie: el estado de hoy no tiene historial guardado.
+        serie: [],
+        pieTexto: 'Ver en proceso',
+        ancla: '#ct-en-proceso'
+      },
+      {
+        clave: 'ct-completados',
+        sparkH: 12,
+        label: 'Completados',
+        value: k.completados,
+        chipTone: pctCierre >= 50 ? 'ok' : (pctCierre > 0 ? 'warn' : 'slate'),
+        chipTexto: f(pctCierre) + '% de cierre',
+        sub: 'cerrados · últimos 12 meses',
+        serie: cerrados,
+        pieTexto: 'Ver completados',
+        ancla: '#ct-completados-semana'
+      },
+      {
+        clave: 'ct-ingresan',
+        sparkH: 12,
+        label: 'Ingresan esta semana',
+        value: k.estaSemana,
+        chipTone: k.estaSemana > 0 ? 'ok' : 'slate',
+        chipTexto: f(ultimoMes(ingresos)) + ' este mes',
+        sub: 'ingresos programados · últimos 12 meses',
+        serie: ingresos,
+        pieTexto: 'Ver el resumen',
+        ancla: '#ct-completados-stats'
+      }
     ];
-    window.GHKPIBar.render(bar, kpis);
+  }
+
+  // 📦1144 · El pie de la card lleva a la sección de la MISMA pantalla que
+  // explica ese número (y la marca un instante).
+  _irA(sel) {
+    if (!sel) return;
+    var el = this.container.querySelector(sel);
+    if (!el) return;
+    if (typeof el.scrollIntoView === 'function') {
+      try { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      catch (e) { el.scrollIntoView(); }
+    }
+    if (!el.classList || !el.classList.add) return;
+    var self = this;
+    el.classList.add('gh-destacado');
+    setTimeout(function () {
+      if (el.classList && el.classList.remove) el.classList.remove('gh-destacado');
+    }, 1400);
   }
 
   // ─── Render: EN PROCESO (grid de cards) ───

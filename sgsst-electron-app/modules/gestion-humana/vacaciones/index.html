@@ -1,7 +1,8 @@
 <!-- modules/gestion-humana/vacaciones/index.html
      📦757 · Vista "Vacaciones" — Estilo demo Tempoactiva
      Estructura:
-       - 4 KPIs (Pendientes, Aprobadas, Disfrutadas, Por Notificar a Cliente)
+       - 4 CARDS v2 (Pendientes, Aprobadas, Disfrutadas, Por Notificar a
+         Cliente): rotulo + valor + chip + bajada + curva de 12 meses
        - Header sección + botones (Listado Mensual, Solicitar Vacaciones)
        - Tabs: Todas (N) | Solicitada (N) | Aprobada (N) | Rechazada (N) | Disfrutada (N)
        - Tabla con columnas: Trabajador, Cargo, Sede, Fecha Inicio, Fecha Fin, Días, Estado, Cliente, Acciones
@@ -10,7 +11,7 @@
 
 <div class="va-wrapper" id="va-wrapper">
   <div class="va-kpi-section">
-    <div id="va-kpi-bar" class="va-kpi-bar"></div>
+    <div id="va-kpi-bar" class="va-kpi-bar gh-cards"></div>
   </div>
 
   <div class="va-section-head">

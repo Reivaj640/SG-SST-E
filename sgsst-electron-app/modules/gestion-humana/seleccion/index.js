@@ -46,7 +46,7 @@ class SeleccionComponent extends ContratacionComponent {
     } catch (e) { console.warn('[Seleccion] fetch HTML falló, usando fallback inline:', e.message); }
     // Fallback inline: DEBE coincidir con seleccion/index.html.
     return '<div class="ct-wrapper" id="sel-wrapper">' +
-      '<div class="ct-kpi-section"><div id="ct-kpi-bar" class="ct-kpi-bar"></div></div>' +
+      '<div class="ct-kpi-section"><div id="ct-kpi-bar" class="ct-kpi-bar gh-cards"></div></div>' +
       '<div class="ct-section-head">' +
         '<div class="ct-section-head__text"><h2 class="ct-section-head__title">Candidatos en selección</h2>' +
         '<p class="ct-section-head__sub">Etapas 1 a 3 del ingreso: memo, contacto y exámenes médicos</p></div>' +
@@ -87,17 +87,100 @@ class SeleccionComponent extends ContratacionComponent {
     };
   }
 
-  _renderKpiBar() {
+  // 📦1144 · Las CARDS v2 de la vista (el mismo lenguaje del Dashboard):
+  // 4 cards que cuentan las etapas 1 a 3. Cada curva es REAL: el bridge
+  // escribe la fecha de cada paso cuando se marca (memo_fecha,
+  // contacto_fecha, examenes_fecha), asi que el avance de cada etapa se
+  // cuenta por mes de verdad.
+  _renderCards() {
     var bar = this.container.querySelector('#ct-kpi-bar');
-    if (!bar || !window.GHKPIBar) return;
+    if (!bar || !window.GHKpiCards) return;
+    var self = this;
+    window.GHKpiCards.render(bar, this._cardsSeleccion(), function (vista, item) {
+      self._irA(item.ancla);
+    });
+  }
+
+  // 📦1144 · Las 4 cards de la selección.
+  _cardsSeleccion() {
+    var cs = this.contrataciones || [];
     var k = this._kpisSeleccion();
-    var kpis = [
-      { icon: 'fa-users',       color: '#174ea6', bg: '#e8f0fe', value: k.total,    label: 'Candidatos en Selección' },
-      { icon: 'fa-envelope',    color: '#b06000', bg: '#fff3cd', value: k.memo,     label: 'Memo por recibir' },
-      { icon: 'fa-phone',       color: '#0d9488', bg: '#ccfbf1', value: k.contacto, label: 'Por contactar' },
-      { icon: 'fa-stethoscope', color: '#be123c', bg: '#ffe4e6', value: k.examenes, label: 'Exámenes por coordinar' }
+    var f = window.GHKpiCards.fmt;
+    var ultimoMes = function (serie) { return (serie && serie.length) ? (serie[11] || 0) : 0; };
+    // Las series: cada etapa, el mes en que se AVANZO por ella.
+    var iniciados = window.GHKpiCards.serie12Meses(cs, function (c) { return c.createdAt || c.fechaIngreso; });
+    var memos = window.GHKpiCards.serie12Meses(cs, function (c) { return c.memoFecha; });
+    var contactos = window.GHKpiCards.serie12Meses(cs, function (c) { return c.contactoFecha; });
+    var examenes = window.GHKpiCards.serie12Meses(cs, function (c) { return c.examenesFecha; });
+    return [
+      {
+        clave: 'sel-total',
+        sparkH: 12,
+        label: 'Candidatos en selección',
+        value: k.total,
+        chipTone: k.total > 0 ? 'ok' : 'slate',
+        chipTexto: k.total > 0 ? f(ultimoMes(iniciados)) + ' este mes' : 'Sin candidatos',
+        sub: 'candidatos que entraron · últimos 12 meses',
+        serie: iniciados,
+        pieTexto: 'Ver el tablero',
+        ancla: '.sel-board'
+      },
+      {
+        clave: 'sel-memo',
+        sparkH: 12,
+        label: 'Memo por recibir',
+        value: k.memo,
+        chipTone: k.memo > 0 ? 'warn' : 'ok',
+        chipTexto: k.memo > 0 ? f(ultimoMes(memos)) + ' este mes' : 'Al dia',
+        sub: 'memos recibidos · últimos 12 meses',
+        serie: memos,
+        pieTexto: 'Ver candidatos',
+        ancla: '[data-sel-col="1"]'
+      },
+      {
+        clave: 'sel-contacto',
+        sparkH: 12,
+        label: 'Por contactar',
+        value: k.contacto,
+        chipTone: k.contacto > 0 ? 'warn' : 'ok',
+        chipTexto: k.contacto > 0 ? f(ultimoMes(contactos)) + ' este mes' : 'Al dia',
+        sub: 'contactos realizados · últimos 12 meses',
+        serie: contactos,
+        pieTexto: 'Ver candidatos',
+        ancla: '[data-sel-col="2"]'
+      },
+      {
+        clave: 'sel-examenes',
+        sparkH: 12,
+        label: 'Exámenes por coordinar',
+        value: k.examenes,
+        chipTone: k.examenes > 0 ? 'warn' : 'ok',
+        chipTexto: k.examenes > 0 ? f(ultimoMes(examenes)) + ' este mes' : 'Al dia',
+        sub: 'exámenes programados · últimos 12 meses',
+        serie: examenes,
+        pieTexto: 'Ver candidatos',
+        ancla: '[data-sel-col="3"]'
+      }
     ];
-    window.GHKPIBar.render(bar, kpis);
+  }
+
+  // 📦1144 · El pie de la card lleva a la sección de la MISMA pantalla que
+  // explica ese número: baja a la columna del tablero y la marca un
+  // instante (la clase la quita este mismo temporizador).
+  _irA(sel) {
+    if (!sel) return;
+    var el = this.container.querySelector(sel);
+    if (!el) return;
+    if (typeof el.scrollIntoView === 'function') {
+      try { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      catch (e) { el.scrollIntoView(); }
+    }
+    if (!el.classList || !el.classList.add) return;
+    var self = this;
+    el.classList.add('gh-destacado');
+    setTimeout(function () {
+      if (el.classList && el.classList.remove) el.classList.remove('gh-destacado');
+    }, 1400);
   }
 
   // ─── El tablero: una columna por etapa ──────────────────────────────────

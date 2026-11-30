@@ -224,15 +224,14 @@ function correr(A) {
     db1.inst._renderKpis();
     db2.inst._renderKpis();
     const html = db1.kpi.innerHTML;
-    const barra2 = db2.captura.kpisBarra || [];
 
     /* ══ 1 · LAS 3 CARDS DEL MÓDULO DE INGRESO ══ */
     const cards = html.split('<article class="gh-metric gh-metric--v2');
     ok('1) el modulo de ingreso pinta 3 CARDS v2 (no la barra)',
         cards.length === 4 && db1.captura.kpisBarra === null,
         (cards.length - 1) + ' cards');
-    ok('1) el grid de las cards es el COMPACTO del dashboard (3 columnas)',
-        db1.kpi.className.indexOf('db-kpi-cards') >= 0 &&
+    ok('1) el grid de las cards es el COMPACTO del modulo (3 columnas)',
+        db1.kpi.className.indexOf('gh-cards') >= 0 &&
         db1.kpi.className.indexOf('gh-metrics') < 0, db1.kpi.className);
 
     /* ══ 2 · LA ESTRUCTURA (card dentro de card) ══ */
@@ -331,14 +330,20 @@ function correr(A) {
     ok('6) el pie de "ingreso" abre contratacion',
         db1.captura.vistas.indexOf('contratacion') >= 0, db1.captura.vistas.join(','));
 
-    /* ══ 7 · EL MÓDULO DE PERSONAL NO CAMBIA ══ */
-    const etiquetas2 = barra2.map(function (k) { return k.label; });
-    ok('7) el modulo de personal sigue con la BARRA de KPIs',
-        barra2.length === 7 && etiquetas2.indexOf('Total Personal') >= 0 &&
-        db2.kpi.innerHTML === '',
-        'la barra es del modulo 2');
+    /* ══ 7 · EL MÓDULO DE PERSONAL (📦1145 · de la BARRA a las 3 CARDS) ══ */
+    const html2 = db2.kpi.innerHTML;
+    const barra2 = db2.captura.kpisBarra || [];
+    const etiquetas2 = (html2.match(/gh-metric__label">([^<]*)/g) || []).map(function (s) { return s.split('">')[1]; });
+    ok('7) el modulo de personal ahora pinta 3 CARDS (no la barra)',
+        (html2.match(/<article class="gh-metric/g) || []).length === 3 &&
+        html2.indexOf('gh-kpi-bar') < 0 && barra2.length === 0,
+        (html2.match(/<article class="gh-metric/g) || []).length + ' cards');
+    ok('7) las 3 cards del personal cuentan la historia',
+        etiquetas2.length === 3 && etiquetas2[0] === 'Total personal' &&
+        etiquetas2[1] === 'Ausencias de hoy' && etiquetas2[2] === 'Vacaciones registradas',
+        etiquetas2.join(' | '));
     ok('7) el modulo de personal no se mete en la historia del ingreso',
-        etiquetas2.indexOf('En Selección') < 0 && etiquetas2.indexOf('Procesos de Ingreso') < 0,
+        etiquetas2.indexOf('En proceso') < 0 && etiquetas2.indexOf('Procesos de ingreso') < 0,
         etiquetas2.join(' | '));
 
     /* ══ 8 · UNA SOLA IMPLEMENTACIÓN ══ */
@@ -368,9 +373,9 @@ function correr(A) {
     ok('9) el helper y el dashboard compilan',
         compila(A.helper) && compila(A.db));
     ok('9) el index.html carga el helper y el dashboard con el sello nuevo',
-        /shared\/kpi-cards\.js\?v=GH-20261130-cards-v3/.test(A.idx) &&
-        /dashboard\/index\.js\?v=GH-20261130-cards-v3/.test(A.idx) &&
-        /dashboard\/index\.css\?v=GH-20261130-cards-v3/.test(A.idx));
+        /shared\/kpi-cards\.js\?v=GH-20261130-cards-v5/.test(A.idx) &&
+        /dashboard\/index\.js\?v=GH-20261130-cards-v5/.test(A.idx) &&
+        /dashboard\/index\.css\?v=GH-20261130-cards-v4/.test(A.idx));
 
     return {
         checks: checks,
@@ -385,7 +390,7 @@ const MORDIDAS = [
         muta: function (A) {
             A.db = mutar(A.db,
                 "    if (this._perfil() === 'ingreso') {\n" +
-                "      kpiBar.className = 'db-kpi-bar db-kpi-cards';",
+                "      kpiBar.className = 'db-kpi-bar gh-cards';",
                 "    if (this._perfil() === 'ingreso') {\n" +
                 "      kpiBar.className = 'db-kpi-bar';",
                 'mordida 1');
@@ -440,14 +445,14 @@ const MORDIDAS = [
         }
     },
     {
-        nombre: 'el modulo de personal tambien pinta cards',
+        nombre: 'el modulo de personal vuelve a la BARRA',
         muta: function (A) {
             A.db = mutar(A.db,
+                "    kpiBar.className = 'db-kpi-bar gh-cards';\n" +
+                "    window.GHKpiCards.render(kpiBar, this._cardsPersonal(k), function (vista) {",
                 "    kpiBar.className = 'db-kpi-bar';\n" +
-                "    window.GHKPIBar.render(kpiBar, [",
-                "    kpiBar.className = 'db-kpi-bar db-kpi-cards';\n" +
-                "    window.GHKpiCards.render(kpiBar, this._cardsIngreso(k), function () { });\n" +
-                "    if (false) window.GHKPIBar.render(kpiBar, [",
+                "    window.GHKPIBar.render(kpiBar, []);\n" +
+                "    if (false) window.GHKpiCards.render(kpiBar, this._cardsPersonal(k), function (vista) {",
                 'mordida 7');
         }
     },

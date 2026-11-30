@@ -440,8 +440,8 @@ const MORDIDAS = [
         nombre: 'la vista se carga antes que su padre',
         muta: function (A) {
             A.idx = mutar(A.idx,
-                '  <script src="modules/gestion-humana/contratacion/index.js?v=GH-20261130-seleccion"></script>\n  <script src="modules/gestion-humana/seleccion/index.js?v=GH-20261130-seleccion"></script>\n',
-                '  <script src="modules/gestion-humana/seleccion/index.js?v=GH-20261130-seleccion"></script>\n  <script src="modules/gestion-humana/contratacion/index.js?v=GH-20261130-seleccion"></script>\n');
+                '  <script src="modules/gestion-humana/contratacion/index.js?v=GH-20261130-cards-v4"></script>\n  <script src="modules/gestion-humana/seleccion/index.js?v=GH-20261130-cards-v4"></script>\n',
+                '  <script src="modules/gestion-humana/seleccion/index.js?v=GH-20261130-cards-v4"></script>\n  <script src="modules/gestion-humana/contratacion/index.js?v=GH-20261130-cards-v4"></script>\n');
         }
     }
 ];

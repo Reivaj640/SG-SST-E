@@ -1,0 +1,108 @@
+/* modules/gestion-humana/shared/kpi-cards.css
+   📦1144 · El CSS COMPACTO de las cards v2 del módulo Gestión Humana.
+
+   📦1142 · Las cards v2 (card dentro de card) son el diseño del módulo: las
+   usa el Dashboard, la vista "Selección" y la vista "Contratación".
+   📦1143 · El Dashboard las necesita compactar: la curva plana (viewBox propio) y
+   una variante de CSS que aprieta todo para que la card quede a la mitad de
+   alto.
+   📦1144 · Ese CSS compacto VIVO AQUÍ, no en el CSS de cada vista: las tres
+   pantallas usan el MISMO language (si cada una trae el suyo, el modulo
+   termina con tres copias que se desincronizan).
+
+   LAS TRES REGLAS DE ESTA VARIANTE:
+   1. EL GRID se adapta al numero de cards: 3 en el Dashboard, 4 en Seleccion
+      y Contratacion. `auto-fit` colapsa las pistas vacias, asi que las 3
+      cards del Dashboard se estiran a ocupar el ancho igual.
+   2. LA ESPECIFICIDAD MANDA (trampa 297): las reglas del modulo son
+      `.gh-metric.gh-metric--v2 .gh-metric__x` (3 clases). Estas llevan un
+      `.gh-metric.gh-metric--v2` MAS (4 clases): con menos, el modulo gana y
+      la card NO se compacta (y el sintoma es silencioso: el HTML se ve igual
+      y el aire no se mueve).
+   3. EL CSS COMPARTIDO DEL MODULO NO SE TOCA: el Resumen (que usa
+      `.gh-metrics`) conserva su card alta y su curva de 34. */
+
+.gh-cards {
+  display: grid;
+  /* 📦1145 · 220px y no 240px: la vista de Permisos tiene 5 cards y con 240
+     no cabian 5 en una fila (quedaban 4 + 1 sola, con un hueco al lado). */
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: clamp(8px, 1vw, 14px);
+}
+/* 📦1144 · En pantallas angostas las cards se apilan (una por fila). */
+@media (max-width: 900px) {
+  .gh-cards { grid-template-columns: 1fr; }
+}
+
+/* 📦1145 · LAS 5 CARDS DE PERMISOS. Con el grid automatico quedaban 4 + 1
+   (una card sola en la fila de abajo). Este modificador las pone en una fila
+   de 5 y, cuando no caben, las deja caer en 3 + 2 (nunca una sola en la
+   ultima fila).
+   OJO: las media queries son del VIEWPORT, no del contenedor: el ancho real
+   lo manda la ventana de la app. */
+@media (min-width: 1240px) {
+  .gh-cards.gh-cards--5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+@media (max-width: 1239px) {
+  .gh-cards.gh-cards--5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 860px) {
+  .gh-cards.gh-cards--5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .gh-cards.gh-cards--5 { grid-template-columns: 1fr; }
+}
+
+/* La interna: menos aire arriba y abajo. */
+.gh-cards .gh-metric.gh-metric--v2 .gh-metric__inner {
+  padding: 7px var(--gh-m-pad-x) 5px;
+}
+/* 📦1144 · Los tokens de la card compacta: el hueco exterior y el padding
+   horizontal. Los declara el modulo (`.gh-metric.gh-metric--v2`), asi que
+   esta regla tiene que ganarle: lleva el `.gh-metric--v2` de mas. */
+.gh-cards .gh-metric.gh-metric--v2 {
+  --gh-m-gap: 5px;
+  --gh-m-pad-x: 12px;
+}
+/* El rotulo: mas pequeno, pero con el aire de letras que lo sostiene. */
+.gh-cards .gh-metric.gh-metric--v2 .gh-metric__label {
+  font-size: 9.5px; line-height: 1.2; letter-spacing: .07em;
+}
+/* La fila del valor: el chip va CENTRADO. Con `baseline` (el modulo) el chip
+   empuja la fila hacia abajo y la card crece sin necesidad. */
+.gh-cards .gh-metric.gh-metric--v2 .gh-metric__top {
+  align-items: center; margin-top: 3px;
+}
+/* El valor: 20px sigue siendo el dueño de la card. */
+.gh-cards .gh-metric.gh-metric--v2 .gh-metric__value {
+  font-size: 20px; line-height: 1.15;
+}
+.gh-cards .gh-metric.gh-metric--v2 .gh-metric__total {
+  font-size: .58em;
+}
+/* El chip: 10px y menos padding, para que quepa junto al valor. */
+.gh-cards .gh-metric.gh-metric--v2 .gh-metric__chip {
+  font-size: 10px; line-height: 1.1; padding: 3px 7px;
+}
+/* La bajada: una linea, sin comerse el alto. */
+.gh-cards .gh-metric.gh-metric--v2 .gh-metric__sub {
+  font-size: 10.5px; line-height: 1.25; margin-top: 2px;
+}
+/* La curva: sigue pegada al fondo de la interna (margin-top:auto), pero con
+   menos aire arriba: el alto lo manda el dato, no el hueco. */
+.gh-cards .gh-metric.gh-metric--v2 .gh-metric__spark {
+  padding-top: 3px;
+}
+/* El pie: la fila "Ver detalle". */
+.gh-cards .gh-metric.gh-metric--v2 .gh-metric__foot {
+  padding: 5px calc(var(--gh-m-gap) + var(--gh-m-pad-x)) 6px;
+  font-size: 11px; line-height: 1.2;
+}
+
+/* 📦1144 · El destino del pie de las cards de Seleccion y Contratacion: al
+   pulsarlo la vista baja a la seccion que explica ese numero. El contorno
+   dura un instante y lo quita el mismo JS. */
+.gh-destacado {
+  outline: 2px solid var(--gh-accent);
+  outline-offset: 2px;
+}

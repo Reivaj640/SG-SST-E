@@ -142,7 +142,7 @@ class PermisosComponent {
       if (r.ok) return await r.text();
     } catch (e) { console.warn('[Permisos] fetch HTML falló, usando fallback inline:', e.message); }
     return '<div class="pe-wrapper" id="pe-wrapper">' +
-      '<div class="pe-kpi-section"><div id="pe-kpi-bar" class="pe-kpi-bar"></div></div>' +
+      '<div class="pe-kpi-section"><div id="pe-kpi-bar" class="pe-kpi-bar gh-cards gh-cards--5"></div></div>' +
       '<div class="pe-section-head">' +
         '<div class="pe-section-head__text"><h2 class="pe-section-head__title">Permisos y Estados del Trabajador</h2>' +
         '<p class="pe-section-head__subtitle">Incapacidades, maternidad, paternidad, luto y permisos diversos</p></div>' +
@@ -170,7 +170,7 @@ class PermisosComponent {
       await this._load();
     }
 
-    this._renderKpiBar();
+    this._renderKpiCards();
     this._renderFilters();
     this._renderCards();
     this._renderTiposInfo();
@@ -180,23 +180,121 @@ class PermisosComponent {
   }
 
   _renderAll() {
-    this._renderKpiBar();
+    this._renderKpiCards();
     this._renderFilters();
     this._renderCards();
   }
 
-  _renderKpiBar() {
+  // 📦1145 · Las CARDS v2 de la vista (el mismo lenguaje del Dashboard):
+  // 5 cards (los permisos abiertos y los cuatro tipos que se miran todos los
+  // dias). Cada curva es REAL: el mes en que EMPEZO cada permiso, filtrado
+  // por su tipo.
+  // OJO: el nombre no es _renderCards porque esa metodo ya existe en esta
+  // vista (la lista de permisos de abajo).
+  _renderKpiCards() {
     var bar = this.container.querySelector('#pe-kpi-bar');
-    if (!bar || !window.GHKPIBar) return;
+    if (!bar || !window.GHKpiCards) return;
+    var self = this;
+    window.GHKpiCards.render(bar, this._cardsPermisos(), function (vista, item) {
+      self._irAFiltro(item.tipo, item.estado);
+    });
+  }
+
+  // 📦1145 · Las 5 cards de permisos. Los 5 numeros de la barra vieja siguen
+  // a la vista (el valor de cada card).
+  _cardsPermisos() {
+    var items = this.items || [];
     var k = this._kpis();
-    var kpis = [
-      { icon: 'fa-file-medical',  color: '#174ea6', bg: '#e8f0fe', value: k.activos,        label: 'Permisos Activos' },
-      { icon: 'fa-notes-medical', color: '#be123c', bg: '#f8d7da', value: k.incapacidades,  label: 'Incapacidades' },
-      { icon: 'fa-baby-carriage', color: '#5b2a86', bg: '#e7d6ff', value: k.maternidad,     label: 'Maternidad' },
-      { icon: 'fa-baby',         color: '#1d4ed8', bg: '#dbeafe', value: k.paternidad,     label: 'Paternidad' },
-      { icon: 'fa-cross',        color: '#6c757d', bg: '#e9ecef', value: k.luto,           label: 'Luto' }
+    var f = window.GHKpiCards.fmt;
+    var ultima = function (s) { return (s && s.length) ? (s[11] || 0) : 0; };
+    var serie = function (lista) {
+      return window.GHKpiCards.serie12Meses(lista, function (x) { return x.fechaInicio; });
+    };
+    var deTipo = function (tipo) {
+      return items.filter(function (x) { return x.tipo === tipo; });
+    };
+    var todos = serie(items);
+    var incapacidades = serie(deTipo('incapacidad'));
+    var maternidad = serie(deTipo('maternidad'));
+    var paternidad = serie(deTipo('paternidad'));
+    var luto = serie(deTipo('luto'));
+    return [
+      {
+        clave: 'pe-activos',
+        sparkH: 12,
+        label: 'Permisos activos',
+        value: k.activos,
+        chipTone: k.activos > 0 ? 'warn' : 'ok',
+        chipTexto: f(ultima(todos)) + ' este mes',
+        sub: 'permisos iniciados · últimos 12 meses',
+        serie: todos,
+        pieTexto: 'Ver los activos',
+        tipo: 'all',
+        estado: 'activo'
+      },
+      {
+        clave: 'pe-incapacidades',
+        sparkH: 12,
+        label: 'Incapacidades',
+        value: k.incapacidades,
+        chipTone: k.incapacidades > 0 ? 'danger' : 'ok',
+        chipTexto: f(ultima(incapacidades)) + ' este mes',
+        sub: 'incapacidades iniciadas · últimos 12 meses',
+        serie: incapacidades,
+        pieTexto: 'Ver incapacidades',
+        tipo: 'incapacidad',
+        estado: 'activo'
+      },
+      {
+        clave: 'pe-maternidad',
+        sparkH: 12,
+        label: 'Maternidad',
+        value: k.maternidad,
+        chipTone: k.maternidad > 0 ? 'warn' : 'ok',
+        chipTexto: f(ultima(maternidad)) + ' este mes',
+        sub: 'licencias iniciadas · últimos 12 meses',
+        serie: maternidad,
+        pieTexto: 'Ver maternidad',
+        tipo: 'maternidad',
+        estado: 'activo'
+      },
+      {
+        clave: 'pe-paternidad',
+        sparkH: 12,
+        label: 'Paternidad',
+        value: k.paternidad,
+        chipTone: k.paternidad > 0 ? 'warn' : 'ok',
+        chipTexto: f(ultima(paternidad)) + ' este mes',
+        sub: 'licencias iniciadas · últimos 12 meses',
+        serie: paternidad,
+        pieTexto: 'Ver paternidad',
+        tipo: 'paternidad',
+        estado: 'activo'
+      },
+      {
+        clave: 'pe-luto',
+        sparkH: 12,
+        label: 'Luto',
+        value: k.luto,
+        chipTone: k.luto > 0 ? 'slate' : 'ok',
+        chipTexto: f(ultima(luto)) + ' este mes',
+        sub: 'licencias iniciadas · últimos 12 meses',
+        serie: luto,
+        pieTexto: 'Ver lutos',
+        tipo: 'luto',
+        estado: 'activo'
+      }
     ];
-    window.GHKPIBar.render(bar, kpis);
+  }
+
+  // 📦1145 · El pie de la card deja la lista en el filtro que explica ese
+  // numero (los MISMOS N que cuenta la card) y baja a ella.
+  _irAFiltro(tipo, estado) {
+    this.filtroTipo = tipo || 'all';
+    this.filtroEstado = estado || 'all';
+    this._renderFilters();
+    this._renderCards();
+    window.GHKpiCards.irA(this.container, '#pe-cards');
   }
 
   _renderFilters() {

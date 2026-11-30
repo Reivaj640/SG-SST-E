@@ -2956,6 +2956,15 @@ A partir de v0.1.130, la barra de menú nativa de Windows (File / Edit / View / 
 **Dos piezas, y el CSS del módulo intacto.** (1) **La curva plana**: el alto del viewBox es ahora un **parámetro** del helper (`spark(serie, id, alto)`); el Resumen sigue con 34 y el Dashboard pide 12, con el padding vertical y los radios escalados con el alto (para que el punto final no se salga). Sin `preserveAspectRatio`: la curva no se deforma. (2) **La variante compacta** vive en el CSS **del Dashboard** (`.db-kpi-cards`), no en el del módulo: el Resumen conserva su card alta y su curva de 34.
 
 **La trampa (297).** Una variante que reescribe reglas de otro CSS tiene que **ganarle por especificidad**: el prefijo de scope NO suma. Las reglas del módulo son `.gh-metric.gh-metric--v2 .gh-metric__inner` (3 clases) y la variante tiene que llevarlas a 4 (`.db-kpi-cards .gh-metric.gh-metric--v2 .gh-metric__inner`). Con 2 el módulo gana y la card no se compacta: el síntoma es silencioso (el HTML se ve igual y el aire no se mueve). Test: `main/test-gestion-humana-dashboard-cards-compactas.js` (19/19 + 9 mordidas).
+## 📋 Gestión Humana — Selección y Contratación también con las cards del módulo
+
+**Las dos vistas del pipeline tienen las cards del módulo (📦1144).** "Selección" y "Contratación" dejaron la barra vieja de 4 números y ahora pintan **4 cards** cada una (card dentro de card, curva de 12 meses, chip y pie), con la curva **compacta** que usa el Dashboard. Los 4 números de la barra siguen todos a la vista y cada curva cuenta **la fecha de su etapa** (memo, contacto, exámenes, documentos, afiliaciones, S400, fecha de ingreso): son datos reales, no inventados.
+
+**Cada pantalla cuenta su propia historia.** El Dashboard cuenta el pipeline completo (entra → está → sale); "Selección" cuenta las etapas 1 a 3 (memo → contacto → exámenes) y "Contratación" las etapas 4 a 6 (firma → afiliaciones → activación) más los completados. Por eso su card "En proceso" cuenta **solo las etapas 4 a 6**: el número tiene que cuadrar con el tablero de abajo (decisión del owner).
+
+**El pie lleva a la sección de la misma pantalla.** En el Dashboard los pies cambian de vista (por el bus `gh-shell-navigate`); en estas dos el pie **baja** a la columna o al bloque que explica ese número y lo marca un instante (`gh-destacado`, 1,4 s). El contrato de la card (trampa 296) dice que el pie es el botón, no su destino: eso lo decide quien la pinta (trampa 298).
+
+**El CSS compacto vive una vez.** Está en `modules/gestion-humana/shared/kpi-cards.css` (lo usan las 3 pantallas) y el grid es `repeat(auto-fit, minmax(240px, 1fr))`: el mismo sirve para las 3 cards del Dashboard y para las 4 de cada vista. El CSS compartido del módulo (`gh-metric--v2`) no se toca: el Resumen conserva su card alta. Test: `main/test-gestion-humana-vistas-cards-v2.js` (27/27 + 8 mordidas).
 ## 📋 Convenciones críticas
 
 ### Convención de commits (OBLIGATORIO)
@@ -3115,3 +3124,21 @@ Detalle histórico en `CHANGELOG.md` y en los commits del repo.
 
 
 **Mantenimiento:** actualizar con cada cambio arquitectónico mayor. Si un dev/IA toca algo grande, agregar entrada en `CHANGELOG.md` + commit `📦<n>` con descripción clara.
+
+## 📋 Gestión Humana — las cuatro pantallas del módulo de Personal con las cards del módulo
+
+**Las 4 pantallas tienen las cards del módulo (📦1145).** El owner cambió la decisión de la 📦1142: el módulo de "Gestión del Personal" ya no usa la barra de números planos. El Dashboard quedó con **3 cards con la historia** (Total personal / Ausencias de hoy / Vacaciones registradas), Vacaciones con **4**, Permisos y Estados con **5** y Comunicación con **4**.
+
+**La regla de las curvas.** Cada curva cuenta **la fecha de SU hecho**: las altas del personal (`fechaIngreso`), las solicitudes y las aprobaciones de vacaciones, la fecha de inicio de cada tipo de permiso, la publicación de cada anuncio y el `createdAt` de cada mensaje. Un estado de HOY (las ausencias de hoy, "por notificar a cliente") **no se inventa**: dibuja la línea de puntos (trampa 269).
+
+**El pie lleva al dato de la misma pantalla.** En Vacaciones y Comunicación el pie **cambia el tab**; en Permisos deja la lista en el **filtro** que explica ese número; en el Dashboard va a una **vista hermana del módulo** por el bus (trampa 292). El "bajar y marcar" es uno solo: `GHKpiCards.irA(contenedor, ancla)` (trampa 298).
+
+**El grid tiene un modificador para las 5 cards.** El grid compartido bajó a `minmax(220px, 1fr)` y la vista de Permisos lleva `gh-cards--5`: 5 en una fila, o 3 + 2 si no caben.
+
+**La trampa (299).** El mínimo del grid se calcula con la vista de MÁS cards: con 240 px, las 5 cards de Permisos quedaban 4 + 1 (una huérfana con un hueco al lado). Y la maqueta tiene que montar la pantalla como la app: si el JS pone la clase del grid, la maqueta también.
+
+## 📋 Gestión Humana — el Dashboard de "Gestión del Personal" sin accesos rápidos
+
+**La fila de accesos rápidos ya no está en el módulo de personal (📦1146).** El owner la quitó: repetía el camino que las 3 cards de arriba ya hacen por su pie. Se oculta la sección entera (con su título). El módulo de "Selección y Contratación" conserva los suyos.
+
+**Los números de la fila viven ahora en las cards.** El total, en la card "Total personal"; los permisos activos y los de vacaciones, en la bajada de "Ausencias de hoy". El atajo a "Comunicación" se pierde: esa vista se entra por la pestaña del módulo.

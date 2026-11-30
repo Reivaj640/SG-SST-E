@@ -331,7 +331,7 @@ class VacacionesComponent {
       if (r.ok) return await r.text();
     } catch (e) { console.warn('[Vacaciones] fetch HTML falló, usando fallback inline:', e.message); }
     return '<div class="va-wrapper" id="va-wrapper">' +
-      '<div class="va-kpi-section"><div id="va-kpi-bar" class="va-kpi-bar"></div></div>' +
+      '<div class="va-kpi-section"><div id="va-kpi-bar" class="va-kpi-bar gh-cards"></div></div>' +
       '<div class="va-section-head">' +
         '<div class="va-section-head__text"><h2 class="va-section-head__title">Gestión de Vacaciones</h2>' +
         '<p class="va-section-head__subtitle">Programación, aprobaciones y notificación a clientes</p></div>' +
@@ -364,7 +364,7 @@ class VacacionesComponent {
       await this._load();
     }
 
-    this._renderKpiBar();
+    this._renderKpiCards();
     this._renderTabs();
     this._renderTable();
 
@@ -375,22 +375,103 @@ class VacacionesComponent {
   }
 
   _renderAll() {
-    this._renderKpiBar();
+    this._renderKpiCards();
     this._renderTabs();
     this._renderTable();
   }
 
-  _renderKpiBar() {
+  // 📦1145 · Las CARDS v2 de la vista (el mismo lenguaje del Dashboard):
+  // 4 cards que cuentan el estado de las vacaciones. Cada curva es REAL: el
+  // mes en que se PIDIO, el mes en que se APROBO y el mes en que se EMPEZO a
+  // disfrutar. "Por notificar" es un estado de hoy: no tiene historico, asi
+  // que su curva es la linea de puntos (trampa 269).
+  _renderKpiCards() {
     var bar = this.container.querySelector('#va-kpi-bar');
-    if (!bar || !window.GHKPIBar) return;
-    var k = this._kpis();
-    var kpis = [
-      { icon: 'fa-clock',          color: '#a16207', bg: '#fff3cd', value: k.pendientes,   label: 'Pendientes' },
-      { icon: 'fa-check',          color: '#28a745', bg: '#d4edda', value: k.aprobadas,    label: 'Aprobadas' },
-      { icon: 'fa-umbrella-beach', color: '#0d9488', bg: '#ccfbf1', value: k.disfrutadas,  label: 'Disfrutadas' },
-      { icon: 'fa-bell',           color: '#dc3545', bg: '#f8d7da', value: k.porNotificar, label: 'Por Notificar a Cliente' }
+    if (!bar || !window.GHKpiCards) return;
+    var self = this;
+    window.GHKpiCards.render(bar, this._cardsVacaciones(), function (vista, item) {
+      self._irATab(item.tab);
+    });
+  }
+
+  // 📦1145 · Las 4 cards de las vacaciones. Los 4 numeros de la barra vieja
+  // siguen a la vista (el valor de cada card).
+  _cardsVacaciones() {
+    var items = this.items || [];
+    var f = window.GHKpiCards.fmt;
+    var serie = function (lista, fechaDe) { return window.GHKpiCards.serie12Meses(lista, fechaDe); };
+    var ultima = function (s) { return (s && s.length) ? (s[11] || 0) : 0; };
+    var solicitadas = items.filter(function (x) { return x.estado === 'solicitada'; });
+    var aprobadas = items.filter(function (x) { return x.estado === 'aprobada'; });
+    var disfrutadas = items.filter(function (x) { return x.estado === 'disfrutada'; });
+    var porNotificar = aprobadas.filter(function (x) { return !x.clienteNotificado; });
+    var avisadas = aprobadas.length - porNotificar.length;
+    // Las tres curvas: cuando se PIDIO (toda solicitud), cuando se APROBO y
+    // cuando se EMPEZO a disfrutar.
+    var pedidas = serie(items, function (x) { return x.fechaSolicitud; });
+    var aprobadasMes = serie(aprobadas, function (x) { return x.fechaAprobacion; });
+    var disfrutadasMes = serie(disfrutadas, function (x) { return x.fechaInicio; });
+    return [
+      {
+        clave: 'va-pendientes',
+        sparkH: 12,
+        label: 'Pendientes',
+        value: solicitadas.length,
+        chipTone: solicitadas.length > 0 ? 'warn' : 'ok',
+        chipTexto: f(ultima(pedidas)) + ' este mes',
+        sub: 'solicitudes recibidas · últimos 12 meses',
+        serie: pedidas,
+        pieTexto: 'Ver solicitudes',
+        tab: 'solicitada'
+      },
+      {
+        clave: 'va-aprobadas',
+        sparkH: 12,
+        label: 'Aprobadas',
+        value: aprobadas.length,
+        chipTone: 'ok',
+        chipTexto: f(ultima(aprobadasMes)) + ' este mes',
+        sub: 'aprobaciones · últimos 12 meses',
+        serie: aprobadasMes,
+        pieTexto: 'Ver aprobadas',
+        tab: 'aprobada'
+      },
+      {
+        clave: 'va-disfrutadas',
+        sparkH: 12,
+        label: 'Disfrutadas',
+        value: disfrutadas.length,
+        chipTone: 'ok',
+        chipTexto: f(ultima(disfrutadasMes)) + ' este mes',
+        sub: 'inicios de vacaciones · últimos 12 meses',
+        serie: disfrutadasMes,
+        pieTexto: 'Ver disfrutadas',
+        tab: 'disfrutada'
+      },
+      {
+        clave: 'va-notificar',
+        sparkH: 12,
+        label: 'Por notificar a cliente',
+        value: porNotificar.length,
+        chipTone: porNotificar.length > 0 ? 'danger' : 'ok',
+        chipTexto: porNotificar.length > 0 ? f(avisadas) + ' ya avisadas' : 'Todo avisado',
+        sub: 'aprobadas sin avisar al cliente',
+        // Sin serie: el estado de hoy no tiene historico guardado.
+        serie: [],
+        pieTexto: 'Ver las aprobadas',
+        tab: 'aprobada'
+      }
     ];
-    window.GHKPIBar.render(bar, kpis);
+  }
+
+  // 📦1145 · El pie de la card cambia el TAB de la tabla y baja a ella: la
+  // tabla que explica ese numero es la de ese estado.
+  _irATab(tab) {
+    if (!tab) return;
+    this.tab = tab;
+    this._renderTabs();
+    this._renderTable();
+    window.GHKpiCards.irA(this.container, '#va-table-wrap');
   }
 
   _renderTabs() {

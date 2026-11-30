@@ -3,14 +3,14 @@
 //
 // Estructura visual:
 //   - Header (icono + título + subtítulo izq / badge + Volver der)
-//   - KPIs (6) via helper GHKPIBar
+//   - KPIs: las CARDS v2 (helper GHKpiCards) — 3 cards por módulo
 //   - Charts row 1: Personal por Cargo + Distribución por Estado
 //   - Charts row 2: Nivel Educativo (donut) + Pipeline de Contratación
-//   - Quick access (4 cards)
+//   - Quick access (3 cards en el modulo de ingreso; el de personal no lo tiene)
 //
 // HTML: dashboard/index.html (cargado via fetch con fallback inline)
 // CSS:  dashboard/index.css (link en index.html)
-// Helper KPIs: shared/kpi-bar.js (window.GHKPIBar)
+// Helper KPIs: shared/kpi-cards.js (window.GHKpiCards)
 
 class DashboardComponent {
   constructor(container, companyName, moduleName, subName, onBack) {
@@ -359,12 +359,13 @@ class DashboardComponent {
     // las mismas del Resumen): 3 cards que cuentan la historia del pipeline en
     // vez de 6 numeros en una fila. Las cards usan las clases gh-metric--v2
     // (el CSS del modulo) y el Dashboard las compacta con su propia variante
-    // (db-kpi-cards): a la mitad de alto y con todo dentro cuadrado.
+    // (gh-cards, el CSS compartido del modulo): a la mitad de alto y con
+    // todo dentro cuadrado.
     // 📦1143 · sparkH: el alto del viewBox de la curva. Sin esto la curva se
     // estira con el ancho de la card (que aqui es el doble que en el Panel) y
     // la card queda altisima.
     if (this._perfil() === 'ingreso') {
-      kpiBar.className = 'db-kpi-bar db-kpi-cards';
+      kpiBar.className = 'db-kpi-bar gh-cards';
       window.GHKpiCards.render(kpiBar, this._cardsIngreso(k), function (vista) {
         // 📦1142 · El pie usa el MISMO bus que los accesos rapidos: el home
         // valida que la vista sea del modulo (trampa 292).
@@ -372,19 +373,17 @@ class DashboardComponent {
       });
       return;
     }
-    // 📦750 · Las tarjetas son SOLO informativas (no clickeables). El toggle
-    // de filtrado esta dentro de los charts (Personal por Cargo, Distribucion
-    // por Estado) y aplica a TODOS los personales juntos (no por tarjeta).
-    kpiBar.className = 'db-kpi-bar';
-    window.GHKPIBar.render(kpiBar, [
-      { icon: 'fa-users',          color: '#174ea6', bg: '#e8f0fe', value: this._fmt(k.total),                    label: 'Total Personal' },
-      { icon: 'fa-user-check',     color: '#28a745', bg: '#d4edda', value: this._fmt(k.activos),                 label: 'Activos',              badge: k.total ? { text: Math.round(k.activos/k.total*100) + '%', bg: '#d4edda', color: '#155724' } : null },
-      { icon: 'fa-user-slash',     color: '#868e96', bg: '#e9ecef', value: this._fmt(k.retirados),               label: 'Retirados' },
-      { icon: 'fa-user-xmark',     color: '#dc3545', bg: '#f8d7da', value: this._fmt(k.incapacitados + k.maternidad), label: 'Incapacitados / Maternidad' },
-      { icon: 'fa-umbrella-beach', color: '#fd7e14', bg: '#ffe5d0', value: this._fmt(k.enVacaciones),            label: 'En Vacaciones' },
-      { icon: 'fa-file-medical',   color: '#6f42c1', bg: '#e7d6ff', value: this._fmt(k.permisosActivos),         label: 'Permisos Activos' },
-      { icon: 'fa-calendar-check', color: '#0d9488', bg: '#ccfbf1', value: this._fmt(k.vacacionesRegistradas),     label: 'Vacaciones Registradas', badge: { text: 'solicitudes', bg: '#ccfbf1', color: '#0d9488' } }
-    ]);
+    // 📦1145 · El modulo de PERSONAL tambien pasa a las CARDS v2: 3 cards que
+    // cuentan la historia (cuanta gente hay, quien falta hoy y como se van las
+    // vacaciones) en vez de 7 numeros en una fila. Los 7 numeros de la barra
+    // vieja siguen TODOS a la vista: el total es el valor y el desglose va en
+    // el chip y en la bajada.
+    kpiBar.className = 'db-kpi-bar gh-cards';
+    window.GHKpiCards.render(kpiBar, this._cardsPersonal(k), function (vista) {
+      // 📦1145 · El pie va a una VISTA hermana del modulo: el mismo bus que
+      // los accesos rapidos (trampa 292).
+      window.dispatchEvent(new CustomEvent('gh-shell-navigate', { detail: { view: vista } }));
+    });
   }
   // 📦1142 · Las 3 cards del modulo de INGRESO. Cada una cuenta una dimen-
   // sion del pipeline y su curva es REAL: los procesos iniciados por mes y
@@ -453,6 +452,68 @@ class DashboardComponent {
         serie: cerrados,
         pieTexto: 'Ver Contratacion',
         vista: 'contratacion'
+      }
+    ];
+  }
+
+  // 📦1145 · Las 3 cards del modulo de PERSONAL. Cada una cuenta una parte
+  // de la historia del trabajador y su curva es REAL: las altas por mes (la
+  // fecha de ingreso de cada uno) y las solicitudes de vacaciones por mes.
+  // "Ausencias de hoy" es un estado de HOY: la base no guarda el historico de
+  // los estados, asi que su curva NO se inventa, dibuja la linea de puntos
+  // (trampa 269).
+  _cardsPersonal(k) {
+    var p = this.data.personales || [];
+    var v = this.data.vacaciones || [];
+    var f = this._fmt.bind(this);
+    // Las altas: el mes en que entro cada trabajador.
+    var altas = window.GHKpiCards.serie12Meses(p, function (t) { return t.fechaIngreso; });
+    // Las solicitudes de vacaciones: el mes en que se pidieron.
+    var solicitudes = window.GHKpiCards.serie12Meses(v, function (x) { return x.fechaSolicitud; });
+    var aprobadas = v.filter(function (x) { return x.estado === 'aprobada'; }).length;
+    // Las ausencias de HOY: el personal incapacitado, el de maternidad, el de
+    // vacaciones y los permisos abiertos. OJO: son dos poblaciones distintas
+    // (personas y registros de permiso), asi que el numero cuenta ausencias,
+    // no personas: el que esta de vacaciones puede tener un permiso abierto
+    // (lo raro, pero posible).
+    var ausencias = k.incapacitados + k.maternidad + k.enVacaciones + k.permisosActivos;
+    return [
+      {
+        clave: 'personal-total',
+        sparkH: 12,
+        label: 'Total personal',
+        value: k.total,
+        chipTone: k.activos > 0 ? 'ok' : 'slate',
+        chipTexto: f(k.activos) + ' activos - ' + f(k.retirados) + ' retirados',
+        sub: 'altas del personal · últimos 12 meses',
+        serie: altas,
+        pieTexto: 'Ver el personal',
+        vista: 'personal'
+      },
+      {
+        clave: 'personal-ausencias',
+        sparkH: 12,
+        label: 'Ausencias de hoy',
+        value: ausencias,
+        chipTone: ausencias > 0 ? 'warn' : 'ok',
+        chipTexto: f(k.incapacitados) + ' incapacitados - ' + f(k.maternidad) + ' maternidad',
+        sub: f(k.enVacaciones) + ' en vacaciones - ' + f(k.permisosActivos) + ' permisos activos',
+        // Sin serie: el estado de HOY no tiene historico guardado.
+        serie: [],
+        pieTexto: 'Ver permisos',
+        vista: 'permisos'
+      },
+      {
+        clave: 'personal-vacaciones',
+        sparkH: 12,
+        label: 'Vacaciones registradas',
+        value: k.vacacionesRegistradas,
+        chipTone: k.vacacionesRegistradas > 0 ? 'ok' : 'slate',
+        chipTexto: f(aprobadas) + ' aprobadas',
+        sub: 'solicitudes por mes · últimos 12 meses',
+        serie: solicitudes,
+        pieTexto: 'Ver vacaciones',
+        vista: 'vacaciones'
       }
     ];
   }
@@ -699,6 +760,18 @@ class DashboardComponent {
     var k = this._computeKpis();
     var grid = this.container.querySelector('#db-quick-access-grid');
     if (!grid) return;
+    // 📦1146 · El modulo de PERSONAL ya NO tiene accesos rapidos: sus 3
+    // cards de arriba llevan (por el pie) a las vistas hermanas, asi que la
+    // fila de abajo repetia el camino. Se oculta la SECCION entera (con su
+    // titulo), no solo las cards: si no, queda el titulo "Acceso rapido" sin
+    // nada debajo. El oculto es con display (no con [hidden]): la seccion
+    // no es un grid, pero el archivo ya oculta las filas de charts asi
+    // (trampa 295). Al modulo de INGRESO se le dejan los suyos.
+    if (this._perfil() !== 'ingreso') {
+      var seccion = this.container.querySelector('.db-quick-access');
+      if (seccion && seccion.style) seccion.style.display = 'none';
+      return;
+    }
     var items;
     // 📦1137 · Los accesos rápidos apuntan a vistas del PROPIO módulo.
     // Antes, 3 de los 4 mandaban al módulo equivocado.

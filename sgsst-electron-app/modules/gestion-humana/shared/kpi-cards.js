@@ -14,6 +14,10 @@
 // El Resumen (home) y el Dashboard (vista "Dashboard" del modulo) pintan las
 // cards con ESTE helper: una sola estructura y un solo estilo.
 //
+// 📦1145 · Tambien las pintan el Dashboard de "Gestion del Personal" y las
+// vistas de Vacaciones, Permisos y Comunicacion: las SIETE pantallas del
+// modulo usan el MISMO lenguaje.
+//
 // Uso:
 //   window.GHKpiCards.render(container, [
 //     { clave: 'ingreso', label: 'Procesos de ingreso', value: 12,
@@ -174,6 +178,26 @@ window.GHKpiCards = {
         '<span class="gh-metric__foot__arrow" aria-hidden="true">&rarr;</span>' +
       '</button>' +
     '</article>';
+  },
+
+  // 📦1145 · El pie de una card puede ser un ANCLA de la misma pantalla (una
+  // tabla, un tablero, un filtro): baja a esa seccion y la marca un instante,
+  // para que se vea a donde llevo. La marca la quita este mismo temporizador.
+  // Vive en el helper para que las tres vistas nuevas no traigan cada una
+  // su copia (y para que la clase del modulo se cambie en un solo lugar).
+  irA: function (container, sel) {
+    if (!container || !sel) return;
+    var el = container.querySelector(sel);
+    if (!el) return;
+    if (typeof el.scrollIntoView === 'function') {
+      try { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      catch (e) { el.scrollIntoView(); }
+    }
+    if (!el.classList || !el.classList.add) return;
+    el.classList.add('gh-destacado');
+    setTimeout(function () {
+      if (el.classList && el.classList.remove) el.classList.remove('gh-destacado');
+    }, 1400);
   },
 
   // 📦1142 · Pinta las cards en el container y cablea los pies. El `onFoot`

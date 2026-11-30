@@ -12,13 +12,18 @@
 // La compactacion tiene DOS piezas:
 //   1. La CURVA PLANA: el alto del viewBox pasa a ser un parametro del helper
 //      (`sparkH`). El Resumen sigue con 34 (no se toca) y el Dashboard pide 12.
-//   2. LA VARIANTE COMPACTA del CSS del Dashboard (`.db-kpi-cards`), que aprieta
-//      la interna, el rotulo, el valor, el chip, la bajada, la curva y el pie.
+//   2. LA VARIANTE COMPACTA del CSS COMPARTIDO del modulo (`.gh-cards`), que
+//      aprieta la interna, el rotulo, el valor, el chip, la bajada, la curva y
+//      el pie.
+//
+// 📦1144 · Ese CSS compacto se mudó al archivo COMPARTIDO del modulo
+// (shared/kpi-cards.css): lo usan las 3 pantallas del modulo (Dashboard,
+// Seleccion y Contratacion) y no tres copias que se desincronizan.
 //
 // -- La TRAMPA que este test fija --
 // La primera version de la variante compacta NO Compactaba nada. Las reglas del
 // modulo son `.gh-metric.gh-metric--v2 .gh-metric__inner` (3 clases) y las
-// nuevas eran `.db-kpi-cards .gh-metric__inner` (2 clases): el modulo ganaba
+// nuevas eran `.gh-cards .gh-metric__inner` (2 clases): el modulo ganaba
 // por especificidad y la card seguia igual de alta. La variante tiene que
 // llevar UN `.gh-metric--v2` mas (4 clases) para ganarle. Este test muerde
 // esa regresion.
@@ -58,7 +63,8 @@ function leer(rel) {
 const ORIGINAL = {
     helper: leer('modules/gestion-humana/shared/kpi-cards.js'),
     db: leer('modules/gestion-humana/dashboard/index.js'),
-    css: leer('modules/gestion-humana/dashboard/index.css'),
+    css: leer('modules/gestion-humana/shared/kpi-cards.css'),
+    cssDashboard: leer('modules/gestion-humana/dashboard/index.css'),
     cssModulo: leer('modules/gestion-humana/gestion-humana-home.css'),
     home: leer('modules/gestion-humana/gestion-humana-home.js'),
     idx: leer('index.html')
@@ -186,7 +192,7 @@ function reglas(css) {
 function reglaDe(css, claseParte) {
     let encontrada = null;
     reglas(css).forEach(function (r) {
-        if (r.sel.indexOf('.db-kpi-cards') < 0) return;
+        if (r.sel.indexOf('.gh-cards') < 0) return;
         if (r.sel.indexOf(claseParte) < 0) return;
         encontrada = r;
     });
@@ -210,11 +216,15 @@ function correr(A) {
 
     /* ══ 1 · EL GRID COMPACTO ══ */
     ok('1) el Dashboard usa el grid compacto (no el del modulo)',
-        db.kpi.className.indexOf('db-kpi-cards') >= 0 &&
+        db.kpi.className.indexOf('gh-cards') >= 0 &&
         db.kpi.className.indexOf('gh-metrics') < 0, db.kpi.className);
-    ok('1) el grid compacto son 3 columnas',
-        /\.db-kpi-cards\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*1fr\)/.test(A.css),
-        'el grid del dashboard');
+    ok('1) el grid compacto se adapta al numero de cards (auto-fit)',
+        /\.gh-cards\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fit,\s*minmax\(\s*\d+px,\s*1fr\s*\)\)/.test(A.css),
+        '3 cards en el Dashboard, 4 en Seleccion y contratacion');
+    ok('1) la variante compacta vive UNA vez (el CSS compartido del modulo)',
+        A.cssDashboard.indexOf('.gh-cards') < 0 &&
+        A.cssDashboard.indexOf('gh-metric__inner') < 0,
+        'el CSS del dashboard ya no trae la variante');
 
     /* ══ 2 · LA ESPECIFICIDAD (la trampa de esta ronda) ══ */
     const PARTES = [
@@ -261,8 +271,8 @@ function correr(A) {
         /align-items:\s*center/.test(reglaDe(A.css, '.gh-metric__top').cuerpo));
 
     /* ══ 4 · LA CURVA PLANA ══ */
-    ok('4) el Dashboard pide la curva baja (sparkH: 12)',
-        (A.db.match(/sparkH:\s*12/g) || []).length === 3,
+    ok('4) el Dashboard pide la curva baja (sparkH: 12) en las 6 cards',
+        (A.db.match(/sparkH:\s*12/g) || []).length === 6,
         (A.db.match(/sparkH:\s*12/g) || []).length + ' cards');
     ok('4) la curva del Dashboard sale con viewBox 200x12',
         html.indexOf('viewBox="0 0 200 12"') >= 0 &&
@@ -274,7 +284,7 @@ function correr(A) {
 
     /* ══ 5 · EL RESUMEN NO SE TOCA ══ */
     ok('5) el CSS del modulo NO recibe la variante compacta',
-        A.cssModulo.indexOf('db-kpi-cards') < 0,
+        A.cssModulo.indexOf('gh-cards') < 0,
         'el CSS compartido se queda como estaba');
     ok('5) el modulo conserva la curva alta (viewBox 200x34)',
         /\.gh-metric\.gh-metric--v2 \.gh-metric__spark__svg\s*\{[^}]*height:\s*auto/.test(A.cssModulo),
@@ -292,8 +302,8 @@ function correr(A) {
         /Math\.max\(2,\s*H\s*\*\s*0\.094\)/.test(A.helper));
 
     /* ══ 7 · EL RESPONSIVE ══ */
-    ok('7) en pantallas angostas las 3 cards se apilan',
-        /@media\s*\(max-width:\s*900px\)\s*\{[^}]*\.db-kpi-cards\s*\{[^}]*grid-template-columns:\s*1fr/.test(A.css));
+    ok('7) en pantallas angostas las cards se apilan',
+        /@media\s*\(max-width:\s*900px\)\s*\{[^}]*\.gh-cards\s*\{[^}]*grid-template-columns:\s*1fr/.test(A.css));
 
     /* ══ 8 · LA INTEGRIDAD ══ */
     const cjk = /[\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF\u0400-\u04FF]/;
@@ -305,9 +315,10 @@ function correr(A) {
     ok('8) el helper, el dashboard y el CSS compilan',
         compila(A.helper) && compila(A.db));
     ok('8) el index.html carga los 3 archivos con el sello nuevo',
-        /shared\/kpi-cards\.js\?v=GH-20261130-cards-v3/.test(A.idx) &&
-        /dashboard\/index\.js\?v=GH-20261130-cards-v3/.test(A.idx) &&
-        /dashboard\/index\.css\?v=GH-20261130-cards-v3/.test(A.idx));
+        /shared\/kpi-cards\.js\?v=GH-20261130-cards-v5/.test(A.idx) &&
+        /shared\/kpi-cards\.css\?v=GH-20261130-cards-v5/.test(A.idx) &&
+        /dashboard\/index\.js\?v=GH-20261130-cards-v5/.test(A.idx) &&
+        /dashboard\/index\.css\?v=GH-20261130-cards-v4/.test(A.idx));
 
     return {
         checks: checks,
@@ -321,8 +332,8 @@ const MORDIDAS = [
         nombre: 'la variante compacta pierde la clase que le gana al modulo',
         muta: function (A) {
             A.css = mutar(A.css,
-                '.db-kpi-cards .gh-metric.gh-metric--v2 .gh-metric__inner',
-                '.db-kpi-cards .gh-metric__inner',
+                '.gh-cards .gh-metric.gh-metric--v2 .gh-metric__inner',
+                '.gh-cards .gh-metric__inner',
                 'mordida 1');
         }
     },
@@ -348,7 +359,7 @@ const MORDIDAS = [
         nombre: 'el dashboard deja de usar el grid compacto',
         muta: function (A) {
             A.db = mutar(A.db,
-                "      kpiBar.className = 'db-kpi-bar db-kpi-cards';",
+                "      kpiBar.className = 'db-kpi-bar gh-cards';",
                 "      kpiBar.className = 'db-kpi-bar gh-metrics';",
                 'mordida 4');
         }
@@ -356,7 +367,7 @@ const MORDIDAS = [
     {
         nombre: 'la variante compacta se mete al CSS del modulo',
         muta: function (A) {
-            A.cssModulo = A.cssModulo + '\n.db-kpi-cards .gh-metric__inner { padding: 0; }\n';
+            A.cssModulo = A.cssModulo + '\n.gh-cards .gh-metric__inner { padding: 0; }\n';
         }
     },
     {
@@ -372,8 +383,8 @@ const MORDIDAS = [
         nombre: 'los sellos no se bumpean (el navegador se queda con el viejo)',
         muta: function (A) {
             A.idx = mutar(A.idx,
+                'modules/gestion-humana/dashboard/index.css?v=GH-20261130-cards-v4',
                 'modules/gestion-humana/dashboard/index.css?v=GH-20261130-cards-v3',
-                'modules/gestion-humana/dashboard/index.css?v=GH-20261130-cards-v2',
                 'mordida 7');
         }
     },
@@ -392,8 +403,8 @@ const MORDIDAS = [
         nombre: 'las cards dejan de apilarse en pantallas angostas',
         muta: function (A) {
             A.css = mutar(A.css,
-                '  .db-kpi-cards { grid-template-columns: 1fr; }',
-                '  .db-kpi-cards { grid-template-columns: repeat(3, 1fr); }',
+                '  .gh-cards { grid-template-columns: 1fr; }',
+                '  .gh-cards { grid-template-columns: repeat(3, 1fr); }',
                 'mordida 8');
         }
     }

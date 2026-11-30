@@ -113,7 +113,7 @@ class ComunicacionComponent {
       if (r.ok) return await r.text();
     } catch (e) { console.warn('[Comunicacion] fetch HTML falló, usando fallback inline:', e.message); }
     return '<div class="cm-wrapper" id="cm-wrapper">' +
-      '<div class="cm-kpi-section"><div id="cm-kpi-bar" class="cm-kpi-bar"></div></div>' +
+      '<div class="cm-kpi-section"><div id="cm-kpi-bar" class="cm-kpi-bar gh-cards"></div></div>' +
       '<div class="cm-tabs" id="cm-tabs">' +
         '<button data-tab="anuncios" class="cm-tab cm-tab--active" type="button"><i class="fas fa-bullhorn"></i> Anuncios (<span id="cm-count-anuncios">0</span>)</button>' +
         '<button data-tab="mensajes" class="cm-tab" type="button"><i class="fas fa-envelope"></i> Mensajes (<span id="cm-count-mensajes">0</span>)</button>' +
@@ -133,7 +133,7 @@ class ComunicacionComponent {
       await this._load();
     }
 
-    this._renderKpiBar();
+    this._renderKpiCards();
     this._renderTabsBar();
     this._renderContent();
 
@@ -145,21 +145,99 @@ class ComunicacionComponent {
     }
   }
 
-  _renderKpiBar() {
+  // 📦1145 · Las CARDS v2 de la vista (el mismo lenguaje del Dashboard):
+  // 4 cards. Cada curva es REAL: el mes en que se PUBLICO el anuncio y el mes
+  // en que se mando o recibio el mensaje.
+  _renderKpiCards() {
     var bar = this.container.querySelector('#cm-kpi-bar');
-    if (!bar) return;
+    if (!bar || !window.GHKpiCards) return;
+    var self = this;
+    window.GHKpiCards.render(bar, this._cardsComunicacion(), function (vista, item) {
+      self._irATab(item.tab);
+    });
     var k = this._kpis();
-    var kpis = [
-      { icon: 'fa-bullhorn',           color: '#174ea6', bg: '#e8f0fe', value: k.anunciosActivos,   label: 'Anuncios Activos' },
-      { icon: 'fa-exclamation-circle', color: '#dc3545', bg: '#f8d7da', value: k.urgentes,         label: 'Urgentes' },
-      { icon: 'fa-inbox',              color: '#0d9488', bg: '#ccfbf1', value: k.mensajesRecibidos, label: 'Mensajes Recibidos' },
-      { icon: 'fa-paper-plane',        color: '#28a745', bg: '#d4edda', value: k.mensajesEnviados,  label: 'Mensajes Enviados' }
-    ];
-    window.GHKPIBar.render(bar, kpis);
     var cA = this.container.querySelector('#cm-count-anuncios');
     var cM = this.container.querySelector('#cm-count-mensajes');
     if (cA) cA.textContent = k.anunciosActivos;
     if (cM) cM.textContent = k.mensajesRecibidos;
+  }
+
+  // 📦1145 · Las 4 cards de la comunicacion. Los 4 numeros de la barra vieja
+  // siguen a la vista (el valor de cada card).
+  _cardsComunicacion() {
+    var anuncios = this.anuncios || [];
+    var mensajes = this.mensajes || [];
+    var k = this._kpis();
+    var f = window.GHKpiCards.fmt;
+    var ultima = function (s) { return (s && s.length) ? (s[11] || 0) : 0; };
+    var activos = anuncios.filter(function (x) { return x.activo; });
+    var urgentes = activos.filter(function (x) { return x.tipo === 'urgente'; });
+    var recibidos = mensajes.filter(function (x) { return x.remitenteId !== 'RRHH'; });
+    var enviados = mensajes.filter(function (x) { return x.remitenteId === 'RRHH'; });
+    var publicados = window.GHKpiCards.serie12Meses(activos, function (a) { return a.fechaPublicacion; });
+    var publicadosUrgentes = window.GHKpiCards.serie12Meses(urgentes, function (a) { return a.fechaPublicacion; });
+    var recibidosMes = window.GHKpiCards.serie12Meses(recibidos, function (m) { return m.createdAt; });
+    var enviadosMes = window.GHKpiCards.serie12Meses(enviados, function (m) { return m.createdAt; });
+    return [
+      {
+        clave: 'cm-anuncios',
+        sparkH: 12,
+        label: 'Anuncios activos',
+        value: k.anunciosActivos,
+        chipTone: k.anunciosActivos > 0 ? 'ok' : 'slate',
+        chipTexto: f(ultima(publicados)) + ' este mes',
+        sub: 'anuncios publicados · últimos 12 meses',
+        serie: publicados,
+        pieTexto: 'Ver los anuncios',
+        tab: 'anuncios'
+      },
+      {
+        clave: 'cm-urgentes',
+        sparkH: 12,
+        label: 'Urgentes',
+        value: k.urgentes,
+        chipTone: k.urgentes > 0 ? 'danger' : 'ok',
+        chipTexto: f(ultima(publicadosUrgentes)) + ' este mes',
+        sub: 'anuncios urgentes · últimos 12 meses',
+        serie: publicadosUrgentes,
+        pieTexto: 'Ver los urgentes',
+        tab: 'anuncios'
+      },
+      {
+        clave: 'cm-recibidos',
+        sparkH: 12,
+        label: 'Mensajes recibidos',
+        value: k.mensajesRecibidos,
+        chipTone: k.mensajesRecibidos > 0 ? 'ok' : 'slate',
+        chipTexto: f(ultima(recibidosMes)) + ' este mes',
+        sub: 'mensajes recibidos · últimos 12 meses',
+        serie: recibidosMes,
+        pieTexto: 'Ver los recibidos',
+        tab: 'mensajes'
+      },
+      {
+        clave: 'cm-enviados',
+        sparkH: 12,
+        label: 'Mensajes enviados',
+        value: k.mensajesEnviados,
+        chipTone: 'ok',
+        chipTexto: f(ultima(enviadosMes)) + ' este mes',
+        sub: 'mensajes enviados · últimos 12 meses',
+        serie: enviadosMes,
+        pieTexto: 'Ver los enviados',
+        tab: 'mensajes'
+      }
+    ];
+  }
+
+  // 📦1145 · El pie de la card cambia el TAB (anuncios o mensajes) y baja al
+  // contenido: la lista que explica ese numero esta ahi.
+  _irATab(tab) {
+    if (!tab) return;
+    this.tab = tab;
+    this._renderTabsBar();
+    this._renderContent();
+    window.GHKpiCards.irA(this.container, '#cm-content');
   }
 
   _renderTabsBar() {
