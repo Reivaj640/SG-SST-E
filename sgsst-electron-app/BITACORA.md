@@ -11969,3 +11969,17 @@ y el clic de verdad afuera **si** cierra. 0 errores de consola.
 **Un defecto del arnes que se corrigio.** El mini-DOM del test del 3.1.4 (`main/test-evaluaciones-medicas-cards-v2.js`) **duplicaba** el nodo en `appendChild` (no lo movia de padre): las 4 tarjetas se contaban como 8. Ahora `appendChild` **mueve** el nodo, como el DOM real, y ese test sigue en 114/114.
 
 **Bateria.** 74/74 + 12 mordidas (nuevo, `main/test-gestion-humana-cards-v2.js`); el test del 3.1.4 sigue en 114/114 y el existente del modulo en 96/96. Barrido amplio: **90 verdes, 0 rojos**. Barrido de caracteres no latinos y de fin de linea: **0 problemas**.
+
+**Gestion Humana - la seccion de Afiliaciones sale del modulo (los 4 certificados quedan en la ficha)**
+
+**La decision.** El owner decidio ELIMINAR la seccion (no fusionarla): el dato de seguridad social ya se ve y se valida en Base de Personal, asi que la vista transversal era duplicada. Del modulo salen el tab del nav, la tarjeta del grid de areas, el `case` del switch, el titulo, el componente y la carpeta `modules/gestion-humana/afiliaciones/` (index.js, index.css, index.html). El home pasa de 9 a 8 areas.
+
+**Lo que la vista aportaba, y hay que separar ANTES de borrar.** (1) La VISTA TRANSVERSAL (5 KPIs 4/4 de toda la plantilla + tabla de quien falta que): era lo DUPLICADO y se va. (2) Los 4 CERTIFICADOS EN PDF: NO estaban duplicados, porque la ficha del trabajador solo mostraba el dato, no el archivo. Esos se REUBICARON a la pestana "Afiliaciones" de la ficha: cada tarjeta de afiliacion (EPS, Pension, ARL, Caja) lleva debajo su bloque de certificado, con los MISMOS 4 canales que usaba la vista (`ghListDocumentosAfiliaciones`, `ghSubirDocumentoAfiliacion`, `ghAbrirDocumentoAfiliacion`, `ghEliminarDocumentoAfiliacion`) y la MISMA tabla `gh_documentos_afiliaciones`. 0 backend, 0 migraciones, 0 datos.
+
+**Lo que NO se toco.** El puente (los 5 handlers `gh:*documento-afiliacion`), el schema (la tabla y su `UNIQUE(empresa_id, trabajador_id, tipo_afiliacion)`), el preload, los 8 modulos restantes y Carpetas: Carpetas abre los soportes del pipeline en LECTURA (`_abrirSoporteContratacion`) y no lee datos de afiliacion.
+
+**El conteo dejo de ser texto fijo.** El "9 vistas" estaba escrito en el HTML del home. Ahora sale de `CARDS.length`, con el `id="gh-areas-count"` que lo recibe: si manana vuelve o se agrega una vista, el numero se corrige solo.
+
+**El hallazgo: los paneles del modal se ven TODOS.** Al medir la ficha aparecio que "Informacion Personal", "Datos Laborales" y "Afiliaciones" se muestran a la vez aunque solo uno este activo. La causa NO es de esta ronda: la regla `.bp-detail-grid { display: grid }` del CSS del modulo le gana al atributo `hidden` (el `[hidden]` del navegador es estilo de agente y una clase de autor lo sobrepasa), y tanto la regla como los paneles con `hidden` ya estan en `HEAD`. Este cambio solo mete una caja mas dentro de la tarjeta de cada afiliacion. Queda pendiente de una ronda propia con el owner.
+
+**Bateria.** 74/74 + 12 mordidas (nuevo, `main/test-gestion-humana-sin-afiliaciones.js`); el test del 📦1132 sigue en 74/74 + 12 mordidas. Barrido amplio: **91 verdes, 0 rojos**. Barrido de caracteres no latinos y de fin de linea: **0 problemas**.

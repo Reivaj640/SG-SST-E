@@ -726,6 +726,60 @@
   margin-bottom: 0.25rem;
 }
 
+/* === 📦1133 · Certificado de seguridad social (EPS/Pensión/ARL/Caja) ===
+   Va en la misma card del dato: así el dato y su certificado están juntos.
+   La vista de Afiliaciones se eliminó del módulo; esto es lo que quedó. */
+.bp-af-doc {
+  margin-top: 0.75rem;
+  padding-top: 0.6rem;
+  border-top: 1px dashed #e9ecef;
+}
+.bp-af-doc__empty {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+  color: #868e96;
+  margin-bottom: 0.45rem;
+}
+.bp-af-doc__file {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.45rem;
+}
+.bp-af-doc__file > i { color: #c0392b; font-size: 1.05rem; }
+.bp-af-doc__info { min-width: 0; }
+.bp-af-doc__name {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #1a1a2e;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bp-af-doc__meta { font-size: 0.7rem; color: #868e96; }
+.bp-af-doc__actions { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+.bp-af-doc__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #495057;
+  background: #fff;
+  border: 1px solid #dee2e6;
+  border-radius: 6px;
+  padding: 0.3rem 0.55rem;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+.bp-af-doc__btn:hover { border-color: #174ea6; color: #174ea6; }
+.bp-af-doc__btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.bp-af-doc__btn--primary { color: #174ea6; border-color: #174ea6; background: #f2f6fd; }
+.bp-af-doc__btn--primary:hover { background: #174ea6; color: #fff; }
+.bp-af-doc__btn--danger:hover { border-color: #c0392b; color: #c0392b; }
+
 /* === Empty state para tabs pendientes === */
 .bp-detail-empty {
   text-align: center;
@@ -1262,6 +1316,23 @@
 [data-theme="dark-legacy"] .bp-detail-card__title i { color: var(--primary-color); }
 [data-theme="dark"] .bp-detail-card__sub,
 [data-theme="dark-legacy"] .bp-detail-card__sub { color: var(--text-light-color); }
+/* 📦1133 · El certificado, en las dos paletas oscuras */
+[data-theme="dark"] .bp-af-doc,
+[data-theme="dark-legacy"] .bp-af-doc { border-top-color: var(--border-color); }
+[data-theme="dark"] .bp-af-doc__empty,
+[data-theme="dark-legacy"] .bp-af-doc__empty,
+[data-theme="dark"] .bp-af-doc__meta,
+[data-theme="dark-legacy"] .bp-af-doc__meta { color: var(--text-lighter-color); }
+[data-theme="dark"] .bp-af-doc__name,
+[data-theme="dark-legacy"] .bp-af-doc__name { color: var(--text-color); }
+[data-theme="dark"] .bp-af-doc__btn,
+[data-theme="dark-legacy"] .bp-af-doc__btn { background: var(--widget-bg-color); border-color: var(--border-color); color: var(--text-light-color); }
+[data-theme="dark"] .bp-af-doc__btn:hover,
+[data-theme="dark-legacy"] .bp-af-doc__btn:hover { border-color: var(--primary-color); color: var(--primary-color); }
+[data-theme="dark"] .bp-af-doc__btn--primary,
+[data-theme="dark-legacy"] .bp-af-doc__btn--primary { color: var(--primary-color); border-color: var(--primary-color); background: transparent; }
+[data-theme="dark"] .bp-af-doc__btn--primary:hover,
+[data-theme="dark-legacy"] .bp-af-doc__btn--primary:hover { background: var(--primary-color); color: var(--widget-bg-color); }
 [data-theme="dark"] .bp-detail-card__value,
 [data-theme="dark-legacy"] .bp-detail-card__value { color: var(--text-color); }
 [data-theme="dark"] .bp-detail-empty,

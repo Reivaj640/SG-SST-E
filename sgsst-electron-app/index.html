@@ -44,11 +44,15 @@
   <!-- 📦720 (2026-08-15) — Módulo Gestión Humana: Helper KPIBar compartido -->
   <link rel="stylesheet" href="modules/gestion-humana/shared/kpi-bar.css?v=GH-20260923-p0-dark-scopes">
   <!-- 📦714 (2026-08-15) — Módulo Gestión Humana: CSS por vista -->
-  <link rel="stylesheet" href="modules/gestion-humana/base-personal/index.css?v=GH-20261124-acciones-borrar-base">
+  <link rel="stylesheet" href="modules/gestion-humana/base-personal/index.css?v=GH-20261130-afil-docs">
   <!-- 📦720 (2026-08-15) — Dashboard -->
   <link rel="stylesheet" href="modules/gestion-humana/dashboard/index.css?v=GH-20261014-scrollbar886">
-  <!-- 📦722 (2026-08-15) — Afiliaciones -->
-  <link rel="stylesheet" href="modules/gestion-humana/afiliaciones/index.css?v=GH-20260923-p0-dark-scopes">
+  <!-- 📦1133 · Vista "Afiliaciones" RETIRADA del módulo de Gestión Humana (decision del owner:
+       el dato de seguridad social vive en la ficha del trabajador, en Base de Personal).
+       Ya NO se carga su CSS/JS y la carpeta se elimina: no queda codigo muerto.
+       Los 4 CERTIFICADOS PDF (EPS/Pension/ARL/Caja) se gestionan ahora en la pestana
+       "Afiliaciones" de la ficha del trabajador (mismos canales gh:*DocumentoAfiliacion,
+       misma tabla gh_documentos_afiliaciones: 0 cambios de backend y 0 de datos). -->
   <!-- 📦810 · Vista "Documentos" RETIRADA del nav de GH (reemplazada por Carpetas, commit 79b0fe02).
        Ya NO se carga su CSS/JS (era código muerto: 88,6 KB JS + 695 líneas de CSS por arranque).
        La CARPETA modules/gestion-humana/documentos/ se conserva a propósito: allí vive la
@@ -473,14 +477,14 @@
   <!-- 📦709 (2026-08-15) — Módulo Gestión Humana (nuevo top-level, v0.1.191) -->
   <script src="shared/colombia-festivos.js"></script>
   <script src="modules/gestion-humana/shared/kpi-bar.js?v=GH-20260923-p0-dark-scopes"></script>
-  <script src="modules/gestion-humana/gestion-humana-home.js?v=GH-20261128-v2-cards"></script>
+  <script src="modules/gestion-humana/gestion-humana-home.js?v=GH-20261130-sin-afiliaciones"></script>
   <script src="modules/gestion-humana/dashboard/index.js?v=GH-20260923-v2-toast-getter"></script>
-  <script src="modules/gestion-humana/base-personal/index.js?v=GH-20261124-acciones-borrar-base"></script>
+  <script src="modules/gestion-humana/base-personal/index.js?v=GH-20261130-afil-docs"></script>
   <script src="modules/gestion-humana/contratacion/index.js?v=GH-20260923-p0-dark-scopes"></script>
   <script src="modules/gestion-humana/carpetas/index.js?v=GH-20260923-p0-dark-scopes"></script>
   <script src="modules/gestion-humana/vacaciones/index.js?v=GH-20260923-p0-dark-scopes"></script>
   <script src="modules/gestion-humana/permisos/index.js?v=GH-20260923-v2-toast-getter"></script>
-  <script src="modules/gestion-humana/afiliaciones/index.js?v=GH-20260923-v2-toast-getter"></script>
+  <!-- 📦1133 · El JS de la vista "Afiliaciones" ya no se carga (ver la nota del CSS, arriba). -->
   <!-- 📦810 · documentos/index.js ya no se carga: vista retirada (ver nota arriba) -->
   <!-- I-103.A1.6 · Firma electrónica (Fase 1) -->
   <!-- 📦1039 · La tarjeta del estado del Anexo: el CSS y el JS de la vista cambian, y el `?v=` va con ellos -->

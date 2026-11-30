@@ -2891,6 +2891,15 @@ A partir de v0.1.130, la barra de menú nativa de Windows (File / Edit / View / 
 **Las 3 curvas son la EVOLUCIÓN de los últimos 12 meses** (en un home la curva no es un desglose que sume el número de la card): en proceso por mes de inicio, completados por mes de finalización y cancelados por mes de descarte. **No hubo que tocar el backend**: el home ya cargaba la lista completa de contrataciones y ahora la guarda para las series.
 
 **Los 3 pies van a "Contratación"**, y el de cancelados dice **"Ver Contratación"** porque esa vista no lista los cancelados: el pie no promete lo que la vista no muestra. Test: `main/test-gestion-humana-cards-v2.js` (74/74 + 12 mordidas) · barrido amplio 90/0.
+## 📋 Gestión Humana — la sección de Afiliaciones sale del módulo
+
+**La decisión del owner:** la sección **se elimina** (no se fusiona). El dato de EPS, Pensión, ARL y Caja **ya se ve y se edita en la ficha del trabajador** (Base de Personal → pestaña "Afiliaciones"), así que la vista transversal era duplicada. Del módulo salen el tab del nav, la tarjeta del grid, el `case` del switch, el título y la carpeta `modules/gestion-humana/afiliaciones/`. El home queda con **8 áreas** y su conteo "N vistas" **sale de `CARDS.length`** (ya no es un texto fijo).
+
+**Lo que NO se pierde: los 4 certificados en PDF.** La vista tenía dos cosas y solo una era duplicada. Los certificados (EPS, Pensión, ARL, Caja) **no** estaban duplicados: se **reubicaron** en la ficha del trabajador, al lado de cada dato, con los **mismos 4 canales** (`ghListDocumentosAfiliaciones`, `ghSubirDocumentoAfiliacion`, `ghAbrirDocumentoAfiliacion`, `ghEliminarDocumentoAfiliacion`) y la **misma tabla** `gh_documentos_afiliaciones`. **0 backend, 0 migraciones, 0 backfill.**
+
+**Lo que sí se pierde (lo acepta el owner):** la vista transversal (los 5 KPIs de cobertura 4/4 de la plantilla y la tabla de quién falta qué).
+
+**Intacto:** el puente (5 handlers), el schema, el preload, los 8 módulos restantes, Carpetas (lee soportes en lectura, no datos de afiliación) y la base de datos. **Pendiente conocido (preexistente):** en la ficha del trabajador los paneles de "Información Personal", "Datos Laborales" y "Afiliaciones" se muestran **los 3 a la vez** (`.bp-detail-grid { display: grid }` le gana al atributo `hidden`); ya estaba así antes de este cambio y queda para una ronda propia. Test: `main/test-gestion-humana-sin-afiliaciones.js` (74/74 + 12 mordidas) · barrido amplio 91/0.
 ## 📋 Convenciones críticas
 
 ### Convención de commits (OBLIGATORIO)

@@ -21,7 +21,6 @@ var GESTION_HUMANA_NAV = [
   // gestión de K+AIR (credencial administrativa), no de personal. Se
   // gestionan por empresa desde Configuración → Gestión de Empresas →
   // "Configurar Firma Electrónica", al final del modal.
-  { id: 'afiliaciones',  label: 'Afiliaciones',     shortLabel: 'Afiliaciones', icon: 'shield',    group: 'Gestión' },
   { id: 'personal',      label: 'Base de Personal', shortLabel: 'B. Pers.',    icon: 'users',      group: 'Gestión' },
   { id: 'vacaciones',    label: 'Vacaciones',       shortLabel: 'Vacaciones',  icon: 'umbrella',   group: 'Gestión' },
   { id: 'permisos',      label: 'Permisos y Estados', shortLabel: 'P. y Est.', icon: 'filemed',    group: 'Gestión' },
@@ -57,7 +56,6 @@ var GESTION_HUMANA_TITLES = {
   contratacion: { title: 'Contratación',     subtitle: 'Pipeline de onboarding de 6 pasos' },
   vacaciones:   { title: 'Vacaciones',       subtitle: 'Programación, aprobaciones y notificaciones' },
   permisos:     { title: 'Permisos y Estados', subtitle: 'Incapacidades, maternidad, luto y permisos diversos' },
-  afiliaciones: { title: 'Afiliaciones',     subtitle: 'EPS, Pensión, ARL y Caja de Compensación' },
   'firma-electronica': { title: 'Firma electrónica', subtitle: 'Centro de control del proceso documental y firma electrónica' },
   // 📦1042 · La vista del operador de los anexos se fue de este modulo: vive
   // en Configuración, por empresa. Ver el nav de arriba.
@@ -338,9 +336,6 @@ class GestionHumanaHome {
       case 'permisos':
         this._mountExistingView(content, 'PermisosComponent', 'Permisos y Estados');
         break;
-      case 'afiliaciones':
-        this._mountExistingView(content, 'AfiliacionesComponent', 'Afiliaciones');
-        break;
       case 'firma-electronica':
         this._mountExistingView(content, 'FirmaElectronicaComponent', 'Firma electrónica');
         break;
@@ -500,7 +495,7 @@ class GestionHumanaHome {
     // ── GRID DE ÁREAS ──
     var head = document.createElement('div');
     head.className = 'gh-modwrap__head';
-    head.innerHTML = '<h3>Áreas del módulo</h3><span class="gh-modwrap__count">9 vistas</span>';
+    head.innerHTML = '<h3>Áreas del módulo</h3><span class="gh-modwrap__count" id="gh-areas-count"></span>';
     scrollWrap.appendChild(head);
 
     var grid = document.createElement('div');
@@ -530,11 +525,6 @@ class GestionHumanaHome {
       { view: 'firma-electronica', icon: 'filepen', accent: '#d97706', tint: 'rgba(217,119,6,.12)',
         title: 'Firma electrónica', sub: 'Centro de control',
         desc: 'Vista unificada del proceso de firma por trabajador: estados agregados, buscador por solicitud y expediente con trazabilidad.' },
-      // 📦1042 · Los anexos (Anexo de Encargo y de Nube) NO van en el home
-      // de este módulo: se gestionan por empresa desde Configuración.
-      { view: 'afiliaciones', icon: 'shield', accent: '#0891b2', tint: 'rgba(8,145,178,.12)',
-        title: 'Afiliaciones', sub: 'Seguridad social',
-        desc: 'Estado 4/4 de cada trabajador: EPS, Fondo de Pensión, ARL y Caja de Compensación, con búsqueda por nombre o cédula.' },
       { view: 'vacaciones', icon: 'umbrella', accent: '#ea580c', tint: 'rgba(234,88,12,.12)',
         title: 'Vacaciones', sub: 'Programación y aprobaciones',
         desc: 'Solicitudes, aprobaciones y programación con flujo mensual: solicitada, aprobada, rechazada y disfrutada.' },
@@ -545,6 +535,9 @@ class GestionHumanaHome {
         title: 'Comunicación', sub: 'Anuncios y mensajes',
         desc: 'Tablón de anuncios oficiales (info, urgente, mantenimiento, evento) y mensajes directos entre trabajadores.' }
     ];
+    // 📦1133 · El conteo sale de las areas reales (no es un texto fijo).
+    var countEl = head.querySelector('#gh-areas-count');
+    if (countEl) countEl.textContent = CARDS.length + ' vistas';
     CARDS.forEach(function (c) { grid.appendChild(self._renderModCard(c)); });
     scrollWrap.appendChild(grid);
 

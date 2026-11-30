@@ -11171,3 +11171,28 @@ Las 4 series **suman** el número de su tarjeta.
 - **277**: una curva de 12 meses es una VENTANA: lo más viejo cuenta en la tarjeta y no en la curva, y esa diferencia hay que declararla.
 - **278**: el mini-DOM de un test tiene que MOVER el nodo en `appendChild` (no duplicarlo): si lo duplica, el conteo se infla y el check pasa por el motivo equivocado.
 - **279**: una captura en blanco con el DOM bien medido: hay que medir la POSICIÓN del contenedor (x/y), no solo el tamaño.
+
+## 📦1133 · Gestión Humana: la sección de Afiliaciones sale del módulo (los 4 certificados quedan en la ficha)
+
+**Qué llegó.** El módulo de Gestión Humana tenía una sección "Afiliaciones": un tab en el nav, una tarjeta en el grid de áreas y una vista propia (`modules/gestion-humana/afiliaciones/`) que mostraba, para toda la plantilla, en qué faltaba EPS, Fondo de Pensión, ARL y Caja (5 KPIs 4/4 + tabla). **Esa sección se elimina**: no hay tab, ni área, ni `case`, ni título, ni componente, ni carpeta. El módulo pasa de **9 a 8 áreas**.
+
+**Por qué.** Decisión del owner: el dato de seguridad social **ya se ve y se valida en Base de Personal** (la pestaña "Afiliaciones" de la ficha del trabajador muestra y edita los 4 datos). La vista transversal era duplicada y estorbaba.
+
+**Lo que NO se pierde: los 4 certificados en PDF.** La vista tenía 2 cosas y solo una era duplicada. Los 4 certificados (EPS, Pensión, ARL, Caja) **no** estaban duplicados: la ficha mostraba el dato, no el archivo. Quedaron en la ficha del trabajador, al lado de cada dato, con **los mismos 4 canales** (`ghListDocumentosAfiliaciones`, `ghSubirDocumentoAfiliacion`, `ghAbrirDocumentoAfiliacion`, `ghEliminarDocumentoAfiliacion`) y **la misma tabla** `gh_documentos_afiliaciones`. **0 cambios de backend, 0 migraciones, 0 backfill, 0 datos tocados.**
+
+**Lo que sí se pierde (y lo acepta el owner).** La **vista transversal**: los 5 KPIs de cobertura 4/4 de toda la plantilla y la tabla con quién falta qué. Ya no hay una pantalla que diga "a 3 trabajadores les falta el ARL". El dato sigue existiendo y se ve trabajador por trabajador.
+
+**El conteo de vistas dejó de ser texto fijo.** El home decía "9 vistas" escrito en el HTML. Ahora el número sale del propio array de áreas (`CARDS.length`, con el `id="gh-areas-count"` que lo recibe), así que si mañana vuelve o se agrega una vista el conteo se corrige solo. El test lo comprueba, y una mordida que vuelve el número fijo hace caer el test.
+
+**Lo que NO se tocó.** El puente (`main/gestion-humana-bridge.js`, con sus 5 handlers de documentos), el schema (`gh_documentos_afiliaciones` y su `UNIQUE(empresa_id, trabajador_id, tipo_afiliacion)`), el `preload.js`, los 8 módulos restantes, `Carpetas` (que abre los soportes del pipeline **en lectura** y no lee datos de afiliación), `Contratacion`, la base de datos y la configuración.
+
+**El hallazgo de la ronda (preexistente; no lo introdujo este cambio).** Al medir la ficha se vio que los paneles del modal (Información Personal · Datos Laborales · Afiliaciones) se muestran **los 3 a la vez**, aunque solo uno esté activo: la regla `.bp-detail-grid { display: grid }` del CSS del módulo le gana al atributo `hidden` (el `[hidden]` del navegador es estilo de agente y una clase de autor lo sobrepasa). **Ya estaba así antes de esta ronda** (la regla y los paneles con `hidden` están en `HEAD`); este cambio solo agrega una caja dentro de la tarjeta de cada afiliación. Queda para una ronda propia, con el owner.
+
+**Verificación visual.** Maqueta servida por HTTP con los componentes **reales** del repo (`gestion-humana-home.js` y `base-personal/index.js`). El home, en **claro y oscuro**: el nav queda con **9 pestañas y ninguna de Afiliaciones**, el grid con **8 áreas** (Dashboard · Base de Personal · Contratación · Carpetas · Firma electrónica · Vacaciones · Permisos y Estados · Comunicación) y el conteo dice **"8 vistas"**; **cero desbordes** y **0 errores de consola**. La ficha del trabajador, en **claro**, en **`dark`** y en **`dark-legacy`**: las 4 tarjetas de afiliación muestran su bloque de certificado (icono PDF + nombre + tamaño legible + Ver/Reemplazar/Eliminar cuando hay archivo; "Sin certificado" + Subir PDF cuando no), la línea punteada separa el dato de su certificado, y **las dos paletas oscuras** toman sus tokens (`dark`: nombre `#e9ecef`, meta `#868e96`, borde `#4a5568`; `dark-legacy`: `#e0e0e0`, `#606060`, `#404040`).
+
+**Batería.** 74/74 + 12 mordidas (test nuevo, `main/test-gestion-humana-sin-afiliaciones.js`; las 12 mordidas muerden). El test del 📦1132 sigue en 74/74 + 12 mordidas (se le actualizó el sello del componente del home, que esta ronda sube). Barrido amplio: **91 verdes, 0 rojos** (la lista pasó de 90 a 91 con el test de la ronda). Barrido de caracteres no latinos y de fin de línea: **0 problemas** (el CSS de Base Personal sigue MIXTO, con sus 10 CRLF intactos y el diff en **+71/−0**).
+
+**Las trampas que encontró esta ronda (280-282).**
+- **280**: eliminar una vista **duplicada** exige inventariar qué aportaba: la parte duplicada se va, la que NO está duplicada hay que reubicarla ANTES de borrar, y lo que se pierde hay que decirlo en voz alta.
+- **281**: un conteo de elementos escrito en el HTML es texto fijo hasta que deja de serlo: cuando se retira uno, el número tiene que salir del **array**, no del markup.
+- **282**: un atributo `hidden` no esconde nada si el CSS del autor define `display`: la especificidad de una clase le gana al `[hidden]` del navegador.

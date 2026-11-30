@@ -1543,6 +1543,9 @@ class BasePersonalComponent {
     };
     // 📦748 · Cargar datos de los tabs relacionados (vacaciones, permisos, documentos) en background
     self._loadDetailTabs(modal, personalId);
+    // 📦1133 · Los 4 certificados de seguridad social (EPS/Pensión/ARL/Caja) se cargan
+    // con la ficha: la vista de Afiliaciones ya no existe en el módulo.
+    self._loadAfiliacionDocs(modal, personalId);
   }
 
   // 📦748 · Carga los datos de vacaciones/permisos/documentos del worker en background.
@@ -1569,6 +1572,141 @@ class BasePersonalComponent {
         self._renderDetailTab(modal, t.panel, { success: true, data: [] });
       }
     }
+  }
+
+  // 📦1133 · Los 4 CERTIFICADOS de seguridad social (EPS/Pensión/ARL/Caja).
+  // La vista de Afiliaciones se eliminó del módulo (decisión del owner): el dato de
+  // cada uno ya se ve y se edita en la pestaña "Afiliaciones" de esta ficha, y el
+  // certificado en PDF queda a su lado. Se usan LOS MISMOS canales que usaba esa vista
+  // y la misma tabla gh_documentos_afiliaciones: 0 de backend, 0 de datos.
+  async _loadAfiliacionDocs(modal, personalId) {
+    var self = this;
+    if (!modal || !window.electronAPI || !window.electronAPI.ghListDocumentosAfiliaciones) return;
+    var docsByTipo = {};
+    try {
+      var r = await window.electronAPI.ghListDocumentosAfiliaciones({
+        companyName: this.companyName,
+        trabajadorId: personalId
+      });
+      if (r && r.success && r.data && Array.isArray(r.data.documentos)) {
+        r.data.documentos.forEach(function (slot) {
+          docsByTipo[slot.tipoAfiliacion] = slot.doc || null;
+        });
+      }
+    } catch (e) {
+      console.warn('[BasePersonal] Error cargando certificados de afiliacion:', e.message);
+    }
+    ['eps', 'pension', 'arl', 'caja'].forEach(function (tipo) {
+      self._renderAfilDoc(modal, tipo, docsByTipo[tipo] || null);
+    });
+    self._bindAfilDocActions(modal, personalId);
+  }
+
+  // 📦1133 · Pinta el bloque del certificado de un slot (o el estado vacío).
+  _renderAfilDoc(modal, tipo, doc) {
+    var self = this;
+    var box = modal.querySelector('[data-af-doc="' + tipo + '"]');
+    if (!box) return;
+    if (!doc) {
+      box.innerHTML =
+        '<div class="bp-af-doc__empty"><i class="fas fa-file-pdf"></i> Sin certificado</div>' +
+        '<button class="bp-af-doc__btn bp-af-doc__btn--primary" type="button" data-doc-action="subir" data-doc-tipo="' + self._escHtml(tipo) + '">' +
+          '<i class="fas fa-upload"></i> Subir PDF</button>';
+      return;
+    }
+    var tam = doc.tamanoBytes ? self._fmtBytesAfil(doc.tamanoBytes) : '';
+    box.innerHTML =
+      '<div class="bp-af-doc__file">' +
+        '<i class="fas fa-file-pdf"></i>' +
+        '<div class="bp-af-doc__info">' +
+          '<div class="bp-af-doc__name" title="' + self._escHtml(doc.nombreArchivo) + '">' + self._escHtml(doc.nombreArchivo) + '</div>' +
+          '<div class="bp-af-doc__meta">' + tam + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="bp-af-doc__actions">' +
+        '<button class="bp-af-doc__btn bp-af-doc__btn--primary" type="button" data-doc-action="ver" data-doc-id="' + self._escHtml(doc.id) + '" title="Abrir PDF"><i class="fas fa-eye"></i> Ver</button>' +
+        '<button class="bp-af-doc__btn" type="button" data-doc-action="reemplazar" data-doc-id="' + self._escHtml(doc.id) + '" data-doc-tipo="' + self._escHtml(tipo) + '" title="Reemplazar PDF"><i class="fas fa-sync-alt"></i></button>' +
+        '<button class="bp-af-doc__btn bp-af-doc__btn--danger" type="button" data-doc-action="eliminar" data-doc-id="' + self._escHtml(doc.id) + '" data-doc-nombre="' + self._escHtml(doc.nombreArchivo) + '" title="Eliminar PDF"><i class="fas fa-trash"></i></button>' +
+      '</div>';
+  }
+
+  // 📦1133 · Acciones del certificado: ver, subir/reemplazar y eliminar.
+  _bindAfilDocActions(modal, personalId) {
+    var self = this;
+    modal.querySelectorAll('.bp-af-doc [data-doc-action]').forEach(function (btn) {
+      btn.onclick = async function () {
+        var action = btn.getAttribute('data-doc-action');
+        var tipo = btn.getAttribute('data-doc-tipo');
+        var docId = btn.getAttribute('data-doc-id');
+        if (action === 'ver') {
+          try {
+            var r = await window.electronAPI.ghAbrirDocumentoAfiliacion({ documentoId: docId });
+            if (r && !r.success) self._showToast('No se pudo abrir el certificado', 'error');
+          } catch (e) {
+            self._showToast('No se pudo abrir el certificado', 'error');
+          }
+          return;
+        }
+        if (action === 'subir' || action === 'reemplazar') {
+          btn.disabled = true;
+          try {
+            var r2 = await window.electronAPI.ghSubirDocumentoAfiliacion({
+              companyName: self.companyName,
+              trabajadorId: personalId,
+              tipoAfiliacion: tipo
+            });
+            if (r2 && r2.success) {
+              if (r2.data && r2.data.canceled) return;
+              self._showToast('Certificado guardado', 'success');
+              await self._loadAfiliacionDocs(modal, personalId);
+            } else {
+              self._showToast('No se pudo guardar el certificado', 'error');
+            }
+          } catch (e) {
+            self._showToast('No se pudo guardar el certificado', 'error');
+          } finally {
+            btn.disabled = false;
+          }
+          return;
+        }
+        if (action === 'eliminar') {
+          var nombre = btn.getAttribute('data-doc-nombre') || 'el certificado';
+          var ok = false;
+          try {
+            ok = await self._confirmDialog().confirm({
+              title: 'Eliminar certificado',
+              message: '¿Eliminar "' + nombre + '"?',
+              details: 'Solo se borra el archivo. El dato de la afiliación (EPS, Pensión, ARL o Caja) no se toca.',
+              confirmText: 'Eliminar',
+              cancelText: 'Cancelar',
+              type: 'danger'
+            });
+          } catch (e) {
+            ok = false;
+          }
+          if (!ok) return;
+          try {
+            var r3 = await window.electronAPI.ghEliminarDocumentoAfiliacion({ documentoId: docId });
+            if (r3 && r3.success) {
+              self._showToast('Certificado eliminado', 'success');
+              await self._loadAfiliacionDocs(modal, personalId);
+            } else {
+              self._showToast('No se pudo eliminar el certificado', 'error');
+            }
+          } catch (e) {
+            self._showToast('No se pudo eliminar el certificado', 'error');
+          }
+        }
+      };
+    });
+  }
+
+  // 📦1133 · Tamaño de archivo legible para el certificado.
+  _fmtBytesAfil(b) {
+    if (!b) return '';
+    if (b < 1024) return b + ' B';
+    if (b < 1024 * 1024) return Math.round(b / 1024) + ' KB';
+    return (Math.round((b / (1024 * 1024)) * 10) / 10) + ' MB';
   }
 
   // 📦748 · Renderiza la lista de un tab (vacaciones/permisos/documentos).
@@ -1825,21 +1963,27 @@ class BasePersonalComponent {
       select('fa-hard-hat', 'S400', 'activoS400', p.activoS400 == 1 ? 'Si' : 'No', ['No', 'Si']) +
     '</div>';
 
-    // Tab: Afiliaciones (4 cards con sus datos)
-    var afilCard = function (icon, title, name, value) {
-      return '<div class="bp-detail-card">' +
+    // Tab: Afiliaciones (4 cards con sus datos + su certificado en PDF)
+    // 📦1133 · La vista de Afiliaciones se eliminó del módulo (decisión del owner):
+    // los 4 datos se veían y se editaban acá, así que quedaban duplicados. Ahora cada
+    // card trae su CERTIFICADO al lado. Se usan LOS MISMOS canales que usaba esa vista
+    // (gh:*DocumentoAfiliacion) y la misma tabla gh_documentos_afiliaciones:
+    // 0 cambios de backend, 0 de datos, 0 migraciones.
+    var afilCard = function (icon, title, name, value, slot) {
+      return '<div class="bp-detail-card bp-detail-card--afil">' +
         '<div class="bp-detail-card__title"><i class="fas ' + icon + '"></i> ' + title + '</div>' +
         '<div class="bp-detail-card__sub">' + title.split(' ')[0] + '</div>' +
         '<div class="bp-detail-card__value" data-view>' + self._escHtml(value || '—') + '</div>' +
         '<input type="text" class="bp-detail-card__input" name="' + name + '" value="' +
         self._escHtml(value || '') + '" data-edit hidden />' +
+        '<div class="bp-af-doc" data-af-doc="' + slot + '"></div>' +
       '</div>';
     };
     var afiliacionesTab = '<div class="bp-detail-grid bp-detail-grid--cards" data-panel="afiliaciones" hidden>' +
-      afilCard('fa-heartbeat', 'EPS (Salud)', 'eps', p.eps) +
-      afilCard('fa-piggy-bank', 'Fondo de Pensión', 'pension', p.pension) +
-      afilCard('fa-hard-hat', 'ARL', 'arl', p.arl) +
-      afilCard('fa-hand-holding-usd', 'Caja de Compensación', 'cajaCompensacion', p.cajaCompensacion) +
+      afilCard('fa-heartbeat', 'EPS (Salud)', 'eps', p.eps, 'eps') +
+      afilCard('fa-piggy-bank', 'Fondo de Pensión', 'pension', p.pension, 'pension') +
+      afilCard('fa-hard-hat', 'ARL', 'arl', p.arl, 'arl') +
+      afilCard('fa-hand-holding-usd', 'Caja de Compensación', 'cajaCompensacion', p.cajaCompensacion, 'caja') +
     '</div>';
 
     // Tabs de datos relacionados (📦748) — cargan con datos reales en background

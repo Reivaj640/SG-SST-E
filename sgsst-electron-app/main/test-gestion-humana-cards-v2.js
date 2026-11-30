@@ -41,6 +41,9 @@ const ORIGINAL = {
 };
 
 const SELLO = 'GH-20261128-v2-cards';
+// 📦1133 · El componente del home cambio (se retiro la seccion de Afiliaciones):
+// su sello sube. La HOJA no cambio y conserva el suyo.
+const SELLO_COMPONENTE = 'GH-20261130-sin-afiliaciones';
 
 // -- El registro de muestra ----------------------------------------------------
 // Contrataciones crudas (como las devuelve el puente: el estado es el que usa
@@ -808,8 +811,8 @@ async function correr(js, css, shellHtml, shell) {
     /* ══════════ 8 · LOS SELLOS DEL SHELL ══════════ */
     check('Shell: la hoja del modulo sube su sello (' + SELLO + ')',
         /gestion-humana-home\.css\?v=GH-20261128-v2-cards/.test(shell));
-    check('Shell: el componente sube su sello (' + SELLO + ')',
-        /gestion-humana-home\.js\?v=GH-20261128-v2-cards/.test(shell));
+    check('Shell: el componente sube su sello (' + SELLO_COMPONENTE + ')',
+        /gestion-humana-home\.js\?v=GH-20261130-sin-afiliaciones/.test(shell));
     check('Shell: el sello viejo de la hoja ya no esta',
         shell.indexOf('GH-20261002-impeccable-fix') < 0);
     check('Shell: el sello viejo del componente ya no esta',
@@ -912,7 +915,7 @@ const MORDIDAS = [
     },
     {
         nombre: 'el sello del shell no sube',
-        shell: (shell) => shell.split(SELLO).join('GH-20261002-impeccable-fix')
+        shell: (shell) => shell.split(SELLO_COMPONENTE).join('GH-20261002-impeccable-fix')
     },
     {
         nombre: 'el hero se toca (le cambian el titulo)',
