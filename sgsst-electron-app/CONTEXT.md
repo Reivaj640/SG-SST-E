@@ -2928,7 +2928,7 @@ A partir de v0.1.130, la barra de menú nativa de Windows (File / Edit / View / 
 
 **El paso 5 (Afiliaciones) lleva "Ir a la ficha del trabajador"**: es la costura (la marca vive en el pipeline del módulo 1 y el dato en la ficha del módulo 2). El botón aparece si el proceso tiene `trabajadorId`, cierra el modal y abre la ficha 360° del trabajador — un componente (`TrabajadorDetalleComponent`) que **ya existía en el repo pero nadie montaba**. Test: `main/test-gestion-humana-costura.js` (16/16 + 8 mordidas).
 
-**Las cinco rondas (andamiaje, Selección, dashboard, costura y Resumen) quedan commiteadas** en 📦1135-1139, sin push.
+**Las cinco rondas (andamiaje, Selección, dashboard, costura y Resumen) quedan commiteadas** en 📦1135-1139 y **pusheadas** a `origin/Dev-Port`.
 
 ## 📋 Gestión Humana — el Resumen también es de un módulo
 
