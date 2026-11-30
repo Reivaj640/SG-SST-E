@@ -13,8 +13,11 @@
     <div id="db-kpi-bar" class="db-kpi-bar"></div>
   </div>
 
-  <!-- ═══ Charts row 1: Personal por Cargo + Distribución por Estado ═══ -->
-  <div class="db-charts-row">
+  <!-- ═══ Charts row 1: Personal por Cargo + Distribución por Estado ═══
+       📦1137 · Las filas llevan data-row: el módulo muestra la suya y
+       oculta la otra (se oculta con display, no con [hidden]: la fila
+       es un grid y el atributo no gana contra ese display). ═══ -->
+  <div class="db-charts-row" data-row="personal">
     <div class="db-chart-card">
       <div class="db-chart-card__head">
         <div class="db-chart-card__head-text">
@@ -47,7 +50,7 @@
   </div>
 
   <!-- ═══ Charts row 2: Antigüedad + Top EPS ═══ -->
-  <div class="db-charts-row">
+  <div class="db-charts-row" data-row="personal">
     <div class="db-chart-card">
       <div class="db-chart-card__head">
         <div class="db-chart-card__head-text">
@@ -79,7 +82,49 @@
     </div>
   </div>
 
-  <!-- ╦══ Quick access (4 cards) ═══ -->
+  <!-- ═══ Charts del módulo de INGRESO (Selección y Contratación) ═══ -->
+  <div class="db-charts-row" data-row="ingreso">
+    <div class="db-chart-card">
+      <div class="db-chart-card__head">
+        <div class="db-chart-card__head-text">
+          <h3>Candidatos por Etapa</h3>
+          <p>Memo, contacto y exámenes médicos</p>
+        </div>
+      </div>
+      <div id="db-chart-etapas" class="db-chart-card__body"></div>
+    </div>
+    <div class="db-chart-card">
+      <div class="db-chart-card__head">
+        <div class="db-chart-card__head-text">
+          <h3>Pipeline de Contratación</h3>
+          <p>Firma, afiliaciones y activación en S400</p>
+        </div>
+      </div>
+      <div id="db-chart-pipeline" class="db-chart-card__body"></div>
+    </div>
+  </div>
+  <div class="db-charts-row" data-row="ingreso">
+    <div class="db-chart-card">
+      <div class="db-chart-card__head">
+        <div class="db-chart-card__head-text">
+          <h3>Procesos por Estado</h3>
+          <p>En proceso, completados y cancelados</p>
+        </div>
+      </div>
+      <div id="db-chart-estados-proceso" class="db-chart-card__body"></div>
+    </div>
+    <div class="db-chart-card">
+      <div class="db-chart-card__head">
+        <div class="db-chart-card__head-text">
+          <h3>Ingresos por Mes</h3>
+          <p>Los últimos 6 meses</p>
+        </div>
+      </div>
+      <div id="db-chart-ingresos-mes" class="db-chart-card__body"></div>
+    </div>
+  </div>
+
+  <!-- ╦══ Quick access (las cards los arma el JS según el módulo) ═══ -->
   <div class="db-quick-access">
     <h2 class="db-section-title"><i class="fas fa-bolt"></i> Acceso rápido</h2>
     <div id="db-quick-access-grid" class="db-quick-access-grid"></div>

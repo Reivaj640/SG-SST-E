@@ -14,6 +14,7 @@
 var GESTION_HUMANA_NAV = [
   { id: 'home',          label: 'Resumen',          shortLabel: 'Resumen',     icon: 'grid',       group: 'Principal' },
   { id: 'dashboard',     label: 'Dashboard',        shortLabel: 'Dashboard',   icon: 'chart',      group: 'Gestión' },
+  { id: 'seleccion',     label: 'Selección',        shortLabel: 'Selección',   icon: 'clipboard',  group: 'Gestión' },
   { id: 'contratacion',  label: 'Contratación',     shortLabel: 'Contratación', icon: 'userplus',  group: 'Gestión' },
   { id: 'carpetas',      label: 'Carpetas',         shortLabel: 'Carpetas',     icon: 'folder',    group: 'Documentos' },
   { id: 'firma-electronica', label: 'Firma electrónica', shortLabel: 'Firma electr.', icon: 'filepen', group: 'Documentos' },
@@ -27,11 +28,45 @@ var GESTION_HUMANA_NAV = [
   { id: 'comunicacion',  label: 'Comunicación',     shortLabel: 'Comunicación', icon: 'megaphone', group: 'Colaboración' }
 ];
 
+// 📦1135 · Los DOS modulos de Gestion Humana (decision del owner del 30-nov).
+// El home NO se duplica: cada modulo trae su perfil y de ahi salen su nav y su
+// grid de areas. El nombre viejo "Gestion Humana" se conserva como perfil
+// COMPLETO, para la migracion de permisos y para las pruebas.
+var GH_PERFILES = {
+  'Selección y Contratación': {
+    vistas: ['dashboard', 'seleccion', 'contratacion', 'firma-electronica'],
+    subtitulo: 'Selección y contratación de personal',
+    // 📦1139 · De que RESUMEN es este modulo: 'ingreso' (candidatos y
+    // procesos) o 'personal' (la vida del trabajador). El nombre viejo
+    // ("Gestion Humana") cae en 'personal', como el Dashboard de la 📦1137.
+    resumen: 'ingreso'
+  },
+  'Gestión del Personal': {
+    vistas: ['dashboard', 'personal', 'carpetas', 'vacaciones', 'permisos', 'comunicacion'],
+    subtitulo: 'Gestión del personal',
+    resumen: 'personal'
+  }
+};
+
+// 📦1138 · Las VISTAS TRANSVERSALES no son pestañas: son la costura
+// entre los dos módulos. La ficha del trabajador se abre desde el
+// pipeline del módulo 1 (paso 5) y desde el módulo 2.
+var GH_VISTAS_TRANSVERSALES = ['trabajador-detalle'];
+
+// El perfil de migracion: todas las vistas (el modulo viejo).
+var GH_PERFILOS_TODAS = {
+  vistas: ['dashboard', 'contratacion', 'carpetas', 'firma-electronica', 'personal', 'vacaciones', 'permisos', 'comunicacion'],
+  subtitulo: 'Sistema de Gestión de Personal',
+  // 📦1139 · El nombre viejo es el resumen de PERSONAL (como venia).
+  resumen: 'personal'
+};
+
 // Diccionario de SVG (24×24, stroke-based)
 var GH_SVG = {
   grid:      '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   chart:     '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M7 14l4-4 4 3 5-6"/><circle cx="20" cy="7" r="0.6"/>',
   userplus:  '<circle cx="10" cy="7" r="3.5"/><path d="M3.5 20c0-3.6 2.9-5.5 6.5-5.5s6.5 1.9 6.5 5.5"/><path d="M18.5 8v5M16 10.5h5"/>',
+  clipboard: '<path d="M8 4.5H6.5A1.5 1.5 0 0 0 5 6v13.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V6a1.5 1.5 0 0 0-1.5-1.5H16"/><rect x="8" y="2.5" width="8" height="4" rx="1.2"/><path d="M9 12.6l2.2 2.2L15.5 10"/>',
   folder:    '<path d="M3.5 6.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
   filepen:   '<path d="M6 3.5h7L19 9v11a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 20V5A1.5 1.5 0 0 1 6 3.5z"/><path d="M13 3.5V9h6"/><path d="M9.3 16.8 14.8 11l1.7 1.7-5.5 5.8-2.4.6z"/>',
   shield:    '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/>',
@@ -52,6 +87,7 @@ function ghSvg(name, cls) {
 var GESTION_HUMANA_TITLES = {
   home:         { title: 'Resumen',          subtitle: 'Vista general del módulo de Gestión Humana' },
   dashboard:    { title: 'Dashboard',        subtitle: 'KPIs, distribuciones y acceso rápido' },
+  seleccion:    { title: 'Selección',        subtitle: 'Candidatos en las etapas 1 a 3 del ingreso' },
   personal:     { title: 'Base de Personal', subtitle: 'Listado y gestión de trabajadores' },
   contratacion: { title: 'Contratación',     subtitle: 'Pipeline de onboarding de 6 pasos' },
   vacaciones:   { title: 'Vacaciones',       subtitle: 'Programación, aprobaciones y notificaciones' },
@@ -80,7 +116,18 @@ class GestionHumanaHome {
       contratacionesEnProceso: null,
       contratacionesTotal: null,
       completados: null,
-      cancelados: null
+      cancelados: null,
+      // 📦1139 · Los KPIs del modulo del Personal (el modulo 2).
+      personalLista: null,
+      afiliadosCompletos: null,
+      expedientesCompletos: null,
+      expedientesTotal: null,
+      ausenciasLista: null,
+      ausenciasTotal: null,
+      ausenciasTotalGeneral: null,
+      ausenciasEnCurso: null,
+      serieAfiliacion: null,
+      serieAusencias: null
     };
   }
 
@@ -103,6 +150,66 @@ class GestionHumanaHome {
     return GESTION_HUMANA_TITLES[this.currentView] || GESTION_HUMANA_TITLES.home;
   }
 
+  // 📦1135 · El perfil del modulo: que vistas tiene. Si el modulo no esta en
+  // GH_PERFILES (el nombre viejo, o uno nuevo todavia sin perfil), rigen todas.
+  _perfil() {
+    if (GH_PERFILES[this.moduleName]) return GH_PERFILES[this.moduleName];
+    return GH_PERFILOS_TODAS;
+  }
+
+  // 📦1135 · El nav del modulo: "Resumen" (el home) mas SUS vistas.
+  // 📦1138 · ¿Esta vista se puede abrir desde ESTE módulo?
+  _vistaEsDelModulo(id) {
+    if (GH_VISTAS_TRANSVERSALES.indexOf(id) >= 0) return true;
+    return this._navItems().some(function (i) { return i.id === id; });
+  }
+
+  // 📦1138 · ¿De qué módulo es una vista? (para decirle al usuario dónde está)
+  _moduloDeVista(id) {
+    var nombres = Object.keys(GH_PERFILES);
+    for (var i = 0; i < nombres.length; i++) {
+      if (GH_PERFILES[nombres[i]].vistas.indexOf(id) >= 0) return nombres[i];
+    }
+    return null;
+  }
+
+  // 📦1138 · El nombre legible de una vista.
+  _etiquetaDeVista(id) {
+    for (var i = 0; i < GESTION_HUMANA_NAV.length; i++) {
+      if (GESTION_HUMANA_NAV[i].id === id) return GESTION_HUMANA_NAV[i].label;
+    }
+    return id;
+  }
+
+  // 📦1138 · Aviso: la vista que pidieron es de otro módulo.
+  _avisarVistaAjena(id) {
+    var duenio = this._moduloDeVista(id);
+    var etiqueta = this._etiquetaDeVista(id);
+    var msg = duenio
+      ? ('«' + etiqueta + '» está en el módulo «' + duenio + '».')
+      : ('«' + etiqueta + '» no está en este módulo.');
+    var t = this._toast;
+    if (t && t.info) t.info(msg);
+    else if (t && t.show) t.show(msg, 'info');
+    else console.warn('[GestionHumanaHome]', msg);
+  }
+
+  // 📦1138 · Helper de toast (mismo patrón que el resto del módulo).
+  get _toast() {
+    if (window.parent && window.parent.GestionHumanaToast) return window.parent.GestionHumanaToast;
+    if (window.GestionHumanaToast) return window.GestionHumanaToast;
+    var k = (window.parent && window.parent.KAIRToast) ? window.parent.KAIRToast : window.KAIRToast;
+    if (k) return k;
+    return { success: function () {}, error: function () {}, warning: function () {}, info: function () {}, show: function () {} };
+  }
+
+  _navItems() {
+    var perfil = this._perfil();
+    return GESTION_HUMANA_NAV.filter(function (item) {
+      return item.id === 'home' || perfil.vistas.indexOf(item.id) >= 0;
+    });
+  }
+
   _cleanupView() {
     if (this.viewInstance && typeof this.viewInstance.destroy === 'function') {
       try { this.viewInstance.destroy(); } catch (_) { /* noop */ }
@@ -114,12 +221,22 @@ class GestionHumanaHome {
     }
   }
 
+  // 📦1135 · El titulo del header y del breadcrumb son el NOMBRE del modulo.
+  _updateModuleTitle() {
+    var nombre = this.moduleName || 'Gestión Humana';
+    var t = this.container.querySelector('#gh-module-title');
+    if (t) t.textContent = nombre;
+    var b = this.container.querySelector('#gh-breadcrumb-current');
+    if (b) b.textContent = nombre;
+  }
+
   // 📦811 · Header: subtítulo dinámico con la empresa (antes venía quemado "TEMPOACTIVA EST S.A.S.")
   _updateSubtitle() {
     var el = this.container.querySelector('#gh-subtitle');
     if (!el) return;
     var empresa = this.companyName && this.companyName !== 'default_company' ? this.companyName : null;
-    el.textContent = 'Sistema de Gestión de Personal' + (empresa ? ' — ' + empresa : '');
+    var base = this._perfil().subtitulo || 'Sistema de Gestión de Personal';
+    el.textContent = base + (empresa ? ' — ' + empresa : '');
   }
 
   // 📦817 · Header pill "Empresa activa": nombre dinámico de la empresa
@@ -131,26 +248,92 @@ class GestionHumanaHome {
     nameEl.title = empresa || 'Sin empresa seleccionada';
   }
 
+  // 📦1139 · Que RESUMEN es este modulo: 'ingreso' o 'personal'. El nombre
+  // viejo ("Gestion Humana") cae en 'personal', como el Dashboard de la 📦1137.
+  _resumenTipo() {
+    var p = this._perfil();
+    return p.resumen || 'personal';
+  }
+
+  // 📦1139 · Ir a una vista del MODULO. Si la vista es de otro modulo, no
+  // navega: avisa donde esta (el mismo camino que el bus de la 📦1138).
+  _irAVista(vista) {
+    if (!vista) return;
+    if (!this._vistaEsDelModulo(vista)) {
+      this._avisarVistaAjena(vista);
+      return;
+    }
+    if (this.currentView !== vista) {
+      this.currentView = vista;
+      this.render();
+    }
+  }
+
   // === DATA ===
+  // 📦1139 · El RESUMEN (home) se bifurca por MODULO, igual que el
+  // Dashboard en la 📦1137. Cada modulo pide SOLO las fuentes que usa:
+  //   · 'ingreso'  → modulo "Seleccion y Contratacion": el pipeline.
+  //   · 'personal' → modulo "Gestion del Personal": padron, expedientes y ausencias.
   async _loadKpis() {
-    if (!window.electronAPI || !window.electronAPI.ghListPersonal) return;
+    if (!window.electronAPI) return;
     var companyName = this.currentCompany;
     if (!companyName || companyName === 'default_company') return;
+    var api = window.electronAPI;
+    var self = this;
+    var pedir = function (fn, extra) {
+      if (typeof fn !== 'function') return Promise.resolve({ success: false });
+      try {
+        var p = { companyName: companyName };
+        if (extra) {
+          for (var k in extra) {
+            if (Object.prototype.hasOwnProperty.call(extra, k)) p[k] = extra[k];
+          }
+        }
+        return Promise.resolve(fn.call(api, p)).catch(function () { return { success: false }; });
+      } catch (e) { return Promise.resolve({ success: false }); }
+    };
     try {
-      var r1 = await window.electronAPI.ghListPersonal({ companyName: companyName });
-      if (r1 && r1.success) {
-        this.kpis.personalTotal = r1.data.count;
-        this.kpis.personalActivos = r1.data.personales.filter(function (p) { return p.estado === 'activo'; }).length;
-      }
-      var r2 = await window.electronAPI.ghListContrataciones({ companyName: companyName });
-      if (r2 && r2.success) {
-        this.kpis.contratacionesTotal = r2.data.count;
-        this.kpis.contratacionesEnProceso = r2.data.contrataciones.filter(function (c) { return c.estado === 'en_proceso'; }).length;
-        this.kpis.completados = r2.data.contrataciones.filter(function (c) { return c.estado === 'completado'; }).length;
-        this.kpis.cancelados = r2.data.contrataciones.filter(function (c) { return c.estado === 'cancelado'; }).length;
-        // 📦1132 · La lista completa se guarda para armar las curvas de 12 meses
-        // (el home ya cargaba TODO el pipeline: no hace falta tocar el backend).
-        this.kpis.contratacionesLista = r2.data.contrataciones || [];
+      if (this._resumenTipo() === 'ingreso') {
+        var r2 = await pedir(api.ghListContrataciones);
+        if (r2 && r2.success) {
+          var cs = r2.data.contrataciones || [];
+          this.kpis.contratacionesTotal = r2.data.count;
+          this.kpis.contratacionesEnProceso = cs.filter(function (c) { return c.estado === 'en_proceso'; }).length;
+          this.kpis.completados = cs.filter(function (c) { return c.estado === 'completado'; }).length;
+          this.kpis.cancelados = cs.filter(function (c) { return c.estado === 'cancelado'; }).length;
+          // 📦1132 · La lista completa se guarda para armar las curvas de 12 meses
+          // (el home ya cargaba TODO el pipeline: no hace falta tocar el backend).
+          this.kpis.contratacionesLista = cs;
+        }
+      } else {
+        var res = await Promise.all([
+          pedir(api.ghListPersonal),
+          // pageSize 1: los KPIs y el total del backend son GLOBALES, asi que
+          // no hace falta bajar los 50 expedientes de la primera pagina.
+          pedir(api.ghListExpedientes, { pageSize: 1 }),
+          pedir(api.ghListVacaciones),
+          pedir(api.ghListPermisos)
+        ]);
+        if (res[0] && res[0].success) {
+          var ps = res[0].data.personales || [];
+          this.kpis.personalTotal = res[0].data.count;
+          this.kpis.personalActivos = ps.filter(function (p) { return p.estado === 'activo'; }).length;
+          this.kpis.personalLista = ps;
+          this.kpis.afiliadosCompletos = ps.filter(function (p) { return self._tieneAfiliacion(p); }).length;
+          this.kpis.serieAfiliacion = this._serie12MesesGhCount(ps, function (p) { return self._fechaAfiliacionCompleta(p); });
+        }
+        if (res[1] && res[1].success) {
+          this.kpis.expedientesTotal = res[1].data.count || 0;
+          this.kpis.expedientesCompletos = (res[1].data.kpis && res[1].data.kpis.expedientesCompletos) || 0;
+        }
+        var aus = [];
+        if (res[2] && res[2].success) aus = aus.concat(res[2].data.vacaciones || []);
+        if (res[3] && res[3].success) aus = aus.concat(res[3].data.permisos || []);
+        this.kpis.ausenciasLista = aus;
+        this.kpis.ausenciasTotalGeneral = aus.length;
+        this.kpis.serieAusencias = this._serie12MesesGhCount(aus, function (a) { return a.fechaInicio; });
+        this.kpis.ausenciasTotal = this.kpis.serieAusencias.reduce(function (s, n) { return s + n; }, 0);
+        this.kpis.ausenciasEnCurso = aus.filter(function (a) { return self._ausenciaEnCurso(a); }).length;
       }
     } catch (e) {
       console.warn('[GestionHumanaHome] Error cargando KPIs:', e.message);
@@ -202,14 +385,27 @@ class GestionHumanaHome {
     var self = this;
     if (!this._navHandler) {
       this._navHandler = function (e) {
-        if (e && e.detail && e.detail.view && e.detail.view !== self.currentView) {
-          self.currentView = e.detail.view;
-          self.render();
+        if (!e || !e.detail || !e.detail.view) return;
+        var destino = e.detail.view;
+        if (destino === self.currentView) return;
+        // 📦1138 · El bus NO saca al usuario de su módulo: si la vista no
+        // es de su perfil, no navega y le dice en qué módulo está. Antes
+        // montaba lo que le pidieran (un atajo podía mandar al usuario
+        // a un módulo donde no tiene permiso).
+        if (!self._vistaEsDelModulo(destino)) {
+          self._avisarVistaAjena(destino);
+          return;
         }
+        // La ficha del trabajador viaja con su id.
+        if (e.detail.personalId) self._fichaPersonalId = e.detail.personalId;
+        self.currentView = destino;
+        self.render();
       };
       window.addEventListener('gh-shell-navigate', this._navHandler);
     }
 
+    // 📦1135 · Titulo del modulo (header + breadcrumb)
+    this._updateModuleTitle();
     // 📦811 · Subtítulo con la empresa activa
     this._updateSubtitle();
     // 📦817 · Pill "Empresa activa" en el header
@@ -222,7 +418,7 @@ class GestionHumanaHome {
   async _fetchShellHtml() {
     // Intentar fetch al HTML; fallback inline si falla
     try {
-      var r = await fetch('modules/gestion-humana/gestion-humana-home.html');
+      var r = await fetch('modules/gestion-humana/gestion-humana-home.html?v=GH-20261130-resumen');
       if (r.ok) {
         return await r.text();
       }
@@ -235,14 +431,14 @@ class GestionHumanaHome {
         '<nav class="gh-breadcrumb" aria-label="Ruta de navegación">' +
           '<span>Inicio</span><span class="gh-breadcrumb__sep">›</span>' +
           '<span>Gestión</span><span class="gh-breadcrumb__sep">›</span>' +
-          '<span class="gh-breadcrumb__current">Gestión Humana</span>' +
+          '<span class="gh-breadcrumb__current" id="gh-breadcrumb-current">Gestión Humana</span>' +
         '</nav>' +
         '<div class="gh-header__row">' +
           '<div class="gh-header__left">' +
             '<div class="gh-header__id">' +
               '<span class="gh-header__badge" aria-hidden="true">' + ghSvg('users') + '</span>' +
               '<div class="gh-header__text">' +
-                '<h1 class="gh-header__title">Gestión Humana</h1>' +
+                '<h1 class="gh-header__title" id="gh-module-title">Gestión Humana</h1>' +
                 '<p class="gh-header__subtitle" id="gh-subtitle">Sistema de Gestión de Personal</p>' +
               '</div>' +
             '</div>' +
@@ -269,7 +465,7 @@ class GestionHumanaHome {
     //      Modo maximizado: ≥ 1200px → icono + label completo
     var expanded = window.innerWidth >= 1200;
 
-    GESTION_HUMANA_NAV.forEach(function (item) {
+    this._navItems().forEach(function (item) {
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'gh-tab' + (item.id === self.currentView ? ' gh-tab--active' : '');
@@ -317,6 +513,14 @@ class GestionHumanaHome {
       console.error('[GestionHumanaHome] _renderViewInto: content es null');
       return;
     }
+    // 📦1139 · BLINDAJE: el home NUNCA monta una vista de otro modulo. Antes,
+    // el pie de las metricas saltaba directo (sin pasar por el bus de la 📦1138)
+    // y el modulo 2 terminaba dentro de "Contratacion", que es del modulo 1.
+    if (this.currentView !== 'home' && !this._vistaEsDelModulo(this.currentView)) {
+      var ajena = this.currentView;
+      this.currentView = 'home';
+      this._avisarVistaAjena(ajena);
+    }
     switch (this.currentView) {
       case 'home':
         this._renderHomeView(content);
@@ -326,6 +530,9 @@ class GestionHumanaHome {
         break;
       case 'personal':
         this._mountExistingView(content, 'BasePersonalComponent', 'Base de Personal');
+        break;
+      case 'seleccion':
+        this._mountExistingView(content, 'SeleccionComponent', 'Selección');
         break;
       case 'contratacion':
         this._mountExistingView(content, 'ContratacionComponent', 'Contratación');
@@ -347,13 +554,21 @@ class GestionHumanaHome {
       case 'carpetas':
         this._mountExistingView(content, 'CarpetasComponent', 'Carpetas');
         break;
+      // 📦1138 · La ficha del trabajador es una vista TRANSVERSAL: la abre
+      // el paso 5 del pipeline (módulo 1) y no es una pestaña.
+      case 'trabajador-detalle':
+        this._mountExistingView(content, 'TrabajadorDetalleComponent', 'Ficha del trabajador', this._fichaPersonalId);
+        break;
       default:
         this._renderPlaceholder(content, this.currentView);
         break;
     }
   }
 
-  _mountExistingView(content, className, subName) {
+  // 📦1138 · `extra` es el dato que la vista necesita aparte (el id del
+  // trabajador, para la ficha). Los views que no lo necesitan lo
+  // reciben como undefined y no lo usan.
+  _mountExistingView(content, className, subName, extra) {
     if (typeof window[className] !== 'function') {
       this._renderMissingComponent(content, className);
       return;
@@ -362,9 +577,10 @@ class GestionHumanaHome {
       this.viewInstance = new window[className](
         content,
         this.companyName,
-        'Gestión Humana',
+        this.moduleName,
         subName,
-        function () { self.currentView = 'home'; self.render(); }
+        function () { self.currentView = 'home'; self.render(); },
+        extra
       );
       var self = this;
       if (typeof this.viewInstance.render === 'function') {
@@ -405,17 +621,24 @@ class GestionHumanaHome {
     var empresa = this.companyName && this.companyName !== 'default_company' ? this.companyName : 'tu empresa';
     var hero = document.createElement('section');
     hero.className = 'gh-hero';
-    // 📦818-fix · Subtítulo removido: el título "Talento humano bajo control" ya dice
-    // lo esencial; el hero debe quedar compacto para caber en 1/4 del row.
+    // 📦1139 · El HERO es del MODULO: el de ingreso habla de procesos y el
+    // de personal, de trabajadores. Antes los dos mostraban la misma cifra.
+    var esIngreso = this._resumenTipo() === 'ingreso';
+    var heroTitulo = esIngreso ? 'El ingreso, bajo control' : 'Talento humano bajo control';
+    var heroValor = esIngreso ? this.kpis.contratacionesEnProceso : this.kpis.personalActivos;
+    var heroLabel = esIngreso ? 'procesos en curso' : 'trabajadores activos';
+    var heroFoot = esIngreso
+      ? ('de ' + this._fmt(this.kpis.contratacionesTotal) + ' iniciados')
+      : ('de ' + this._fmt(this.kpis.personalTotal) + ' registrados');
     hero.innerHTML =
       '<div class="gh-hero__main">' +
         '<span class="gh-hero__eyebrow">Resumen del módulo</span>' +
-        '<h2 class="gh-hero__title">Talento humano bajo control</h2>' +
+        '<h2 class="gh-hero__title">' + heroTitulo + '</h2>' +
       '</div>' +
       '<div class="gh-hero__stat">' +
-        '<span class="gh-hero__value">' + this._fmt(this.kpis.personalActivos) + '</span>' +
-        '<span class="gh-hero__label">trabajadores activos</span>' +
-        '<span class="gh-hero__foot">de ' + this._fmt(this.kpis.personalTotal) + ' registrados</span>' +
+        '<span class="gh-hero__value">' + this._fmt(heroValor) + '</span>' +
+        '<span class="gh-hero__label">' + heroLabel + '</span>' +
+        '<span class="gh-hero__foot">' + heroFoot + '</span>' +
       '</div>';
     heroRow.appendChild(hero);
 
@@ -428,67 +651,13 @@ class GestionHumanaHome {
     var metrics = document.createElement('div');
     metrics.className = 'gh-metrics';
 
-    var listaCt = this.kpis.contratacionesLista || [];
-    var totalCt = this.kpis.contratacionesTotal || 0;
-    var enProceso = this.kpis.contratacionesEnProceso || 0;
-    var completados = this.kpis.completados || 0;
-    var cancelados = this.kpis.cancelados || 0;
-    var hayDatos = totalCt > 0;
-
-    // 📦1132 · El chip dice LO QUE FALTA (o lo que hay) y su tono lo pone el
-    // DATO, no la tarjeta: 0 cancelados no es una alarma y 0 en proceso es
-    // "Al dia". Sin contrataciones no hay dato: "Sin datos" en gris.
-    var chipEnProceso = !hayDatos ? ['slate', 'Sin datos']
-      : (enProceso > 0 ? ['warn', enProceso + ' por cerrar'] : ['ok', 'Al día']);
-    var chipCompletados = !hayDatos ? ['slate', 'Sin datos']
-      : (completados > 0 ? ['ok', completados + ' finalizados'] : ['slate', 'Ninguno finalizado']);
-    var chipCancelados = !hayDatos ? ['slate', 'Sin datos']
-      : (cancelados > 0 ? ['danger', cancelados + ' descartados'] : ['slate', 'Sin descartes']);
-
-    // 1. Contrataciones en proceso
-    metrics.appendChild(this._renderMetricV2({
-      clave: 'enproceso',
-      label: 'Contrataciones en proceso',
-      value: enProceso,
-      total: totalCt,
-      sub: 'Por mes de inicio',
-      chipTone: chipEnProceso[0],
-      chipTexto: chipEnProceso[1],
-      // La curva: cuando empezo cada proceso que sigue en curso.
-      serie: this._serie12MesesGh(listaCt, 'en_proceso', function (c) { return c.memoFecha || c.createdAt; }),
-      pieTexto: 'Ver el pipeline',
-      vista: 'contratacion'
-    }));
-    // 2. Onboarding completados
-    metrics.appendChild(this._renderMetricV2({
-      clave: 'completados',
-      label: 'Onboarding completados',
-      value: completados,
-      total: totalCt,
-      sub: 'Por mes de finalización',
-      chipTone: chipCompletados[0],
-      chipTexto: chipCompletados[1],
-      // La curva: cuando se activo (paso 6) cada proceso.
-      serie: this._serie12MesesGh(listaCt, 'completado', function (c) { return c.s400Fecha || c.updatedAt; }),
-      pieTexto: 'Ver los completados',
-      vista: 'contratacion'
-    }));
-    // 3. Procesos cancelados
-    metrics.appendChild(this._renderMetricV2({
-      clave: 'cancelados',
-      label: 'Procesos cancelados',
-      value: cancelados,
-      total: totalCt,
-      sub: 'Por mes de descarte',
-      chipTone: chipCancelados[0],
-      chipTexto: chipCancelados[1],
-      // La curva: cuando se descarto cada convocatoria (updated_at).
-      serie: this._serie12MesesGh(listaCt, 'cancelado', function (c) { return c.updatedAt; }),
-      // La vista de Contratacion NO lista los cancelados: el pie no promete
-      // mostrarlos, solo abre la vista del pipeline.
-      pieTexto: 'Ver Contratación',
-      vista: 'contratacion'
-    }));
+    // 📦1139 · Las 3 metricas son del MODULO (no del modulo viejo): el modulo 1
+    // mide el INGRESO y el modulo 2 la VIDA del trabajador. Cada pie abre una
+    // vista DE SU PROPIO modulo.
+    var listaMetricas = this._metricasResumen();
+    listaMetricas.forEach(function (m) {
+      metrics.appendChild(self._renderMetricV2(m));
+    });
     scrollWrap.appendChild(metrics);
     heroRow.appendChild(metrics);
     scrollWrap.appendChild(heroRow);
@@ -512,6 +681,9 @@ class GestionHumanaHome {
           { label: 'Activos', value: this.kpis.personalActivos },
           { label: 'Total', value: this.kpis.personalTotal }
         ] },
+      { view: 'seleccion', icon: 'clipboard', accent: '#0891b2', tint: 'rgba(8,145,178,.12)',
+        title: 'Selección', sub: 'Candidatos',
+        desc: 'Tablero de los candidatos en selección: memo, contacto y exámenes médicos, con el estado de cada etapa y los datos de cada candidato.' },
       { view: 'contratacion', icon: 'userplus', accent: '#0d9488', tint: 'rgba(13,148,136,.12)',
         title: 'Contratación', sub: 'Pipeline de onboarding',
         desc: 'Pipeline de 6 pasos para nuevos aspirantes: memo, contacto, exámenes, firma de documentos, afiliaciones y activación.',
@@ -535,6 +707,10 @@ class GestionHumanaHome {
         title: 'Comunicación', sub: 'Anuncios y mensajes',
         desc: 'Tablón de anuncios oficiales (info, urgente, mantenimiento, evento) y mensajes directos entre trabajadores.' }
     ];
+    // 📦1135 · Cada modulo muestra SOLO sus areas (las del resto viven en el otro).
+    var perfil = this._perfil();
+    CARDS = CARDS.filter(function (c) { return perfil.vistas.indexOf(c.view) >= 0; });
+
     // 📦1133 · El conteo sale de las areas reales (no es un texto fijo).
     var countEl = head.querySelector('#gh-areas-count');
     if (countEl) countEl.textContent = CARDS.length + ' vistas';
@@ -564,6 +740,17 @@ class GestionHumanaHome {
   // en un HOME la curva NO es un desglose que sume el numero de la card
   // (trampa 269). El indice 11 es el mes en curso y el 0, hace 11 meses.
   _serie12MesesGh(contrataciones, estado, fechaDe) {
+    // 📦1139 · La serie con filtro de estado delega en la serie general:
+    // la ventana de 12 meses se calcula UNA sola vez en el codigo.
+    return this._serie12MesesGhCount(contrataciones, function (c) {
+      if (!c || c.estado !== estado) return null;
+      return fechaDe(c);
+    });
+  }
+
+  // 📦1139 · La curva de una lista SIN filtro de estado (afiliacion,
+  // ausencias): cuenta por mes lo que paso en cada mes.
+  _serie12MesesGhCount(lista, fechaDe) {
     var self = this;
     var hoy = new Date();
     var y0 = hoy.getFullYear(), m0 = hoy.getMonth();
@@ -576,12 +763,183 @@ class GestionHumanaHome {
       claves.push(k);
       cuenta[k] = 0;
     }
-    (contrataciones || []).forEach(function (c) {
-      if (!c || c.estado !== estado) return;
+    (lista || []).forEach(function (c) {
+      if (!c) return;
       var k = self._mesDeGh(fechaDe(c));
       if (k && cuenta.hasOwnProperty(k)) cuenta[k]++;
     });
     return claves.map(function (k) { return cuenta[k]; });
+  }
+
+  // 📦1139 · El "hoy" local (YYYY-MM-DD). Se arma con la fecha local, no con
+  // toISOString(): UTC puede correr el dia (trampa 268).
+  _hoyGh() {
+    var d = new Date();
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  }
+
+  // 📦1139 · El trabajador tiene las 4 afiliaciones (EPS, pension, ARL y caja)?
+  _tieneAfiliacion(p) {
+    if (!p) return false;
+    return !!(p.eps && p.pension && p.arl && p.cajaCompensacion);
+  }
+
+  // 📦1139 · El mes en que quedo completa la afiliacion: la mas reciente de
+  // las 4 fechas. Sin las 4 fechas no se puede datar (no se inventa).
+  _fechaAfiliacionCompleta(p) {
+    if (!p || !this._tieneAfiliacion(p)) return null;
+    var fechas = [p.epsFecha, p.pensionFecha, p.arlFecha, p.cajaFecha];
+    var max = null;
+    for (var i = 0; i < fechas.length; i++) {
+      var f = fechas[i];
+      if (!f) continue;
+      var s = String(f).slice(0, 10);
+      if (!max || s > max) max = s;
+    }
+    return max;
+  }
+
+  // 📦1139 · La ausencia esta en curso hoy (hoy esta entre inicio y fin)?
+  _ausenciaEnCurso(a) {
+    if (!a) return false;
+    var hoy = this._hoyGh();
+    var ini = a.fechaInicio ? String(a.fechaInicio).slice(0, 10) : '';
+    var fin = a.fechaFin ? String(a.fechaFin).slice(0, 10) : '';
+    if (!ini) return false;
+    if (fin && hoy > fin) return false;
+    return hoy >= ini;
+  }
+
+  // 📦1139 · Las 3 metricas del Resumen son del MODULO:
+  //   · modulo 1 (ingreso): el pipeline (en proceso / completados / cancelados).
+  //   · modulo 2 (personal): padron (afiliacion), expedientes y ausencias.
+  _metricasResumen() {
+    if (this._resumenTipo() === 'ingreso') return this._metricasIngreso();
+    return this._metricasPersonal();
+  }
+
+  // 📦1139 · Modulo 1: el frente de entrada. Sus 3 metricas son del pipeline
+  // y su pie abre "Contratacion", que es de este modulo.
+  _metricasIngreso() {
+    var listaCt = this.kpis.contratacionesLista || [];
+    var totalCt = this.kpis.contratacionesTotal || 0;
+    var enProceso = this.kpis.contratacionesEnProceso || 0;
+    var completados = this.kpis.completados || 0;
+    var cancelados = this.kpis.cancelados || 0;
+    var hayDatos = totalCt > 0;
+
+    // 📦1132 · El chip dice LO QUE FALTA (o lo que hay) y su tono lo pone el
+    // DATO, no la tarjeta: 0 cancelados no es una alarma y 0 en proceso es
+    // "Al dia". Sin contrataciones no hay dato: "Sin datos" en gris.
+    var chipEnProceso = !hayDatos ? ['slate', 'Sin datos']
+      : (enProceso > 0 ? ['warn', enProceso + ' por cerrar'] : ['ok', 'Al día']);
+    var chipCompletados = !hayDatos ? ['slate', 'Sin datos']
+      : (completados > 0 ? ['ok', completados + ' finalizados'] : ['slate', 'Ninguno finalizado']);
+    var chipCancelados = !hayDatos ? ['slate', 'Sin datos']
+      : (cancelados > 0 ? ['danger', cancelados + ' descartados'] : ['slate', 'Sin descartes']);
+
+    return [
+      {
+        clave: 'enproceso',
+        label: 'Contrataciones en proceso',
+        value: enProceso,
+        total: totalCt,
+        sub: 'Por mes de inicio',
+        chipTone: chipEnProceso[0],
+        chipTexto: chipEnProceso[1],
+        serie: this._serie12MesesGh(listaCt, 'en_proceso', function (c) { return c.memoFecha || c.createdAt; }),
+        pieTexto: 'Ver el pipeline',
+        vista: 'contratacion'
+      },
+      {
+        clave: 'completados',
+        label: 'Onboarding completados',
+        value: completados,
+        total: totalCt,
+        sub: 'Por mes de finalización',
+        chipTone: chipCompletados[0],
+        chipTexto: chipCompletados[1],
+        serie: this._serie12MesesGh(listaCt, 'completado', function (c) { return c.s400Fecha || c.updatedAt; }),
+        pieTexto: 'Ver los completados',
+        vista: 'contratacion'
+      },
+      {
+        clave: 'cancelados',
+        label: 'Procesos cancelados',
+        value: cancelados,
+        total: totalCt,
+        sub: 'Por mes de descarte',
+        chipTone: chipCancelados[0],
+        chipTexto: chipCancelados[1],
+        serie: this._serie12MesesGh(listaCt, 'cancelado', function (c) { return c.updatedAt; }),
+        // La vista de Contratacion NO lista los cancelados: el pie no promete
+        // mostrarlos, solo abre la vista del pipeline.
+        pieTexto: 'Ver Contratación',
+        vista: 'contratacion'
+      }
+    ];
+  }
+
+  // 📦1139 · Modulo 2: la vida del trabajador. Sus 3 metricas son SUyas:
+  // afiliacion (Base de Personal), expedientes (Carpetas) y ausencias
+  // (Vacaciones). NINGUNA apunta a "Contratacion": esa es del modulo 1.
+  _metricasPersonal() {
+    var totalAfil = this.kpis.personalTotal || 0;
+    var afilCompletos = this.kpis.afiliadosCompletos || 0;
+    var sinAfiliar = Math.max(0, totalAfil - afilCompletos);
+    var chipAfil = !totalAfil ? ['slate', 'Sin datos']
+      : (sinAfiliar > 0 ? ['warn', sinAfiliar + ' sin completar'] : ['ok', 'Todos completos']);
+
+    var totalExp = this.kpis.expedientesTotal || 0;
+    var expCompletos = this.kpis.expedientesCompletos || 0;
+    var expIncompletos = Math.max(0, totalExp - expCompletos);
+    var chipExp = !totalExp ? ['slate', 'Sin datos']
+      : (expIncompletos > 0 ? ['warn', expIncompletos + ' por completar'] : ['ok', 'Todos completos']);
+
+    var totalAus = this.kpis.ausenciasTotal || 0;
+    var ausEnCurso = this.kpis.ausenciasEnCurso || 0;
+    var chipAus = !totalAus ? ['slate', 'Sin datos']
+      : (ausEnCurso > 0 ? ['warn', ausEnCurso + ' en curso'] : ['ok', 'Al día']);
+
+    return [
+      {
+        clave: 'afiliados',
+        label: 'Trabajadores afiliados',
+        value: afilCompletos,
+        total: totalAfil,
+        sub: 'Con EPS, pensión, ARL y caja',
+        chipTone: chipAfil[0],
+        chipTexto: chipAfil[1],
+        serie: this.kpis.serieAfiliacion || [],
+        pieTexto: 'Ver Base de Personal',
+        vista: 'personal'
+      },
+      {
+        clave: 'expedientes',
+        label: 'Expedientes completos',
+        value: expCompletos,
+        total: totalExp,
+        sub: 'Con los documentos del expediente',
+        chipTone: chipExp[0],
+        chipTexto: chipExp[1],
+        // La base no guarda el historico de expedientes: la curva NO se inventa.
+        serie: [],
+        pieTexto: 'Ver Carpetas',
+        vista: 'carpetas'
+      },
+      {
+        clave: 'ausencias',
+        label: 'Ausencias registradas',
+        value: totalAus,
+        total: this.kpis.ausenciasTotalGeneral || 0,
+        sub: 'Vacaciones y permisos (12 meses)',
+        chipTone: chipAus[0],
+        chipTexto: chipAus[1],
+        serie: this.kpis.serieAusencias || [],
+        pieTexto: 'Ver Vacaciones',
+        vista: 'vacaciones'
+      }
+    ];
   }
 
   // 📦1132 · Card v2: card dentro de card. La EXTERNA (tono suave) envuelve
@@ -614,11 +972,10 @@ class GestionHumanaHome {
 
     var pie = el.querySelector('[data-gh-foot]');
     if (pie) {
+      // 📦1139 · El pie pasa por el MISMO camino validado que el bus: si la
+      // vista es de otro modulo, no navega y avisa donde esta.
       pie.addEventListener('click', function () {
-        if (self.currentView !== m.vista) {
-          self.currentView = m.vista;
-          self.render();
-        }
+        self._irAVista(m.vista);
       });
     }
     return el;

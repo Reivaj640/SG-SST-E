@@ -46,7 +46,7 @@
   <!-- 📦714 (2026-08-15) — Módulo Gestión Humana: CSS por vista -->
   <link rel="stylesheet" href="modules/gestion-humana/base-personal/index.css?v=GH-20261130-afil-docs">
   <!-- 📦720 (2026-08-15) — Dashboard -->
-  <link rel="stylesheet" href="modules/gestion-humana/dashboard/index.css?v=GH-20261014-scrollbar886">
+  <link rel="stylesheet" href="modules/gestion-humana/dashboard/index.css?v=GH-20261130-seleccion">
   <!-- 📦1133 · Vista "Afiliaciones" RETIRADA del módulo de Gestión Humana (decision del owner:
        el dato de seguridad social vive en la ficha del trabajador, en Base de Personal).
        Ya NO se carga su CSS/JS y la carpeta se elimina: no queda codigo muerto.
@@ -71,7 +71,8 @@
   <!-- 📦725 (2026-08-15) — Vacaciones -->
   <link rel="stylesheet" href="modules/gestion-humana/vacaciones/index.css?v=GH-20260923-p0-dark-scopes">
   <!-- 📦726 (2026-08-15) — Contratación -->
-  <link rel="stylesheet" href="modules/gestion-humana/contratacion/index.css?v=GH-20260923-p0-dark-scopes">
+  <link rel="stylesheet" href="modules/gestion-humana/contratacion/index.css?v=GH-20261130-seleccion">
+  <link rel="stylesheet" href="modules/gestion-humana/seleccion/index.css?v=GH-20261130-seleccion">
   <link rel="stylesheet" href="modules/gestion-humana/carpetas/index.css?v=GH-20261014-scrollbar886">
 
   <!-- Fuentes locales (evitar timeouts de CDN) -->
@@ -477,10 +478,11 @@
   <!-- 📦709 (2026-08-15) — Módulo Gestión Humana (nuevo top-level, v0.1.191) -->
   <script src="shared/colombia-festivos.js"></script>
   <script src="modules/gestion-humana/shared/kpi-bar.js?v=GH-20260923-p0-dark-scopes"></script>
-  <script src="modules/gestion-humana/gestion-humana-home.js?v=GH-20261130-sin-afiliaciones"></script>
-  <script src="modules/gestion-humana/dashboard/index.js?v=GH-20260923-v2-toast-getter"></script>
+  <script src="modules/gestion-humana/gestion-humana-home.js?v=GH-20261130-resumen"></script>
+  <script src="modules/gestion-humana/dashboard/index.js?v=GH-20261130-seleccion"></script>
   <script src="modules/gestion-humana/base-personal/index.js?v=GH-20261130-afil-docs"></script>
-  <script src="modules/gestion-humana/contratacion/index.js?v=GH-20260923-p0-dark-scopes"></script>
+  <script src="modules/gestion-humana/contratacion/index.js?v=GH-20261130-seleccion"></script>
+  <script src="modules/gestion-humana/seleccion/index.js?v=GH-20261130-seleccion"></script>
   <script src="modules/gestion-humana/carpetas/index.js?v=GH-20260923-p0-dark-scopes"></script>
   <script src="modules/gestion-humana/vacaciones/index.js?v=GH-20260923-p0-dark-scopes"></script>
   <script src="modules/gestion-humana/permisos/index.js?v=GH-20260923-v2-toast-getter"></script>
@@ -492,7 +494,7 @@
   <!-- 📦1038 · Los anexos (vista del operador): Anexo de Encargo y Anexo de Nube.
        📦1042 · Se movieron a Configuración (modal por empresa). Esta ventana ya no los carga. -->
   <script src="modules/gestion-humana/comunicacion/index.js?v=GH-20260923-p0-dark-scopes"></script>
-  <script src="modules/gestion-humana/trabajador-detalle/index.js?v=GH-20260923-v2-toast-getter"></script>
+  <script src="modules/gestion-humana/trabajador-detalle/index.js?v=GH-20261130-seleccion"></script>
   <script src="modules/verificacion/verificacion-home.js?v=VERIFICACION-20261128-v2-cards"></script>
   <link rel="stylesheet" href="modules/verificacion/definicion-indicadores/definicion-indicadores.css?v=20261014-scrollbar886">
   <script src="modules/verificacion/definicion-indicadores/definicion-indicadores-service.js?v=20260921-premium-v2"></script>
@@ -634,7 +636,7 @@
   <script src="vendor/anime.umd.min.js?v=4.5.0"></script>
   <script src="assets/js/kair-motion.js?v=20261002-swapview-841"></script>
 
-  <script src="renderer.js?v=20261127-dos-niveles-sidebar"></script>
+  <script src="renderer.js?v=20261130-gh-dos-modulos"></script>
   
   <!-- Contenedor de Notificaciones (Toast Hub) -->
   <div id="notification-hub"></div>

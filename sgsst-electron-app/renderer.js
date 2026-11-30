@@ -28,7 +28,8 @@ const SIDEBAR_BUTTONS = [
   { name: "Gestión de Amenazas",              icon: "siren",          subtitle: "Emergencias",             },
   { name: "Verificación",                     icon: "shield_check",   subtitle: "Auditorías",              },
   { name: "Mejoramiento",                     icon: "trending_up",    subtitle: "Acciones Correctivas",    },
-  { name: "Gestión Humana",                   icon: "user_plus",      subtitle: "Personal, Contratación",  },
+  { name: "Selección y Contratación",         icon: "user_plus",      subtitle: "Selección, Contrato",     },
+  { name: "Gestión del Personal",             icon: "users",          subtitle: "Personal, Carpetas",      },
   { name: "Salir",                            icon: "log_out",        subtitle: "Cerrar sesión",           }
 ];
 
@@ -58,7 +59,7 @@ const SIDEBAR_SECCIONES = [
     label: "Gestión Humana",
     subtitle: "Personal, Contratación",
     icon: "user_plus",
-    modulos: ["Gestión Humana"]
+    modulos: ["Selección y Contratación", "Gestión del Personal"]
   }
 ];
 
@@ -154,9 +155,14 @@ const ALL_SUBMODULES = {
   ],
   // 📦709 (2026-08-15) — Módulo Gestión Humana (nuevo top-level, v0.1.191).
   // Backend completo (16 handlers), UI viene en Fases 5 y 6.
-  "Gestión Humana": [
-    "Base de Personal",
+  // 📦1135 (2026-11-30) — Gestión Humana se parte en DOS módulos: "Selección y Contratación"
+  // (el frente de entrada) y "Gestión del Personal" (la vida del trabajador). Los dos
+  // comparten backend; lo que cambia es el nombre con el que se registran.
+  "Selección y Contratación": [
     "Contratación",
+  ],
+  "Gestión del Personal": [
+    "Base de Personal",
   ]
 };
 
@@ -457,7 +463,12 @@ function filtrarModulosPorNormativa(escenario) {
       "Gestión de Peligros y Riesgos": 4,
       "Gestión de Amenazas": 5,
       "Verificación": 6,
-      "Mejoramiento": 7
+      "Mejoramiento": 7,
+      // 📦1135 — Los dos módulos de Gestión Humana NO son parte de la
+      // numeración 0312 (1..7): se reapuntan al 2, que es lo que el
+      // módulo viejo "Gestión Humana" tomaba por coincidencia parcial.
+      "Selección y Contratación": 2,
+      "Gestión del Personal": 2
     };
 
     // Buscar el número correspondiente al nombre del módulo
@@ -5829,7 +5840,7 @@ function showModuleHome(container, moduleName) { // 'container' ya es el <div cl
             console.error('RecursosHome component not found');
             showGenericModuleHome(moduleContentContainer, moduleName, submodules);
         }
-    } else if (moduleName === "Gestión Humana") {
+    } else if (moduleName === "Selección y Contratación" || moduleName === "Gestión del Personal") {
         if (window.GestionHumanaHome) {
             const ghHome = new window.GestionHumanaHome(moduleContentContainer, moduleName, submodules, currentCompany);
             ghHome.render();
@@ -6493,7 +6504,7 @@ if (!window.MantenimientoComponent) {
 } else if (submoduleName === "1.1.3 Asignación de Recursos") {
   showAsignacionRecursosContent(submoduleContentDiv);
 
-} else if (submoduleName === "Base de Personal" && moduleName === "Gestión Humana") {
+} else if (submoduleName === "Base de Personal" && moduleName === "Gestión del Personal") {
   // 📦709 (2026-08-15) — Placeholder Fase 5
   createComponentSafely(window.BasePersonalComponent,
     submoduleContentDiv,
@@ -6507,7 +6518,7 @@ if (!window.MantenimientoComponent) {
     showDevelopmentMessage(submoduleContentDiv, submoduleName);
   }
 
-} else if (submoduleName === "Contratación" && moduleName === "Gestión Humana") {
+} else if (submoduleName === "Contratación" && moduleName === "Selección y Contratación") {
   // 📦709 (2026-08-15) — Placeholder Fase 6
   createComponentSafely(window.ContratacionComponent,
     submoduleContentDiv,
@@ -7597,7 +7608,7 @@ if (mainContainerView) mainContainerView.classList.remove('vanta-fullscreen');
     // este `?v=` es el cache-bust DEL DOCUMENTO. Sin bumpearlo, el iframe puede
     // servir la version vieja de `config-viewer.html` y el panel del operador no
     // aparece. El token es el del panel, sin el prefijo `GH-`.
-iframe.src = 'components/config/config-viewer.html?v=20261116-contrafirma-nube';
+iframe.src = 'components/config/config-viewer.html?v=20261130-gh-dos-modulos';
     iframe.style.width = '100%';
     iframe.style.height = '100%';
     iframe.style.border = 'none';

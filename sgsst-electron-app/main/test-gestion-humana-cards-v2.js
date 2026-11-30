@@ -41,9 +41,12 @@ const ORIGINAL = {
 };
 
 const SELLO = 'GH-20261128-v2-cards';
-// 📦1133 · El componente del home cambio (se retiro la seccion de Afiliaciones):
-// su sello sube. La HOJA no cambio y conserva el suyo.
-const SELLO_COMPONENTE = 'GH-20261130-sin-afiliaciones';
+// 📦1135 · El componente del home cambio (Gestion Humana se parte en dos
+// modulos): su sello sube. La HOJA no cambio y conserva el suyo.
+// 📦1137 · La Fase B (vista "Selección") subió el sello del componente.
+// 📦1139 · El Resumen se bifurcó por módulo (Fase F): el componente del home
+// volvió a cambiar y su sello sube otra vez.
+const SELLO_COMPONENTE = 'GH-20261130-resumen';
 
 // -- El registro de muestra ----------------------------------------------------
 // Contrataciones crudas (como las devuelve el puente: el estado es el que usa
@@ -583,7 +586,10 @@ function crearEntorno(js, shellHtml, filas, personas) {
 }
 async function montar(js, shellHtml, filas, personas) {
     const ent = crearEntorno(js, shellHtml, filas, personas);
-    const comp = new ent.sandbox.window.GestionHumanaHome(ent.container, 'Gestión Humana', [], 'EMPRESA DEMO');
+    // 📦1139 · El resumen se bifurco por modulo (📦1139): las 3 tarjetas de
+    // contratacion que este test verifica son las del modulo 1 ("Seleccion y
+    // Contratacion"). El modulo 2 tiene sus propias tarjetas.
+    const comp = new ent.sandbox.window.GestionHumanaHome(ent.container, 'Selección y Contratación', [], 'EMPRESA DEMO');
     await comp.render();
     ent.comp = comp;
     return ent;
@@ -646,13 +652,13 @@ async function correr(js, css, shellHtml, shell) {
         hero.querySelector('.gh-metric__foot') === null);
     check('Hero: conserva su rótulo, título, cifra y pie',
         hero && hero.innerHTML.indexOf('Resumen del módulo') >= 0 &&
-        hero.innerHTML.indexOf('Talento humano bajo control') >= 0 &&
-        hero.innerHTML.indexOf('trabajadores activos') >= 0 &&
-        hero.innerHTML.indexOf('registrados') >= 0,
+        hero.innerHTML.indexOf('El ingreso, bajo control') >= 0 &&
+        hero.innerHTML.indexOf('procesos en curso') >= 0 &&
+        hero.innerHTML.indexOf('iniciados') >= 0,
         hero ? texto(hero.innerHTML).slice(0, 120) : 'no hay hero');
-    check('Hero: su cifra sigue siendo la de trabajadores activos (2 de 2)',
-        hero && hero.querySelector('.gh-hero__value').textContent === '2' &&
-        hero.querySelector('.gh-hero__foot').textContent === 'de 2 registrados',
+    check('Hero: su cifra es la de procesos en curso (' + enProceso + ' de ' + filas.length + ')',
+        hero && hero.querySelector('.gh-hero__value').textContent === String(enProceso) &&
+        hero.querySelector('.gh-hero__foot').textContent === 'de ' + filas.length + ' iniciados',
         hero ? texto(hero.innerHTML).slice(0, 160) : '');
 
     /* ══════════ 3 · LOS NÚMEROS Y LOS CHIPS ══════════ */
@@ -812,7 +818,7 @@ async function correr(js, css, shellHtml, shell) {
     check('Shell: la hoja del modulo sube su sello (' + SELLO + ')',
         /gestion-humana-home\.css\?v=GH-20261128-v2-cards/.test(shell));
     check('Shell: el componente sube su sello (' + SELLO_COMPONENTE + ')',
-        /gestion-humana-home\.js\?v=GH-20261130-sin-afiliaciones/.test(shell));
+        shell.indexOf('gestion-humana-home.js?v=' + SELLO_COMPONENTE) >= 0);
     check('Shell: el sello viejo de la hoja ya no esta',
         shell.indexOf('GH-20261002-impeccable-fix') < 0);
     check('Shell: el sello viejo del componente ya no esta',
@@ -860,8 +866,8 @@ const MORDIDAS = [
     {
         nombre: 'la curva del total se pinta con la serie de otro estado',
         js: (js) => mutar(js,
-            "      serie: this._serie12MesesGh(listaCt, 'en_proceso', function (c) { return c.memoFecha || c.createdAt; }),",
-            "      serie: this._serie12MesesGh(listaCt, 'completado', function (c) { return c.s400Fecha || c.updatedAt; }),",
+            "        serie: this._serie12MesesGh(listaCt, 'en_proceso', function (c) { return c.memoFecha || c.createdAt; }),",
+            "        serie: this._serie12MesesGh(listaCt, 'completado', function (c) { return c.s400Fecha || c.updatedAt; }),",
             'mordida 3')
     },
     {
@@ -874,8 +880,8 @@ const MORDIDAS = [
     {
         nombre: 'el pie deja de llevar a Contratacion',
         js: (js) => mutar(js,
-            "      pieTexto: 'Ver el pipeline',\n      vista: 'contratacion'",
-            "      pieTexto: 'Ver el pipeline',\n      vista: 'dashboard'",
+            "        pieTexto: 'Ver el pipeline',\n        vista: 'contratacion'",
+            "        pieTexto: 'Ver el pipeline',\n        vista: 'dashboard'",
             'mordida 5')
     },
     {
@@ -920,8 +926,8 @@ const MORDIDAS = [
     {
         nombre: 'el hero se toca (le cambian el titulo)',
         js: (js) => mutar(js,
-            "'<h2 class=\"gh-hero__title\">Talento humano bajo control</h2>' +",
-            "'<h2 class=\"gh-hero__title\">Talento humano</h2>' +",
+            "    var heroTitulo = esIngreso ? 'El ingreso, bajo control' : 'Talento humano bajo control';",
+            "    var heroTitulo = 'Talento humano';",
             'mordida 12')
     }
 ];

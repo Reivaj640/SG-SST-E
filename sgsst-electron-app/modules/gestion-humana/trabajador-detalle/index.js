@@ -94,7 +94,7 @@ class TrabajadorDetalleComponent {
     // Back button
     var back = document.createElement('div');
     back.style.cssText = 'padding:0.75rem 1.5rem; background: var(--widget-bg-color); border-bottom: 1px solid var(--border-color);';
-    back.innerHTML = '<button id="td-back" style="background: var(--bg-color); border: 1px solid var(--border-color); padding:0.4rem 0.75rem; border-radius:0.375rem; cursor:pointer; color: var(--text-light-color); font-size:0.8125rem; display:inline-flex; align-items:center; gap:0.4rem;"><i class="fas fa-arrow-left"></i> Volver a Base de Personal</button>';
+    back.innerHTML = '<button id="td-back" style="background: var(--bg-color); border: 1px solid var(--border-color); padding:0.4rem 0.75rem; border-radius:0.375rem; cursor:pointer; color: var(--text-light-color); font-size:0.8125rem; display:inline-flex; align-items:center; gap:0.4rem;"><i class="fas fa-arrow-left"></i> Volver</button>';
     wrapper.appendChild(back);
 
     // Hero

@@ -35,6 +35,30 @@ class DashboardComponent {
     this.chartFilters = { cargo: 'all', estado: 'all', antiguedad: 'all', eps: 'all' };
   }
 
+  // 📦1137 · El dashboard se bifurca por MÓDULO (no se duplica la vista).
+  //   · 'ingreso'  → módulo "Selección y Contratación": candidatos y procesos.
+  //   · 'personal' → módulo "Gestión del Personal": personal y ausencias.
+  // Cualquier otro nombre (incluido el viejo "Gestión Humana") cae en
+  // 'personal', que es como venía el dashboard.
+  _perfil() {
+    return this.moduleName === 'Selección y Contratación' ? 'ingreso' : 'personal';
+  }
+
+  // 📦1137 · Réplica del _isSameWeek de Contratación (el dashboard no depende
+  // de ese componente). Mismo criterio: domingo a sábado.
+  _isSameWeek(iso) {
+    if (!iso) return false;
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return false;
+    var now = new Date();
+    var start = new Date(now);
+    start.setHours(0, 0, 0, 0);
+    start.setDate(now.getDate() - now.getDay());
+    var end = new Date(start);
+    end.setDate(start.getDate() + 7);
+    return d >= start && d < end;
+  }
+
   _fmt(n) {
     if (n == null) return '—';
     return new Intl.NumberFormat('es-CO').format(n);
@@ -86,16 +110,35 @@ class DashboardComponent {
       return;
     }
     try {
-      var results = await Promise.all([
-        window.electronAPI.ghListPersonal({ companyName: this.companyName }).catch(function () { return { success: false }; }),
-        window.electronAPI.ghListContrataciones({ companyName: this.companyName }).catch(function () { return { success: false }; }),
-        window.electronAPI.ghListVacaciones({ companyName: this.companyName }).catch(function () { return { success: false }; }),
-        window.electronAPI.ghListPermisos({ companyName: this.companyName }).catch(function () { return { success: false }; })
-      ]);
-      this.data.personales     = results[0].success ? (results[0].data.personales || []) : [];
-      this.data.contrataciones = results[1].success ? (results[1].data.contrataciones || []) : [];
-      this.data.vacaciones     = results[2].success ? (results[2].data.vacaciones || []) : [];
-      this.data.permisos       = results[3].success ? (results[3].data.permisos || []) : [];
+      var self = this;
+      var api = window.electronAPI;
+      var pedir = function (fn) {
+        if (typeof fn !== 'function') return Promise.resolve({ success: false });
+        try {
+          return Promise.resolve(fn.call(api, { companyName: self.companyName }))
+            .catch(function () { return { success: false }; });
+        } catch (e) { return Promise.resolve({ success: false }); }
+      };
+
+      // 📦1137 · Cada módulo pide SOLO las fuentes que usa.
+      // Antes se pedían las 4 siempre: el módulo de ingreso recibía
+      // "vacaciones" y la descartaba, y el de personal pedía contrataciones
+      // para no usarlas.
+      if (this._perfil() === 'ingreso') {
+        var resC = await Promise.all([
+          pedir(api.ghListContrataciones)
+        ]);
+        this.data.contrataciones = resC[0].success ? (resC[0].data.contrataciones || []) : [];
+      } else {
+        var res = await Promise.all([
+          pedir(api.ghListPersonal),
+          pedir(api.ghListVacaciones),
+          pedir(api.ghListPermisos)
+        ]);
+        this.data.personales = res[0].success ? (res[0].data.personales || []) : [];
+        this.data.vacaciones = res[1].success ? (res[1].data.vacaciones || []) : [];
+        this.data.permisos   = res[2].success ? (res[2].data.permisos || []) : [];
+      }
       // 📦749 · Normalizar estados legacy (A/ACT/activo, R/RET/retirado, etc.)
       // El BasePersonalComponent lo hace, pero el dashboard no — los KPIs
       // quedaban en 0 porque buscaban 'activo' literal sin normalizar.
@@ -142,6 +185,10 @@ class DashboardComponent {
     var c = this.data.contrataciones;
     var v = this.data.vacaciones;
     var m = this.data.permisos;
+    var self = this;
+    var enProceso = c.filter(function (x) { return x.estado === 'en_proceso'; });
+    var completados = c.filter(function (x) { return x.estado === 'completado'; });
+    var cancelados = c.filter(function (x) { return x.estado === 'cancelado'; });
     return {
       total: p.length,
       // 📦749 · Estados ya normalizados en _load() (A/ACT → activo, R/RET → retirado)
@@ -151,7 +198,18 @@ class DashboardComponent {
       maternidad: p.filter(function (x) { return x.estado === 'maternidad'; }).length,
       enVacaciones: p.filter(function (x) { return x.estado === 'vacaciones'; }).length,
       permisosActivos: m.filter(function (x) { return x.estado === 'activo'; }).length,
-      contratacionesEnProceso: c.filter(function (x) { return x.estado === 'en_proceso'; }).length
+      contratacionesEnProceso: enProceso.length,
+      // 📦1137 · Vacaciones REGISTRADAS (las solicitudes), no el estado del
+      // personal: antes se pedía la lista y se descartaba.
+      vacacionesRegistradas: v.length,
+      // 📦1137 · Métricas de INGRESO (módulo "Selección y Contratación").
+      totalProcesos: c.length - cancelados.length,
+      enSeleccion: enProceso.filter(function (x) { return (x.pasoActual || 1) <= 3; }).length,
+      enContratacion: enProceso.filter(function (x) { return (x.pasoActual || 1) >= 4; }).length,
+      procesosCompletados: completados.length,
+      procesosCancelados: cancelados.length,
+      // 📦1137 · Un proceso cancelado no ingresa: queda fuera del conteo.
+      ingresosEstaSemana: c.filter(function (x) { return x.estado !== 'cancelado' && self._isSameWeek(x.fechaIngreso); }).length
     };
   }
 
@@ -182,7 +240,7 @@ class DashboardComponent {
   // === HTML ===
   async _fetchHtml() {
     try {
-      var r = await fetch('modules/gestion-humana/dashboard/index.html');
+      var r = await fetch('modules/gestion-humana/dashboard/index.html?v=GH-20261130-seleccion');
       if (r.ok) return await r.text();
     } catch (e) {
       console.warn('[Dashboard] fetch HTML falló, usando fallback inline:', e.message);
@@ -190,13 +248,22 @@ class DashboardComponent {
     // Fallback inline — debe coincidir con index.html
     return '<div class="db-wrapper" id="db-wrapper">' +
       '<div class="db-kpi-section"><div id="db-kpi-bar" class="db-kpi-bar"></div></div>' +
-      '<div class="db-charts-row">' +
+      '<div class="db-charts-row" data-row="personal">' +
         '<div class="db-chart-card"><div class="db-chart-card__head"><h3>Personal por Cargo</h3><p>Distribución por rol</p></div><div id="db-chart-cargo" class="db-chart-card__body"></div></div>' +
         '<div class="db-chart-card"><div class="db-chart-card__head"><h3>Distribución por Estado</h3><p>Estado actual</p></div><div id="db-chart-estado" class="db-chart-card__body"></div></div>' +
       '</div>' +
-      '<div class="db-charts-row">' +
+      '<div class="db-charts-row" data-row="personal">' +
         '<div class="db-chart-card"><div class="db-chart-card__head"><div class="db-chart-card__head-text"><h3>Antigüedad del Personal</h3><p>Años desde fecha de ingreso</p></div><div class="db-chart-toggle" data-chart-toggle="antiguedad"><button type="button" class="db-chart-toggle__btn is-active" data-filter="all">Todos</button><button type="button" class="db-chart-toggle__btn" data-filter="activo">Activos</button><button type="button" class="db-chart-toggle__btn" data-filter="retirado">Retirados</button></div></div><div id="db-chart-antiguedad" class="db-chart-card__body"></div></div>' +
         '<div class="db-chart-card"><div class="db-chart-card__head"><div class="db-chart-card__head-text"><h3>Top 5 EPS</h3><p>Entidades Promotoras de Salud más frecuentes</p></div><div class="db-chart-toggle" data-chart-toggle="eps"><button type="button" class="db-chart-toggle__btn is-active" data-filter="all">Todos</button><button type="button" class="db-chart-toggle__btn" data-filter="activo">Activos</button><button type="button" class="db-chart-toggle__btn" data-filter="retirado">Retirados</button></div></div><div id="db-chart-eps" class="db-chart-card__body"></div></div>' +
+      '</div>' +
+      // 📦1137 · La fila de INGRESO (la del módulo "Selección y Contratación").
+      '<div class="db-charts-row" data-row="ingreso">' +
+        '<div class="db-chart-card"><div class="db-chart-card__head"><div class="db-chart-card__head-text"><h3>Candidatos por Etapa</h3><p>Memo, contacto y exámenes</p></div></div><div id="db-chart-etapas" class="db-chart-card__body"></div></div>' +
+        '<div class="db-chart-card"><div class="db-chart-card__head"><div class="db-chart-card__head-text"><h3>Pipeline de Contratación</h3><p>Firma, afiliaciones y activación</p></div></div><div id="db-chart-pipeline" class="db-chart-card__body"></div></div>' +
+      '</div>' +
+      '<div class="db-charts-row" data-row="ingreso">' +
+        '<div class="db-chart-card"><div class="db-chart-card__head"><div class="db-chart-card__head-text"><h3>Procesos por Estado</h3><p>En proceso, completados y cancelados</p></div></div><div id="db-chart-estados-proceso" class="db-chart-card__body"></div></div>' +
+        '<div class="db-chart-card"><div class="db-chart-card__head"><div class="db-chart-card__head-text"><h3>Ingresos por Mes</h3><p>Últimos 6 meses</p></div></div><div id="db-chart-ingresos-mes" class="db-chart-card__body"></div></div>' +
       '</div>' +
       '<div class="db-quick-access">' +
         '<h2 class="db-section-title"><i class="fas fa-bolt"></i> Acceso rápido</h2>' +
@@ -220,9 +287,24 @@ class DashboardComponent {
     // Load data
     await this._load();
     this._renderKpis();
-    this._renderFilteredCharts();
-    this._renderAntiguedadChart();
-    this._renderTopEpsChart();
+    // 📦1137 · Cada módulo muestra SU fila de charts. OJO: la fila se
+    // oculta con display (no con [hidden]): .db-charts-row es un grid y
+    // el atributo hidden no gana contra ese display.
+    var esIngreso = this._perfil() === 'ingreso';
+    this.container.querySelectorAll('.db-charts-row[data-row]').forEach(function (row) {
+      var deIngreso = row.getAttribute('data-row') === 'ingreso';
+      row.style.display = deIngreso === esIngreso ? '' : 'none';
+    });
+    if (esIngreso) {
+      this._renderEtapasChart();
+      this._renderPipelineChart();
+      this._renderEstadosProcesoChart();
+      this._renderIngresosMesChart();
+    } else {
+      this._renderFilteredCharts();
+      this._renderAntiguedadChart();
+      this._renderTopEpsChart();
+    }
     this._renderQuickAccess();
 
     // 📦750 · Wirear los toggles de los charts (Todos/Activos/Retirados).
@@ -276,16 +358,148 @@ class DashboardComponent {
     // 📦750 · Las tarjetas son SOLO informativas (no clickeables). El toggle
     // de filtrado está dentro de los charts (Personal por Cargo, Distribución
     // por Estado) y aplica a TODOS los personales juntos (no por tarjeta).
-    var kpis = [
-      { icon: 'fa-users',          color: '#174ea6', bg: '#e8f0fe', value: this._fmt(k.total),                    label: 'Total Personal' },
-      { icon: 'fa-user-check',     color: '#28a745', bg: '#d4edda', value: this._fmt(k.activos),                 label: 'Activos',              badge: k.total ? { text: Math.round(k.activos/k.total*100) + '%', bg: '#d4edda', color: '#155724' } : null },
-      { icon: 'fa-user-slash',     color: '#868e96', bg: '#e9ecef', value: this._fmt(k.retirados),               label: 'Retirados' },
-      { icon: 'fa-user-xmark',     color: '#dc3545', bg: '#f8d7da', value: this._fmt(k.incapacitados + k.maternidad), label: 'Incapacitados / Maternidad' },
-      { icon: 'fa-umbrella-beach', color: '#fd7e14', bg: '#ffe5d0', value: this._fmt(k.enVacaciones),            label: 'En Vacaciones' },
-      { icon: 'fa-file-medical',   color: '#6f42c1', bg: '#e7d6ff', value: this._fmt(k.permisosActivos),         label: 'Permisos Activos' },
-      { icon: 'fa-user-plus',      color: '#0d9488', bg: '#ccfbf1', value: this._fmt(k.contratacionesEnProceso),  label: 'Contrataciones',       badge: { text: 'en proceso', bg: '#ccfbf1', color: '#0d9488' } }
-    ];
+    var kpis;
+    // 📦1137 · Cada módulo muestra SUS métricas: el de ingreso no habla
+    // de personal ni de ausencias, y el de personal no habla de procesos.
+    if (this._perfil() === 'ingreso') {
+      kpis = [
+        { icon: 'fa-layer-group',   color: '#174ea6', bg: '#e8f0fe', value: this._fmt(k.totalProcesos),          label: 'Procesos de Ingreso' },
+        { icon: 'fa-clipboard',      color: '#b06000', bg: '#fff3cd', value: this._fmt(k.enSeleccion),             label: 'En Selección' },
+        { icon: 'fa-file-signature', color: '#0d9488', bg: '#ccfbf1', value: this._fmt(k.enContratacion),         label: 'En Contratación' },
+        { icon: 'fa-circle-check',   color: '#28a745', bg: '#d4edda', value: this._fmt(k.procesosCompletados),     label: 'Completados' },
+        { icon: 'fa-calendar-day',   color: '#6f42c1', bg: '#e7d6ff', value: this._fmt(k.ingresosEstaSemana),      label: 'Ingresan Esta Semana' },
+        { icon: 'fa-ban',            color: '#868e96', bg: '#e9ecef', value: this._fmt(k.procesosCancelados),      label: 'Cancelados' }
+      ];
+    } else {
+      kpis = [
+        { icon: 'fa-users',          color: '#174ea6', bg: '#e8f0fe', value: this._fmt(k.total),                    label: 'Total Personal' },
+        { icon: 'fa-user-check',     color: '#28a745', bg: '#d4edda', value: this._fmt(k.activos),                 label: 'Activos',              badge: k.total ? { text: Math.round(k.activos/k.total*100) + '%', bg: '#d4edda', color: '#155724' } : null },
+        { icon: 'fa-user-slash',     color: '#868e96', bg: '#e9ecef', value: this._fmt(k.retirados),               label: 'Retirados' },
+        { icon: 'fa-user-xmark',     color: '#dc3545', bg: '#f8d7da', value: this._fmt(k.incapacitados + k.maternidad), label: 'Incapacitados / Maternidad' },
+        { icon: 'fa-umbrella-beach', color: '#fd7e14', bg: '#ffe5d0', value: this._fmt(k.enVacaciones),            label: 'En Vacaciones' },
+        { icon: 'fa-file-medical',   color: '#6f42c1', bg: '#e7d6ff', value: this._fmt(k.permisosActivos),         label: 'Permisos Activos' },
+        { icon: 'fa-calendar-check', color: '#0d9488', bg: '#ccfbf1', value: this._fmt(k.vacacionesRegistradas),     label: 'Vacaciones Registradas', badge: { text: 'solicitudes', bg: '#ccfbf1', color: '#0d9488' } }
+      ];
+    }
     window.GHKPIBar.render(kpiBar, kpis);
+  }
+
+  // 📦1137 · Las barras horizontales (mismo formato que "Personal por
+  // Cargo"), reutilizadas por los charts de ingreso.
+  _barRowsHtml(entries, color) {
+    var self = this;
+    var max = Math.max.apply(null, entries.map(function (e) { return e.value; }));
+    var total = entries.reduce(function (s, e) { return s + e.value; }, 0);
+    return entries.map(function (e) {
+      var pct = max > 0 ? (e.value / max) * 100 : 0;
+      var pctTotal = total > 0 ? Math.round((e.value / total) * 100) : 0;
+      return '<div class="db-bar-row">' +
+        '<div class="db-bar-row__name">' + self._escHtml(e.label) + '<div class="db-bar-row__pct">' + pctTotal + '%</div></div>' +
+        '<div class="db-bar-row__track"><div class="db-bar-row__fill" style="width:' + pct + '%; background:' + color + ';"></div></div>' +
+        '<div class="db-bar-row__value">' + e.value + '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  // 📦1137 · Los procesos que hay, por etapa del pipeline.
+  _procesosPorPaso() {
+    var porPaso = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
+    this.data.contrataciones.forEach(function (c) {
+      if (!c || c.estado !== 'en_proceso') return;
+      var p = c.pasoActual || 1;
+      if (porPaso[p] === undefined) porPaso[p] = 0;
+      porPaso[p]++;
+    });
+    return porPaso;
+  }
+
+  // 📦1137 · Chart 1 · Candidatos por etapa (memo, contacto, exámenes).
+  _renderEtapasChart() {
+    var container = this.container.querySelector('#db-chart-etapas');
+    if (!container) return;
+    var porPaso = this._procesosPorPaso();
+    var entries = [
+      { label: 'Memo por recibir', value: porPaso[1] || 0 },
+      { label: 'Por contactar', value: porPaso[2] || 0 },
+      { label: 'Exámenes por coordinar', value: porPaso[3] || 0 }
+    ];
+    if (!entries.some(function (e) { return e.value > 0; })) {
+      container.innerHTML = '<p class="db-chart-empty">Sin candidatos en selección.</p>';
+      return;
+    }
+    container.innerHTML = this._barRowsHtml(entries, '#174ea6');
+  }
+
+  // 📦1137 · Chart 2 · Pipeline de contratación (firma, afiliaciones, S400).
+  _renderPipelineChart() {
+    var container = this.container.querySelector('#db-chart-pipeline');
+    if (!container) return;
+    var porPaso = this._procesosPorPaso();
+    var entries = [
+      { label: 'Firma de documentos', value: porPaso[4] || 0 },
+      { label: 'Afiliaciones', value: porPaso[5] || 0 },
+      { label: 'Activación S400', value: porPaso[6] || 0 }
+    ];
+    if (!entries.some(function (e) { return e.value > 0; })) {
+      container.innerHTML = '<p class="db-chart-empty">Sin procesos en contratación.</p>';
+      return;
+    }
+    container.innerHTML = this._barRowsHtml(entries, '#0d9488');
+  }
+
+  // 📦1137 · Chart 3 · Procesos por estado (en proceso, completados, cancelados).
+  _renderEstadosProcesoChart() {
+    var container = this.container.querySelector('#db-chart-estados-proceso');
+    if (!container) return;
+    var c = this.data.contrataciones;
+    var entries = [
+      { label: 'En proceso', value: c.filter(function (x) { return x.estado === 'en_proceso'; }).length },
+      { label: 'Completados', value: c.filter(function (x) { return x.estado === 'completado'; }).length },
+      { label: 'Cancelados', value: c.filter(function (x) { return x.estado === 'cancelado'; }).length }
+    ];
+    if (!entries.some(function (e) { return e.value > 0; })) {
+      container.innerHTML = '<p class="db-chart-empty">Sin procesos.</p>';
+      return;
+    }
+    var self = this;
+    var max = Math.max.apply(null, entries.map(function (e) { return e.value; }));
+    container.innerHTML = entries.map(function (e) {
+      var pct = max > 0 ? (e.value / max) * 100 : 0;
+      return '<div class="db-bar-vert">' +
+        '<div class="db-bar-vert__head"><span>' + self._escHtml(e.label) + '</span><strong>' + e.value + '</strong></div>' +
+        '<div class="db-bar-vert__track"><div class="db-bar-vert__fill" style="width:' + pct + '%; background:#6f42c1;"></div></div>' +
+      '</div>';
+    }).join('');
+  }
+
+  // 📦1137 · Chart 4 · Ingresos por mes (los últimos 6 meses).
+  _renderIngresosMesChart() {
+    var container = this.container.querySelector('#db-chart-ingresos-mes');
+    if (!container) return;
+    var self = this;
+    var hoy = new Date();
+    var meses = [];
+    for (var i = 5; i >= 0; i--) {
+      var d = new Date(hoy.getFullYear(), hoy.getMonth() - i, 1);
+      meses.push({ y: d.getFullYear(), m: d.getMonth(), label: d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2), value: 0 });
+    }
+    var porClave = {};
+    meses.forEach(function (x) { porClave[x.label] = x; });
+    this.data.contrataciones.forEach(function (c) {
+      var fi = self._normalizeDate(c.fechaIngreso);
+      if (!fi) return;
+      var clave = fi.slice(0, 7);
+      if (porClave[clave]) porClave[clave].value++;
+    });
+    var ETIQUETA_MES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+    var entries = meses.map(function (x) {
+      return { label: ETIQUETA_MES[x.m] + ' ' + String(x.y).slice(2), value: x.value };
+    });
+    if (!entries.some(function (e) { return e.value > 0; })) {
+      container.innerHTML = '<p class="db-chart-empty">Sin fechas de ingreso.</p>';
+      return;
+    }
+    container.innerHTML = this._barRowsHtml(entries, '#28a745');
   }
 
   _renderCargoChart(data) {
@@ -412,12 +626,23 @@ class DashboardComponent {
     var k = this._computeKpis();
     var grid = this.container.querySelector('#db-quick-access-grid');
     if (!grid) return;
-    var items = [
-      { icon: 'fa-user-plus',      iconColor: '#0d9488', iconBg: '#ccfbf1', title: 'Nueva Contratación',  meta: k.contratacionesEnProceso + ' en proceso', view: 'contratacion' },
-      { icon: 'fa-umbrella-beach', iconColor: '#ea580c', iconBg: '#ffedd5', title: 'Vacaciones',         meta: k.enVacaciones + ' en vacaciones',         view: 'vacaciones' },
-      { icon: 'fa-file-medical',   iconColor: '#be123c', iconBg: '#ffe4e6', title: 'Permisos y Estados', meta: k.permisosActivos + ' activos',            view: 'permisos' },
-      { icon: 'fa-bullhorn',       iconColor: '#a16207', iconBg: '#fef3c7', title: 'Comunicación',      meta: 'Anuncios y mensajes',                     view: 'comunicacion' }
-    ];
+    var items;
+    // 📦1137 · Los accesos rápidos apuntan a vistas del PROPIO módulo.
+    // Antes, 3 de los 4 mandaban al módulo equivocado.
+    if (this._perfil() === 'ingreso') {
+      items = [
+        { icon: 'fa-clipboard',        iconColor: '#174ea6', iconBg: '#e8f0fe', title: 'Selección',         meta: k.enSeleccion + ' en selección',        view: 'seleccion' },
+        { icon: 'fa-user-plus',        iconColor: '#0d9488', iconBg: '#ccfbf1', title: 'Contratación',      meta: k.enContratacion + ' procesos en curso',  view: 'contratacion' },
+        { icon: 'fa-file-signature',   iconColor: '#6f42c1', iconBg: '#e7d6ff', title: 'Firma electrónica', meta: 'Documentos y anexos',                      view: 'firma-electronica' }
+      ];
+    } else {
+      items = [
+        { icon: 'fa-users',          iconColor: '#174ea6', iconBg: '#e8f0fe', title: 'Base de Personal',  meta: k.total + ' personas registradas',        view: 'personal' },
+        { icon: 'fa-umbrella-beach', iconColor: '#ea580c', iconBg: '#ffedd5', title: 'Vacaciones',       meta: k.enVacaciones + ' en vacaciones',      view: 'vacaciones' },
+        { icon: 'fa-file-medical',   iconColor: '#be123c', iconBg: '#ffe4e6', title: 'Permisos y Estados', meta: k.permisosActivos + ' activos',         view: 'permisos' },
+        { icon: 'fa-bullhorn',       iconColor: '#a16207', iconBg: '#fef3c7', title: 'Comunicación',    meta: 'Anuncios y mensajes',                    view: 'comunicacion' }
+      ];
+    }
     grid.innerHTML = '';
     items.forEach(function (it) {
       var card = document.createElement('div');

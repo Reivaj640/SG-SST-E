@@ -1,0 +1,197 @@
+/* modules/gestion-humana/seleccion/index.css
+   📦1136 · Estilos del TABLERO DE SELECCIÓN (vista "Selección").
+   Scope: prefijo `sel-` para evitar colisiones con styles.css global.
+   Las clases `ct-` que usa la tarjeta (avatar, botones, wrapper) vienen del
+   componente base: esta vista ES el componente de Contratación con otro
+   ámbito, así que comparte su hoja. */
+
+.sel-board {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+  padding: 0 2rem 1.25rem;
+  align-items: start;
+}
+@media (max-width: 1100px) { .sel-board { grid-template-columns: 1fr; } }
+
+.sel-col {
+  background: #f1f3f5;
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  min-width: 0;
+}
+
+.sel-col__head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.sel-col__icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 0.4rem;
+  background: white;
+  color: #174ea6;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  flex-shrink: 0;
+}
+.sel-col__title {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  font-weight: 600;
+  color: #5a6378;
+}
+.sel-col__count {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #8a93a4;
+  flex-shrink: 0;
+}
+.sel-col__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+/* ─── Tarjeta del candidato ─── */
+.sel-card {
+  background: white;
+  border: 1px solid #e9ecef;
+  border-radius: 0.5rem;
+  border-left: 3px solid #0d9488;
+  padding: 0.75rem 0.875rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  cursor: pointer;
+  transition: box-shadow 0.18s, transform 0.18s, border-color 0.18s;
+  min-width: 0;
+}
+.sel-card:hover {
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+  transform: translateY(-2px);
+  border-color: #c9d4e3;
+}
+.sel-card__head { display: flex; align-items: center; gap: 0.5rem; }
+.sel-card__text { flex: 1; min-width: 0; }
+.sel-card__name {
+  font-weight: 600;
+  color: #1a1a2e;
+  font-size: 0.85rem;
+  line-height: 1.2;
+}
+.sel-card__meta {
+  font-size: 0.7rem;
+  color: #5a6378;
+  margin-top: 0.125rem;
+}
+
+/* ─── Las 3 etapas de la selección ─── */
+.sel-steps {
+  display: flex;
+  gap: 0.375rem;
+}
+.sel-step {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  padding: 0.3rem 0.25rem;
+  border-radius: 0.35rem;
+  background: #f8f9fa;
+  border: 1px solid #e9ecef;
+}
+.sel-step__mark { font-size: 0.65rem; line-height: 1; }
+.sel-step__label {
+  font-size: 0.62rem;
+  font-weight: 600;
+  color: #5a6378;
+  line-height: 1.1;
+}
+.sel-step__date {
+  font-size: 0.6rem;
+  color: #8a93a4;
+  line-height: 1.1;
+}
+.sel-step--done {
+  background: #d4edda;
+  border-color: #b7dfc0;
+}
+.sel-step--done .sel-step__mark { color: #155724; }
+.sel-step--done .sel-step__label { color: #155724; }
+.sel-step--done .sel-step__date { color: #2f6f3e; }
+.sel-step--pending .sel-step__mark { color: #adb5bd; }
+
+/* ─── Pie de la tarjeta ─── */
+.sel-card__foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.875rem;
+  font-size: 0.68rem;
+  color: #5a6378;
+}
+.sel-card__fact { display: inline-flex; align-items: center; gap: 0.3rem; }
+.sel-card__fact i { font-size: 0.65rem; color: #8a93a4; }
+
+.sel-empty {
+  background: white;
+  border: 1px dashed #dee2e6;
+  border-radius: 0.5rem;
+  padding: 1rem;
+  text-align: center;
+  font-size: 0.75rem;
+  color: #8a93a4;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   📦1136 · MODO OSCURO (append-only, como el resto del módulo)
+   Cubre data-theme="dark" (Sistema + SO oscuro) y "dark-legacy" (Oscuro manual).
+   ═══════════════════════════════════════════════════════════════════ */
+[data-theme="dark"] .sel-col,
+[data-theme="dark-legacy"] .sel-col { background: var(--bg-color); }
+[data-theme="dark"] .sel-col__icon,
+[data-theme="dark-legacy"] .sel-col__icon { background: var(--widget-bg-color); color: var(--primary-color); }
+[data-theme="dark"] .sel-col__title,
+[data-theme="dark-legacy"] .sel-col__title { color: var(--text-light-color); }
+[data-theme="dark"] .sel-col__count,
+[data-theme="dark-legacy"] .sel-col__count { color: var(--text-light-color); }
+[data-theme="dark"] .sel-card,
+[data-theme="dark-legacy"] .sel-card { background: var(--widget-bg-color); border-color: var(--border-color); border-left-color: var(--primary-color); }
+[data-theme="dark"] .sel-card:hover,
+[data-theme="dark-legacy"] .sel-card:hover { box-shadow: var(--box-shadow); }
+[data-theme="dark"] .sel-card__name,
+[data-theme="dark-legacy"] .sel-card__name { color: var(--text-color); }
+[data-theme="dark"] .sel-card__meta,
+[data-theme="dark-legacy"] .sel-card__meta { color: var(--text-light-color); }
+[data-theme="dark"] .sel-step,
+[data-theme="dark-legacy"] .sel-step { background: var(--bg-color); border-color: var(--border-color); }
+[data-theme="dark"] .sel-step__label,
+[data-theme="dark-legacy"] .sel-step__label { color: var(--text-light-color); }
+[data-theme="dark"] .sel-step__date,
+[data-theme="dark-legacy"] .sel-step__date { color: var(--text-light-color); }
+[data-theme="dark"] .sel-step--done,
+[data-theme="dark-legacy"] .sel-step--done { background: rgba(92,184,92,0.16); border-color: rgba(92,184,92,0.35); }
+[data-theme="dark"] .sel-step--done .sel-step__mark,
+[data-theme="dark-legacy"] .sel-step--done .sel-step__mark { color: var(--success-color); }
+[data-theme="dark"] .sel-step--done .sel-step__label,
+[data-theme="dark-legacy"] .sel-step--done .sel-step__label { color: var(--success-color); }
+[data-theme="dark"] .sel-step--done .sel-step__date,
+[data-theme="dark-legacy"] .sel-step--done .sel-step__date { color: var(--text-light-color); }
+[data-theme="dark"] .sel-step--pending .sel-step__mark,
+[data-theme="dark-legacy"] .sel-step--pending .sel-step__mark { color: var(--text-light-color); }
+[data-theme="dark"] .sel-card__foot,
+[data-theme="dark-legacy"] .sel-card__foot { color: var(--text-light-color); }
+[data-theme="dark"] .sel-empty,
+[data-theme="dark-legacy"] .sel-empty { background: var(--widget-bg-color); border-color: var(--border-color); color: var(--text-light-color); }

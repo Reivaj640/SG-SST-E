@@ -1,0 +1,56 @@
+<!-- modules/gestion-humana/seleccion/index.html
+     📦1136 · Vista "Selección" — el tablero de candidatos en las etapas 1 a 3
+     del proceso de ingreso (memo, contacto y exámenes médicos).
+     Estructura:
+       - 4 KPIs (Candidatos en Selección, Memo por recibir, Por contactar,
+         Exámenes por coordinar)
+       - Header de sección + botón "Nueva Contratación" (el alta del proceso
+         nace acá: el pipeline arranca en el paso 1, que es el memo)
+       - Tablero de 3 columnas, una por etapa, con las tarjetas de candidatos
+     Los ids con prefijo `ct-` vienen del componente base (es el mismo
+     componente, con otro ámbito); los `sel-` son del tablero. -->
+
+<div class="ct-wrapper" id="sel-wrapper">
+  <div class="ct-kpi-section">
+    <div id="ct-kpi-bar" class="ct-kpi-bar"></div>
+  </div>
+
+  <div class="ct-section-head">
+    <div class="ct-section-head__text">
+      <h2 class="ct-section-head__title">Candidatos en selección</h2>
+      <p class="ct-section-head__sub">Etapas 1 a 3 del ingreso: memo, contacto y exámenes médicos</p>
+    </div>
+    <button id="ct-new-btn" class="ct-btn ct-btn--primary" type="button">
+      <i class="fas fa-plus"></i> Nueva Contratación
+    </button>
+  </div>
+
+  <div class="sel-board">
+    <div class="sel-col" data-sel-col="1">
+      <div class="sel-col__head">
+        <span class="sel-col__icon"><i class="fas fa-envelope"></i></span>
+        <span class="sel-col__title">Memo por recibir</span>
+        <span class="sel-col__count" data-sel-count>(0)</span>
+      </div>
+      <div class="sel-col__body" data-sel-body></div>
+    </div>
+
+    <div class="sel-col" data-sel-col="2">
+      <div class="sel-col__head">
+        <span class="sel-col__icon"><i class="fas fa-phone"></i></span>
+        <span class="sel-col__title">Por contactar</span>
+        <span class="sel-col__count" data-sel-count>(0)</span>
+      </div>
+      <div class="sel-col__body" data-sel-body></div>
+    </div>
+
+    <div class="sel-col" data-sel-col="3">
+      <div class="sel-col__head">
+        <span class="sel-col__icon"><i class="fas fa-stethoscope"></i></span>
+        <span class="sel-col__title">Exámenes por coordinar</span>
+        <span class="sel-col__count" data-sel-count>(0)</span>
+      </div>
+      <div class="sel-col__body" data-sel-body></div>
+    </div>
+  </div>
+</div>

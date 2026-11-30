@@ -11196,3 +11196,110 @@ Las 4 series **suman** el número de su tarjeta.
 - **280**: eliminar una vista **duplicada** exige inventariar qué aportaba: la parte duplicada se va, la que NO está duplicada hay que reubicarla ANTES de borrar, y lo que se pierde hay que decirlo en voz alta.
 - **281**: un conteo de elementos escrito en el HTML es texto fijo hasta que deja de serlo: cuando se retira uno, el número tiene que salir del **array**, no del markup.
 - **282**: un atributo `hidden` no esconde nada si el CSS del autor define `display`: la especificidad de una clase le gana al `[hidden]` del navegador.
+
+## 📦1135 · Gestión Humana se parte en DOS módulos: "Selección y Contratación" y "Gestión del Personal" (Fase A: el andamiaje)
+
+**Qué llegó.** El módulo "Gestión Humana" **deja de existir como nombre de módulo** y queda dividido en dos: **"Selección y Contratación"** (el frente de entrada: Resumen · Dashboard · Contratación · Firma electrónica) y **"Gestión del Personal"** (la vida del trabajador: Resumen · Dashboard · Base de Personal · Carpetas · Vacaciones · Permisos y Estados · Comunicación). El nombre "Gestión Humana" **sigue siendo el rótulo de la sección** del sidebar (el área no se parte), pero **deja de ser una clave** en el código.
+
+**La frontera la puso el owner** (no el agente): Base de Personal cae junto a Carpetas y Vacaciones (módulo 2), y Firma electrónica cae junto a Contratación (módulo 1). El **paso 5 del pipeline (Afiliaciones) es la costura** entre los dos: el dato vive en Base Personal (módulo 2) y la marca vive en el pipeline (módulo 1).
+
+**Qué se registró (el nombre nuevo es clave en 6 lugares, y si uno queda atrás el módulo no aparece).**
+1. `SIDEBAR_BUTTONS` (renderer.js): una entrada por módulo, con su icono y su subtítulo. **Sin esta entrada el módulo NO se pinta en el sidebar** (la tarjeta se busca por nombre exacto). Iconos: `user_plus` (Selección y Contratación) y `users` (Gestión del Personal), los dos que ya existían.
+2. `SIDEBAR_SECCIONES` (sección "gh"): `modulos: ["Selección y Contratación", "Gestión del Personal"]`.
+3. `ALL_SUBMODULES`: "Selección y Contratación" → ["Contratación"] y "Gestión del Personal" → ["Base de Personal"].
+4. `MODULOS_VALIDOS` (main.js): la lista blanca del backend.
+5. `MODULOS_USUARIO` + `MODULOS_POR_ROL["Recursos Humanos"]` (config-viewer.html): la lista del modal de permisos. **Las dos listas tienen que ser IDÉNTICAS**: el checkbox manda el nombre exacto y el backend rechaza lo que no esté en su lista (si difieren, el permiso se pierde sin error visible).
+6. El dispatch: `showModuleHome` (una rama para los dos) y `showSubmoduleContent` (cada vista con su módulo: "Base de Personal" → Gestión del Personal, "Contratación" → Selección y Contratación).
+
+**La migración de permisos (idempotente, dentro de `initDbOnce`).** Quien tenía la fila "Gestión Humana" en `usuario_modulos` **recibe los dos módulos con el mismo valor de `permitido`** (2 `INSERT OR IGNORE ... SELECT`) y la fila vieja se **borra** (1 `DELETE`). Nadie se queda sin acceso por el cambio de nombre, y el permiso que un admin haya puesto a mano **no se pisa** (por eso es `INSERT OR IGNORE` y no `INSERT OR REPLACE`). La migración está **después** del `CREATE TABLE` de `usuario_modulos` y dentro de un `try/catch`: si falla, no borra nada.
+
+**El filtro por normativa (el hallazgo de la ronda).** `filtrarModulosPorNormativa` (renderer.js) traduce el nombre del módulo a un número del 0312 (1..7) y, si no encuentra, **prueba por coincidencia parcial**. El módulo viejo "Gestión Humana" caía por ahí al número 2 (Gestión Integral). El nombre nuevo **"Selección y Contratación" no coincide con NADA**: `includes("Gestión Integral")` da falso y `startsWith("Gestión")` da falso. Sin arreglarlo, ese módulo **desaparecía del sidebar sin error de consola** (el filtro corre antes de armar el menú). Se **fijan los dos números a mano** (`"Selección y Contratación": 2` y `"Gestión del Personal": 2`), que es exactamente el número que tomaba el módulo viejo: **el cambio de nombre no altera a quién le aparece el módulo**.
+
+**El home NO se duplicó: se parametrizó.** La clase `GestionHumanaHome` sigue siendo UNA. Un diccionario `GH_PERFILES` declara qué vistas tiene cada módulo y de ahí salen su nav y su grid de áreas (`_perfil()` + `_navItems()`); el título del header y el breadcrumb muestran el **nombre del módulo** (`_updateModuleTitle()`), y las vistas se montan con `this.moduleName` en vez del nombre viejo quemado. El nombre viejo "Gestión Humana" **se conserva como perfil completo** (todas las vistas), que es lo que usan la migración y las pruebas. **"Selección" todavía NO existe**: es la Fase B, y no se agregó al nav para no mostrar un área sin componente.
+
+**Los sellos de caché.** Cambiaron `renderer.js`, el home y `config-viewer.html`: los tres subiéron su sello (`20261130-gh-dos-modulos` y `GH-20261130-dos-modulos`). El shell del home se pide por `fetch` y **también** lleva sello, porque sin él el navegador sirve la versión vieja (que no tiene los `id` del título y el breadcrumb, y el título se queda en "Gestión Humana").
+
+**Verificación visual.** Maqueta servida por HTTP con los componentes **reales** del repo. El home del **módulo 1** (claro y oscuro): título "Selección y Contratación", breadcrumb con ese nombre, subtítulo "Selección y contratación de personal — EMPRESA DEMO", **4 pestañas** (Resumen · Dashboard · Contratación · Firma electrónica) y **3 áreas**. El home del **módulo 2** (claro y oscuro): título "Gestión del Personal", **7 pestañas** y **6 áreas** (conteo dinámico "6 vistas"). El **sidebar** con la función real del renderer: las 2 tarjetas ("Selección y Contratación" / "Selección, Contrato" y "Gestión del Personal" / "Personal, Carpetas") **caben completas en una línea, sin elipsis**, en claro y en oscuro. **Cero desbordes horizontales** (1280 = 1280) y **0 errores de consola**.
+
+**Batería.** Test propio nuevo `main/test-gestion-humana-dos-modulos.js`: **35/35 checks + 13 mordidas, las 13 muerden**. Comprueba el registro de los 2 módulos, que sus iconos existan de verdad, que el nombre viejo ya no sea clave, que las 2 listas de módulos (backend y modal) sean idénticas, **la migración contra un SQLite real** (node:sqlite: copia el permiso, borra el viejo, no pisa lo explícito, es idempotente) y **el filtro normativo ejecutado de verdad** (los 2 sobreviven en el escenario COMPLETO y se comportan como el viejo en el SIMPLIFICADO). El test del sidebar sigue en **33/33** (actualizado: la sección ahora lista 2 tarjetas) y el de las cards del 📦1132 en **74/74 + 12 mordidas** (se le actualizó el sello del componente). Barrido amplio: **92 verdes, 0 rojos** (la lista pasó de 91 a 92 con el test de la ronda). Barrido de caracteres no latinos y de fin de línea: **0 problemas**.
+
+**Lo que NO se hizo (y por qué).**
+- **"Selección"** (registro del estado del proceso + datos de los candidatos) es la **Fase B**: es 0 backend, se filtra `contrataciones` por `pasoActual` 1-3. El módulo 1 ya lo tiene reservado en su perfil.
+- **El dashboard por módulo** es la **Fase C**: hoy los dos comparten el dashboard actual, con KPIs de ausencias que sobran en el módulo 1.
+- **La costura del paso 5 y los enlaces entre módulos** son la **Fase D**.
+- **El bug de los paneles apilados del modal** (`.bp-detail-grid[hidden] { display: none }`) sigue **sin aplicar**: es preexistente y va en su propia ronda.
+- **El comportamiento del filtro normativo en el escenario SIMPLIFICADO** se conservó tal cual (el módulo viejo tampoco aparecía ahí): la Fase A promete que el cambio de nombre no altera a quién le aparece el módulo. Cambiar eso es otra decisión.
+
+**Las trampas que encontró esta ronda (283-286).**
+- **283**: un módulo se registra en VARIAS listas y el nombre es clave en todas: si una queda atrás, el módulo no aparece (o el backend lo rechaza).
+- **284**: la coincidencia parcial de un filtro es una bomba de tiempo: un nombre nuevo que no coincide con ningún patrón NO da error, desaparece.
+- **285**: partir un módulo no es duplicar la clase: el home se parametriza por nombre y cada perfil declara sus vistas.
+- **286**: migrar permisos es `INSERT OR IGNORE ... SELECT` + `DELETE`: copia el valor, borra el viejo y no pisa lo que el admin puso a mano.
+
+## 📦1136 · Gestión Humana: la vista "Selección" (Fase B: el tablero de candidatos)
+
+**Qué llegó.** La vista nueva del módulo 1: **"Selección"**, el tablero de los candidatos que todavía están en las etapas 1 a 3 del ingreso (Memo · Contacto · Exámenes). Una columna por etapa, con su contador, y en cada tarjeta los datos del candidato (nombre, cargo, sede, cédula, fecha de ingreso) y **el estado de las 3 etapas con su fecha**. El **alta del proceso nace acá** (el pipeline arranca en el paso 1, que es el memo): "Contratación" ya no ofrece el botón "Nueva Contratación", y sus dos mensajes de vacío ya no lo prometen ("No hay procesos en esta etapa.").
+
+**No se duplicó la maquinaria: es una SUBCLASE.** `SeleccionComponent extends ContratacionComponent`. El pipeline de 6 pasos, el modal de detalle, los soportes por paso y el alta **ya existían y estaban probados**; copiarlos era duplicar 1.300 líneas para que se desincronicen. Lo único que cambia es el **ÁMBITO**, y ese cambio está en un hook: `_scopeFilter(c)` (la clase base: etapas 4 a 6 + los completados; la subclase: etapas 1 a 3 en proceso). Un candidato no aparece en las dos vistas, y uno cancelado no aparece en ninguna. **0 backend**: `gh:list-contrataciones` ya devuelve `pasoActual` y, por paso, su booleano y su fecha.
+
+**Un bug preexistente que salió en el camino.** En `_loadSedes` la variable `self` no existía (el `ReferenceError` lo tragaba el `catch`), así que `sedesById` quedaba vacío y **el nombre de la sede nunca se resolvía** en ninguna tarjeta. Agregada la línea que faltaba (`var self = this;`).
+
+**Verificación visual.** Maqueta servida por HTTP con los componentes reales: el tablero con las 3 columnas y sus contadores (2 · 1 · 1), la barra de 4 KPIs ("Candidatos en Selección", "Memo por recibir", "Por contactar", "Exámenes por coordinar"), las tarjetas con los 3 estados de etapa (hecha con su fecha / pendiente con "—"), el **modal de detalle de 6 pasos** abriéndose desde la tarjeta, el **modal de alta de 9 campos** desde el botón, el estado vacío de las dos vistas, en **claro y en oscuro**. **Cero desbordes** (1280 = 1280, 0 elementos fuera de pantalla) y **0 errores de consola**.
+
+**Batería.** Test propio nuevo `main/test-gestion-humana-seleccion.js`: **29/29 checks + 12 mordidas, las 12 muerden**. Comprueba que los ámbitos no se crucen, que la vista sea una subclase y no una copia, que el tablero tenga sus 3 columnas (y **las lee del HTML real**: si la vista pierde una columna, el test cae), que el alta nazca en Selección, que el home la monte y que el módulo 2 no la tenga. Barrido amplio: **95 verdes, 0 rojos**. Barrido de caracteres no latinos y de fin de línea: **0 problemas**.
+
+**Lo que NO se hizo.** El bug de los paneles apilados del modal de la ficha (`.bp-detail-grid[hidden] { display: none }`) sigue **sin aplicar**: es preexistente y va en su propia ronda. La tabla de candidatos (postulaciones antes del memo) es la **Fase E**, que el propio plan marca como **otra iniciativa** (no es un ajuste de la división).
+
+## 📦1137 · Gestión Humana: el Dashboard se parte por módulo (Fase C)
+
+**Qué llegó.** Un **solo** `DashboardComponent` que bifurca por `this.moduleName` (que ya llegaba al constructor). El **módulo 1** muestra **métricas de ingreso**: 6 KPIs (Procesos de Ingreso · En Selección · En Contratación · Completados · Ingresan Esta Semana · Cancelados) y **4 charts nuevos** (Candidatos por Etapa · Pipeline de Contratación · Procesos por Estado · Ingresos por Mes). El **módulo 2** sigue mostrando lo de personal y ausencias, y su KPI de "Contrataciones" (que ya no aplicaba) se cambió por **"Vacaciones Registradas"**. Cada dashboard muestra **los accesos rápidos de SU módulo**: el 1 ofrece Selección · Contratación · Firma electrónica, y el 2 ofrece Base de Personal · Vacaciones · Permisos · Comunicación.
+
+**Cada módulo pide SOLO lo que usa.** Antes se pedían las 4 fuentes (`personal`, `contrataciones`, `vacaciones`, `permisos`) siempre, y **"vacaciones" se descartaba**. Ahora el módulo 1 pide una (contrataciones) y el módulo 2 pide tres. De paso, un defecto real: **"Ingresan Esta Semana" contaba los procesos cancelados**.
+
+**La fila que no toca se oculta con `display`, no con `hidden`.** Las dos filas de charts (la de personal y la de ingreso) viven en el mismo HTML y la del perfil se esconde con `style.display = "none"`: la fila es un `display: grid` de autor y el `[hidden]` del navegador es estilo de agente (trampa 282), así que no la escondería.
+
+**Un bug que encontró el test.** En el chart de "Procesos por Estado" usaba `this._escHtml(...)` **dentro de un `map`**: dentro del callback `this` no es el componente, así que el chart reventaba al pintarse. Ahora usa `self`.
+
+**Verificación visual.** Maqueta con los componentes reales: el dashboard del módulo 1 (claro y oscuro) con sus 6 KPIs, sus 4 charts y sus 3 accesos; el del módulo 2 con sus 7 KPIs, sus 4 charts de personal y sus 4 accesos. En cada uno, **la fila del otro módulo queda oculta** (medido en el DOM) y **0 elementos fuera de pantalla**.
+
+**Batería.** Test propio nuevo `main/test-gestion-humana-dashboard-modulos.js`: **28/28 checks + 10 mordidas, las 10 muerden**. Comprueba el perfil, qué fuentes pide cada módulo, los KPIs de cada uno, los 4 charts de ingreso (con datos de verdad), que los accesos rápidos apunten a vistas del propio módulo (contrastados contra el perfil del home) y que la fila que no toca se oculte con `display`.
+
+## 📦1138 · Gestión Humana: la costura del paso 5 y los enlaces que cruzan (Fase D)
+
+**Qué llegó (1 de 2): el bus valida el destino.** El bus `gh-shell-navigate` montaba **la vista que le pidieran**, viniera del módulo que viniera: un atajo podía sacar al usuario de su módulo (y a uno donde no tiene permiso). Ahora el home **solo navega a vistas de SU perfil**; si le piden una de otro módulo, **no navega** y le dice dónde está ("«Vacaciones» está en el módulo «Gestión del Personal»."). Las **vistas transversales** (la ficha del trabajador) son la excepción, y están declaradas a mano.
+
+**Qué llegó (2 de 2): el paso 5 lleva "Ir a la ficha del trabajador".** El paso 5 (Afiliaciones) es la costura entre los dos módulos: la **marca** vive en el pipeline (módulo 1) y el **dato** vive en la ficha del trabajador (módulo 2). Desde el detalle del proceso, el paso 5 ofrece el botón (si el proceso tiene `trabajadorId`; si no, dice que hay que vincular la cédula). Al pulsarlo **se cierra el modal** y se abre la ficha 360° del trabajador (datos personales, laborales, **seguridad social**, vacaciones, permisos y documentos). Esa vista (`TrabajadorDetalleComponent`) **ya existía en el repo pero nadie la montaba**: ahora es una vista transversal del home, y su botón "Volver" dejó de decir "Volver a Base de Personal" (ya no solo se abre desde allá).
+
+**Verificación visual.** Maqueta con los componentes reales: el modal del proceso con el paso 5 y su botón; al pulsarlo, el modal se cierra y queda la ficha del trabajador con su hero y sus 6 secciones (entre ellas **Seguridad Social**, que es lo que el paso 5 necesita ver).
+
+**Batería.** Test propio nuevo `main/test-gestion-humana-costura.js`: **16/16 checks + 8 mordidas, las 8 muerden**. Comprueba que el bus no saca al usuario de su módulo (y que le avisa dónde está), que la ficha sea transversal, que el paso 5 lleve el enlace (y que no aparezca sin ficha), que el botón mande al bus con el id, y que el home monte la ficha con ese id. Barrido amplio: **95 verdes, 0 rojos**. Barrido de caracteres no latinos y de fin de línea: **0 problemas**.
+
+**Estado de las tres rondas (30-nov-2026, noche).** Las fases **B, C y D están implementadas, probadas y verificadas visualmente**, y **NO están commiteadas**: el owner dijo "no comites" y sigue acumulando para validar. En el árbol hay las cuatro rondas (📦1135 andamiaje, 📦1136 Selección, 📦1137 dashboard, 📦1138 costura), con sus 4 tests nuevos, y los commits siguen **pendientes de autorización** (📦1133 y 📦1134 tampoco están pusheados).
+
+**Las trampas que encontraron estas tres rondas (287-291).**
+- **287**: un array asignado al sandbox de un `vm` queda contextualizado: después, `array.length = 0` revienta con "Invalid array length".
+- **288**: una regex sin el flag `g` dentro de un `while (re.exec(...))` **no avanza**: devuelve el primer match una y otra vez (bucle infinito).
+- **289**: dentro de un `map`/`forEach`, `this` **no es el componente**: es el global (o `undefined` en modo estricto).
+- **290**: `[hidden]` no oculta un elemento con `display` de autor: hay que usar `style.display`.
+- **291**: el nombre del módulo es una clave: un nombre mal escrito (o mal codificado en una URL) **cae al perfil completo** y muestra vistas que no le tocan.
+## 📦1139 · Gestión Humana: el Resumen también es de un módulo (Fase F)
+
+**Qué llegó.** El "Resumen" (la pantalla de inicio de cada módulo) era la última pantalla que había quedado con la cara del módulo viejo: **las mismas 3 tarjetas en los dos módulos** (todas de contratación) y el mismo hero ("Talento humano bajo control · trabajadores activos"). Ahora cada módulo tiene el suyo.
+
+**El módulo 1 ("Selección y Contratación")** mide el **ingreso**: hero "El ingreso, bajo control" con los procesos en curso, y sus 3 tarjetas de siempre (Contrataciones en proceso · Onboarding completados · Procesos cancelados), con la curva de 12 meses.
+
+**El módulo 2 ("Gestión del Personal")** mide **la vida del trabajador**, con 3 tarjetas propias y **0 backend**: **Trabajadores afiliados** (los que tienen las 4: EPS, pensión, ARL y caja — el chip dice cuántos les falta), **Expedientes completos** (de los KPIs globales de `gh:list-expedientes`) y **Ausencias registradas** (vacaciones + permisos de los últimos 12 meses; el chip dice cuántas están en curso). Su hero sigue siendo "Talento humano bajo control · trabajadores activos".
+
+**El bug que arregla esta ronda.** El pie de cada tarjeta asignaba `currentView` **directo**, sin pasar por el bus validado de la 📦1138: desde "Gestión del Personal" se entraba a **"Contratación"**, que es del módulo 1, y el home la montaba sin mirar el perfil (el usuario quedaba en una vista sin pestaña activa). Ahora (1) el pie pasa por el camino validado (`_irAVista`: si la vista es de otro módulo, no navega y avisa dónde está), (2) el home tiene un **blindaje**: nunca monta una vista que no sea de su perfil, y (3) las 3 tarjetas del módulo 2 apuntan a vistas suyas (Base de Personal · Carpetas · Vacaciones).
+
+**Cada módulo pide SOLO lo suyo.** El módulo 1 pide el pipeline; el módulo 2, el padrón + expedientes + vacaciones + permisos. Antes los dos pedían personal y contrataciones siempre.
+
+**De paso, una serie de 12 meses en vez de dos.** La serie con filtro por estado ahora **delega** en la serie general: la ventana de 12 meses se calcula una sola vez en el código.
+
+**Verificación visual.** Maqueta con el home real y datos falsos: el Resumen de los dos módulos en **claro y en oscuro**, con sus 3 tarjetas, sus curvas y sus pies; **0 elementos fuera de pantalla** (1280 = 1280) en los dos; y el blindaje probado en vivo (forzar "Contratación" desde el módulo 2 → vuelve al Resumen con el aviso, no monta el pipeline).
+
+**Batería.** Test propio nuevo `main/test-gestion-humana-resumen-modulos.js`: **25/25 checks + 8 mordidas, las 8 muerden**. Comprueba el perfil de cada módulo, que sus 3 tarjetas sean las suyas y con pies de su perfil, que el pie valide, que el home no monte vistas ajenas, y qué fuentes pide cada módulo. Barrido amplio: **96 verdes, 0 rojos**. Barrido de caracteres no latinos y de fin de línea: **0 problemas**.
+
+**El test de cards-v2 se adapts.** Montaba el home con el nombre viejo ("Gestión Humana"), que desde la 📦1139 cae en el resumen de personal: ahora monta el **módulo 1**, que es el que tiene las 3 tarjetas de contratación que ese test verifica, y sus checks del hero miran el hero de ingreso. Sigue en **74/74 + 12 mordidas**.
+
+**Lo que NO se hizo.** El bug de los paneles apilados del modal de la ficha (`.bp-detail-grid[hidden] { display: none }`) sigue **sin aplicar**: es preexistente y va en su propia ronda. La tarjeta de "firmas por responder" del módulo 2 (que el plan del 30-nov propone) **no se hizo**: la vista de firma no tiene listado agregado y pediría un endpoint nuevo.

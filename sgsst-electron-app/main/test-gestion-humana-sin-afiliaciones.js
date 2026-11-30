@@ -274,14 +274,17 @@ async function correr(A) {
     ok(homeCargo, 'el home carga');
     ok(Array.isArray(nav) && nav.every(function (n) { return n.id !== 'afiliaciones'; }),
         'el nav no tiene la vista "afiliaciones"');
-    ok(Array.isArray(nav) && nav.length === 9, 'el nav tiene 9 entradas (antes 10)');
+    // 📦1137 · La Fase A partió el módulo en dos y agregó la vista "seleccion":
+    // el nav global pasó de 9 a 10 entradas (9 vistas + el resumen).
+    ok(Array.isArray(nav) && nav.length === 10, 'el nav tiene 10 entradas (antes 9)');
     ok(titulos && !Object.prototype.hasOwnProperty.call(titulos, 'afiliaciones'),
         'los titulos no tienen la entrada "afiliaciones"');
     ok(!/case 'afiliaciones'/.test(A.home), 'el switch de vistas no tiene el case "afiliaciones"');
     ok(!/AfiliacionesComponent/.test(A.home), 'el home ya no menciona AfiliacionesComponent');
 
     ok(Array.isArray(areas), 'el array de areas del home se puede leer');
-    ok(Array.isArray(areas) && areas.length === 8, 'el home tiene 8 areas (antes 9)');
+    // 📦1137 · Por la misma vista nueva: las áreas pasaron de 8 a 9.
+    ok(Array.isArray(areas) && areas.length === 9, 'el home tiene 9 areas (antes 8)');
     ok(Array.isArray(areas) && areas.every(function (c) { return c.view !== 'afiliaciones'; }),
         'ninguna area del home es "afiliaciones"');
 

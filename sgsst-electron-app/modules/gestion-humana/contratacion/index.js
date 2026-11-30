@@ -116,6 +116,18 @@ class ContratacionComponent {
     return d >= start && d < end;
   }
 
+  // ─── Ámbito de la vista ───
+  // 📦1136 · Qué contratos muestra ESTA pantalla. La vista "Contratación"
+  // se queda con las etapas 4 a 6 (firma, afiliaciones, activación) y los
+  // completados; las etapas 1 a 3 (memo, contacto, exámenes) son de la
+  // vista "Selección", que es la subclase y cambia este hook.
+  _scopeFilter(c) {
+    if (!c) return false;
+    if (c.estado === 'completado') return true;
+    if (c.estado !== 'en_proceso') return false;
+    return (c.pasoActual || 1) >= 4;
+  }
+
   // ─── Cálculos KPI ───
   _kpis() {
     var self = this;
@@ -136,6 +148,7 @@ class ContratacionComponent {
   // ─── Carga de datos ───
   async _loadSedes() {
     if (!window.electronAPI || !this.companyName) return;
+    var self = this;
     try {
       var r = await window.electronAPI.ghListSedes({ companyName: this.companyName });
       if (r && r.success && r.data && r.data.sedes) {
@@ -152,7 +165,8 @@ class ContratacionComponent {
     try {
       var r = await window.electronAPI.ghListContrataciones({ companyName: this.companyName });
       if (r && r.success && r.data && r.data.contrataciones) {
-        this.contrataciones = r.data.contrataciones;
+        var self = this;
+        this.contrataciones = (r.data.contrataciones || []).filter(function (c) { return self._scopeFilter(c); });
         this._renderAll();
       } else {
         this._toast.error('Error', ((r && r.error && r.error.message) || 'desconocido'));
@@ -165,7 +179,7 @@ class ContratacionComponent {
   // ─── Fetch + fallback HTML ───
   async _fetchHtml() {
     try {
-      var r = await fetch('modules/gestion-humana/contratacion/index.html');
+      var r = await fetch('modules/gestion-humana/contratacion/index.html?v=GH-20261130-seleccion');
       if (r.ok) return await r.text();
     } catch (e) { console.warn('[Contratacion] fetch HTML falló, usando fallback inline:', e.message); }
     return '<div class="ct-wrapper" id="ct-wrapper">' +
@@ -224,7 +238,7 @@ class ContratacionComponent {
     var list = this.contrataciones.filter(function (c) { return c.estado === 'en_proceso'; });
 
     if (list.length === 0) {
-      cont.innerHTML = '<div class="ct-empty">No hay procesos en curso. Iniciá uno con "Nueva Contratación".</div>';
+      cont.innerHTML = '<div class="ct-empty">No hay procesos en esta etapa.</div>';
       return;
     }
 
@@ -895,6 +909,22 @@ class ContratacionComponent {
           step.classList.toggle('ct-step--expanded');
         };
       }
+      // 📦1138 · El enlace a la ficha del trabajador (solo en el paso 5).
+      var fichaBtn = step.querySelector('[data-action="ir-ficha"]');
+      if (fichaBtn) {
+        fichaBtn.onclick = function () {
+          var tid = fichaBtn.getAttribute('data-trabajador-id');
+          if (!tid) return;
+          // 📦1138 · Se cierra el modal del pipeline: si no, la ficha queda
+          // tapada detrás del modal.
+          var backdrop = document.querySelector('.ct-modal-backdrop');
+          if (backdrop && backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
+          // El home valida el destino (es una vista transversal).
+          window.dispatchEvent(new CustomEvent('gh-shell-navigate', {
+            detail: { view: 'trabajador-detalle', personalId: tid }
+          }));
+        };
+      }
       var submitBtn = step.querySelector('[data-action="marcar-paso"]');
       if (submitBtn) {
         submitBtn.onclick = function () {
@@ -993,10 +1023,26 @@ class ContratacionComponent {
           meta +
           expand +
           (p.num === 4 ? self._renderDocumentosFirma(c) : '') +
+          (p.num === 5 ? self._renderEnlaceFicha(c) : '') +
           self._renderSoportes(c, p.num, isCanceled) +
         '</div>' +
       '</div>';
     }).join('');
+  }
+
+  // 📦1138 · El paso 5 (Afiliaciones) es la costura entre los dos módulos:
+  // la MARCA vive en el pipeline (módulo 1) y el DATO vive en la ficha
+  // del trabajador. Desde acá se abre esa ficha (que ya existía como
+  // componente pero nadie montaba).
+  _renderEnlaceFicha(c) {
+    if (!c.trabajadorId) {
+      return '<div class="ct-step__meta ct-step__meta--neutral" style="margin-top:0.35rem;">' +
+        '<i class="fas fa-id-card"></i> Sin ficha: vinculá la cédula al crear la contratación.</div>';
+    }
+    return '<div class="ct-step__meta ct-step__meta--neutral" style="margin-top:0.35rem;">' +
+      '<button class="ct-btn ct-btn--ghost ct-btn--small" type="button" data-action="ir-ficha" ' +
+        'data-trabajador-id="' + this._escHtml(c.trabajadorId) + '">' +
+        '<i class="fas fa-user"></i> Ir a la ficha del trabajador</button></div>';
   }
 
   // ─── Documentos de Firma Electrónica (solo paso 4, solo lectura) ───
@@ -1339,7 +1385,7 @@ class ContratacionComponent {
           if (cardNode.parentNode) cardNode.parentNode.removeChild(cardNode);
           var grid = this.container.querySelector('#ct-en-proceso');
           if (grid && !grid.querySelector('.ct-card')) {
-            grid.innerHTML = '<div class="ct-empty">No hay procesos en curso. Iniciá uno con "Nueva Contratación".</div>';
+            grid.innerHTML = '<div class="ct-empty">No hay procesos en esta etapa.</div>';
           }
         }
       } else {

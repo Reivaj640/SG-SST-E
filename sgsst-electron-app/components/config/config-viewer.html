@@ -6248,14 +6248,15 @@
     // Sin marcas explícitas rige la matriz por rol (sin cambio de conducta).
     const MODULOS_USUARIO = [
         'Recursos', 'Gestión Integral', 'Gestión de la Salud', 'Gestión de Peligros y Riesgos',
-        'Gestión de Amenazas', 'Verificación', 'Mejoramiento', 'Gestión Humana'
+        'Gestión de Amenazas', 'Verificación', 'Mejoramiento',
+        'Selección y Contratación', 'Gestión del Personal'
     ];
     const MODULOS_POR_ROL = {
         'Administrador': MODULOS_USUARIO.slice(),
         'Responsable SST': MODULOS_USUARIO.slice(),
         'Auditor': [],
         'Gerencia': ['Gestión Integral', 'Verificación', 'Mejoramiento'],
-        'Recursos Humanos': ['Recursos', 'Gestión de la Salud', 'Gestión Humana']
+        'Recursos Humanos': ['Recursos', 'Gestión de la Salud', 'Selección y Contratación', 'Gestión del Personal']
     };
 
     function renderModulesChecklist(selectedKeys = []) {

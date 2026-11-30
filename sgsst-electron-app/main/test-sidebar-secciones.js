@@ -210,8 +210,9 @@ const SST = ['Recursos', 'Gestión Integral', 'Gestión de la Salud',
     JSON.stringify(modulosDe(e.menu)) === JSON.stringify(SST),
     JSON.stringify(modulosDe(e.menu)));
 
-  ok('10) dentro de SST NO aparece la tarjeta Gestión Humana',
-    modulosDe(e.menu).indexOf('Gestión Humana') < 0);
+  ok('10) dentro de SST NO aparece ninguna tarjeta de Gestión Humana',
+    modulosDe(e.menu).indexOf('Selección y Contratación') < 0 &&
+    modulosDe(e.menu).indexOf('Gestión del Personal') < 0);
 
   ok('11) las dos secciones ya no se ven', seccionesDe(e.menu).length === 0,
     JSON.stringify(seccionesDe(e.menu)));
@@ -225,14 +226,14 @@ const SST = ['Recursos', 'Gestión Integral', 'Gestión de la Salud',
     String(e.nivel()) + ' ' + JSON.stringify(seccionesDe(e.menu)));
 }
 
-// ══ 3) ENTRAR A GESTIÓN HUMANA: solo su tarjeta ══
+// ══ 3) ENTRAR A GESTIÓN HUMANA: sus dos tarjetas ══
 {
   const e = crearEscena();
   e.armar(null);
   tarjetasDel(e.menu).find(t => t.atributos['data-seccion'] === 'gh').clic();
 
-  ok('14) GH lista únicamente la tarjeta Gestión Humana',
-    JSON.stringify(modulosDe(e.menu)) === JSON.stringify(['Gestión Humana']),
+  ok('14) GH lista sus DOS tarjetas (Selección y Contratación, Gestión del Personal)',
+    JSON.stringify(modulosDe(e.menu)) === JSON.stringify(['Selección y Contratación', 'Gestión del Personal']),
     JSON.stringify(modulosDe(e.menu)));
 
   ok('15) y no se le cuelan módulos de SST',
@@ -273,13 +274,13 @@ const SST = ['Recursos', 'Gestión Integral', 'Gestión de la Salud',
 // ══ 5) FILTRO POR EMPRESA (activeModules) ══
 {
   const e = crearEscena();
-  e.armar(['Recursos', 'Gestión Humana']);
+  e.armar(['Recursos', 'Selección y Contratación', 'Gestión del Personal']);
   ok('20) con las dos disponibles, la raíz muestra las dos secciones',
     JSON.stringify(seccionesDe(e.menu)) === '["sst","gh"]',
     JSON.stringify(seccionesDe(e.menu)));
 
   e.irA('sst');
-  e.armar(['Recursos', 'Gestión Humana']);
+  e.armar(['Recursos', 'Selección y Contratación', 'Gestión del Personal']);
   ok('21) dentro de SST solo sobrevive el módulo filtrado',
     JSON.stringify(modulosDe(e.menu)) === JSON.stringify(['Recursos']),
     JSON.stringify(modulosDe(e.menu)));

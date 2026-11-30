@@ -721,6 +721,21 @@ function initDbOnce() {
       console.log('[DB] 📦702 · Migraciones bandeja_perms aplicadas=' + bp_applied + ' omitidas=' + bp_skipped);
     }
 
+    // 📦1135 (2026-11-30) — MIGRACIÓN de permisos: Gestión Humana se parte en
+    // dos módulos ("Selección y Contratación" y "Gestión del Personal").
+    // Quien tenía el módulo viejo recibe los DOS con el mismo valor de
+    // `permitido`: nadie se queda sin acceso por el cambio de nombre.
+    // Idempotente: si "Gestión Humana" ya no está, los INSERT no encuentran
+    // filas y el DELETE no hace nada.
+    try {
+      db.exec("INSERT OR IGNORE INTO usuario_modulos (user_id, modulo, permitido) SELECT user_id, 'Selección y Contratación', permitido FROM usuario_modulos WHERE modulo = 'Gestión Humana'");
+      db.exec("INSERT OR IGNORE INTO usuario_modulos (user_id, modulo, permitido) SELECT user_id, 'Gestión del Personal', permitido FROM usuario_modulos WHERE modulo = 'Gestión Humana'");
+      db.exec("DELETE FROM usuario_modulos WHERE modulo = 'Gestión Humana'");
+      console.log('[DB] 📦1135 · Permisos migrados a los 2 módulos de Gestión Humana');
+    } catch (ghModErr) {
+      console.warn('[DB] 📦1135 · Migración de módulos de Gestión Humana fallida:', ghModErr.message);
+    }
+
     // 📦498 — Schema de eventos_cumplidos (marcado del calendario).
     // Tabla nueva, independiente de los modulos origen. Permite marcar
     // cualquier evento del calendario (capacitacion, gestacion, reunion,
@@ -2023,7 +2038,8 @@ ipcMain.handle('assignments-set-v1', async (event, payload = {}) => {
 // Solo admin global puede leer/escribir los de otros usuarios.
 const MODULOS_VALIDOS = [
   'Recursos', 'Gestión Integral', 'Gestión de la Salud', 'Gestión de Peligros y Riesgos',
-  'Gestión de Amenazas', 'Verificación', 'Mejoramiento', 'Gestión Humana'
+  'Gestión de Amenazas', 'Verificación', 'Mejoramiento',
+  'Selección y Contratación', 'Gestión del Personal'
 ];
 
 ipcMain.handle('users-get-modulos', async (event, payload = {}) => {

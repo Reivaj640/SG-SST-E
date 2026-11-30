@@ -2900,6 +2900,44 @@ A partir de v0.1.130, la barra de menú nativa de Windows (File / Edit / View / 
 **Lo que sí se pierde (lo acepta el owner):** la vista transversal (los 5 KPIs de cobertura 4/4 de la plantilla y la tabla de quién falta qué).
 
 **Intacto:** el puente (5 handlers), el schema, el preload, los 8 módulos restantes, Carpetas (lee soportes en lectura, no datos de afiliación) y la base de datos. **Pendiente conocido (preexistente):** en la ficha del trabajador los paneles de "Información Personal", "Datos Laborales" y "Afiliaciones" se muestran **los 3 a la vez** (`.bp-detail-grid { display: grid }` le gana al atributo `hidden`); ya estaba así antes de este cambio y queda para una ronda propia. Test: `main/test-gestion-humana-sin-afiliaciones.js` (74/74 + 12 mordidas) · barrido amplio 91/0.
+## 📋 Gestión Humana — se parte en DOS módulos
+
+**La decisión del owner:** el módulo "Gestión Humana" deja de existir como nombre de módulo y queda en **"Selección y Contratación"** (frente de entrada: Resumen · Dashboard · Contratación · Firma electrónica) y **"Gestión del Personal"** (la vida del trabajador: Resumen · Dashboard · Base de Personal · Carpetas · Vacaciones · Permisos y Estados · Comunicación). "Gestión Humana" **sigue siendo el rótulo de la sección** del sidebar; deja de ser clave en el código.
+
+**El andamiaje (Fase A).** El nombre nuevo es clave en **6 lugares** y si uno queda atrás el módulo no aparece: `SIDEBAR_BUTTONS` (su entrada + icono), `SIDEBAR_SECCIONES.modulos`, `ALL_SUBMODULES`, `MODULOS_VALIDOS` (backend), `MODULOS_USUARIO` y `MODULOS_POR_ROL["Recursos Humanos"]` (modal de permisos) y el dispatch (`showModuleHome` / `showSubmoduleContent`). Las **dos listas de módulos (backend y modal) son idénticas**: el backend rechaza lo que el frontend manda si divergen.
+
+**La migración de permisos** (idempotente, dentro de `initDbOnce`): 2 `INSERT OR IGNORE ... SELECT` + 1 `DELETE`. Quien tenía "Gestión Humana" recibe los dos con el mismo `permitido`, la fila vieja se borra y **lo que un admin puso a mano no se pisa**.
+
+**El filtro normativo:** los dos módulos se reapuntan al **número 2**, que es el que tomaba el módulo viejo por coincidencia parcial. Sin eso, "Selección y Contratación" no coincidía con ningún patrón y **desaparecía del sidebar sin error**. El comportamiento por escenario se conservó tal cual (el módulo viejo tampoco aparecía en el SIMPLIFICADO).
+
+**El home es UNO SOLO, parametrizado:** `GH_PERFILES` declara las vistas de cada módulo; de ahí salen el nav y el grid de áreas, y el título y el breadcrumb dicen el nombre del módulo. "Selección" **todavía no existe** (es la Fase B). Test: `main/test-gestion-humana-dos-modulos.js` (35/35 + 13 mordidas) · barrido amplio 92/0.
+
+## 📋 Gestión Humana — la vista "Selección" y el tablero de candidatos
+
+**Una subclase, no una copia.** `SeleccionComponent extends ContratacionComponent`: el pipeline de 6 pasos, el modal de detalle, los soportes por paso y el alta **ya existían**; lo único que cambia es el **ámbito**, y está en un hook: `_scopeFilter(c)` (la base: etapas 4 a 6 + completados; la subclase: etapas 1 a 3 en proceso). **0 backend** — `gh:list-contrataciones` ya devuelve `pasoActual` y, por paso, su booleano y su fecha. El **alta del proceso nace en Selección** (el pipeline arranca en el paso 1, que es el memo), así que "Contratación" ya no ofrece el botón ni lo promete en sus mensajes de vacío.
+
+**El tablero:** 3 columnas (una por etapa), contadores, y tarjetas con los datos del candidato y el **estado de las 3 etapas con su fecha**. El test lee las columnas **del HTML real** (si la vista pierde una, el test cae). Test: `main/test-gestion-humana-seleccion.js` (29/29 + 12 mordidas).
+
+## 📋 Gestión Humana — el Dashboard se parte por módulo
+
+**Un solo `DashboardComponent` que bifurca por `this.moduleName`.** El módulo 1 muestra **métricas de ingreso** (6 KPIs y 4 charts nuevos: Candidatos por Etapa, Pipeline de Contratación, Procesos por Estado, Ingresos por Mes); el módulo 2 sigue con personal y ausencias. Cada uno muestra **los accesos rápidos de su módulo** y **pide solo las fuentes que usa** (antes se pedían las 4 siempre y "vacaciones" se descartaba). La fila de charts que no toca se oculta con `style.display`, no con `[hidden]` (la fila es un grid de autor). Test: `main/test-gestion-humana-dashboard-modulos.js` (28/28 + 10 mordidas).
+
+## 📋 Gestión Humana — la costura del paso 5 y los enlaces que cruzan
+
+**El bus valida el destino.** `gh-shell-navigate` ya no monta cualquier vista: el home solo navega a vistas de **su perfil** y, si le piden una de otro módulo, no navega y le dice dónde está. Las **vistas transversales** (la ficha del trabajador) son la excepción y están declaradas a mano.
+
+**El paso 5 (Afiliaciones) lleva "Ir a la ficha del trabajador"**: es la costura (la marca vive en el pipeline del módulo 1 y el dato en la ficha del módulo 2). El botón aparece si el proceso tiene `trabajadorId`, cierra el modal y abre la ficha 360° del trabajador — un componente (`TrabajadorDetalleComponent`) que **ya existía en el repo pero nadie montaba**. Test: `main/test-gestion-humana-costura.js` (16/16 + 8 mordidas).
+
+**Las cinco rondas (andamiaje, Selección, dashboard, costura y Resumen) quedan commiteadas** en 📦1135-1139, sin push.
+
+## 📋 Gestión Humana — el Resumen también es de un módulo
+
+**Cada módulo tiene su Resumen.** El módulo 1 ("Selección y Contratación") mide el **ingreso**: hero "El ingreso, bajo control" con los procesos en curso y sus 3 tarjetas de pipeline. El módulo 2 ("Gestión del Personal") mide **la vida del trabajador**, con 3 tarjetas propias y **0 backend**: **Trabajadores afiliados** (EPS + pensión + ARL + caja; el chip dice cuántos les falta), **Expedientes completos** (de los KPIs globales de `gh:list-expedientes`) y **Ausencias registradas** (vacaciones + permisos de los últimos 12 meses).
+
+**El atajo del pie pasa por el camino validado y el home tiene blindaje.** El pie de cada tarjeta asignaba `currentView` directo (sin pasar por el bus de la 📦1138): desde el módulo 2 se entraba a "Contratación", que es del módulo 1, y el home la montaba sin mirar el perfil. Ahora el pie usa `_irAVista` (si la vista es ajena, no navega y avisa dónde está) y `_renderViewInto` **nunca monta una vista que no sea del perfil** (vuelve al Resumen con el aviso). Cada módulo pide **solo las fuentes que usa**: el 1, el pipeline; el 2, padrón + expedientes + vacaciones + permisos.
+
+**La serie de 12 meses se calcula una sola vez:** la serie con filtro por estado delega en la general. Test: `main/test-gestion-humana-resumen-modulos.js` (25/25 + 8 mordidas).
+
 ## 📋 Convenciones críticas
 
 ### Convención de commits (OBLIGATORIO)
