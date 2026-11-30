@@ -35,6 +35,9 @@ const RAIZ = path.join(__dirname, '..');
 const DIR = path.join(RAIZ, 'modules', 'gestion-humana');
 const ORIGINAL = {
     js: fs.readFileSync(path.join(DIR, 'gestion-humana-home.js'), 'utf8'),
+    // 📦1142 · El helper de las CARDS v2: aca viven el marcado de la card y
+    // la ventana de 12 meses (el home delega en el).
+    helper: fs.readFileSync(path.join(DIR, 'shared', 'kpi-cards.js'), 'utf8'),
     css: fs.readFileSync(path.join(DIR, 'gestion-humana-home.css'), 'utf8'),
     shellHtml: fs.readFileSync(path.join(DIR, 'gestion-humana-home.html'), 'utf8'),
     shell: fs.readFileSync(path.join(RAIZ, 'index.html'), 'utf8')
@@ -46,7 +49,9 @@ const SELLO = 'GH-20261128-v2-cards';
 // 📦1137 · La Fase B (vista "Selección") subió el sello del componente.
 // 📦1139 · El Resumen se bifurcó por módulo (Fase F): el componente del home
 // volvió a cambiar y su sello sube otra vez.
-const SELLO_COMPONENTE = 'GH-20261130-resumen';
+// 📦1142 · El componente del home cambio otra vez (delega en el helper de
+// las cards v2): su sello sube.
+const SELLO_COMPONENTE = 'GH-20261130-cards-v2';
 
 // -- El registro de muestra ----------------------------------------------------
 // Contrataciones crudas (como las devuelve el puente: el estado es el que usa
@@ -543,7 +548,7 @@ function curvaCoincide(puntos, esperados) {
 
 // -- El entorno (el componente REAL en un vm) --------------------------------
 // OJO (trampa 261/263): el entorno GUARDA y EJECUTA el codigo que le pasan.
-function crearEntorno(js, shellHtml, filas, personas) {
+function crearEntorno(js, helper, shellHtml, filas, personas) {
     const doc = crearDocumento();
     const container = new Nodo('div');
     container.id = 'contenedor';
@@ -581,11 +586,14 @@ function crearEntorno(js, shellHtml, filas, personas) {
     sandbox.window = sandbox;
     sandbox.window.currentCompany = 'EMPRESA DEMO';
     vm.createContext(sandbox);
+    // 📦1142 · El helper de las CARDS v2 se carga ANTES del home: el home
+    // delega en el la ventana de 12 meses, la curva y el marcado de la card.
+    vm.runInContext(helper, sandbox, { filename: 'shared/kpi-cards.js' });
     vm.runInContext(js, sandbox, { filename: 'gestion-humana-home.js' });
     return { sandbox: sandbox, doc: doc, container: container };
 }
-async function montar(js, shellHtml, filas, personas) {
-    const ent = crearEntorno(js, shellHtml, filas, personas);
+async function montar(js, helper, shellHtml, filas, personas) {
+    const ent = crearEntorno(js, helper, shellHtml, filas, personas);
     // 📦1139 · El resumen se bifurco por modulo (📦1139): las 3 tarjetas de
     // contratacion que este test verifica son las del modulo 1 ("Seleccion y
     // Contratacion"). El modulo 2 tiene sus propias tarjetas.
@@ -596,7 +604,7 @@ async function montar(js, shellHtml, filas, personas) {
 }
 
 // -- La corrida de checks (con el codigo que le pasen) -----------------------
-async function correr(js, css, shellHtml, shell) {
+async function correr(js, css, shellHtml, shell, helper) {
     const rojos = [];
     let total = 0;
     function check(nombre, ok, extra) {
@@ -607,7 +615,7 @@ async function correr(js, css, shellHtml, shell) {
     const jsSinComentarios = sinComentarios(js);
     const filas = FILAS();
 
-    const ent = await montar(js, shellHtml, filas, PERSONAS);
+    const ent = await montar(js, helper, shellHtml, filas, PERSONAS);
     const doc = ent.doc;
     const cards = doc.querySelectorAll('.gh-metric--v2');
     const enProceso = filas.filter(c => c.estado === 'en_proceso').length;
@@ -689,7 +697,7 @@ async function correr(js, css, shellHtml, shell) {
 
     /* ══════════ 3b · EL CHIP CUANDO NO HAY NADA QUE REPORTAR ══════════ */
     // Escenario A: solo hay completados -> 0 en proceso y 0 descartes.
-    const entLimpio = await montar(js, shellHtml, FILAS_SOLO('completado'), PERSONAS);
+    const entLimpio = await montar(js, helper, shellHtml, FILAS_SOLO('completado'), PERSONAS);
     const cardsL = entLimpio.doc.querySelectorAll('.gh-metric--v2');
     check('Chip: 0 en proceso = "Al día" (no es una alarma)',
         cardsL[0].querySelector('.gh-metric__chip').textContent === 'Al día',
@@ -702,7 +710,7 @@ async function correr(js, css, shellHtml, shell) {
         cardsL[2].querySelector('.gh-metric__chip').className.indexOf('--slate') >= 0,
         cardsL[2].querySelector('.gh-metric__chip').textContent + ' / ' + cardsL[2].querySelector('.gh-metric__chip').className);
     // Escenario B: solo hay descartados -> 0 completados.
-    const entLimpio2 = await montar(js, shellHtml, FILAS_SOLO('cancelado'), PERSONAS);
+    const entLimpio2 = await montar(js, helper, shellHtml, FILAS_SOLO('cancelado'), PERSONAS);
     const cardsL2 = entLimpio2.doc.querySelectorAll('.gh-metric--v2');
     check('Chip: 0 completados = "Ninguno finalizado" (gris, no verde)',
         cardsL2[1].querySelector('.gh-metric__chip').textContent === 'Ninguno finalizado' &&
@@ -753,7 +761,7 @@ async function correr(js, css, shellHtml, shell) {
         /vista: 'contratacion'/.test(jsSinComentarios) &&
         (jsSinComentarios.match(/vista: 'contratacion'/g) || []).length === 3);
     // Un click real del pie: tiene que cambiar de vista (una sola navegacion).
-    const entPie = await montar(js, shellHtml, filas, PERSONAS);
+    const entPie = await montar(js, helper, shellHtml, filas, PERSONAS);
     const pieReal = entPie.doc.querySelectorAll('.gh-metric__foot')[1];
     check('Pie: el pie existe en el DOM', !!pieReal);
     if (pieReal) {
@@ -766,7 +774,7 @@ async function correr(js, css, shellHtml, shell) {
         cards.every(c => c.tagName === 'ARTICLE') && !/onclick/.test(cards[0].innerHTML));
 
     /* ══════════ 6 · EL ESCENARIO SIN DATOS ══════════ */
-    const entVacio = await montar(js, shellHtml, [], []);
+    const entVacio = await montar(js, helper, shellHtml, [], []);
     const cardsV = entVacio.doc.querySelectorAll('.gh-metric--v2');
     check('Vacío: pintó las 3 tarjetas igual', cardsV.length === 3, String(cardsV.length));
     for (let i = 0; i < 3; i++) {
@@ -872,7 +880,8 @@ const MORDIDAS = [
     },
     {
         nombre: 'el pie se mete dentro de la interna',
-        js: (js) => mutar(js,
+        // 📦1142 · El markup de la card vive en el helper.
+        helper: (h) => mutar(h,
             "      '</div>' +\n      '<button type=\"button\" class=\"gh-metric__foot\"",
             "      '<button type=\"button\" class=\"gh-metric__foot\"",
             'mordida 4')
@@ -886,21 +895,24 @@ const MORDIDAS = [
     },
     {
         nombre: 'la curva sin dato deja de ser la linea de puntos',
-        js: (js) => mutar(js,
+        // 📦1142 · La curva vive en el helper.
+        helper: (h) => mutar(h,
             'stroke-dasharray="3 4"',
             'stroke-dasharray="0"',
             'mordida 6')
     },
     {
         nombre: 'el mes de la fecha se saca con new Date() (el día 1 se corre de mes)',
-        js: (js) => mutar(js,
+        // 📦1142 · El mes de la fecha vive en el helper.
+        helper: (h) => mutar(h,
             "    return s.length >= 7 ? s.slice(0, 7) : '';",
             "    return s.length >= 7 ? new Date(s).getMonth() : '';",
             'mordida 7')
     },
     {
         nombre: 'la ventana de la curva deja de ser de 12 meses',
-        js: (js) => mutar(js,
+        // 📦1142 · La ventana de 12 meses vive en el helper.
+        helper: (h) => mutar(h,
             '    for (var i = 11; i >= 0; i--) {',
             '    for (var i = 5; i >= 0; i--) {',
             'mordida 8')
@@ -935,7 +947,7 @@ const MORDIDAS = [
 // -- La corrida ---------------------------------------------------------------
 (async function () {
     console.log('── 1 · el codigo real ─────────────────────────────────────────');
-    const res = await correr(ORIGINAL.js, ORIGINAL.css, ORIGINAL.shellHtml, ORIGINAL.shell);
+    const res = await correr(ORIGINAL.js, ORIGINAL.css, ORIGINAL.shellHtml, ORIGINAL.shell, ORIGINAL.helper);
     if (res.rojos.length) {
         console.log('\n❌ ' + res.rojos.length + ' checks FALLARON con el codigo real:');
         res.rojos.forEach(r => console.log('   [FAIL] ' + r));
@@ -949,9 +961,10 @@ const MORDIDAS = [
         const js = m.js ? m.js(ORIGINAL.js) : ORIGINAL.js;
         const css = m.css ? m.css(ORIGINAL.css) : ORIGINAL.css;
         const shell = m.shell ? m.shell(ORIGINAL.shell) : ORIGINAL.shell;
+        const helper = m.helper ? m.helper(ORIGINAL.helper) : ORIGINAL.helper;
         let r;
         try {
-            r = await correr(js, css, ORIGINAL.shellHtml, shell);
+            r = await correr(js, css, ORIGINAL.shellHtml, shell, helper);
         } catch (e) {
             console.log('   [OK  ] ' + m.nombre + ' → el componente se cayó');
             continue;

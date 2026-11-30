@@ -11320,3 +11320,46 @@ Las 4 series **suman** el número de su tarjeta.
 **Verificación visual** (maqueta con el componente y el CSS reales). Antes: 3 paneles visibles a la vez y el menú de Sede flotando sobre la tabla. Después: **1 panel visible** y los otros 5 con alto 0; al cambiar de pestaña, el anterior baja a 0 y el nuevo sube; en **modo ver** no hay ni un input a la vista y solo se ve "Editar"; en **modo edición** desaparecen el nombre y el botón "Editar" y quedan "Cancelar" y "Guardar"; el menú de Sede queda cerrado (`display: none`) hasta que se abre. En **claro y en oscuro**, con **0 elementos fuera de pantalla** (1280 = 1280).
 
 **Batería.** Test propio nuevo `main/test-gestion-humana-ficha-paneles.js`: **11/11 checks + 6 mordidas, las 6 muerden**. El check que importa es el **barrido**: recorre el CSS del módulo, saca las clases que tienen `display` de autor, cruza con las que el JS esconde con `hidden` y exige que **ninguna** se quede sin su regla `[hidden]`. Así el bug no vuelve cuando se toque el CSS. Barrido amplio: **97 verdes, 0 rojos**. Barrido de caracteres no latinos y de fin de línea: **0 problemas**.
+## 📦1142 · Gestión Humana: el Dashboard de Selección y Contratación con las cards del Panel de Control
+
+**Lo que pidió el owner.** Las cards de los indicadores de "Selección y Contratación" con el estilo, la forma y la estructura del Panel de Control, pero como una **evolución** (no un calco): 3 cards en vez de 6 números.
+
+**El hallazgo que evitó el calco.** El módulo **ya tenía** ese diseño en su propio Resumen (`.gh-metric--v2`, la 📦1132): card dentro de card, con curva de 12 meses, chip de estado y pie "Ver detalle" que es el botón. El Dashboard era el único que seguía con la barra vieja de 6 KPIs (`gh-kpi-bar`). Además, el CSS del Panel de Control está **scopeado** bajo `.kair-premium` y el módulo **no tiene** ese scope: traerlo habría arrastrado el tema entero del Panel. La evolución es **reusar el lenguaje que el módulo ya usa** (0 reglas de CSS nuevas) y que las dos pantallas del módulo se vean como una sola.
+
+**Una sola implementación (trampa 293).** La ventana de 12 meses, la curva y el marcado de la card se movieron a un helper compartido nuevo, `modules/gestion-humana/shared/kpi-cards.js` (`window.GHKpiCards`). El **Resumen** (que ya las tenía) y el **Dashboard** delegan en él: si se duplica, cada vista cuenta los meses por su cuenta y las curvas dejan de coincidir. El Resumen no cambió de aspecto.
+
+**Las 3 cards cuentan la historia del pipeline** (y los 6 números de la barra vieja siguen TODOS a la vista):
+- **Procesos de ingreso** — el valor; chip "N este mes"; bajada "N ingresan esta semana"; curva REAL de los procesos **iniciados** por mes (`createdAt`); pie → Contratación.
+- **En proceso** — el valor; chip "N en selección - N en contratación"; bajada "N cancelados - estado de hoy"; **sin curva** (es el estado de hoy: la base no guarda el histórico de estados, así que NO se inventa → la línea de puntos); pie → Selección.
+- **Completados** — el valor; chip "N% de cierre"; bajada "Cerrados en los últimos 12 meses"; curva REAL de los **cerrados** por mes (`s400Fecha`); pie → Contratación.
+
+**El pie usa el bus del módulo** (`gh-shell-navigate`, el mismo canal de los accesos rápidos): el home valida que la vista sea del perfil (trampa 292).
+
+**El módulo de Gestión del Personal NO cambia** (decisión del owner): sigue con su barra de 7 KPIs.
+
+**Verificación visual.** Maqueta con el componente y el CSS reales del repo, en claro y en oscuro: las 3 cards con sus curvas (la real con punto y guía vertical, la de "en proceso" con la línea de puntos), los pies, y los 4 charts de ingreso abajo. Medido en el navegador: viewport 1280, **sin scroll horizontal**, las 3 cards de 375 px y el chip más largo (199 px) dentro.
+
+**Batería.** Test propio nuevo `main/test-gestion-humana-dashboard-cards-v2.js`: **33/33 checks + 9 mordidas, las 9 muerden** (entre ellas: que la ventana de 12 meses siga siendo UNA sola implementación, que la card de "en proceso" NO se invente una serie, y que el pie lleve a una vista del propio módulo). Batería amplia: **97 verdes / 0 rojos**. Barrido CJK/EOL: 0.
+
+**Lo que NO se hizo.** "Gestión del Personal" sigue con la barra vieja (decisión del owner). No se tocó el CSS del módulo (las cards reusan `gh-metric--v2`): **0 reglas nuevas**.
+## 📦1143 · Gestión Humana: las cards del Dashboard, a la mitad de alto
+
+**Lo que pidió el owner.** "Reduce a la mitad el alto: has que cuadren todos los elementos y textos de manera coherente para que no se vea mal con relación a su espacio y estructura" (con una captura de la app real: 1 proceso, 0 en proceso, 1 completado).
+
+**Lo que había.** Las 3 cards de la 📦1142 medían **230 px** de alto cada una. La causa no era solo el aire: la curva se dibuja con `width:100%` + `height:auto` sobre un viewBox de 200x34, así que en el Dashboard (donde la card es el doble de ancha que en el Panel) la curva **se estira con el ancho** y se come el alto de la card.
+
+**Las dos piezas de la compactación.**
+1. **La curva plana**: el alto del viewBox pasa a ser un **parámetro** del helper (`spark(serie, id, alto)`). El Resumen sigue con 34 (no cambia) y el Dashboard pide 12. El padding vertical y los radios (el halo y el punto) **se escalan con el alto**, para que el punto final no se salga de la curva baja. Sin `preserveAspectRatio`: la curva no se deforma, se ve baja y sigue llenando el ancho.
+2. **La variante compacta del CSS del Dashboard** (`.db-kpi-cards`): aprieta la interna, el rótulo, el valor, el chip, la bajada, la curva y el pie. El CSS del módulo (`gh-metric--v2`) **NO se toca**: el Resumen queda exactamente igual.
+
+**La trampa que casi se lleva la ronda (297).** La primera versión de la variante compacta **no compactaba nada**: las reglas del módulo son `.gh-metric.gh-metric--v2 .gh-metric__inner` (3 clases) y las nuevas eran `.db-kpi-cards .gh-metric__inner` (2 clases) → **el módulo ganaba por especificidad** y la card seguía igual de alta (medido: 192 px; el aire no se había movido). La variante tiene que llevar **un `.gh-metric--v2` más** (4 clases) para ganarle. El test propio muerde esa regresión.
+
+**Lo que además quedó cuadrado.** El chip va **centrado** con el valor (`align-items: center`): con `baseline` (que es lo del módulo) el chip empuja la fila hacia abajo y la card crece sin necesidad. Y la fila del valor perdió el margen de 12 px (quedó en 3 px).
+
+**Resultado medido en el navegador (no estimado).** La card pasó de **230 px a 122 px** (el 53% del alto original), las 3 iguales, **sin scroll horizontal** (1280 = 1280) y **nada desbordado**: ni el chip más largo ("3 en selección - 2 en contratación", 181 px), ni los rótulos, ni las bajadas.
+
+**Verificación visual.** Maqueta con el componente y los CSS reales del repo, en **claro y en oscuro**: los rótulos, los valores, los chips, las bajadas, la curva (la real con su punto final y la de "en proceso" con la línea de puntos) y el pie "Ver detalle", todo dentro de su caja.
+
+**Batería.** Test propio nuevo `main/test-gestion-humana-dashboard-cards-compactas.js`: **19/19 checks + 9 mordidas, las 9 muerden** (entre ellas: que la variante compacta le **gane** al CSS del módulo, que el Dashboard pida la curva baja, que el helper escale el padding y los radios con el alto, que el chip no empuje la fila y que el Resumen no cambie). El test de la 📦1142 se adaptó (el grid compacto y la curva de alto 12) y sigue en **33/33 + 9 mordidas**. Batería de Gestión Humana: **19/19**. Batería amplia: **96 verdes / 3 rojos**, los 3 de entorno (el Python embebido sin stdlib, 2 tests, y el binding nativo de `@napi-rs/canvas` que necesita `pdfjs-dist` en `test-plantillas-editar.js`: ninguno toca esta ronda). Barrido CJK/EOL: **0**.
+
+**Lo que NO se hizo.** El CSS del módulo no se tocó (el Resumen conserva su card alta y su curva de 34). El módulo de "Gestión del Personal" sigue con su barra de 7 KPIs.

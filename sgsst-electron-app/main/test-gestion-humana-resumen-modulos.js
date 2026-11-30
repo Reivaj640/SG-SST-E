@@ -41,6 +41,9 @@ function leer(rel) {
 
 const ORIGINAL = {
     home: leer('modules/gestion-humana/gestion-humana-home.js'),
+    // 📦1142 · El helper de las CARDS v2 (la ventana de 12 meses vive ahi y
+    // el home delega en el).
+    helper: leer('modules/gestion-humana/shared/kpi-cards.js'),
     idx: leer('index.html')
 };
 
@@ -174,6 +177,9 @@ function homeEnVm(A, modulo, conDatos) {
     if (conDatos) sandbox.electronAPI = api;
 
     vm.createContext(sandbox);
+    // 📦1142 · El helper se carga ANTES del home: el home delega en el la
+    // ventana de 12 meses, la curva y el marcado de la card.
+    vm.runInContext(A.helper, sandbox, { filename: 'shared/kpi-cards.js' });
     vm.runInContext(A.home, sandbox, { filename: 'gestion-humana-home.js' });
 
     const cont = {
@@ -330,11 +336,13 @@ async function correr(A) {
 
         /* ══ 9 · LA INTEGRIDAD ══ */
         const cjk = /[\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF\u0400-\u04FF]/;
-        ok('22) sin CJK, cirilico ni hangul en lo que se toco', !cjk.test(home));
-        ok('23) el EOL del home es LF puro', eolDe(home) === 'lf', eolDe(home));
+        ok('22) sin CJK, cirilico ni hangul en lo que se toco',
+            !cjk.test(home) && !cjk.test(A.helper));
+        ok('23) el EOL del home es LF puro',
+            eolDe(home) === 'lf' && eolDe(A.helper) === 'lf', eolDe(home));
         ok('24) el home compila', compila(home));
         ok('25) el index.html carga el home con el sello nuevo',
-            /gestion-humana-home\.js\?v=GH-20261130-resumen/.test(idx));
+            /gestion-humana-home\.js\?v=GH-20261130-cards-v2/.test(idx));
     }
 
     return {

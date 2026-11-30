@@ -46,7 +46,7 @@
   <!-- 📦714 (2026-08-15) — Módulo Gestión Humana: CSS por vista -->
   <link rel="stylesheet" href="modules/gestion-humana/base-personal/index.css?v=GH-20261130-ficha-tabs">
   <!-- 📦720 (2026-08-15) — Dashboard -->
-  <link rel="stylesheet" href="modules/gestion-humana/dashboard/index.css?v=GH-20261130-seleccion">
+  <link rel="stylesheet" href="modules/gestion-humana/dashboard/index.css?v=GH-20261130-cards-v3">
   <!-- 📦1133 · Vista "Afiliaciones" RETIRADA del módulo de Gestión Humana (decision del owner:
        el dato de seguridad social vive en la ficha del trabajador, en Base de Personal).
        Ya NO se carga su CSS/JS y la carpeta se elimina: no queda codigo muerto.
@@ -478,8 +478,10 @@
   <!-- 📦709 (2026-08-15) — Módulo Gestión Humana (nuevo top-level, v0.1.191) -->
   <script src="shared/colombia-festivos.js"></script>
   <script src="modules/gestion-humana/shared/kpi-bar.js?v=GH-20260923-p0-dark-scopes"></script>
-  <script src="modules/gestion-humana/gestion-humana-home.js?v=GH-20261130-resumen"></script>
-  <script src="modules/gestion-humana/dashboard/index.js?v=GH-20261130-seleccion"></script>
+  <!-- 📦1142 · Helper de las CARDS v2 (la ventana de 12 meses y la curva viven aca) -->
+  <script src="modules/gestion-humana/shared/kpi-cards.js?v=GH-20261130-cards-v3"></script>
+  <script src="modules/gestion-humana/gestion-humana-home.js?v=GH-20261130-cards-v2"></script>
+  <script src="modules/gestion-humana/dashboard/index.js?v=GH-20261130-cards-v3"></script>
   <script src="modules/gestion-humana/base-personal/index.js?v=GH-20261130-afil-docs"></script>
   <script src="modules/gestion-humana/contratacion/index.js?v=GH-20261130-seleccion"></script>
   <script src="modules/gestion-humana/seleccion/index.js?v=GH-20261130-seleccion"></script>

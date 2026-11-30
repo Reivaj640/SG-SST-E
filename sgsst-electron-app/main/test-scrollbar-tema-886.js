@@ -281,7 +281,7 @@ function evaluar(F) {
   for (const href of [
     'styles.css?v=20261014-scrollbar886',
     // 📦1137 · La Fase C (dashboard por módulo) subió el sello de esta hoja.
-    'modules/gestion-humana/dashboard/index.css?v=GH-20261130-seleccion',
+    'modules/gestion-humana/dashboard/index.css?v=GH-20261130-cards-v3',
     'modules/gestion-humana/carpetas/index.css?v=GH-20261014-scrollbar886',
     'modules/verificacion/definicion-indicadores/definicion-indicadores.css?v=20261014-scrollbar886',
     'modules/gestion-peligros/mantenimiento/mantenimiento.css?v=20261014-scrollbar886',

@@ -43,6 +43,8 @@ const ORIGINAL = {
     db: leer('modules/gestion-humana/dashboard/index.js'),
     dbHtml: leer('modules/gestion-humana/dashboard/index.html'),
     home: leer('modules/gestion-humana/gestion-humana-home.js'),
+    // 📦1142 · El helper de las CARDS v2 (la ventana de 12 meses vive ahi).
+    helper: leer('modules/gestion-humana/shared/kpi-cards.js'),
     idx: leer('index.html')
 };
 
@@ -183,6 +185,9 @@ function dashboardEnVm(A, modulo, datos) {
     };
 
     vm.createContext(sandbox);
+    // 📦1142 · El helper se carga ANTES del dashboard: el modulo de ingreso
+    // pinta sus cards con el (la ventana de 12 meses vive ahi).
+    vm.runInContext(A.helper, sandbox, { filename: 'shared/kpi-cards.js' });
     vm.runInContext(A.db, sandbox, { filename: 'dashboard/index.js' });
     const cont = contenedorFalso();
     const inst = new sandbox.window.DashboardComponent(cont, 'EMPRESA DEMO', modulo, 'Dashboard', function () { });
@@ -325,10 +330,15 @@ function correr(A) {
             const kpis2 = db2.capturas.kpis || [];
             const etiquetas1 = kpis1.map(function (k) { return k.label; });
             const etiquetas2 = kpis2.map(function (k) { return k.label; });
-            ok('13) el modulo 1 pinta los KPIs de ingreso',
-                etiquetas1.indexOf('En Selección') >= 0 && etiquetas1.indexOf('En Contratación') >= 0 &&
-                etiquetas1.indexOf('Total Personal') < 0,
-                etiquetas1.join(' | '));
+            // 📦1142 · El modulo 1 ya NO pinta la barra de KPIs: pinta las 3
+            // CARDS v2 del pipeline. La barra es del modulo 2 (que no cambia).
+            const cards1 = db1.cont.nodos['db-kpi-bar'].innerHTML;
+            ok('13) el modulo 1 pinta las 3 CARDS v2 del pipeline (no la barra)',
+                (cards1.match(/<article class="gh-metric gh-metric--v2/g) || []).length === 3 &&
+                (cards1.match(/class="gh-metric__foot"/g) || []).length === 3 &&
+                cards1.indexOf('Total Personal') < 0 &&
+                etiquetas1.length === 0,
+                (cards1.match(/gh-metric__label">([^<]*)/g) || []).join(' | '));
             ok('14) el modulo 2 pinta los KPIs de personal',
                 etiquetas2.indexOf('Total Personal') >= 0 && etiquetas2.indexOf('En Selección') < 0,
                 etiquetas2.join(' | '));
@@ -409,13 +419,14 @@ function correr(A) {
             /* ══ 5 · LA INTEGRIDAD ══ */
             const cjk = /[\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF\u0400-\u04FF]/;
             ok('25) sin CJK, cirilico ni hangul en lo que se toco',
-                !cjk.test(db) && !cjk.test(dbHtml) && !cjk.test(home));
+                !cjk.test(db) && !cjk.test(dbHtml) && !cjk.test(home) && !cjk.test(A.helper));
             ok('26) el EOL de los archivos tocados es LF puro',
-                eolDe(db) === 'lf' && eolDe(dbHtml) === 'lf', eolDe(db) + '/' + eolDe(dbHtml));
+                eolDe(db) === 'lf' && eolDe(dbHtml) === 'lf' && eolDe(A.helper) === 'lf',
+                eolDe(db) + '/' + eolDe(dbHtml) + '/' + eolDe(A.helper));
             ok('27) el dashboard compila', compila(db));
             ok('28) el index.html de la app carga el dashboard con el sello nuevo',
-                /dashboard\/index\.js\?v=GH-20261130-seleccion/.test(idx) &&
-                /dashboard\/index\.css\?v=GH-20261130-seleccion/.test(idx));
+                /dashboard\/index\.js\?v=GH-20261130-cards-v3/.test(idx) &&
+                /dashboard\/index\.css\?v=GH-20261130-cards-v3/.test(idx));
 
             return {
                 total: checks.length,
@@ -522,11 +533,11 @@ const MORDIDAS = [
         }
     },
     {
-        nombre: 'los KPIs de ingreso se mezclan con los de personal',
+        nombre: 'la card de ingreso se mezcla con las de personal',
         muta: function (A) {
             A.db = mutar(A.db,
-                "        { icon: 'fa-layer-group',   color: '#174ea6', bg: '#e8f0fe', value: this._fmt(k.totalProcesos),          label: 'Procesos de Ingreso' },",
-                "        { icon: 'fa-users',          color: '#174ea6', bg: '#e8f0fe', value: this._fmt(k.total),                    label: 'Total Personal' },");
+                "        label: 'Procesos de ingreso',",
+                "        label: 'Total Personal',");
         }
     }
 ];

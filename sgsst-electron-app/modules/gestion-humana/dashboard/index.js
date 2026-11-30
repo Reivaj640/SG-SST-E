@@ -355,33 +355,106 @@ class DashboardComponent {
     var k = this._computeKpis();
     var kpiBar = this.container.querySelector('#db-kpi-bar');
     if (!kpiBar) return;
-    // 📦750 · Las tarjetas son SOLO informativas (no clickeables). El toggle
-    // de filtrado está dentro de los charts (Personal por Cargo, Distribución
-    // por Estado) y aplica a TODOS los personales juntos (no por tarjeta).
-    var kpis;
-    // 📦1137 · Cada módulo muestra SUS métricas: el de ingreso no habla
-    // de personal ni de ausencias, y el de personal no habla de procesos.
+    // 📦1142 · El modulo de INGRESO pasa a las CARDS v2 (card dentro de card,
+    // las mismas del Resumen): 3 cards que cuentan la historia del pipeline en
+    // vez de 6 numeros en una fila. Las cards usan las clases gh-metric--v2
+    // (el CSS del modulo) y el Dashboard las compacta con su propia variante
+    // (db-kpi-cards): a la mitad de alto y con todo dentro cuadrado.
+    // 📦1143 · sparkH: el alto del viewBox de la curva. Sin esto la curva se
+    // estira con el ancho de la card (que aqui es el doble que en el Panel) y
+    // la card queda altisima.
     if (this._perfil() === 'ingreso') {
-      kpis = [
-        { icon: 'fa-layer-group',   color: '#174ea6', bg: '#e8f0fe', value: this._fmt(k.totalProcesos),          label: 'Procesos de Ingreso' },
-        { icon: 'fa-clipboard',      color: '#b06000', bg: '#fff3cd', value: this._fmt(k.enSeleccion),             label: 'En Selección' },
-        { icon: 'fa-file-signature', color: '#0d9488', bg: '#ccfbf1', value: this._fmt(k.enContratacion),         label: 'En Contratación' },
-        { icon: 'fa-circle-check',   color: '#28a745', bg: '#d4edda', value: this._fmt(k.procesosCompletados),     label: 'Completados' },
-        { icon: 'fa-calendar-day',   color: '#6f42c1', bg: '#e7d6ff', value: this._fmt(k.ingresosEstaSemana),      label: 'Ingresan Esta Semana' },
-        { icon: 'fa-ban',            color: '#868e96', bg: '#e9ecef', value: this._fmt(k.procesosCancelados),      label: 'Cancelados' }
-      ];
-    } else {
-      kpis = [
-        { icon: 'fa-users',          color: '#174ea6', bg: '#e8f0fe', value: this._fmt(k.total),                    label: 'Total Personal' },
-        { icon: 'fa-user-check',     color: '#28a745', bg: '#d4edda', value: this._fmt(k.activos),                 label: 'Activos',              badge: k.total ? { text: Math.round(k.activos/k.total*100) + '%', bg: '#d4edda', color: '#155724' } : null },
-        { icon: 'fa-user-slash',     color: '#868e96', bg: '#e9ecef', value: this._fmt(k.retirados),               label: 'Retirados' },
-        { icon: 'fa-user-xmark',     color: '#dc3545', bg: '#f8d7da', value: this._fmt(k.incapacitados + k.maternidad), label: 'Incapacitados / Maternidad' },
-        { icon: 'fa-umbrella-beach', color: '#fd7e14', bg: '#ffe5d0', value: this._fmt(k.enVacaciones),            label: 'En Vacaciones' },
-        { icon: 'fa-file-medical',   color: '#6f42c1', bg: '#e7d6ff', value: this._fmt(k.permisosActivos),         label: 'Permisos Activos' },
-        { icon: 'fa-calendar-check', color: '#0d9488', bg: '#ccfbf1', value: this._fmt(k.vacacionesRegistradas),     label: 'Vacaciones Registradas', badge: { text: 'solicitudes', bg: '#ccfbf1', color: '#0d9488' } }
-      ];
+      kpiBar.className = 'db-kpi-bar db-kpi-cards';
+      window.GHKpiCards.render(kpiBar, this._cardsIngreso(k), function (vista) {
+        // 📦1142 · El pie usa el MISMO bus que los accesos rapidos: el home
+        // valida que la vista sea del modulo (trampa 292).
+        window.dispatchEvent(new CustomEvent('gh-shell-navigate', { detail: { view: vista } }));
+      });
+      return;
     }
-    window.GHKPIBar.render(kpiBar, kpis);
+    // 📦750 · Las tarjetas son SOLO informativas (no clickeables). El toggle
+    // de filtrado esta dentro de los charts (Personal por Cargo, Distribucion
+    // por Estado) y aplica a TODOS los personales juntos (no por tarjeta).
+    kpiBar.className = 'db-kpi-bar';
+    window.GHKPIBar.render(kpiBar, [
+      { icon: 'fa-users',          color: '#174ea6', bg: '#e8f0fe', value: this._fmt(k.total),                    label: 'Total Personal' },
+      { icon: 'fa-user-check',     color: '#28a745', bg: '#d4edda', value: this._fmt(k.activos),                 label: 'Activos',              badge: k.total ? { text: Math.round(k.activos/k.total*100) + '%', bg: '#d4edda', color: '#155724' } : null },
+      { icon: 'fa-user-slash',     color: '#868e96', bg: '#e9ecef', value: this._fmt(k.retirados),               label: 'Retirados' },
+      { icon: 'fa-user-xmark',     color: '#dc3545', bg: '#f8d7da', value: this._fmt(k.incapacitados + k.maternidad), label: 'Incapacitados / Maternidad' },
+      { icon: 'fa-umbrella-beach', color: '#fd7e14', bg: '#ffe5d0', value: this._fmt(k.enVacaciones),            label: 'En Vacaciones' },
+      { icon: 'fa-file-medical',   color: '#6f42c1', bg: '#e7d6ff', value: this._fmt(k.permisosActivos),         label: 'Permisos Activos' },
+      { icon: 'fa-calendar-check', color: '#0d9488', bg: '#ccfbf1', value: this._fmt(k.vacacionesRegistradas),     label: 'Vacaciones Registradas', badge: { text: 'solicitudes', bg: '#ccfbf1', color: '#0d9488' } }
+    ]);
+  }
+  // 📦1142 · Las 3 cards del modulo de INGRESO. Cada una cuenta una dimen-
+  // sion del pipeline y su curva es REAL: los procesos iniciados por mes y
+  // los cerrados por mes. "En proceso" es el estado de HOY (la base no guarda
+  // el historico de estados), asi que su curva NO se inventa: dibuja la linea
+  // de puntos (trampa 269). Los 6 numeros de la barra vieja siguen TODOS
+  // a la vista: el total es el valor, y el desglose y los de mas van en el
+  // chip y en la bajada.
+  _cardsIngreso(k) {
+    var cs = this.data.contrataciones || [];
+    // La serie de los iniciados: el mes en que se creo el proceso.
+    var iniciados = window.GHKpiCards.serie12Meses(cs, function (c) {
+      return c.createdAt || c.fechaIngreso;
+    });
+    // La serie de los cerrados: el mes en que se completo (paso 6, S400).
+    var cerrados = window.GHKpiCards.serie12Meses(cs.filter(function (c) {
+      return c.estado === 'completado';
+    }), function (c) {
+      return c.s400Fecha || c.updatedAt;
+    });
+    // El indice 11 de la serie es el mes en curso.
+    var esteMes = iniciados.length ? (iniciados[11] || 0) : 0;
+    var pctCierre = k.totalProcesos > 0
+      ? Math.round((k.procesosCompletados / k.totalProcesos) * 100) : 0;
+    var f = this._fmt.bind(this);
+    return [
+      {
+        clave: 'ingreso',
+        sparkH: 12,
+        label: 'Procesos de ingreso',
+        value: k.totalProcesos,
+        chipTone: k.totalProcesos > 0 ? 'ok' : 'slate',
+        chipTexto: k.totalProcesos > 0 ? f(esteMes) + ' este mes' : 'Sin procesos',
+        sub: k.ingresosEstaSemana > 0
+          ? f(k.ingresosEstaSemana) + ' ingresan esta semana'
+          : 'Nadie ingresa esta semana',
+        serie: iniciados,
+        pieTexto: 'Ver Contratacion',
+        vista: 'contratacion'
+      },
+      {
+        clave: 'proceso',
+        sparkH: 12,
+        label: 'En proceso',
+        value: k.contratacionesEnProceso,
+        chipTone: k.contratacionesEnProceso > 0 ? 'warn' : 'ok',
+        chipTexto: k.contratacionesEnProceso > 0
+          ? f(k.enSeleccion) + ' en seleccion - ' + f(k.enContratacion) + ' en contratacion'
+          : 'Al dia',
+        sub: k.procesosCancelados > 0
+          ? f(k.procesosCancelados) + ' cancelados - estado de hoy'
+          : 'Sin cancelados - estado de hoy',
+        // Sin serie: el estado de hoy no tiene historico guardado.
+        serie: [],
+        pieTexto: 'Ver Seleccion',
+        vista: 'seleccion'
+      },
+      {
+        clave: 'completados',
+        sparkH: 12,
+        label: 'Completados',
+        value: k.procesosCompletados,
+        chipTone: pctCierre >= 50 ? 'ok' : (pctCierre > 0 ? 'warn' : 'slate'),
+        chipTexto: f(pctCierre) + '% de cierre',
+        sub: 'Cerrados en los ultimos 12 meses',
+        serie: cerrados,
+        pieTexto: 'Ver Contratacion',
+        vista: 'contratacion'
+      }
+    ];
   }
 
   // 📦1137 · Las barras horizontales (mismo formato que "Personal por

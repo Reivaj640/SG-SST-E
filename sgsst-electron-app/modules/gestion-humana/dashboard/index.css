@@ -14,6 +14,65 @@
   padding: 0 0 1.5rem;
 }
 
+/* ═══ 📦1143 · LAS CARDS v2 DEL DASHBOARD (version compacta) ═══
+   El owner las pidio a la MITAD de alto y con TODO dentro cuadrado: el
+   texto no se recorta, el chip largo baja de linea si no cabe (el
+   .gh-metric__top ya tiene flex-wrap) y la curva conserva la PROPORCION
+   (viewBox propio, sin preserveAspectRatio: no se estira, se ve baja).
+   El CSS del modulo (gh-metric--v2) NO se toca: el Resumen queda igual.
+
+   📦1143 · LA ESPECIFICIDAD MANDA. Las reglas del modulo son
+   `.gh-metric.gh-metric--v2 .gh-metric__x` (3 clases). Estas llevan un
+   `.gh-metric.gh-metric--v2` MAS (4 clases): con menos, el modulo gana y
+   la card NO se compacta (por eso la primera version no servia). */
+.db-kpi-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: clamp(8px, 1vw, 14px);
+}
+.db-kpi-cards .gh-metric.gh-metric--v2 {
+  --gh-m-gap: 5px;
+  --gh-m-pad-x: 12px;
+}
+/* La interna: menos aire arriba y abajo. */
+.db-kpi-cards .gh-metric.gh-metric--v2 .gh-metric__inner {
+  padding: 7px var(--gh-m-pad-x) 5px;
+}
+/* El rotulo: mas pequeno, pero con el aire de letras que lo sostiene. */
+.db-kpi-cards .gh-metric.gh-metric--v2 .gh-metric__label {
+  font-size: 9.5px; line-height: 1.2; letter-spacing: .07em;
+}
+/* La fila del valor: el chip va CENTRADO. Con `baseline` (el modulo) el
+   chip empuja la fila hacia abajo y la card crece sin necesidad. */
+.db-kpi-cards .gh-metric.gh-metric--v2 .gh-metric__top {
+  align-items: center; margin-top: 3px;
+}
+/* El valor: 20px sigue siendo el dueño de la card. */
+.db-kpi-cards .gh-metric.gh-metric--v2 .gh-metric__value {
+  font-size: 20px; line-height: 1.15;
+}
+.db-kpi-cards .gh-metric.gh-metric--v2 .gh-metric__total {
+  font-size: .58em;
+}
+/* El chip: 10px y menos padding, para que quepa junto al valor. */
+.db-kpi-cards .gh-metric.gh-metric--v2 .gh-metric__chip {
+  font-size: 10px; line-height: 1.1; padding: 3px 7px;
+}
+/* La bajada: una linea, sin comerse el alto. */
+.db-kpi-cards .gh-metric.gh-metric--v2 .gh-metric__sub {
+  font-size: 10.5px; line-height: 1.25; margin-top: 2px;
+}
+/* La curva: sigue pegada al fondo de la interna (margin-top:auto), pero
+   con menos aire arriba: el alto lo manda el dato, no el hueco. */
+.db-kpi-cards .gh-metric.gh-metric--v2 .gh-metric__spark {
+  padding-top: 3px;
+}
+/* El pie: la fila "Ver detalle". */
+.db-kpi-cards .gh-metric.gh-metric--v2 .gh-metric__foot {
+  padding: 5px calc(var(--gh-m-gap) + var(--gh-m-pad-x)) 6px;
+  font-size: 11px; line-height: 1.2;
+}
+
 /* ═══ KPI SECTION ═══ */
 .db-kpi-section {
   padding: 0 2rem;            /* 📦727 · Igualado al Resumen (sin padding-top) */
@@ -340,3 +399,8 @@
 [data-theme="dark-legacy"] .db-quick-card__meta { color: var(--text-light-color); }
 [data-theme="dark"] .db-quick-card__arrow,
 [data-theme="dark-legacy"] .db-quick-card__arrow { color: var(--text-light-color); }
+
+/* 📦1143 · En pantallas angostas las 3 cards se apilan (como el Resumen). */
+@media (max-width: 900px) {
+  .db-kpi-cards { grid-template-columns: 1fr; }
+}

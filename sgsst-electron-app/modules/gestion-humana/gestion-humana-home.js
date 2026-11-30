@@ -725,15 +725,9 @@ class GestionHumanaHome {
   // correria al mes anterior (trampa 268). Las marcas con hora (created_at /
   // updated_at, en UTC) si se pasan a la fecha local.
   _mesDeGh(fecha) {
-    if (!fecha) return '';
-    var s = String(fecha).trim();
-    if (!s) return '';
-    if (s.length > 10 && s.charAt(10) === 'T') {
-      var d = new Date(s);
-      if (isNaN(d.getTime())) return '';
-      return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2);
-    }
-    return s.length >= 7 ? s.slice(0, 7) : '';
+    // 📦1142 · La implementacion vive en shared/kpi-cards.js (una sola vez):
+    // el Resumen y el Dashboard cuentan los meses con la MISMA ventana.
+    return window.GHKpiCards.mesDe(fecha);
   }
 
   // 📦1132 · La curva de cada card es la EVOLUCION de los ultimos 12 meses:
@@ -751,24 +745,10 @@ class GestionHumanaHome {
   // 📦1139 · La curva de una lista SIN filtro de estado (afiliacion,
   // ausencias): cuenta por mes lo que paso en cada mes.
   _serie12MesesGhCount(lista, fechaDe) {
-    var self = this;
-    var hoy = new Date();
-    var y0 = hoy.getFullYear(), m0 = hoy.getMonth();
-    var claves = [], cuenta = {};
-    for (var i = 11; i >= 0; i--) {
-      var mm = m0 - i;
-      var y = y0 + Math.floor(mm / 12);
-      var m = ((mm % 12) + 12) % 12;
-      var k = y + '-' + ('0' + (m + 1)).slice(-2);
-      claves.push(k);
-      cuenta[k] = 0;
-    }
-    (lista || []).forEach(function (c) {
-      if (!c) return;
-      var k = self._mesDeGh(fechaDe(c));
-      if (k && cuenta.hasOwnProperty(k)) cuenta[k]++;
-    });
-    return claves.map(function (k) { return cuenta[k]; });
+    // 📦1142 · La ventana de 12 meses vive en shared/kpi-cards.js (una sola
+    // vez, trampa 293): el Resumen y el Dashboard no pueden contar los meses
+    // cada uno por su cuenta.
+    return window.GHKpiCards.serie12Meses(lista, fechaDe);
   }
 
   // 📦1139 · El "hoy" local (YYYY-MM-DD). Se arma con la fecha local, no con
@@ -947,29 +927,11 @@ class GestionHumanaHome {
   // pie vive en la externa, FUERA de la interna, y es el BOTON.
   _renderMetricV2(m) {
     var self = this;
-    var el = document.createElement('article');
-    el.className = 'gh-metric gh-metric--v2 gh-metric--' + (m.chipTone || 'ok');
-    el.setAttribute('data-gh-metric', m.clave);
-
-    var numStr = this._fmt(m.value);
-    var fracStr = (typeof m.total === 'number' && m.total > 0)
-      ? '<small class="gh-metric__total">/' + this._fmt(m.total) + '</small>' : '';
-
-    el.innerHTML =
-      '<div class="gh-metric__inner">' +
-        '<span class="gh-metric__label">' + m.label + '</span>' +
-        '<div class="gh-metric__top">' +
-          '<span class="gh-metric__value">' + numStr + fracStr + '</span>' +
-          '<span class="gh-metric__chip gh-metric__chip--' + (m.chipTone || 'ok') + '">' + m.chipTexto + '</span>' +
-        '</div>' +
-        '<p class="gh-metric__sub">' + m.sub + '</p>' +
-        '<div class="gh-metric__spark">' + this._buildSparkGh(m.serie, m.clave) + '</div>' +
-      '</div>' +
-      '<button type="button" class="gh-metric__foot" data-gh-foot="' + m.clave + '">' +
-        '<span data-gh-foot-text="' + m.clave + '">' + m.pieTexto + '</span>' +
-        '<span class="gh-metric__foot__arrow" aria-hidden="true">&rarr;</span>' +
-      '</button>';
-
+    // 📦1142 · El marcado de la card vive en shared/kpi-cards.js (una sola
+    // vez): el Resumen y el Dashboard pintan la MISMA card.
+    var caja = document.createElement('div');
+    caja.innerHTML = window.GHKpiCards.htmlCard(m);
+    var el = caja.children[0];
     var pie = el.querySelector('[data-gh-foot]');
     if (pie) {
       // 📦1139 · El pie pasa por el MISMO camino validado que el bus: si la
@@ -986,57 +948,11 @@ class GestionHumanaHome {
   // curva llena el ancho sin deformarse. Sin dato NO hay curva: se dibuja
   // la linea de puntos, nunca un 0 inventado.
   _buildSparkGh(serie, id) {
-    var W = 200, H = 34, PADX = 4, PADY = 5;
-    var baseY = H - PADY;
-    var vals = [];
-    for (var i = 0; i < 12; i++) {
-      var v = Number(serie && serie[i]);
-      vals.push(isFinite(v) && v > 0 ? v : 0);
-    }
-    var max = Math.max.apply(null, vals);
-    var uid = 'spk-gh-' + String(id || 'k').toLowerCase().replace(/[^a-z0-9]+/g, '-');
-
-    if (max <= 0) {
-      return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="gh-metric__spark__svg" aria-hidden="true">' +
-        '<line x1="0" y1="' + baseY + '" x2="' + W + '" y2="' + baseY + '" ' +
-        'stroke="var(--border-color)" stroke-width="1.5" stroke-dasharray="3 4" />' +
-        '</svg>';
-    }
-
-    var pts = vals.map(function (v, i) {
-      return {
-        x: PADX + (i * (W - PADX * 2)) / 11,
-        y: baseY - (v / max) * (baseY - PADY)
-      };
-    });
-
-    var d = 'M ' + pts[0].x.toFixed(1) + ' ' + pts[0].y.toFixed(1);
-    for (var j = 1; j < pts.length - 1; j++) {
-      var mx = ((pts[j].x + pts[j + 1].x) / 2).toFixed(1);
-      var my = ((pts[j].y + pts[j + 1].y) / 2).toFixed(1);
-      d += ' Q ' + pts[j].x.toFixed(1) + ' ' + pts[j].y.toFixed(1) + ' ' + mx + ' ' + my;
-    }
-    var pen = pts[pts.length - 2];
-    var last = pts[pts.length - 1];
-    d += ' Q ' + pen.x.toFixed(1) + ' ' + pen.y.toFixed(1) + ' ' + last.x.toFixed(1) + ' ' + last.y.toFixed(1);
-
-    var area = d + ' L ' + last.x.toFixed(1) + ' ' + baseY + ' L ' + pts[0].x.toFixed(1) + ' ' + baseY + ' Z';
-
-    return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="gh-metric__spark__svg" aria-hidden="true">' +
-      '<defs><linearGradient id="' + uid + '" x1="0" y1="0" x2="0" y2="1">' +
-      '<stop offset="0%" stop-color="currentColor" stop-opacity="0.22" />' +
-      '<stop offset="100%" stop-color="currentColor" stop-opacity="0" />' +
-      '</linearGradient></defs>' +
-      '<path class="gh-metric__spark__area" d="' + area + '" fill="url(#' + uid + ')" />' +
-      '<path class="gh-metric__spark__line" d="' + d + '" fill="none" stroke="currentColor" stroke-width="2" ' +
-      'stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />' +
-      '<line class="gh-metric__spark__guide" x1="' + last.x.toFixed(1) + '" y1="0" x2="' + last.x.toFixed(1) + '" y2="' + last.y.toFixed(1) + '" ' +
-      'stroke="currentColor" stroke-width="1" stroke-dasharray="2 3" opacity="0.35" />' +
-      '<circle class="gh-metric__spark__halo" cx="' + last.x.toFixed(1) + '" cy="' + last.y.toFixed(1) + '" r="6" ' +
-      'fill="currentColor" opacity="0.16" />' +
-      '<circle class="gh-metric__spark__dot" cx="' + last.x.toFixed(1) + '" cy="' + last.y.toFixed(1) + '" r="3.2" ' +
-      'fill="currentColor" />' +
-      '</svg>';
+    // 📦1142 · La curva vive en shared/kpi-cards.js (una sola vez). SVG nativo
+    // (design_system 5.8): viewBox fijo (200x34) y el CSS pone width:100% +
+    // height:auto, asi la curva llena el ancho sin deformarse. Sin dato NO hay
+    // curva: se dibuja la linea de puntos, nunca un 0 inventado.
+    return window.GHKpiCards.spark(serie, id);
   }
   _renderModCard(o) {
     var self = this;
