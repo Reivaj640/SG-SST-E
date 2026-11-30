@@ -3142,3 +3142,13 @@ Detalle histórico en `CHANGELOG.md` y en los commits del repo.
 **La fila de accesos rápidos ya no está en el módulo de personal (📦1146).** El owner la quitó: repetía el camino que las 3 cards de arriba ya hacen por su pie. Se oculta la sección entera (con su título). El módulo de "Selección y Contratación" conserva los suyos.
 
 **Los números de la fila viven ahora en las cards.** El total, en la card "Total personal"; los permisos activos y los de vacaciones, en la bajada de "Ausencias de hoy". El atajo a "Comunicación" se pierde: esa vista se entra por la pestaña del módulo.
+
+## 📋 Entorno — la batería global vuelve a 100 verdes (📦1147)
+
+**Los 3 rojos eran del ENTORNO, no del código (📦1147).** Eran los mismos que llevaba varias rondas documentados como "de entorno": uno por el Python embebido y dos por el binding nativo de `@napi-rs/canvas` que necesita `pdfjs-dist`. Ningún test estaba roto: faltaban dos piezas en la máquina.
+
+**El Python embebido no tenía la biblioteca estándar.** En la distribución *embeddable* de Python la stdlib no está suelta en disco: viaja **comprimida dentro de `python311.zip`**, en la raíz del intérprete. Sin ese archivo el intérprete arranca pero no importa nada, y el guard `pythonTieneDependencias` (`main/python-deps.js`) dice `SIN_DEPENDENCIAS` aunque `Lib\site-packages` tenga `pandas` y `openpyxl` (el error que ve es de codificación, `codigo null`, no de paquete). Se copió el `python311.zip` del zip oficial 3.11.9 a `Portear/python-embed/`. Esa carpeta está en `.gitignore`: **no entra al commit**, viaja al instalador por `build.extraResources`, y en cada máquina nueva hay que correr `scripts\prepare-python-embed.bat`.
+
+**Una dependencia transitiva ANIDADA no es una declaración.** `@napi-rs/canvas` la usa `pdfjs-dist` y, por lo tanto, el **proceso principal** de la app (`main/gh-render-plantilla.js`); npm la había dejado anidada en `node_modules/pdfjs-dist/node_modules/`, y esa ubicación depende de la versión de npm. Ahora está en `dependencies` (no en `devDependencies`) y su binding nativo sigue saliendo del asar por `build.asarUnpack` (`**/node_modules/@napi-rs/canvas*/**`).
+
+**El estado.** Batería global: **100 verdes / 0 rojos** (antes 97/3). El commit 📦1147 es **solo** `package.json` + `package-lock.json`: no se tocó código de la app.

@@ -12133,3 +12133,15 @@ Gestion Humana - el Dashboard de Personal sin accesos rapidos (1146)
 **Los numeros de la fila no se pierden.** El total (que decia "773 personas registradas") esta en la card "Total personal"; los permisos activos y los de vacaciones estan en la bajada de la card "Ausencias de hoy". Lo que si se pierde es el atajo a "Comunicacion": esa vista se sigue entrando por la pestana del modulo.
 
 **Bateria.** 9/9 + 4 mordidas (nuevo, `main/test-gestion-humana-dashboard-sin-accesos.js`); 2 checks del test de modulos adaptados; bateria de Gestion Humana 22/22; barrido CJK/EOL 0.
+
+Entorno - la bateria global vuelve a 100 verdes (1147)
+
+**Lo que pidio el owner.** "Repara los 3 tests rojos del entorno y vuelve a ejecutar la bateria global." Los tres rojos llevaban varias rondas ahi, documentados como "de entorno" sin reparar: uno por el Python embebido y dos por el binding nativo de `@napi-rs/canvas` que necesita `pdfjs-dist`.
+
+**Al Python embebido le faltaba la biblioteca estandar.** En la distribucion *embeddable* de Python la stdlib **no esta suelta en disco**: viaja comprimida dentro de `python311.zip`, en la raiz del interprete. Ese archivo nunca se habia copiado, asi que el interprete arrancaba pero no podia importar nada: el guard `pythonTieneDependencias` (`main/python-deps.js`) reportaba `SIN_DEPENDENCIAS` aunque `Lib\site-packages` tuviera `pandas` y `openpyxl` instalados, y el error que veia era de codificacion (`codigo null`), no de paquete. El arreglo: del zip oficial `python-3.11.9-embed-amd64.zip` se extrajo **solo** `python311.zip` (4.285.636 B) a `Portear/python-embed/`. La prueba: `python.exe -c "import pandas, openpyxl, encodings"` da pandas 2.2.3, openpyxl 3.1.5 y encodings OK (las dos del paquete y una de la stdlib: si el zip falta, la tercera falla). Esa carpeta esta en `.gitignore`: **no entra al commit**, viaja al instalador por `build.extraResources`, y en cada maquina nueva hay que correr `scripts\prepare-python-embed.bat` una vez.
+
+**El binding nativo que PDF.js necesita en Node.** `pdfjs-dist` usa `DOMMatrix`, y en Node eso solo existe si esta `@napi-rs/canvas`. En esta maquina el paquete no estaba instalado en la raiz (solo anidado bajo `pdfjs-dist/node_modules/`), asi que el test de plantillas se caia al generar el PDF. Se instalo y **se declaro como dependencia directa** (`dependencies`, no de desarrollo): `main/gh-render-plantilla.js` lo usa en el **proceso principal** de la app, no en un test. `build.asarUnpack` ya cubria `**/node_modules/@napi-rs/canvas*/**`, asi que el binding nativo sigue saliendo del instalador.
+
+**Bateria.** Los 3 reparados, uno por uno: `test-python-deps-guard-986.js` 18/18 + 5 mordidas, `test-scripts-batch-1085.js` 19/19 + 10/10 mutaciones, `test-plantillas-editar.js` 52/52 (el PDF se genera, se aplican los 8 datos y quedan verificados dentro). Bateria global: **100 verdes / 0 rojos** (antes 97/3). Barrido CJK/EOL: 0.
+
+**Lo que NO se hizo.** No se toco codigo de la app: el commit 1147 es **solo** `package.json` + `package-lock.json`.
