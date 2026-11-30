@@ -11305,3 +11305,18 @@ Las 4 series **suman** el número de su tarjeta.
 **Lo que NO se hizo.** El bug de los paneles apilados del modal de la ficha (`.bp-detail-grid[hidden] { display: none }`) sigue **sin aplicar**: es preexistente y va en su propia ronda. La tarjeta de "firmas por responder" del módulo 2 (que el plan del 30-nov propone) **no se hizo**: la vista de firma no tiene listado agregado y pediría un endpoint nuevo.
 
 **Estado final de la jornada (30-nov-2026, 15:00).** Las cinco rondas (andamiaje, Selección, dashboard, costura y Resumen) quedaron **commiteadas** en 📦1135-1139 (27 archivos) y **pusheadas** a `origin/Dev-Port`, junto con 📦1133 y 📦1134. El árbol quedó limpio y la batería amplia quedó en **96 verdes, 0 rojos**.
+## 📦1141 · Gestión Humana: los `hidden` que no escondían (la ficha del trabajador)
+
+**El bug (preexistente).** El `[hidden]` del navegador es **estilo de agente**: una clase de autor que define `display` lo sobrepasa, así que el atributo `hidden` deja de esconder. En el CSS de Base de Personal faltaba la regla `[hidden] { display: none; }` en 4 clases. Lo que se veía (medido en el navegador, no supuesto):
+
+- **Los 3 paneles del modal de la ficha a la vez** (Información Personal, Datos Laborales y Afiliaciones): los 2 últimos con `hidden=true` pero con 366 px y 377 px de alto.
+- **El menú de Sede abierto encima de la tabla**, sin hacer clic (tapaba la columna "Estado").
+- En el **modo ver**, el nombre **con sus inputs** y los **3 botones** (Editar, Cancelar y Guardar) a la vez.
+
+**El fix: 4 reglas, con el patrón que el archivo ya usaba.** `.bp-detail-grid[hidden]`, `.bp-sede-dropdown__menu[hidden]`, `.bp-detail-header__name[hidden]` y `.bp-detail-header__actions[hidden]` → `{ display: none; }`. El módulo **ya tenía** 2 reglas así (`.bp-modal[hidden]` y `.bp-actions-dropdown__menu[hidden]`): el fix **completa el patrón**, no inventa uno nuevo. Ojo con la especificidad: `.bp-detail-header__name[data-edit]` y `.bp-detail-header__name[hidden]` empatan, así que la regla nueva va **después**.
+
+**El JS no se tocó** (y no había que tocarlo): `p.hidden = true` **sí** pone el atributo `hidden` en el DOM. El problema era 100% del CSS.
+
+**Verificación visual** (maqueta con el componente y el CSS reales). Antes: 3 paneles visibles a la vez y el menú de Sede flotando sobre la tabla. Después: **1 panel visible** y los otros 5 con alto 0; al cambiar de pestaña, el anterior baja a 0 y el nuevo sube; en **modo ver** no hay ni un input a la vista y solo se ve "Editar"; en **modo edición** desaparecen el nombre y el botón "Editar" y quedan "Cancelar" y "Guardar"; el menú de Sede queda cerrado (`display: none`) hasta que se abre. En **claro y en oscuro**, con **0 elementos fuera de pantalla** (1280 = 1280).
+
+**Batería.** Test propio nuevo `main/test-gestion-humana-ficha-paneles.js`: **11/11 checks + 6 mordidas, las 6 muerden**. El check que importa es el **barrido**: recorre el CSS del módulo, saca las clases que tienen `display` de autor, cruza con las que el JS esconde con `hidden` y exige que **ninguna** se quede sin su regla `[hidden]`. Así el bug no vuelve cuando se toque el CSS. Barrido amplio: **97 verdes, 0 rojos**. Barrido de caracteres no latinos y de fin de línea: **0 problemas**.

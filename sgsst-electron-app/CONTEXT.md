@@ -2938,6 +2938,10 @@ A partir de v0.1.130, la barra de menú nativa de Windows (File / Edit / View / 
 
 **La serie de 12 meses se calcula una sola vez:** la serie con filtro por estado delega en la general. Test: `main/test-gestion-humana-resumen-modulos.js` (25/25 + 8 mordidas).
 
+## 📋 Gestión Humana — los `hidden` que no escondían (la ficha del trabajador)
+
+**El `[hidden]` del navegador es estilo de agente.** Una clase de autor que define `display` lo sobrepasa, así que el atributo `hidden` deja de esconder. En `base-personal/index.css` faltaba la regla `[hidden] { display: none; }` en 4 clases (el módulo ya la tenía en `.bp-modal` y `.bp-actions-dropdown__menu`): el modal de la ficha mostraba **los 3 paneles a la vez**, el **menú de Sede quedaba abierto** encima de la tabla y en el modo ver se veían el nombre con sus inputs y los 3 botones. Fix: 4 reglas (`.bp-detail-grid`, `.bp-sede-dropdown__menu`, `.bp-detail-header__name`, `.bp-detail-header__actions`); la del header va **después** de `.bp-detail-header__name[data-edit]` porque empatan en especificidad. **El JS no se tocó**: `p.hidden = true` sí pone el atributo en el DOM. Test: `main/test-gestion-humana-ficha-paneles.js` (11/11 + 6 mordidas), con un **barrido** que exige que toda clase con `display` de autor que se esconde con `hidden` tenga su regla.
+
 ## 📋 Convenciones críticas
 
 ### Convención de commits (OBLIGATORIO)

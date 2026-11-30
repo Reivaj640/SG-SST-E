@@ -616,6 +616,11 @@
   grid-template-columns: repeat(2, 1fr);
   gap: 1.25rem 2rem;
 }
+/* 📦1141 · El atributo hidden debe ganarle al display:grid de arriba. Sin
+   esta regla, los 3 paneles del modal (Informacion Personal, Datos Laborales
+   y Afiliaciones) se ven APILADOS a la vez: el [hidden] del navegador es
+   estilo de agente y una clase de autor lo sobrepasa. */
+.bp-detail-grid[hidden] { display: none; }
 .bp-detail-field__label {
   font-size: 0.75rem;
   color: #5f6771;
@@ -688,6 +693,12 @@
   gap: 0.5rem;
   flex-wrap: wrap;
 }
+/* 📦1141 · El atributo hidden debe ganarle al display de autor de arriba
+   (y al de .bp-detail-header__actions). Sin esto, en el modo ver se ven el
+   nombre CON sus inputs, y los 3 botones (Editar, Cancelar y Guardar) a la
+   vez. La regla va DESPUES porque empata en especificidad con [data-edit]. */
+.bp-detail-header__name[hidden] { display: none; }
+.bp-detail-header__actions[hidden] { display: none; }
 
 /* === Cards de Afiliaciones === */
 .bp-detail-grid--cards {
@@ -1013,6 +1024,10 @@
   max-height: 320px;
   overflow-y: auto;
 }
+
+/* 📦1141 · El atributo hidden debe ganarle al display:flex de arriba. Sin
+   esta regla, el menu de Sede queda ABIERTO siempre, encima de la tabla. */
+.bp-sede-dropdown__menu[hidden] { display: none; }
 
 .bp-sede-option {
   flex-shrink: 0;
