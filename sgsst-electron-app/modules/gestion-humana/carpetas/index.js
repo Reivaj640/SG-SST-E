@@ -107,7 +107,9 @@
     header.innerHTML =
       '<div style="flex:1;">' +
         '<h1 style="margin:0;font-size:1.25rem;color: var(--text-color);display:flex;align-items:center;gap:0.5rem;">' +
-          '<i class="fas fa-folder-open" style="color: var(--primary-color);"></i> Carpetas' +
+          // 📦1151 · El modulo se llama "Documentos de Contratacion" (el nombre del
+          // PDF y el de la pestaña). "Carpetas" era el nombre viejo de la vista.
+          '<i class="fas fa-folder-open" style="color: var(--primary-color);"></i> Documentos de Contratación' +
         '</h1>' +
         '<p style="margin:0.125rem 0 0;font-size:0.8125rem;color: var(--text-light-color);">Archivo digital por trabajador · ' + _esc(self.companyName || 'Empresa') + '</p>' +
       '</div>';

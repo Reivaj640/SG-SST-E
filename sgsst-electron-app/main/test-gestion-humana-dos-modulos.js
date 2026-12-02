@@ -396,9 +396,9 @@ function correr(A) {
             m2._navItems().map(i => i.id).indexOf('firma-electronica') < 0,
             'm1=' + m1._navItems().map(i => i.id).join(',') + ' || m2=' + m2._navItems().map(i => i.id).join(','));
 
-        ok('26) el nav del modulo 1 trae las 4 vistas que le tocaron',
+        ok('26) el nav del modulo 1 trae las 5 vistas que le tocaron',
             JSON.stringify(m1._navItems().map(i => i.id)) ===
-            JSON.stringify(['home', 'dashboard', 'seleccion', 'contratacion', 'firma-electronica']),
+            JSON.stringify(['home', 'dashboard', 'seleccion', 'contratacion', 'carpetas', 'firma-electronica']),
             m1._navItems().map(i => i.id).join(','));
 
         ok('27) el nav del modulo 2 trae sus 6 vistas',

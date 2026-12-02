@@ -16,7 +16,7 @@ var GESTION_HUMANA_NAV = [
   { id: 'dashboard',     label: 'Dashboard',        shortLabel: 'Dashboard',   icon: 'chart',      group: 'Gestión' },
   { id: 'seleccion',     label: 'Selección',        shortLabel: 'Selección',   icon: 'clipboard',  group: 'Gestión' },
   { id: 'contratacion',  label: 'Contratación',     shortLabel: 'Contratación', icon: 'userplus',  group: 'Gestión' },
-  { id: 'carpetas',      label: 'Carpetas',         shortLabel: 'Carpetas',     icon: 'folder',    group: 'Documentos' },
+  { id: 'carpetas',      label: 'Documentos de Contratación', shortLabel: 'Documentos', icon: 'folder', group: 'Documentos' },
   { id: 'firma-electronica', label: 'Firma electrónica', shortLabel: 'Firma electr.', icon: 'filepen', group: 'Documentos' },
   // 📦1042 · Los anexos (Anexo de Encargo y de Nube) NO viven acá: son una
   // gestión de K+AIR (credencial administrativa), no de personal. Se
@@ -34,7 +34,7 @@ var GESTION_HUMANA_NAV = [
 // COMPLETO, para la migracion de permisos y para las pruebas.
 var GH_PERFILES = {
   'Selección y Contratación': {
-    vistas: ['dashboard', 'seleccion', 'contratacion', 'firma-electronica'],
+    vistas: ['dashboard', 'seleccion', 'contratacion', 'carpetas', 'firma-electronica'],
     subtitulo: 'Selección y contratación de personal',
     // 📦1139 · De que RESUMEN es este modulo: 'ingreso' (candidatos y
     // procesos) o 'personal' (la vida del trabajador). El nombre viejo
@@ -95,7 +95,7 @@ var GESTION_HUMANA_TITLES = {
   'firma-electronica': { title: 'Firma electrónica', subtitle: 'Centro de control del proceso documental y firma electrónica' },
   // 📦1042 · La vista del operador de los anexos se fue de este modulo: vive
   // en Configuración, por empresa. Ver el nav de arriba.
-  carpetas:     { title: 'Carpetas',          subtitle: 'Archivo digital por trabajador' },
+  carpetas:     { title: 'Documentos de Contratación', subtitle: 'Archivo digital por trabajador' },
   comunicacion: { title: 'Comunicación',     subtitle: 'Anuncios y mensajes oficiales' }
 };
 
@@ -692,7 +692,7 @@ class GestionHumanaHome {
           { label: 'Completados', value: this.kpis.completados }
         ] },
       { view: 'carpetas', icon: 'folder', accent: '#16a34a', tint: 'rgba(22,163,74,.12)',
-        title: 'Carpetas', sub: 'Archivo digital',
+        title: 'Documentos de Contratación', sub: 'Archivo digital',
         desc: 'Expediente digital por trabajador con categorías de documentos, estados de completitud y subida directa de archivos.' },
       { view: 'firma-electronica', icon: 'filepen', accent: '#d97706', tint: 'rgba(217,119,6,.12)',
         title: 'Firma electrónica', sub: 'Centro de control',
