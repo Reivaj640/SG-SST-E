@@ -410,6 +410,52 @@ CREATE INDEX IF NOT EXISTS idx_gh_carpetas_doc_empresa ON gh_carpetas_documentos
 CREATE INDEX IF NOT EXISTS idx_gh_carpetas_doc_exp ON gh_carpetas_documentos(expediente_id, activo, fecha_subida DESC);
 CREATE INDEX IF NOT EXISTS idx_gh_carpetas_doc_trab ON gh_carpetas_documentos(trabajador_id, activo);
 CREATE INDEX IF NOT EXISTS idx_gh_carpetas_doc_cat ON gh_carpetas_documentos(categoria_id, activo);
+
+-- ═══════════════════════════════════════════════════════════════════
+-- 📦1152 · ST-09 · SEGUIMIENTO DE SELECCIÓN (cap. 4 del documento técnico)
+-- Un aspirante por (empresa_id, cedula) · el UNICO es el de la columna
+-- CEDULA de la hoja "PROCESO DE SELECCION" (la deduplicación del
+-- importador se apoya en él). Las etapas viven en un objeto JSON con
+-- las 7 claves de SELECCION_ETAPAS; los eventos son append-only y
+-- alimentan la línea de tiempo del expediente.
+-- ═══════════════════════════════════════════════════════════════════
+CREATE TABLE IF NOT EXISTS sel_aspirantes (
+  id TEXT PRIMARY KEY,
+  empresa_id TEXT NOT NULL,
+  nombre TEXT NOT NULL,
+  cedula TEXT NOT NULL,
+  celular TEXT,
+  correo TEXT,
+  cargo TEXT,
+  fecha_inicio TEXT,
+  etapas TEXT NOT NULL DEFAULT '{}',            -- JSON: 7 claves de etapa
+  apto_estado TEXT NOT NULL DEFAULT 'pendiente',   -- pendiente | puntaje | contratado
+  apto_puntaje INTEGER,
+  proximo_contacto TEXT,
+  observacion TEXT,
+  etiquetas TEXT NOT NULL DEFAULT '[]',          -- JSON: tokens EXA-dd-mm
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_sel_asp_empresa_cedula ON sel_aspirantes(empresa_id, cedula);
+CREATE INDEX IF NOT EXISTS idx_sel_asp_listado ON sel_aspirantes(empresa_id, fecha_inicio DESC, nombre);
+
+-- 📦1152 · ST-09 · sel_eventos · bitácora append-only de la línea de tiempo
+-- Los eventos NUNCA se editan ni se borran (salvo el borrado en cascada
+-- del aspirante). La columna fuente distingue lo que vino del import de lo que
+-- escribió una persona.
+CREATE TABLE IF NOT EXISTS sel_eventos (
+  id TEXT PRIMARY KEY,
+  aspirante_id TEXT NOT NULL,
+  tipo TEXT NOT NULL,          -- alta | etapa | proximo_contacto | observacion | import
+  etapa TEXT,                  -- clave de SELECCION_ETAPAS si tipo = etapa
+  fecha TEXT NOT NULL,
+  texto TEXT,
+  fuente TEXT NOT NULL DEFAULT 'manual',   -- import | manual
+  created_at TEXT NOT NULL,
+  FOREIGN KEY (aspirante_id) REFERENCES sel_aspirantes(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_sel_ev_asp ON sel_eventos(aspirante_id, fecha DESC);
 `;
 
 // ========== MIGRATIONS · 📦731/📦764 + LEGACY-SIGN-REMOVE — idempotentes (se ejecutan una por una con try/catch) ==========
@@ -489,9 +535,10 @@ module.exports = {
   // Conteos esperados para validación en tests
   // (post-LEGACY-SIGN-REMOVE: -1 tabla, -3 índices)
   // (post-I-103.A1.0-D-1: +1 tabla, +4 índices)
-  EXPECTED_TABLES: 17,  // baseline 14 (SCHEMA_SQL=13 + MIGRATIONS=1 gh_eventos_personal) + 3 Carpetas
+  EXPECTED_TABLES: 19,  // baseline 14 (SCHEMA_SQL=13 + MIGRATIONS=1 gh_eventos_personal) + 3 Carpetas + 2 ST-09
                         //   gh_carpetas_categorias + gh_carpetas_expedientes + gh_carpetas_documentos
-  EXPECTED_INDEXES: 54  // baseline 47 (SCHEMA_SQL=43 + MIGRATIONS=4 idx_gh_eventos_*) + 7 Carpetas
+                        //   + sel_aspirantes + sel_eventos (📦1152 · ST-09)
+  EXPECTED_INDEXES: 57  // baseline 47 (SCHEMA_SQL=43 + MIGRATIONS=4 idx_gh_eventos_*) + 7 Carpetas + 3 ST-09
                         // 3 contrataciones + 5 base_personal (era 4, +1 sede) + 1 gh_sedes
                         // + 4 vacaciones + 5 permisos + 4 documentos
                         // + 4 anuncios + 4 mensajes
@@ -500,6 +547,7 @@ module.exports = {
                         // + 3 contratacion_soportes (📦736)
                         // + 4 eventos_personal (I-103.A1.0-D-1)
                         // + 7 carpetas (I-AUDIT-2026-09-11)
+                        // + 3 sel_* (📦1152 · ST-09: 2 de sel_aspirantes + 1 de sel_eventos)
                         // NOTA: gh_eventos_personal (I-103.A1.0-D-1) SÍ suma 1 tabla + 4 índices
                         // (comentario histórico decía "era 12" pero ya eran 14 antes de Carpetas;
                         //  el conteo previo de 43/12 estaba desfasado)

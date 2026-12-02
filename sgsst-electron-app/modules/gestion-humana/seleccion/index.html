@@ -1,56 +1,89 @@
 <!-- modules/gestion-humana/seleccion/index.html
-     📦1136 · Vista "Selección" — el tablero de candidatos en las etapas 1 a 3
-     del proceso de ingreso (memo, contacto y exámenes médicos).
-     Estructura:
-       - 4 KPIs (Candidatos en Selección, Memo por recibir, Por contactar,
-         Exámenes por coordinar)
-       - Header de sección + botón "Nueva Contratación" (el alta del proceso
-         nace acá: el pipeline arranca en el paso 1, que es el memo)
-       - Tablero de 3 columnas, una por etapa, con las tarjetas de candidatos
-     Los ids con prefijo `ct-` vienen del componente base (es el mismo
-     componente, con otro ámbito); los `sel-` son del tablero. -->
+     📦1152 · ST-09 · Vista "Selección" — el seguimiento de los procesos de
+     selección (la traducción 1:1 de la hoja "PROCESO DE SELECCION").
 
-<div class="ct-wrapper" id="sel-wrapper">
-  <div class="ct-kpi-section">
-    <div id="ct-kpi-bar" class="ct-kpi-bar gh-cards"></div>
+     Estructura (cap. 6.1 de ST-09):
+       · KPI strip de 4 tarjetas (los números los calcula el main)
+       · Toolbar única: segmentado Tabla | Tablero, buscador, filtro de
+         período, filtro de cargo, filtro de estado, Exportar, Importar CSV
+         y "+ Nuevo aspirante" (primario azul)
+       · Contenido: vista Tabla (defecto) o vista Tablero (6 columnas)
+       · Expediente: panel de dos columnas (lista maestra + detalle)
+       · Estados: skeleton, vacío, sin resultados y error (cap. 6.6)
+
+     Los iconos son SVG inline del sistema (cap. 10.2): nada de imágenes
+     raster. El fallback inline del JS declara los MISMOS ids. -->
+
+<div class="selg-wrap" id="selg-wrap">
+
+  <!-- ═══ KPI strip (cap. 6.2) ═══ -->
+  <div class="selg-kpis" id="selg-kpis" role="group" aria-label="Indicadores del seguimiento"></div>
+
+  <!-- ═══ Toolbar (cap. 6.3) ═══ -->
+  <div class="selg-toolbar" id="selg-toolbar">
+    <div class="selg-seg" role="tablist" aria-label="Vista del seguimiento">
+      <button type="button" role="tab" class="selg-seg__btn is-on" data-selg-lente="tabla" aria-selected="true" aria-controls="selg-panel-tabla">Tabla</button>
+      <button type="button" role="tab" class="selg-seg__btn" data-selg-lente="tablero" aria-selected="false" aria-controls="selg-panel-tablero">Tablero</button>
+    </div>
+
+    <label class="selg-search">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.4-3.4"/></svg>
+      <input type="search" id="selg-buscar" placeholder="Buscar por nombre, cédula, correo o celular" aria-label="Buscar en el seguimiento" autocomplete="off" />
+      <button type="button" class="selg-search__x" id="selg-buscar-x" aria-label="Limpiar la búsqueda" hidden>&times;</button>
+    </label>
+
+    <select id="selg-periodo" class="selg-select" aria-label="Filtrar por período"></select>
+    <select id="selg-cargo" class="selg-select" aria-label="Filtrar por cargo"></select>
+    <select id="selg-estado" class="selg-select" aria-label="Filtrar por estado">
+      <option value="">Todos</option>
+      <option value="en_proceso">En proceso</option>
+      <option value="contratados">Contratados</option>
+    </select>
+
+    <button type="button" class="selg-btn selg-btn--ghost" id="selg-exportar">Exportar</button>
+    <button type="button" class="selg-btn selg-btn--ghost" id="selg-importar">Importar CSV</button>
+    <button type="button" class="selg-btn selg-btn--primary" id="selg-nuevo">+ Nuevo aspirante</button>
   </div>
 
-  <div class="ct-section-head">
-    <div class="ct-section-head__text">
-      <h2 class="ct-section-head__title">Candidatos en selección</h2>
-      <p class="ct-section-head__sub">Etapas 1 a 3 del ingreso: memo, contacto y exámenes médicos</p>
+  <!-- ═══ Vista Tabla (cap. 6.3) ═══ -->
+  <section class="selg-panel" id="selg-panel-tabla" data-selg-panel="tabla" role="tabpanel" aria-label="Tabla de seguimiento">
+    <div class="selg-tablewrap" tabindex="0" aria-label="Tabla de aspirantes, con desplazamiento horizontal">
+      <table class="selg-table">
+        <thead>
+          <tr>
+            <th scope="col" data-selg-sort="nombre">Aspirante</th>
+            <th scope="col" data-selg-sort="cedula">Cédula</th>
+            <th scope="col">Celular</th>
+            <th scope="col" data-selg-sort="cargo">Cargo</th>
+            <th scope="col" data-selg-sort="fechaInicio">Inicio</th>
+            <th scope="col">Avance</th>
+            <th scope="col" data-selg-sort="apto">Apto</th>
+            <th scope="col" data-selg-sort="estado">Estado</th>
+            <th scope="col">Observación</th>
+            <th scope="col"><span class="selg-sr">Acciones</span></th>
+          </tr>
+        </thead>
+        <tbody id="selg-tbody"></tbody>
+      </table>
     </div>
-    <button id="ct-new-btn" class="ct-btn ct-btn--primary" type="button">
-      <i class="fas fa-plus"></i> Nueva Contratación
-    </button>
-  </div>
+    <div class="selg-foot">
+      <span id="selg-conteo"></span>
+      <span class="selg-foot__leyenda">Puntos: verde = hecho · azul = en curso · gris = pendiente</span>
+      <span id="selg-paginacion" class="selg-pag"></span>
+    </div>
+  </section>
 
-  <div class="sel-board">
-    <div class="sel-col" data-sel-col="1">
-      <div class="sel-col__head">
-        <span class="sel-col__icon"><i class="fas fa-envelope"></i></span>
-        <span class="sel-col__title">Memo por recibir</span>
-        <span class="sel-col__count" data-sel-count>(0)</span>
-      </div>
-      <div class="sel-col__body" data-sel-body></div>
-    </div>
+  <!-- ═══ Vista Tablero (cap. 6.5 · Fase 3) ═══ -->
+  <section class="selg-panel" id="selg-panel-tablero" data-selg-panel="tablero" role="tabpanel" aria-label="Tablero por etapa" hidden>
+    <div class="selg-board" id="selg-board"></div>
+    <p class="selg-board__hint">Arrastra una tarjeta a la columna siguiente para registrar el avance con la fecha de hoy.</p>
+  </section>
 
-    <div class="sel-col" data-sel-col="2">
-      <div class="sel-col__head">
-        <span class="sel-col__icon"><i class="fas fa-phone"></i></span>
-        <span class="sel-col__title">Por contactar</span>
-        <span class="sel-col__count" data-sel-count>(0)</span>
-      </div>
-      <div class="sel-col__body" data-sel-body></div>
-    </div>
+  <!-- ═══ Estados (cap. 6.6) ═══ -->
+  <div class="selg-estado" id="selg-vacio" hidden></div>
+  <div class="selg-estado" id="selg-sinresultados" hidden></div>
+  <div class="selg-estado selg-estado--error" id="selg-error" hidden></div>
 
-    <div class="sel-col" data-sel-col="3">
-      <div class="sel-col__head">
-        <span class="sel-col__icon"><i class="fas fa-stethoscope"></i></span>
-        <span class="sel-col__title">Exámenes por coordinar</span>
-        <span class="sel-col__count" data-sel-count>(0)</span>
-      </div>
-      <div class="sel-col__body" data-sel-body></div>
-    </div>
-  </div>
+  <!-- ═══ Expediente (cap. 6.4) ═══ -->
+  <div class="selg-exp" id="selg-exp" role="dialog" aria-modal="true" aria-label="Expediente del aspirante" hidden></div>
 </div>

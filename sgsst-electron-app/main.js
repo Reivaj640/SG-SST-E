@@ -159,6 +159,10 @@ const { aplicarMigracionesMedprevSve } = require('./main/medprev-sve-datos-schem
 // no existe. Plan: docs/plans/2026-08-15-gestion-humana-design.md
 const { registerGestionHumanaHandlers } = require('./main/gestion-humana-bridge');
 const { SCHEMA_SQL: GH_SCHEMA_SQL, MIGRATIONS_SQL: GH_MIGRATIONS_SQL } = require('./main/gestion-humana-schema-sql');
+// 📦1152 (2026-12-02) — ST-09 · Seguimiento de procesos de selección.
+// 9 canales camelCase reservados a este módulo + el modelo de datos
+// (sel_aspirantes + sel_eventos, que ya viven en el schema de Gestión Humana).
+const { registerSeleccionSeguimientoHandlers } = require('./main/seleccion-seguimiento-bridge');
 // 📦101 (2026-08-20) — Firma Electrónica K+AIR v1 (I-101).
 // Cliente HTTP + safeStorage para firma-service. 13 canales `firma:*` (4 config +
 // 6 sign-request + 2 consent + 1 agreement). Patrón .init(ipcMain) como GH.
@@ -11079,6 +11083,11 @@ try {
   // para que los tests puedan inyectar el mock sin Module._resolveFilename hack.
   registerGestionHumanaHandlers.init(ipcMain);
   registerGestionHumanaHandlers(app, { getDb, validateSession });
+  // 📦1152 (2026-12-02) — ST-09 · Seguimiento de Selección: 9 canales
+  // camelCase (getSeleccionSeguimiento, createAspirante, …). Mismo patrón
+  // .init(ipcMain) para que los tests inyecten el mock.
+  registerSeleccionSeguimientoHandlers.init(ipcMain);
+  registerSeleccionSeguimientoHandlers(app, { getDb, validateSession });
   // 📦101 (2026-08-20) — Firma Electrónica K+AIR v1 (I-101).
   // Registra 13 canales `firma:*`. Usa safeStorage para apiKey + client_instance_id.
   // NO pisa nada del submódulo GH; canales con prefijo distinto (`firma:` vs `gh:`).

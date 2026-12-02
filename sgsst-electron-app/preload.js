@@ -567,6 +567,19 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // 📦743 · Integración con Contratación — docs automáticos en Carpetas
   ghListDocumentosContratacionByBp: (payload) => ipcRenderer.invoke('gh:list-documentos-contratacion-by-bp', payload),
   ghAbrirSoporteContratacion: (payload) => ipcRenderer.invoke('gh:abrir-soporte-contratacion', payload),
+  // 📦1152 (2026-12-02) — ST-09 · Seguimiento de procesos de selección.
+  // 9 canales camelCase RESERVADOS a este módulo (cap. 5 de ST-09).
+  // No cambia ningún contrato existente.
+  selGetSeguimiento: (payload) => ipcRenderer.invoke('getSeleccionSeguimiento', payload),
+  selCreateAspirante: (payload) => ipcRenderer.invoke('createAspirante', payload),
+  selUpdateAspirante: (payload) => ipcRenderer.invoke('updateAspirante', payload),
+  selDeleteAspirante: (payload) => ipcRenderer.invoke('deleteAspirante', payload),
+  selRegistrarAvance: (payload) => ipcRenderer.invoke('registrarAvance', payload),
+  selSetProximoContacto: (payload) => ipcRenderer.invoke('setProximoContacto', payload),
+  selAgregarObservacion: (payload) => ipcRenderer.invoke('agregarObservacion', payload),
+  selImportarCSV: (payload) => ipcRenderer.invoke('importarSeleccionCSV', payload),
+  selExportarCSV: (payload) => ipcRenderer.invoke('exportarSeleccionCSV', payload),
+
   // Diag (1)
   ghDiag: () => ipcRenderer.invoke('gh:diag'),
 
