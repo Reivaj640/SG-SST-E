@@ -662,6 +662,24 @@ function initDbOnce() {
       );
     `);
 
+    // 📦1149 · Historial de ingresos por empresa. Es lo que decide cuál
+    // empresa sale DESTACADA en la pantalla de empresas (opción D): una fila
+    // por usuario y empresa con la última vez que entró. No es el estado de
+    // la empresa: es el historial de esta persona en esta instalación.
+    try {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS company_sessions (
+          user_email TEXT NOT NULL,
+          company_key TEXT NOT NULL,
+          last_used_at TEXT NOT NULL,
+          PRIMARY KEY (user_email, company_key)
+        );
+      `);
+      console.log('[DB] 📦1149 · Tabla de company_sessions creada/verificada');
+    } catch (csErr) {
+      console.error('[DB] 📦1149 · Error creando tabla de company_sessions:', csErr.message);
+    }
+
     // 📦466 (2026-07-03) — Schema de Seguimiento de Gestación (Salud Materna)
     // 2 tablas: gestaciones + seguimiento_gestacion_mensual
     // Persistencia: SQLite central en app.getPath('userData')/kair.db
@@ -1830,6 +1848,52 @@ ipcMain.handle('companies-sync-v1', async (event, payload = {}) => {
 });
 
 // ===============================
+// =============================================================================
+// 📦1149 · HISTORIAL DE INGRESOS POR EMPRESA
+// Lo alimenta la tarjeta "Continúa donde quedaste" de la pantalla de empresas
+// (opción D). Son DOS handlers y no uno: leer es para pintar la pantalla y
+// marcar es para el momento en que el usuario entra a una empresa.
+// =============================================================================
+ipcMain.handle('company-sessions-list-v1', async (event, payload = {}) => {
+  try {
+    const { token } = payload;
+    const sessionCheck = validateSession(token);
+    if (!sessionCheck.ok) return { success: false, error: sessionCheck.error };
+
+    const email = String(sessionCheck.user.email || '').toLowerCase();
+    const rows = getDb().prepare(
+      'SELECT company_key, last_used_at FROM company_sessions WHERE user_email = ? ORDER BY last_used_at DESC'
+    ).all(email);
+    return { success: true, data: { sessions: rows } };
+  } catch (error) {
+    console.error('[COMPANY-SESSIONS] Error listando el historial:', error);
+    return { success: false, error: { code: 'COMPANY_SESSIONS_LIST_ERROR', message: error.message } };
+  }
+});
+
+ipcMain.handle('company-session-touch-v1', async (event, payload = {}) => {
+  try {
+    const { token, company_key } = payload;
+    const sessionCheck = validateSession(token);
+    if (!sessionCheck.ok) return { success: false, error: sessionCheck.error };
+
+    const clave = String(company_key || '').trim();
+    if (!clave) return { success: false, error: { code: 'INVALID_INPUT', message: 'Falta la empresa.' } };
+
+    const email = String(sessionCheck.user.email || '').toLowerCase();
+    const ahora = new Date().toISOString();
+    getDb().prepare(
+      `INSERT INTO company_sessions (user_email, company_key, last_used_at)
+       VALUES (?, ?, ?)
+       ON CONFLICT(user_email, company_key) DO UPDATE SET last_used_at = excluded.last_used_at`
+    ).run(email, clave, ahora);
+    return { success: true, data: { company_key: clave, last_used_at: ahora } };
+  } catch (error) {
+    console.error('[COMPANY-SESSIONS] Error guardando el ingreso:', error);
+    return { success: false, error: { code: 'COMPANY_SESSION_TOUCH_ERROR', message: error.message } };
+  }
+});
+
 // 👤 USERS & ASSIGNMENTS (V1)
 // ===============================
 ipcMain.handle('users-list-v1', async (event, payload = {}) => {

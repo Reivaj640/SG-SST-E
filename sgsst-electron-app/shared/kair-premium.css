@@ -424,42 +424,124 @@
 .kair-company-select__label{font-size:10.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.94);margin-bottom:8px}
 .kair-company-select__title{margin:0 0 6px;font-size:25px;font-weight:600;line-height:1.2;letter-spacing:-.01em;color:#fff}
 .kair-company-select__sub{margin:0;font-size:13.5px;line-height:1.55;color:rgba(255,255,255,.96)}
-.kair-company-select__list{width:100%;max-width:640px;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
 
-/* LA TARJETA. Antes heredaba su base de `.kair-premium .kair-mod` (column,
-   radio 14px, fondo #FFFFFF escrito a mano). Ahora se declara entera. El radio
-   es 20px = --kair-radius-card, el mismo que .kair-card y .kair-kpi.
-   El `font-family` estaba porque el elemento es un <button>, y un botón no
-   hereda la fuente del contenedor. */
-.kair-company-select .kair-mod{display:flex;flex-direction:row;align-items:flex-start;gap:13px;width:100%;text-align:left;padding:17px 18px;border-radius:20px;border:1px solid var(--kair-line,#E8EBEE);background:var(--kair-card,#FFFFFF);box-shadow:var(--kcs-shadow);cursor:pointer;transition:transform var(--kair-transition),border-color var(--kair-transition),box-shadow var(--kair-transition)}
-.kair-company-select .kair-mod:hover{transform:translateY(-2px);border-color:var(--kair-blue,#2057B8);box-shadow:0 12px 30px rgba(20,33,61,.22),var(--kcs-shadow)}
-[data-theme^="dark"] .kair-company-select .kair-mod:hover{border-color:var(--kair-blue,#5da2ff);box-shadow:0 12px 30px rgba(0,0,0,.44),var(--kcs-shadow)}
-.kair-company-select .kair-mod:active{transform:translateY(0)}
-.kair-company-select .kair-mod__icon{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:#EDF3FC;color:#2057B8}
-.kair-company-select .kair-mod__icon svg{width:18px;height:18px;display:block}
-.kair-company-select .kair-mod__text{display:flex;flex-direction:column;min-width:0}
-.kair-company-select .kair-mod__name{display:block;font-family:var(--kair-font-display,'Manrope',sans-serif);font-size:14.5px;font-weight:600;line-height:1.3;letter-spacing:-.01em;margin-bottom:2px;color:var(--kair-ink,#14213D)}
-
-/* LA ÚNICA EXCEPCIÓN a "nada escrito a mano". `#66707f` en vez de
-   `--kair-muted` (#748096): ese da 3.98:1 sobre blanco y no alcanza. Este da
-   5.01:1 y sigue siendo el mismo gris azulado del sistema.
-   El `__name` sí va por token: `--kair-ink` cambia solo por tema, así que
-   las tres paletas quedan cubiertas con una sola regla. */
-.kair-company-select .kair-mod__sub{display:block;font-size:12px;line-height:1.35;color:#66707f}
-
-/* El hook `.company-select-button` sigue siendo el que usa el JS para
-   limpiar la marca `selected`. Aquí solo se le da la pinta de seleccionado. */
-.kair-company-select .kair-mod.company-select-button.selected{border-color:var(--kair-blue,#2057B8);box-shadow:0 0 0 2px rgba(32,87,184,.22),var(--kcs-shadow)}
-.kair-company-select .kair-mod:focus-visible{outline:2px solid var(--kair-blue,#2057B8);outline-offset:2px}
-
-/* Oscuros. `[data-theme^="dark"]` y NO `[data-theme="dark"]`: el oscuro manual
-   llega como `dark-legacy` y no es alias. Era el defecto de la pantalla vieja. */
+/* La sombra del componente pesa distinto en claro y en oscuro, y no hay
+   token para eso: la declara el contenedor, no la tarjeta. */
 [data-theme^="dark"] .kair-company-select{--kcs-shadow:0 8px 24px rgba(0,0,0,.34)}
-[data-theme^="dark"] .kair-company-select .kair-mod__icon{background:rgba(77,166,255,.08);color:#8cc6ff}
-[data-theme^="dark"] .kair-company-select .kair-mod__sub{color:var(--kair-muted,#a0a0a0)}
+
+/* 📦1149 · D.1 · LA TARJETA VIEJA DE ESTE BLOQUE SE FUE.
+   La pantalla ya no monta tarjetas `.kair-mod`: ahora monta la TARJETA
+   DESTACADA y la grilla de CHIPS, que viven al final de este archivo y
+   tienen sus propias protecciones (test-empresas-d1.js). Dejar aqui las
+   reglas de una anatomia que ya no existe es una proteccion que no
+   protege nada. La base `.kair-premium .kair-mod` de la linea 160 NO se
+   toca: esa la usa el dashboard. */
 
 @media (max-width:760px){
   .kair-company-select{padding:20px 16px}
-  .kair-company-select__panel,.kair-company-select__list{max-width:none}
+  .kair-company-select__panel{max-width:none}
   .kair-company-select__title{font-size:21px}
+}
+
+
+/* ══════════════════════════════════════════════════════════════════════════
+   📦1149 · D.1 · "CONTINÚA DONDE QUEDASTE"
+   La pantalla de empresas deja de ser "una lista de tarjetas" y pasa a dos
+   piezas con dos logicas distintas: la TARJETA DESTACADA (la empresa de la
+   ultima sesion, que es RECENCIA) y la grilla de CHIPS (el resto, que es
+   ALFABETICA). La destacada no se repite entre los chips.
+
+   MEDIDAS: las de la propuesta, sobre los tokens que ya vive en la app.
+   · la destacada: caja blanca, radio 18, avatar 56 (radio 17), CTA 40.
+   · los chips: caja blanca, radio 14, avatar 34 (radio 10), rejilla de 2.
+   · separaciones: destacada->label 22, label->chips 10, gap grilla 10.
+
+   LO QUE ESTA MEDIDO Y NO ES EL TOKEN:
+   · el verde del punto de estado. `--kair-green` (#1bb888) mide 2.54:1
+     sobre la tarjeta blanca: no alcanza ni el 3:1 que la WCAG pide para un
+     elemento grafico. `#12996f` —el verde oscuro que los modulos premium
+     ya usan como `--kair-green-d`— mide 3.61:1. En oscuro el punto va por
+     `--kair-green`, que mide 5.94:1 sobre la tarjeta oscura.
+   · el texto del estado: `#66707f` (5.01:1 sobre blanco), el mismo gris
+     medido que usa el bloque del 893. `--kair-muted` da 3.98:1 y no pasa.
+   · el ROTULO DE LA LISTA. La maqueta lo pone como texto suelto sobre Vanta
+     (rgba(255,255,255,.85)): eso da 1.93:1 contra el punto mas claro de
+     Vanta y no pasa ni como texto grande. Como la WCAG no cuenta el
+     text-shadow, el rotulo va como una PILDORA DE VIDRIO con el mismo
+     rgba del panel: compuesto da 7.59:1. Es la unica forma de que se lea
+     sin tapar la animacion.
+   · el CTA y el check: en oscuro `--kair-blue` es #5da2ff, y el blanco
+     sobre ese azul da 2.6:1 (no pasa ni el 3:1 de un elemento grafico).
+     En oscuro el texto del CTA y del check es tinta oscura sobre azul
+     claro: 7.1:1.
+   ══════════════════════════════════════════════════════════════════════════ */
+.kair-company-stack{width:100%;max-width:640px;display:flex;flex-direction:column;align-items:stretch;gap:10px}
+.kair-company-featured{display:flex;align-items:center;gap:16px;width:100%;text-align:left;padding:18px;border-radius:18px;border:1px solid var(--kair-line,#E8EBEE);background:var(--kair-card,#FFFFFF);box-shadow:var(--kcs-shadow);cursor:pointer;transition:transform var(--kair-transition),border-color var(--kair-transition),box-shadow var(--kair-transition)}
+.kair-company-featured:hover{transform:translateY(-3px);border-color:var(--kair-blue,#2057B8)}
+.kair-company-featured:active{transform:translateY(-1px)}
+.kair-company-featured:focus-visible{outline:3px solid var(--kair-blue,#2057B8);outline-offset:2px}
+.kair-company-featured.selected{border-color:var(--kair-blue,#2057B8)}
+.kair-company-featured__avatar{width:56px;height:56px;border-radius:17px;flex:none;display:flex;align-items:center;justify-content:center;overflow:hidden;background:var(--kair-blue-soft,#eaf1fb);color:var(--kair-blue-text,#2057b8);font-family:var(--kair-font-display,'Manrope',sans-serif);font-weight:800;font-size:21px}
+.kair-company-featured__avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.kair-company-featured:hover .kair-company-featured__avatar{background:var(--kair-blue,#2057B8);color:#fff}
+.kair-company-featured__main{display:flex;flex-direction:column;min-width:0;flex:1}
+.kair-company-featured__eyebrow{font-size:9.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--kair-blue-text,#2057b8)}
+.kair-company-featured__name{margin-top:4px;font-family:var(--kair-font-display,'Manrope',sans-serif);font-weight:800;font-size:21px;line-height:1.2;letter-spacing:-.02em;color:var(--kair-ink,#14213D)}
+.kair-company-featured__meta{margin-top:4px;display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:var(--kair-ink,#14213D)}
+.kair-company-featured__cta{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:12px;background:var(--kair-blue,#2057B8);color:#fff;font-size:13px;font-weight:700;white-space:nowrap;box-shadow:0 8px 18px rgba(32,87,184,.32);transition:background var(--kair-transition)}
+.kair-company-featured:hover .kair-company-featured__cta{background:var(--kair-blue-ink,#172c4c)}
+.kair-company-featured__cta svg{width:12px;height:12px;display:block}
+.kair-company-kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:20px;padding:0 6px;border-radius:6px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);font-size:11px;font-weight:700}
+.kair-company-grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
+.kair-company-chip{position:relative;display:flex;align-items:center;gap:11px;width:100%;text-align:left;padding:10px 12px;border-radius:14px;border:1px solid var(--kair-line,#E8EBEE);background:var(--kair-card,#FFFFFF);box-shadow:var(--kcs-shadow);cursor:pointer;transition:transform var(--kair-transition),border-color var(--kair-transition),box-shadow var(--kair-transition)}
+.kair-company-chip:hover{transform:translateY(-2px);border-color:var(--kair-blue,#2057B8)}
+.kair-company-chip:active{transform:translateY(0)}
+.kair-company-chip:focus-visible{outline:3px solid var(--kair-blue,#2057B8);outline-offset:2px}
+.kair-company-chip.selected{border-color:var(--kair-blue,#2057B8);background:var(--kair-blue-soft,#eaf1fb)}
+.kair-company-chip__av{width:34px;height:34px;border-radius:10px;flex:none;display:flex;align-items:center;justify-content:center;overflow:hidden;background:var(--kair-blue-soft,#eaf1fb);color:var(--kair-blue-text,#2057b8);font-family:var(--kair-font-display,'Manrope',sans-serif);font-weight:800;font-size:13px}
+.kair-company-chip__av img{width:100%;height:100%;object-fit:cover;display:block}
+.kair-company-chip:hover .kair-company-chip__av{background:var(--kair-blue,#2057B8);color:#fff}
+.kair-company-chip__main{display:flex;flex-direction:column;min-width:0;flex:1}
+.kair-company-chip__n{font-family:var(--kair-font-display,'Manrope',sans-serif);font-weight:700;font-size:14px;line-height:1.3;color:var(--kair-ink,#14213D)}
+.kair-company-chip__s{margin-top:2px;display:flex;align-items:center;gap:6px;font-size:10.5px;font-weight:600;color:#66707f}
+.kair-company-dot{width:6px;height:6px;border-radius:50%;flex:none;background:#12996F}
+.kair-company-dot.is-off{background:#5B6B8C}
+.kair-company-chip__tail{margin-left:auto;display:flex;align-items:center;color:var(--kair-faint,#9AA4B8);transition:color var(--kair-transition)}
+.kair-company-chip:hover .kair-company-chip__tail{color:var(--kair-blue,#2057B8)}
+.kair-company-chip__tail svg{width:14px;height:14px;display:block}
+.kair-company-check{position:absolute;top:10px;right:10px;width:22px;height:22px;border-radius:50%;background:var(--kair-blue,#2057B8);color:#fff;display:flex;align-items:center;justify-content:center;opacity:0;transform:scale(.5);transition:opacity var(--kair-transition),transform var(--kair-transition)}
+.kair-company-check svg{width:12px;height:12px;display:block}
+.kair-company-chip.selected .kair-company-check{opacity:1;transform:scale(1)}
+.kair-company-more{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:38px;border-radius:12px;border:1px solid var(--kair-line,#E8EBEE);background:var(--kair-card,#FFFFFF);color:var(--kair-ink,#14213D);font-size:12px;font-weight:700;cursor:pointer;transition:transform var(--kair-transition),border-color var(--kair-transition)}
+.kair-company-more:hover{transform:translateY(-2px);border-color:var(--kair-blue,#2057B8)}
+.kair-company-live{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+
+/* EL ROTULO. No va como texto suelto sobre Vanta (1.93:1): va como una
+   pildora de vidrio con el mismo rgba del panel, para que se lea y la
+   animacion siga viendose. El `margin-top:12px` completa los 22px de
+   separacion que pide la propuesta entre la destacada y el rotulo (el
+   `gap:10px` del stack ya aporta 10 de los 22). */
+.kair-company-label{margin-top:12px;align-self:center;display:inline-flex;align-items:center;justify-content:center;padding:7px 16px;border-radius:999px;background:rgba(13,21,38,.62);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.10);font-size:10.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;text-align:center;color:rgba(255,255,255,.94)}
+
+/* La INACTIVA se ve pero no invita: sin lift, sin cambio de borde, y el
+   avatar en slate. El punto de estado tambien va en slate. */
+.kair-company-chip.is-off:hover{transform:none;border-color:var(--kair-line,#E8EBEE)}
+.kair-company-chip.is-off:hover .kair-company-chip__av{background:var(--kair-slate-soft,#f1f3f5);color:#5B6B8C}
+.kair-company-chip.is-off .kair-company-chip__av{color:#5B6B8C}
+
+/* Oscuros. `[data-theme^="dark"]` y NO `[data-theme="dark"]`: el oscuro manual
+   llega como `dark-legacy` y no es alias. Era el defecto de la pantalla vieja. */
+[data-theme^="dark"] .kair-company-dot{background:var(--kair-green,#4ade9e)}
+[data-theme^="dark"] .kair-company-dot.is-off{background:var(--kair-slate,#aab4c4)}
+[data-theme^="dark"] .kair-company-chip__s{color:var(--kair-muted,#adb5bd)}
+[data-theme^="dark"] .kair-company-chip.is-off .kair-company-chip__av{background:var(--kair-slate-soft,#2f3a4d);color:var(--kair-slate,#aab4c4)}
+[data-theme^="dark"] .kair-company-chip.is-off:hover .kair-company-chip__av{background:var(--kair-slate-soft,#2f3a4d);color:var(--kair-slate,#aab4c4)}
+[data-theme^="dark"] .kair-company-featured:hover .kair-company-featured__avatar{background:var(--kair-blue,#5da2ff);color:#0b1526}
+[data-theme^="dark"] .kair-company-chip:hover .kair-company-chip__av{background:var(--kair-blue,#5da2ff);color:#0b1526}
+[data-theme^="dark"] .kair-company-check{color:#0b1526}
+[data-theme^="dark"] .kair-company-kbd{background:rgba(11,21,38,.14);border-color:rgba(11,21,38,.26)}
+
+@media (max-width:760px){
+  .kair-company-featured{flex-wrap:wrap}
+  .kair-company-featured__cta{width:100%;justify-content:center}
 }

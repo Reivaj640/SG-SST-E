@@ -48,6 +48,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   consentDocumento: (nombre) => ipcRenderer.invoke('consent:documento', nombre),
   companiesSyncV1: (payload) => ipcRenderer.invoke('companies-sync-v1', payload),
   usersListV1: (payload) => ipcRenderer.invoke('users-list-v1', payload),
+  // 📦1149 · Historial de ingresos por empresa (pantalla de empresas, D.1).
+  companySessionsListV1: (payload) => ipcRenderer.invoke('company-sessions-list-v1', payload),
+  companySessionTouchV1: (payload) => ipcRenderer.invoke('company-session-touch-v1', payload),
   usersCreateV1: (payload) => ipcRenderer.invoke('users-create-v1', payload),
   usersUpdateV1: (payload) => ipcRenderer.invoke('users-update-v1', payload),
   usersDisableV1: (payload) => ipcRenderer.invoke('users-disable-v1', payload),

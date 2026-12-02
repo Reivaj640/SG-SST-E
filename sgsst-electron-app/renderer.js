@@ -4458,6 +4458,24 @@ if (mainContainerForHome) mainContainerForHome.classList.add('vanta-fullscreen')
     console.log('👤 Usuario NO-ADMIN: mostrando solo empresas asignadas:', dynamicCompanies.length);
   }
 
+  // 📦1149 · El historial de ingresos por empresa. Es lo que decide cuál
+  // empresa sale DESTACADA en la pantalla (opción D: "continúa donde
+  // quedaste"). Si no se puede leer, la pantalla sigue igual: es la
+  // variante de primera vez, sin tarjeta destacada.
+  let ultimaSesionPorEmpresa = {};
+  try {
+    if (window.electronAPI && typeof window.electronAPI.companySessionsListV1 === 'function' && authToken) {
+      const rSesiones = await window.electronAPI.companySessionsListV1({ token: authToken });
+      if (rSesiones && rSesiones.success && rSesiones.data && Array.isArray(rSesiones.data.sessions)) {
+        rSesiones.data.sessions.forEach(function (s) {
+          if (s && s.company_key) ultimaSesionPorEmpresa[s.company_key] = s.last_used_at;
+        });
+      }
+    }
+  } catch (e) {
+    console.warn('[EMPRESAS] No se pudo leer el historial de ingresos:', e);
+  }
+
   // 📦841b · El desvanecido va SOLO sobre la construccion del contenido.
   // El sidebar y el fondo (.vanta-fullscreen) se resuelven arriba, sin
   // esperar: si tambien se movieran aqui, el sidebar se quedaria visible
@@ -4580,41 +4598,230 @@ if (mainContainerForHome) mainContainerForHome.classList.add('vanta-fullscreen')
       sub.textContent = 'Elegí una empresa para cargar su configuración, sus documentos y el histórico del SG-SST.';
       panel.appendChild(sub);
 
-      const list = document.createElement('div');
-      list.id = 'company-selection';
-      list.className = 'kair-company-select__list';
+      // 📦1149 · D.1 · "Continúa donde quedaste"
+      // La cabecera de vidrio de arriba (rótulo + título + subtítulo) es la que
+      // ya existía. Debajo van dos piezas nuevas: la TARJETA DESTACADA —la
+      // empresa de la última sesión, que es RECENCIA— y la grilla de CHIPS
+      // con el resto, que es ALFABÉTICA. Son dos lógicas distintas y por eso
+      // la destacada no se repite entre los chips.
+      const stack = document.createElement('div');
+      stack.className = 'kair-company-stack';
 
-      dynamicCompanies.forEach(companyName => {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'kair-mod company-select-button';
-
-        const icon = document.createElement('span');
-        icon.className = 'kair-mod__icon';
-        icon.setAttribute('aria-hidden', 'true');
-        icon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
-          + 'stroke-linecap="round" stroke-linejoin="round">'
-          + '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'
-          + '<polyline points="9 22 9 12 15 12 15 22"/></svg>';
-        button.appendChild(icon);
-
-        const text = document.createElement('span');
-        text.className = 'kair-mod__text';
-        const name = document.createElement('span');
-        name.className = 'kair-mod__name';
-        name.textContent = companyName;
-        const sub2 = document.createElement('span');
-        sub2.className = 'kair-mod__sub';
-        sub2.textContent = 'Empresa · seleccionar';
-        text.appendChild(name);
-        text.appendChild(sub2);
-        button.appendChild(text);
-
-        button.addEventListener('click', () => selectCompany(companyName, button));
-        list.appendChild(button);
+      const roster = dynamicCompanies.slice().sort(function (a, b) {
+        return String(a).localeCompare(String(b), 'es');
       });
 
-      uiContainer.appendChild(list);
+      // El estado Activa/Inactiva: hoy TODAS las empresas del sistema están
+      // activas (en la propuesta el dato es ilustrativo). El día que exista,
+      // esta lista es la que se llena: una inactiva nunca se destaca, se
+      // queda como chip atenuado.
+      const empresasInactivas = [];
+      const esActiva = function (nombre) { return empresasInactivas.indexOf(nombre) === -1; };
+
+      // El avatar: el logo de la empresa si lo hay; si no, la inicial.
+      const avatarDe = function (nombre, clase) {
+        const av = document.createElement('span');
+        av.className = clase;
+        const logo = COMPANY_LOGOS[nombre];
+        if (logo) {
+          const img = document.createElement('img');
+          img.src = logo;
+          img.alt = '';
+          av.appendChild(img);
+        } else {
+          const limpio = String(nombre || '').trim();
+          av.textContent = limpio ? limpio.charAt(0).toUpperCase() : '?';
+        }
+        return av;
+      };
+
+      // "hoy" / "ayer" / la fecha corta. Si la fecha no se puede leer NO se
+      // inventa nada: la tarjeta no aparece.
+      const textoUltimaSesion = function (iso) {
+        if (!iso) return '';
+        const d = new Date(iso);
+        if (isNaN(d.getTime())) return '';
+        const hoy = new Date();
+        if (d.toDateString() === hoy.toDateString()) return 'hoy';
+        const ayer = new Date(hoy.getTime() - 86400000);
+        if (d.toDateString() === ayer.toDateString()) return 'ayer';
+        return d.toLocaleDateString('es-CO', { day: 'numeric', month: 'short' });
+      };
+
+      // La destacada: la última sesión más reciente que SIGA en el roster y
+      // que sea activa. Una empresa retirada del roster no deja fantasma.
+      let destacada = null;
+      let destacadaIso = '';
+      Object.keys(ultimaSesionPorEmpresa).forEach(function (clave) {
+        if (roster.indexOf(clave) === -1) return;
+        if (!esActiva(clave)) return;
+        const iso = ultimaSesionPorEmpresa[clave];
+        // Una fecha que no se puede leer NO es una sesion: sin esta guarda,
+        // un valor invalido le gana a un ISO real al comparar por string.
+        if (isNaN(new Date(iso).getTime())) return;
+        if (!destacada || String(iso) > String(destacadaIso)) {
+          destacada = clave;
+          destacadaIso = iso;
+        }
+      });
+
+      // La región que anuncia la empresa seleccionada.
+      const live = document.createElement('div');
+      live.className = 'kair-company-live';
+      live.setAttribute('role', 'status');
+      live.setAttribute('aria-live', 'polite');
+      const anunciar = function (nombre) {
+        live.textContent = 'Empresa seleccionada: ' + nombre;
+      };
+
+      if (destacada) {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.id = 'kair-company-featured';
+        card.className = 'kair-company-featured company-select-button';
+        card.setAttribute('aria-label', 'Continuar en ' + destacada + '. Última sesión: ' + (textoUltimaSesion(destacadaIso) || 'reciente') + '.');
+
+        card.appendChild(avatarDe(destacada, 'kair-company-featured__avatar'));
+
+        const main = document.createElement('span');
+        main.className = 'kair-company-featured__main';
+        const eyebrow = document.createElement('span');
+        eyebrow.className = 'kair-company-featured__eyebrow';
+        eyebrow.textContent = 'Última sesión · ' + (textoUltimaSesion(destacadaIso) || 'reciente');
+        const nombre = document.createElement('span');
+        nombre.className = 'kair-company-featured__name';
+        nombre.textContent = destacada;
+        const meta = document.createElement('span');
+        meta.className = 'kair-company-featured__meta';
+        const metaDot = document.createElement('i');
+        metaDot.className = 'kair-company-dot';
+        meta.appendChild(metaDot);
+        meta.appendChild(document.createTextNode('Activa · SG-SST cargado'));
+        main.appendChild(eyebrow);
+        main.appendChild(nombre);
+        main.appendChild(meta);
+        card.appendChild(main);
+
+        const cta = document.createElement('span');
+        cta.className = 'kair-company-featured__cta';
+        cta.innerHTML = 'Continuar <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg><span class="kair-company-kbd">↵</span>';
+        card.appendChild(cta);
+
+        card.addEventListener('click', function () {
+          anunciar(destacada);
+          selectCompany(destacada, card);
+        });
+        stack.appendChild(card);
+      }
+
+      const etiqueta = document.createElement('div');
+      etiqueta.className = 'kair-company-label';
+      etiqueta.textContent = 'Todas las empresas · ' + roster.length;
+      stack.appendChild(etiqueta);
+
+      const grid = document.createElement('div');
+      grid.id = 'company-selection';
+      grid.className = 'kair-company-grid';
+      grid.setAttribute('role', 'group');
+      grid.setAttribute('aria-label', 'Empresas');
+
+      // La destacada no se repite entre los chips.
+      const enChips = roster.filter(function (nombre) { return nombre !== destacada; });
+
+      // Con muchas empresas los chips muestran las primeras 8 y hay un
+      // control para ver todas. La destacada sigue siendo una sola y no
+      // entra en el recorte.
+      const MAX_CHIPS = 8;
+      let mostrandoTodas = false;
+
+      const pintarChips = function () {
+        grid.innerHTML = '';
+        const lista = mostrandoTodas ? enChips : enChips.slice(0, MAX_CHIPS);
+        lista.forEach(function (nombre) {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'kair-company-chip company-select-button';
+          chip.setAttribute('aria-label', nombre + (esActiva(nombre) ? ', activa' : ', inactiva'));
+          if (!esActiva(nombre)) chip.classList.add('is-off');
+
+          const check = document.createElement('span');
+          check.className = 'kair-company-check';
+          check.setAttribute('aria-hidden', 'true');
+          check.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+          chip.appendChild(check);
+
+          chip.appendChild(avatarDe(nombre, 'kair-company-chip__av'));
+
+          const main = document.createElement('span');
+          main.className = 'kair-company-chip__main';
+          const n = document.createElement('span');
+          n.className = 'kair-company-chip__n';
+          n.textContent = nombre;
+          const s = document.createElement('span');
+          s.className = 'kair-company-chip__s';
+          const dot = document.createElement('i');
+          dot.className = 'kair-company-dot' + (esActiva(nombre) ? '' : ' is-off');
+          s.appendChild(dot);
+          s.appendChild(document.createTextNode(esActiva(nombre) ? 'Activa' : 'Inactiva'));
+          main.appendChild(n);
+          main.appendChild(s);
+          chip.appendChild(main);
+
+          const tail = document.createElement('span');
+          tail.className = 'kair-company-chip__tail';
+          tail.setAttribute('aria-hidden', 'true');
+          tail.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>';
+          chip.appendChild(tail);
+
+          chip.addEventListener('click', function () {
+            chip.classList.add('selected');
+            anunciar(nombre);
+            selectCompany(nombre, chip);
+          });
+          chip.addEventListener('focus', function () { anunciar(nombre); });
+          grid.appendChild(chip);
+        });
+      };
+      pintarChips();
+      stack.appendChild(grid);
+
+      if (enChips.length > MAX_CHIPS) {
+        const mas = document.createElement('button');
+        mas.type = 'button';
+        mas.className = 'kair-company-more';
+        mas.textContent = 'Ver todas (' + enChips.length + ')';
+        mas.addEventListener('click', function () {
+          mostrandoTodas = !mostrandoTodas;
+          mas.textContent = mostrandoTodas ? 'Ver menos' : 'Ver todas (' + enChips.length + ')';
+          pintarChips();
+        });
+        stack.appendChild(mas);
+      }
+
+      stack.appendChild(live);
+
+      // Enter con la pantalla abierta entra a la destacada. Solo cuando el
+      // foco NO está en un botón: los botones ya responden solos a Enter y
+      // sin este cuidado el ingreso se contaría dos veces.
+      stack.addEventListener('keydown', function (ev) {
+        if (ev.key !== 'Enter') return;
+        if (ev.target && ev.target.tagName === 'BUTTON') return;
+        if (!destacada) return;
+        ev.preventDefault();
+        anunciar(destacada);
+        selectCompany(destacada, null);
+      });
+
+      uiContainer.appendChild(stack);
+
+      // Con la pantalla recién cargada el foco vive en la destacada.
+      if (destacada) {
+        const card = stack.querySelector('#kair-company-featured');
+        if (card) {
+          card.setAttribute('tabindex', '-1');
+          setTimeout(function () { try { card.focus(); } catch (e) { /* sin foco */ } }, 60);
+        }
+      }
     }
 
     homePageDiv.appendChild(uiContainer);
@@ -4627,6 +4834,16 @@ if (mainContainerForHome) mainContainerForHome.classList.add('vanta-fullscreen')
 async function selectCompany(companyName, buttonElement) {
 console.log(`Selecting company: ${companyName}`);
 currentCompany = companyName;
+
+  // 📦1149 · Marcar el ingreso: es lo que hace que la próxima apertura
+  // ofrezca "Continúa donde quedaste". Si falla NO interrumpe el ingreso:
+  // el historial es adorno.
+  try {
+    if (window.electronAPI && typeof window.electronAPI.companySessionTouchV1 === 'function' && authToken) {
+      window.electronAPI.companySessionTouchV1({ token: authToken, company_key: companyName })
+        .catch(function () { /* el historial nunca bloquea */ });
+    }
+  } catch (e) { /* el historial nunca bloquea */ }
 
 // 📦 Alertas calendario — refrescar badge al cambiar de empresa (los pendientes
 // son por empresa). El módulo puede no estar cargado aún (caso de login inicial);
@@ -4702,7 +4919,9 @@ if (mainContainerSel) mainContainerSel.classList.remove('vanta-fullscreen');
   document.querySelectorAll('.company-select-button').forEach(btn => {
     btn.classList.remove('selected');
   });
-  buttonElement.classList.add('selected');
+  // El botón puede venir nulo: el ingreso con Enter entra a la destacada
+  // sin que haya un botón que marcar.
+  if (buttonElement) buttonElement.classList.add('selected');
 
   // Aquí se podría notificar al proceso principal para que inicie
   // el backend Python asociado a esta empresa.

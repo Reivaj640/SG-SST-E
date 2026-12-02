@@ -37,6 +37,15 @@
 //    regla propia, pero es la clase que usan selectCompany() y el cierre de
 //    sesion para limpiar la marca `selected`. Perderla rompe el resaltado al
 //    cambiar de empresa y no se ve en ninguna prueba de estilo.
+//
+// 📦1149 · D.1 · LA ANATOMIA CAMBIO, LAS PROTECCIONES NO.
+// La pantalla ya no monta una lista de tarjetas `.kair-mod`: monta la
+// TARJETA DESTACADA y la grilla de CHIPS (opcion D.1 de la propuesta). Las
+// reglas `.kair-company-select .kair-mod` y `__list` quedaron muertas y se
+// quitaron. Este test sigue protegiendo lo mismo, pero contra los
+// componentes que las reemplazaron: la tarjeta es `.kair-company-featured`
+// (radio 18px, la medida de la propuesta) y el estado va en
+// `.kair-company-chip__s`.
 const fs = require('fs');
 const path = require('path');
 
@@ -184,7 +193,7 @@ function evaluar(F) {
     'el contenedor declara su propia fuente: antes la prestaba .kair-premium');
   chk(/\.kair-company-select \*[^{]*\{[^}]*box-sizing:border-box/.test(codigo893),
     'el contenedor declara su propio box-sizing (border-box): antes lo prestaba .kair-premium');
-  chk(decl(cuerpo(codigo893, '.kair-company-select .kair-mod'), 'display') === 'flex',
+  chk(decl(cuerpo(codigo893, '.kair-company-featured'), 'display') === 'flex',
     'la tarjeta declara su propia base: las bases de .kair-mod viven bajo .kair-premium');
   chk(decl(cont, 'z-index') !== null, 'el contenedor queda encima de la animacion');
   // El centrado. La pantalla vieja lo tenia en linea, en el JS
@@ -196,9 +205,9 @@ function evaluar(F) {
   chk(decl(cuerpo(codigo893, '.kair-company-select__panel'), 'width') === '100%',
     'el panel ocupa todo su max-width: como hijo de un flex centrado mide lo que su texto necesita',
     String(decl(cuerpo(codigo893, '.kair-company-select__panel'), 'width')));
-  chk(decl(cuerpo(codigo893, '.kair-company-select__list'), 'width') === '100%',
-    'la lista de tarjetas tambien, o queda mas angosta que el panel',
-    String(decl(cuerpo(codigo893, '.kair-company-select__list'), 'width')));
+  chk(decl(cuerpo(codigo893, '.kair-company-stack'), 'width') === '100%',
+    'el stack de la pantalla tambien, o queda mas angosto que el panel',
+    String(decl(cuerpo(codigo893, '.kair-company-stack'), 'width')));
 
   // ── 2 · CONTRASTE DEL TEXTO SOBRE VANTA ──────────────────────────────────
   // El panel se compone sobre el punto mas claro de Vanta y recien ahi se mide.
@@ -229,10 +238,13 @@ function evaluar(F) {
     'el blanco con el panel compuesto si alcanza 4.5', r2(conPanel));
 
   // ── 3 · LA TARJETA, EN LOS TRES TEMAS ────────────────────────────────────
-  const modCuerpo = cuerpo(codigo893, '.kair-company-select .kair-mod');
-  chk(modCuerpo !== null, 'la tarjeta se define en el bloque del 893');
-  chk(decl(modCuerpo, 'border-radius') === '20px',
-    'la tarjeta usa el radio del premium (--kair-radius-card = 20px)', String(decl(modCuerpo, 'border-radius')));
+  // 📦1149 · D.1 · la tarjeta que se protege ya no es la `.kair-mod`: es la
+  // DESTACADA, y su radio es el de la propuesta (18px), no el 20px de la
+  // tarjeta que la reemplazo.
+  const modCuerpo = cuerpo(codigo893, '.kair-company-featured');
+  chk(modCuerpo !== null, 'la tarjeta se define en el bloque de la pantalla');
+  chk(decl(modCuerpo, 'border-radius') === '18px',
+    'la tarjeta usa el radio de la propuesta (18px)', String(decl(modCuerpo, 'border-radius')));
   chk(decl(modCuerpo, 'background') === 'var(--kair-card,#FFFFFF)',
     'el fondo de la tarjeta va por token, para que cambie solo con el tema', String(decl(modCuerpo, 'background')));
   // Un <button> no hereda la fuente del contenedor. Antes la tomaba de
@@ -259,11 +271,11 @@ function evaluar(F) {
   chk(alfaDe(sombraOscuro) > 0,
     'la sombra en oscuro tiene alfa real', String(sombraOscuro));
 
-  const nombreCuerpo = cuerpo(codigo893, '.kair-company-select .kair-mod__name');
+  const nombreCuerpo = cuerpo(codigo893, '.kair-company-featured__name');
   chk(decl(nombreCuerpo, 'color') === 'var(--kair-ink,#14213D)',
     'el nombre va por --kair-ink, que ya cambia solo por tema', String(decl(nombreCuerpo, 'color')));
 
-  const subClaro = decl(cuerpo(codigo893, '.kair-company-select .kair-mod__sub'), 'color');
+  const subClaro = decl(cuerpo(codigo893, '.kair-company-chip__s'), 'color');
   chk(subClaro === '#66707f',
     'el subtitulo en claro es el gris medido, NO --kair-muted', String(subClaro));
   chk(subClaro !== 'var(--kair-muted)' && subClaro !== '#748096',
@@ -272,7 +284,7 @@ function evaluar(F) {
   // El subtitulo oscuro NO puede caer al #66707f fijo: la regla clara esta mas
   // abajo en el archivo y empata en especificidad con la oscura de la linea 295,
   // asi que sin una contraparte explicita el texto oscuro queda gris sobre gris.
-  const subOscuro = decl(cuerpo(codigo893, '[data-theme^="dark"] .kair-company-select .kair-mod__sub'), 'color');
+  const subOscuro = decl(cuerpo(codigo893, '[data-theme^="dark"] .kair-company-chip__s'), 'color');
   chk(subOscuro !== null && /var\(--kair-muted/.test(subOscuro),
     'el subtitulo tiene contraparte oscura por token', String(subOscuro));
 
@@ -308,14 +320,19 @@ function evaluar(F) {
   // entero. Lo que NO se puede es cambiarle los valores: la variante oscura
   // que usa ya la midio el premium (rgba(77,166,255,.08) con texto #8cc6ff),
   // y de claro se conserva el par #2057B8 sobre #EDF3FC que da 6.04:1.
-  chk(/\.kair-company-select \.kair-mod__icon\{[^}]*background:#EDF3FC;color:#2057B8/.test(codigo893),
-    'el icono declara su base de claro con los valores del premium (#2057B8 sobre #EDF3FC)',
-    (codigo893.match(/[^\n]*\.kair-mod__icon\{[^}]*\}/) || [''])[0]);
-  chk(codigo893.includes('[data-theme^="dark"] .kair-company-select .kair-mod__icon{background:rgba(77,166,255,.08);color:#8cc6ff}'),
-    'el icono conserva la variante oscura ya medida por el premium');
-  const rIcono = ratio('#2057B8', '#EDF3FC');
+  // 📦1149 · D.1 · el icono de la tarjeta vieja lo reemplaza el AVATAR, y
+  // este si va por TOKENS (--kair-blue-soft / --kair-blue-text): los tokens
+  // cambian por tema, asi que el avatar se lee en los tres sin escribir
+  // el color tres veces. Lo que no se puede es que se quede sin declarar.
+  const avCuerpo = cuerpo(codigo893, '.kair-company-featured__avatar');
+  chk(avCuerpo !== null, 'el avatar declara su propia base');
+  chk(/var\(--kair-blue-soft/.test(decl(avCuerpo, 'background') || ''),
+    'el avatar toma su fondo del token', String(decl(avCuerpo, 'background')));
+  chk(/var\(--kair-blue-text/.test(decl(avCuerpo, 'color') || ''),
+    'el avatar toma su texto del token', String(decl(avCuerpo, 'color')));
+  const rIcono = ratio('#2057B8', '#eaf1fb');
   chk(rIcono !== null && rIcono >= 3,
-    'el icono es un componente no textual: 3:1 contra su propio fondo', r2(rIcono) + ' (min 3)');
+    'el avatar es un componente no textual: 3:1 contra su propio fondo', r2(rIcono) + ' (min 3)');
 
   // ── 5 · LOS ESTILOS VIEJOS NO VOLVIERON ─────────────────────────────────
   const dev = soloCodigo(F.dev);
@@ -349,8 +366,8 @@ function evaluar(F) {
   const rend = F.rend;
   chk(rend.indexOf("uiContainer.className = 'kair-company-select'") >= 0,
     'renderer.js construye el contenedor del componente');
-  chk(rend.indexOf("button.className = 'kair-mod company-select-button'") >= 0,
-    'la tarjeta conserva la clase company-select-button (hook del JS)');
+  chk(rend.indexOf("chip.className = 'kair-company-chip company-select-button'") >= 0,
+    'el chip conserva la clase company-select-button (hook del JS)');
   const usos = rend.split("querySelectorAll('.company-select-button')").length - 1;
   chk(usos === 2, 'los dos usos de querySelectorAll del hook siguen en pie', String(usos));
   chk(rend.indexOf('companySelectionDiv') < 0, 'ya no queda el contenedor viejo');
@@ -369,9 +386,9 @@ function evaluar(F) {
     'ninguno de los archivos escritos trae U+FFFD');
   chk(!/[\u4e00-\u9fff\u3040-\u30ff\u0400-\u04ff\uac00-\ud7af]/.test(F.premium + F.dev + F.rend + F.idx),
     'ninguno de los archivos escritos trae CJK, cirilico o hangul');
-  chk(/shared\/kair-premium\.css\?v=20261128-panel-cards/.test(F.idx),
+  chk(/shared\/kair-premium\.css\?v=20261202-empresas-d1/.test(F.idx),
     'index.html lleva el sello nuevo del premium (sin el, Electron sirve el CSS viejo del cache)');
-  chk(/shared\/kair-premium\.css\?v=20261015-empresa893/.test(F.idx) === false,
+  chk(/shared\/kair-premium\.css\?v=20261128-panel-cards/.test(F.idx) === false,
     'el sello anterior se retiro');
   chk(/shared\/kair-premium\.css\?v=20261014-panel885/.test(F.idx) === false,
     'tampoco quedo el sello previo a ese');
@@ -406,44 +423,44 @@ const MUT = [
     f => { f.premium = f.premium.replace('flex-direction:column;justify-content:center;align-items:center;', 'flex-direction:column;justify-content:center;'); }],
   ['el panel pierde el ancho y se mide por su texto',
     f => { f.premium = f.premium.replace('.kair-company-select__panel{width:100%;max-width:640px;', '.kair-company-select__panel{'); }],
-  ['la lista pierde el ancho y queda mas angosta que el panel',
-    f => { f.premium = f.premium.replace('.kair-company-select__list{width:100%;max-width:640px;display:grid;', '.kair-company-select__list{display:grid;'); }],
+  ['el stack pierde el ancho y queda mas angosto que el panel',
+    f => { f.premium = f.premium.replace('.kair-company-stack{width:100%;max-width:640px;', '.kair-company-stack{'); }],
   ['el panel de vidrio se aclara y el texto deja de leerse',
     f => { f.premium = f.premium.replace('background:rgba(13,21,38,.62)', 'background:rgba(13,21,38,.20)'); }],
   ['el titulo se pone del color de Vanta',
     f => { f.premium = f.premium.replace('letter-spacing:-.01em;color:#fff}', 'letter-spacing:-.01em;color:#a9bcd8}'); }],
-  ['el subtitulo vuelve a --kair-muted, que no alcanza',
-    f => { f.premium = f.premium.replace('.kair-mod__sub{display:block;font-size:12px;line-height:1.35;color:#66707f}', '.kair-mod__sub{display:block;font-size:12px;line-height:1.35;color:var(--kair-muted,#748096)}'); }],
-  ['se quita la contraparte oscura del subtitulo',
-    f => { f.premium = f.premium.replace('[data-theme^="dark"] .kair-company-select .kair-mod__sub{color:var(--kair-muted,#a0a0a0)}\n', ''); }],
-  ['se quita la variante oscura del icono',
-    f => { f.premium = f.premium.replace('[data-theme^="dark"] .kair-company-select .kair-mod__icon{background:rgba(77,166,255,.08);color:#8cc6ff}\n', ''); }],
+  ['el estado vuelve a --kair-muted, que no alcanza',
+    f => { f.premium = f.premium.replace('.kair-company-chip__s{margin-top:2px;display:flex;align-items:center;gap:6px;font-size:10.5px;font-weight:600;color:#66707f}', '.kair-company-chip__s{margin-top:2px;display:flex;align-items:center;gap:6px;font-size:10.5px;font-weight:600;color:var(--kair-muted,#748096)}'); }],
+  ['se quita la contraparte oscura del estado',
+    f => { f.premium = f.premium.replace('[data-theme^="dark"] .kair-company-chip__s{color:var(--kair-muted,#adb5bd)}\n', ''); }],
+  ['el avatar se queda sin declarar su fondo',
+    f => { f.premium = f.premium.replace('overflow:hidden;background:var(--kair-blue-soft,#eaf1fb);color:var(--kair-blue-text,#2057b8);font-family:var(--kair-font-display', 'overflow:hidden;color:var(--kair-blue-text,#2057b8);font-family:var(--kair-font-display'); }],
   ['el nombre deja de ir por token y se fija al color claro',
-    f => { f.premium = f.premium.replace('margin-bottom:2px;color:var(--kair-ink,#14213D)}', 'margin-bottom:2px;color:#14213D}'); }],
+    f => { f.premium = f.premium.replace('letter-spacing:-.02em;color:var(--kair-ink,#14213D)}', 'letter-spacing:-.02em;color:#14213D}'); }],
   ['la tarjeta vuelve al radio de 14px',
-    f => { f.premium = f.premium.replace('.kair-company-select .kair-mod{display:flex;flex-direction:row;align-items:flex-start;gap:13px;width:100%;text-align:left;padding:17px 18px;border-radius:20px;', '.kair-company-select .kair-mod{display:flex;flex-direction:row;align-items:flex-start;gap:13px;width:100%;text-align:left;padding:17px 18px;border-radius:14px;'); }],
-  ['la tarjeta deja de declarar su base flex (el icono y el texto se apilan)',
-    f => { f.premium = f.premium.replace('.kair-company-select .kair-mod{display:flex;flex-direction:row;', '.kair-company-select .kair-mod{display:block;flex-direction:row;'); }],
+    f => { f.premium = f.premium.replace('.kair-company-featured{display:flex;align-items:center;gap:16px;width:100%;text-align:left;padding:18px;border-radius:18px;', '.kair-company-featured{display:flex;align-items:center;gap:16px;width:100%;text-align:left;padding:18px;border-radius:14px;'); }],
+  ['la tarjeta deja de declarar su base flex (el avatar y el texto se apilan)',
+    f => { f.premium = f.premium.replace('.kair-company-featured{display:flex;align-items:center;', '.kair-company-featured{display:block;align-items:center;'); }],
   ['la tarjeta deja de llevar sombra y se funde con el panel',
     f => { f.premium = f.premium.replace('box-shadow:var(--kcs-shadow);cursor:pointer;', 'box-shadow:none;cursor:pointer;'); }],
   ['la sombra se conserva pero con alfa cero',
     f => { f.premium = f.premium.replace('--kcs-shadow:0 8px 24px rgba(20,33,61,.16)', '--kcs-shadow:0 8px 24px rgba(20,33,61,0)'); }],
   ['se usa [data-theme="dark"] a secas',
     f => { f.premium = f.premium.replace('[data-theme^="dark"] .kair-company-select{', '[data-theme="dark"] .kair-company-select{'); }],
-  ['se repinta el icono en claro con algo que nadie midio',
-    f => { f.premium = f.premium.replace('.kair-company-select .kair-mod__icon{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:#EDF3FC;color:#2057B8}', '.kair-company-select .kair-mod__icon{width:36px;height:36px;background:#F5E0FF;color:#6b3fb8}'); }],
+  ['se repinta el avatar en claro con algo que nadie midio',
+    f => { f.premium = f.premium.replace('overflow:hidden;background:var(--kair-blue-soft,#eaf1fb);color:var(--kair-blue-text,#2057b8);font-family:var(--kair-font-display', 'overflow:hidden;background:#F5E0FF;color:#6b3fb8;font-family:var(--kair-font-display'); }],
   ['vuelve una regla vieja del boton',
     f => { f.dev = f.dev.replace('/* 24 · Company select button', '.company-select-button {\n  min-width: 150px;\n}\n\n/* 24 · Company select button'); }],
   ['vuelve el bloque oscuro sin par dark-legacy',
     f => { f.dev = f.dev.replace('/* 25. Main canvas company home', '[data-theme="dark"] .company-select-button {\n  background: #333;\n}\n\n/* 25. Main canvas company home'); }],
   ['la tarjeta pierde el hook que usa el JS',
-    f => { f.rend = f.rend.replace("button.className = 'kair-mod company-select-button'", "button.className = 'kair-mod'"); }],
+    f => { f.rend = f.rend.replace("chip.className = 'kair-company-chip company-select-button'", "chip.className = 'kair-company-chip'"); }],
   ['renderer.js deja de montar el componente',
     f => { f.rend = f.rend.replace("uiContainer.className = 'kair-company-select'", "uiContainer.className = 'kair-dashboard'"); }],
   ['se pierde el mensaje de salida del admin (el del 862)',
     f => { f.rend = f.rend.replace('No hay empresas registradas', 'Nada todavia'); }],
   ['se pierde el sello del premium en index.html',
-    f => { f.idx = f.idx.replace('?v=20261128-panel-cards', '?v=20261015-empresa893'); }]
+    f => { f.idx = f.idx.replace('?v=20261202-empresas-d1', '?v=20261128-panel-cards'); }]
 ];;;
 
 let mutDetectadas = 0, mutVacias = 0;
