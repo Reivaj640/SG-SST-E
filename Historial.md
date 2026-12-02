@@ -11438,3 +11438,51 @@ Los pies del Dashboard van a vistas **hermanas del módulo** por el bus (`person
 **Batería.** Los 3 tests reparados, uno por uno: `test-python-deps-guard-986.js` **18/18 + 5 mordidas**, `test-scripts-batch-1085.js` **19/19 + 10/10 mutaciones**, `test-plantillas-editar.js` **52/52** (el PDF se genera, se aplican los 8 datos y quedan verificados dentro del PDF). Batería global: **100 verdes / 0 rojos** (antes 97/3). Barrido CJK/EOL: **0**.
 
 **Lo que NO se hizo.** No se tocó código de la app: el commit 📦1147 es **solo** `package.json` + `package-lock.json`. La stdlib del Python no se versiona (va en `.gitignore`), así que esa parte de la reparación es de la **máquina**, no del repo.
+## 📦1149 · La pantalla de empresas con la tarjeta de la última sesión (opción D.1)
+
+**Lo que pidió el owner.** Implementar la opción **D.1** de la propuesta de diseño de la pantalla de
+empresas (`C:\Users\jrf20\Downloads\kair-propuesta-empresas-r3.html`): la variante "Continúa donde
+quedaste", con la **tarjeta destacada** de la última sesión (con el CTA "Continuar → ↵") y la **grilla de
+chips** con el resto del roster.
+
+**Lo que hay detrás del "donde quedaste".** El historial NO se inventó: es una tabla nueva en SQLite
+(`company_sessions`: `user_email`, `company_key`, `last_used_at`, `PRIMARY KEY (user_email,
+company_key)`), leída por dos IPC nuevos (`company-sessions-list-v1` y `company-session-touch-v1`) que el
+preload expone. Vive en la base y no en `localStorage` porque la app es multiusuario por instalación: el
+"donde quedaste" es de cada persona, no de la máquina.
+
+**Las dos lógicas, que no se mezclan.** La tarjeta destacada es **RECENCIA** (la última sesión) y los chips
+son **ALFABETO**; por eso la destacada no se repite entre los chips. El rótulo cuenta todas (5) mientras la
+grilla muestra las otras (4). El test **monta la pantalla en un DOM real (jsdom)** y lo comprueba: los
+checks de texto no ven un filtro que quitó la exclusión.
+
+**Lo que se encontró revisando.** Cuatro cosas que la maqueta no decía: (1) el rótulo "Todas las empresas ·
+N" queda sobre Vanta, y el blanco suelto da **1.93:1** (no pasa ni como texto grande): se le dio su propia
+píldora de vidrio, compuesta da **7.59:1**; (2) el chip marcaba `is-selected` mientras `selectCompany()`
+limpia `selected` — dos clases para lo mismo, y la marca quedaba pegada: ahora la marca es **una sola**;
+(3) la tarjeta destacada se elegía comparando el ISO **como texto**, así que una fecha ilegible
+(`'no-es-fecha'`) le ganaba a cualquier fecha real; (4) al borrar el CSS muerto de la tarjeta vieja se fue,
+sin querer, la regla oscura del contenedor (la sombra del componente en oscuro): se repuso.
+
+**Medido.** Test propio nuevo `main/test-empresas-d1.js`: **114/114 checks + 27/27 mordidas** (las 27
+muerden). `test-empresa-893.js` re-apuntado a la anatomía nueva: **74/74**. Batería global: **101 verdes /
+0 rojos**. Barrido CJK/EOL: **0**. En la **app real** (perfil temporal, admin por defecto): primera vez sin
+historial → no hay tarjeta destacada y están los 5 chips en alfabeto; clic en un chip → entra a la empresa;
+segundo ingreso → **la tarjeta destacada es esa empresa** ("Última sesión · hoy") y los chips son las otras
+cuatro; **Enter global** → entra a la destacada. Sin errores de consola.
+
+**Lo que NO se hizo.** (1) El **splash de carga** al entrar a la empresa (lo pide D.5): el splash del login
+es propio del login y la entrada a empresa nunca lo tuvo; queda para otra ronda. (2) La **variante D.2**
+(primera vez: roster centrado y bienvenida inicial): con D.1 la primera vez sale el roster completo en
+chips, sin tarjeta. (3) El **estado Activa/Inactiva**: no hay fuente de datos en el sistema, así que hoy
+todas las empresas salen activas; el chip tiene la marca `is-off` lista y el test la ejercita con una lista
+de inactivas puesta a mano. (4) La **limpieza física** del historial de una empresa retirada del roster: la
+fila queda en la base pero no se muestra (nunca hay destacada fantasma).
+
+**Las reglas nuevas.** `PROMPT.md` recibió las **trampas 302 a 305** (el CSS muerto de una anatomía
+reemplazada, la clase de estado que es una sola, las fechas comparadas como texto, el texto de la maqueta
+que va sobre la animación) y la **§7.2b** (una pantalla se prueba montada en un DOM real).
+
+**El commit.** `1c9546ab` — 📦1149 # feat(empresas): la pantalla de empresas con la tarjeta de la ultima
+sesion y la grilla de chips (7 archivos, +1129 / −106). **Sin push**: el push lo pide el owner.
+
