@@ -8,6 +8,7 @@
 //   · Los KPIs del cap. 7.3 con el fixture (7 / 2 / 4 / 4).
 //   · El exportador con las 11 cabeceras literales del cap. 7.7.
 //   · La vista (tabla, tablero, expediente, filtros) en jsdom.
+//   · El expediente y los modales por encima del header de la app (📦1155).
 //
 // Las MORDIDAS son mutaciones del código que tienen que hacer caer el test:
 // si una mordida no muerde, el test no está probando lo que dice.
@@ -28,6 +29,7 @@ let SQL = null;
 const RUTA_BRIDGE = path.join(__dirname, 'seleccion-seguimiento-bridge.js');
 const RUTA_VISTA = path.join(__dirname, '..', 'modules', 'gestion-humana', 'seleccion', 'index.js');
 const RUTA_HTML = path.join(__dirname, '..', 'modules', 'gestion-humana', 'seleccion', 'index.html');
+const RUTA_CSS = path.join(__dirname, '..', 'modules', 'gestion-humana', 'seleccion', 'index.css');
 
 // ═══════════════════════════════════════════════════════════════════
 // EL FIXTURE CANÓNICO (cap. 2.4 y Apéndice A)
@@ -520,7 +522,7 @@ async function correr(A) {
   chk(!!win.document.getElementById('selg-toolbar'), 'la vista pinta la toolbar');
   chk(!!win.document.getElementById('selg-tbody'), 'la vista pinta la tabla');
   chk(!!win.document.getElementById('selg-board'), 'la vista pinta el tablero');
-  chk(!!win.document.getElementById('selg-exp'), 'la vista pinta el expediente');
+  chk(!win.document.getElementById('selg-exp'), '📦1155 · el expediente no se monta hasta que se abre');
 
   const filas = win.document.querySelectorAll('#selg-tbody tr[data-id]');
   eq(filas.length, 6, 'la tabla muestra las 6 filas que quedan tras el borrado de QA-12');
@@ -636,6 +638,8 @@ async function correr(A) {
   await new Promise(function (r) { setTimeout(r, 60); });
   const expPanel = win.document.getElementById('selg-exp');
   chk(!expPanel.hidden, 'el clic en la fila abre el expediente');
+  chk(expPanel.parentNode === win.document.body,
+    '📦1155 · el expediente vive en document.body (por encima del header de la app)');
   chk(win.document.querySelectorAll('#selg-exp .selg-ml-row').length === 6,
     'el expediente trae la lista maestra de los aspirantes');
   chk(expPanel.textContent.indexOf('C.C. ') >= 0, 'el expediente trae los chips de contacto');
@@ -798,6 +802,36 @@ async function correr(A) {
   await new Promise(function (r) { setTimeout(r, 140); });
   chk(!win.document.getElementById('selg-confirm-backdrop'), '📦1154 · Guardar no abre la pregunta');
   chk(!win.document.getElementById('selg-backdrop'), '📦1154 · Guardar cierra el modal');
+
+  // ── 📦1155 · el expediente y los modales por encima del header ───────────
+  const css = A.css || '';
+  const bloqueCss = function (selector) {
+    const i = css.indexOf(selector + ' {');
+    if (i < 0) return '';
+    const j = css.indexOf('}', i);
+    return j < 0 ? '' : css.slice(i, j + 1);
+  };
+  const zDe = function (selector) {
+    const m = bloqueCss(selector).match(/z-index:\s*(\d+)/);
+    return m ? parseInt(m[1], 10) : 0;
+  };
+  const zExp = zDe('.selg-exp');
+  const zModal = zDe('.selg-modal-backdrop');
+  chk(zExp > 200002, '📦1155 · el expediente queda por encima del header de la app (200002)', 'z=' + zExp);
+  chk(zModal > zExp, '📦1155 · los modales quedan por encima del expediente',
+    'modal=' + zModal + ' exp=' + zExp);
+  chk(/display:\s*flex/.test(bloqueCss('.selg-exp')), '📦1155 · el overlay del expediente centra con flex');
+  chk(/overflow-y:\s*auto/.test(bloqueCss('.selg-exp')), '📦1155 · el overlay del expediente deja desplazar');
+  chk(css.indexOf('.selg-exp[hidden] { display: none; }') >= 0,
+    '📦1155 · el expediente oculto no se pinta (el display:none le gana al flex)');
+  chk(/width:\s*100%/.test(bloqueCss('.selg-exp__inner')),
+    '📦1155 · la tarjeta conserva su ancho de siempre (no se ajusta al contenido)');
+  chk(/margin:\s*auto/.test(bloqueCss('.selg-exp__inner')),
+    '📦1155 · la tarjeta se centra con margin auto (y si no cabe arranca arriba)');
+  chk(/overflow-y:\s*auto/.test(bloqueCss('.selg-modal-backdrop')),
+    '📦1155 · el backdrop del modal deja desplazar');
+  chk(/margin:\s*auto/.test(bloqueCss('.selg-modal')),
+    '📦1155 · el dialogo del modal se centra con margin auto');
 
   dom.window.close();
 
@@ -996,6 +1030,38 @@ const MORDIDAS = [
     muta: function (A) {
       A.sel = mutar(A.sel, "no: 'Seguir editando'", "no: 'Cancelar'");
     }
+  },
+  {
+    nombre: 'el expediente vuelve a vivir dentro del contenedor (bajo el header)',
+    muta: function (A) {
+      A.sel = mutar(A.sel,
+        "document.body.appendChild(panel);",
+        "this.container.appendChild(panel);");
+    }
+  },
+  {
+    nombre: 'el expediente vuelve a quedar por debajo del header',
+    muta: function (A) {
+      A.css = mutar(A.css, "z-index: 200004;", "z-index: 9000;");
+    }
+  },
+  {
+    nombre: 'la tarjeta se ajusta al contenido (pierde su ancho)',
+    muta: function (A) {
+      A.css = mutar(A.css, "  width: 100%;", "  width: auto;");
+    }
+  },
+  {
+    nombre: 'la tarjeta deja de centrarse en vertical',
+    muta: function (A) {
+      A.css = mutar(A.css, "margin: auto;", "margin: 0 auto;");
+    }
+  },
+  {
+    nombre: 'el expediente oculto se pinta igual (el flex pisa al hidden)',
+    muta: function (A) {
+      A.css = mutar(A.css, ".selg-exp[hidden] { display: none; }", ".selg-exp[hidden] { display: flex; }");
+    }
   }
 ];
 
@@ -1011,6 +1077,7 @@ const MORDIDAS = [
   const ORIGINAL = {
     sel: fs.readFileSync(RUTA_VISTA, 'utf8'),
     html: fs.readFileSync(RUTA_HTML, 'utf8'),
+    css: fs.readFileSync(RUTA_CSS, 'utf8'),
     bridge: fs.readFileSync(RUTA_BRIDGE, 'utf8'),
     bridgePath: RUTA_BRIDGE
   };

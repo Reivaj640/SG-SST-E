@@ -11541,3 +11541,21 @@ sesion y la grilla de chips (7 archivos, +1129 / −106). **Sin push**: el push 
 **La cola para la próxima jornada.** (1) **El push** del commit de esta ronda (los de la 📦1151 y la 📦1152 ya están en `origin/Dev-Port`). (2) **El mismo arreglo del modal en los otros módulos**, donde el clic por fuera sigue descartando lo escrito.
 
 **El commit.** Los dos temas van en **un solo commit** (la 📦1153 nunca se commiteó, así que los dos quedaron en los mismos archivos); su hash se mira en `git log`. **Sin push**: el push lo pide el owner.
+
+## 📦1155 · Gestión Humana: el expediente y los modales por encima del header, y bien centrados
+
+**Lo que pidió el owner (3-dic-2026).** "Tengo un problema: el modal aparece pero mal ubicado, ajustalo para que quede bien centrado", con la captura de su app real: la tarjeta del expediente se veía cortada arriba por el header de la app y pegada al borde superior.
+
+**El diagnóstico (medido en la app real, no supuesto).** Eran dos problemas distintos, y ninguno era de la 📦1153:
+- **El header se pintaba encima.** El expediente vivía dentro del contenedor del módulo (`#gh-shell`, `position:absolute; z-index:1`), que es un contexto de apilamiento: el header de la app (`#app-header`, `z-index: 200002`) quedaba por encima y le tapaba los primeros 57 px. Medido con `elementFromPoint` sobre el borde superior de la tarjeta: devolvía `h1#app-title`, es decir el título de la app. Los modales sí vivían en `document.body`, pero con `z-index: 9500`, también por debajo del header.
+- **No había centrado vertical.** El overlay `.selg-exp` era `position:fixed; inset:0; overflow-y:auto; padding:24px` y la tarjeta solo tenía `margin: 0 auto`: centraba en horizontal y arrancaba pegada arriba (y=24 en una ventana de 780 px).
+
+**El arreglo.** (1) El expediente se crea ahora en `document.body` (`_panelExpediente()`, una sola vez y se reutiliza) y su `z-index` sube a **200004**; los modales pasan a **200006**, por encima del expediente, del header (200002) y de su franja de hover (200003). (2) El overlay centra con `display:flex` + `margin:auto` en la tarjeta: centra cuando cabe y, cuando no cabe, la tarjeta arranca arriba y se puede desplazar entera (con `align-items:center` un formulario más alto que la ventana se corta por los dos lados y el tope queda inalcanzable). (3) `.selg-exp[hidden] { display:none }`, porque el `display:flex` de autor pisa el `[hidden]` del navegador y el panel cerrado se pintaría. (4) `width:100%` en la tarjeta: en un contenedor flex el ancho se ajustaba al contenido (946 px) y se devolvió el de siempre (1120 px, topado por el `max-width`).
+
+**Verificación.** App real (instancia de prueba, ventana 1920×780 con el header desplegado): tarjeta en y=130 de 780 → centrada, ancho 1120, y el header quedó **por detrás** del fondo oscuro en los tres puntos medidos; el modal abierto encima del expediente se ve arriba de todo y la pregunta de cierre queda encima del modal; ventana angosta (900×700) con el drawer igual que antes; ventana baja (420 y 480 px) con la tarjeta arrancando arriba y el overlay desplazable. Test propio: **229/229 checks · 30 mordidas, las 30 muerden** (5 nuevas). Batería global: **102 verdes / 0 rojos**. Barrido CJK/EOL: **0** (6 archivos de código en LF).
+
+**Lo que NO se hizo.** El módulo de Contratación usa su propio fondo de modal (`.ct-modal-backdrop`, `z-index: 9999`): no se tocó en esta ronda. El push no está autorizado.
+
+**La cola para la próxima jornada.** (1) **El push** de los commits de la 📦1153 y de la 📦1155. (2) **El mismo arreglo del modal** (el clic por fuera que descarta lo escrito) en los otros módulos. (3) Revisar si el backdrop de Contratación también queda bajo el header.
+
+**El commit.** Va en **un solo commit** con los 6 archivos de código y estos 4 documentos; su hash se mira en `git log`. **Sin push**: el push lo pide el owner.

@@ -365,7 +365,7 @@ function correr(A) {
     ok('7) las 2 vistas y el helper compilan',
         compila(A.sel) && compila(A.ct) && compila(A.helper));
     ok('7) el index.html carga las 2 vistas con el sello nuevo',
-        /seleccion\/index\.js\?v=GH-20261203-modal1154/.test(A.idx) &&
+        /seleccion\/index\.js\?v=GH-20261203-centrado1155/.test(A.idx) &&
         /contratacion\/index\.js\?v=GH-20261130-cards-v4/.test(A.idx));
 
     return {
@@ -445,7 +445,7 @@ const MORDIDAS = [
         nombre: 'los sellos no se bumpean',
         muta: function (A) {
             A.idx = mutar(A.idx,
-                'modules/gestion-humana/seleccion/index.js?v=GH-20261203-modal1154',
+                'modules/gestion-humana/seleccion/index.js?v=GH-20261203-centrado1155',
                 'modules/gestion-humana/seleccion/index.js?v=GH-20261202-st08',
                 'mordida 7');
         }

@@ -3166,3 +3166,13 @@ Detalle histórico en `CHANGELOG.md` y en los commits del repo.
 **Ningún modal de la vista se cierra sin permiso (📦1153).** El owner perdió un formulario porque el modal se cerraba con un clic por fuera del cuadro, con un arrastre que terminaba afuera o con Escape. Los 7 modales de Selección y Contratación ahora **preguntan antes de cerrar** (clic por fuera, arrastre, X, Cancelar y Escape), con "Seguir editando" y "Cerrar sin guardar"; Guardar cierra directo. El mismo patrón sigue en otros módulos (vacaciones, permisos, contratación, documentos, ausentismo): un clic por fuera sigue descartando lo escrito ahí.
 
 **El estado.** Test propio de la vista: **219/219 checks + 25 mordidas**. Batería global: **102 verdes / 0 rojos**. Barrido CJK/EOL: **0**. La migración de las 3 columnas **ya corrió en la base real** (verificado sobre una copia: `integrity_check: ok`).
+
+## 📋 Gestión Humana — el expediente y los modales por encima del header (📦1155)
+
+**El expediente ya no se ve cortado por el header ni pegado al borde superior (📦1155).** El owner lo reportó con una captura de su app real. Eran dos causas: el expediente vivía dentro de `#gh-shell` (`position:absolute; z-index:1`), así que el header de la app (`z-index: 200002`) se pintaba encima y le tapaba los primeros 57 px; y el overlay solo centraba en horizontal, con la tarjeta pegada arriba (y=24 en una ventana de 780 px).
+
+**Cómo quedó.** El expediente se crea en `document.body` (`_panelExpediente()`) con `z-index: 200004` y los modales con `200006`; el overlay centra con `display:flex` + `margin:auto` en la tarjeta (centra cuando cabe y arranca arriba cuando no cabe), con `.selg-exp[hidden] { display:none }` y `width:100%` para conservar el ancho de 1120 px. Los sellos `?v=` de la vista pasaron a `GH-20261203-centrado1155`.
+
+**El estado.** Test propio de la vista: **229/229 checks + 30 mordidas** (5 nuevas de esta ronda); batería global **102 verdes / 0 rojos**; barrido CJK/EOL **0**. App real por CDP: tarjeta centrada en 1920×780 (y=130 de 780, ancho 1120), header por detrás del fondo oscuro, modal y pregunta de cierre por encima, drawer intacto en 900×700 y tarjeta desplazable en ventana baja.
+
+**Lo que sigue pendiente.** (1) El **push** de los commits de la 📦1153 y la 📦1155. (2) El mismo arreglo del modal (el clic por fuera que descarta lo escrito) en vacaciones, permisos, contratación, documentos y ausentismo. (3) Revisar si el backdrop propio de Contratación (`.ct-modal-backdrop`, `z-index: 9999`) también queda bajo el header.

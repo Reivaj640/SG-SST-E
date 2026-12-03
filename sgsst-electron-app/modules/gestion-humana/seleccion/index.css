@@ -504,20 +504,30 @@
 /* ═══════════════════════════════════════════════
    Expediente (cap. 6.4 · tabla 18)
    ═══════════════════════════════════════════════ */
+/* 📦1155 · El expediente vive en document.body: dentro de #gh-shell
+   (position:absolute; z-index:1) el header de la app (z-index 200002) le
+   tapaba el borde superior. Por eso el z-index va por encima de 200002. */
 .selg-exp {
   position: fixed;
   inset: 0;
-  z-index: 9000;
+  z-index: 200004;
+  display: flex;
   background: rgba(20, 33, 61, .32);
   overflow-y: auto;
   padding: 24px;
 }
+.selg-exp[hidden] { display: none; }
 .selg-exp__inner {
   display: grid;
   grid-template-columns: 300px minmax(0, 1fr);
+  /* 📦1155 · en un contenedor flex el ancho se ajusta al contenido: el 100%
+     devuelve el ancho de siempre (el max-width lo sigue topando). */
+  width: 100%;
   max-width: 1120px;
   min-height: 520px;
-  margin: 0 auto;
+  /* 📦1155 · `auto` en los cuatro lados: centra la tarjeta cuando cabe y, cuando
+     no cabe, la deja arrancar arriba para que el scroll la alcance entera. */
+  margin: auto;
   background: var(--kair-card);
   border: 1px solid var(--kair-line);
   border-radius: 16px;
@@ -712,17 +722,20 @@
 }
 .selg-kpis.is-loading { opacity: .55; }
 
+/* 📦1155 · Por encima del expediente (200004) y del header de la app (200002):
+   con 9500 el header tapaba el borde superior de los formularios largos. */
 .selg-modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 9500;
+  z-index: 200006;
   display: flex;
-  align-items: center;
-  justify-content: center;
   padding: 24px;
   background: rgba(20, 33, 61, .42);
+  overflow-y: auto;
 }
-.selg-modal { max-width: 560px; }
+/* 📦1155 · `margin: auto` en vez de align-items:center: centra el dialogo y, si
+   no cabe, lo deja arrancar arriba en vez de cortarlo por los dos lados. */
+.selg-modal { max-width: 560px; margin: auto; }
 .selg-modal--ancho { max-width: 860px; }
 .selg-modal--sm { max-width: 420px; }
 .selg-field { display: block; margin-bottom: 12px; }

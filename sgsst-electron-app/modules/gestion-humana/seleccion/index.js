@@ -118,7 +118,6 @@ class SeleccionComponent {
       '<div class="selg-estado" id="selg-vacio" hidden></div>' +
       '<div class="selg-estado" id="selg-sinresultados" hidden></div>' +
       '<div class="selg-estado selg-estado--error" id="selg-error" hidden></div>' +
-      '<div class="selg-exp" id="selg-exp" hidden></div>' +
       '</div>';
   }
 
@@ -758,12 +757,31 @@ class SeleccionComponent {
   // EXPEDIENTE (cap. 6.4)
   // ═══════════════════════════════════════════════════════════════════
 
+  // 📦1155 · El expediente vive en document.body. Dentro del contenedor de la
+  // vista quedaba bajo el header de la app (z-index 200002), que le tapaba el
+  // borde superior. Se crea una sola vez y se reutiliza.
+  _panelExpediente() {
+    var panel = document.getElementById('selg-exp');
+    if (!panel) {
+      panel = document.createElement('div');
+      panel.id = 'selg-exp';
+      panel.className = 'selg-exp';
+      panel.setAttribute('role', 'dialog');
+      panel.setAttribute('aria-modal', 'true');
+      panel.setAttribute('aria-label', 'Expediente del aspirante');
+      panel.hidden = true;
+    }
+    if (panel.parentNode !== document.body) document.body.appendChild(panel);
+    return panel;
+  }
+
   async _abrirExpediente(id, origen) {
     var self = this;
     this.seleccionado = id;
     this._filaOrigen = origen || null;
-    var panel = this.container.querySelector('#selg-exp');
-    if (panel) { panel.hidden = false; panel.classList.add('is-open'); }
+    var panel = this._panelExpediente();
+    panel.hidden = false;
+    panel.classList.add('is-open');
 
     var lista = this._visibles();
     var a = lista.filter(function (x) { return x.id === id; })[0] ||
@@ -778,7 +796,7 @@ class SeleccionComponent {
   }
 
   _cerrarExpediente() {
-    var panel = this.container.querySelector('#selg-exp');
+    var panel = document.getElementById('selg-exp');
     if (panel) { panel.hidden = true; panel.classList.remove('is-open'); }
     this.seleccionado = null;
     this._eventos = [];
@@ -790,8 +808,7 @@ class SeleccionComponent {
   }
 
   _renderExpediente(a, eventos) {
-    var panel = this.container.querySelector('#selg-exp');
-    if (!panel) return;
+    var panel = this._panelExpediente();
     var self = this;
     var lista = this._visibles();
     var obs = a.observacion || '';
@@ -1996,6 +2013,9 @@ class SeleccionComponent {
   destroy() {
     if (this._onKey) document.removeEventListener('keydown', this._onKey);
     this._cerrarMenu();
+    // 📦1155 · el expediente vive en document.body: se retira al desmontar la vista
+    var panel = document.getElementById('selg-exp');
+    if (panel && panel.parentNode) panel.parentNode.removeChild(panel);
   }
 
   // ─── El diálogo de confirmación (advertencias del cap. 7.2 y export
