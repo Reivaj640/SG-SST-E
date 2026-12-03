@@ -3,7 +3,9 @@
      selección (la traducción 1:1 de la hoja "PROCESO DE SELECCION").
 
      Estructura (cap. 6.1 de ST-09):
-       · KPI strip de 4 tarjetas (los números los calcula el main)
+       · KPI strip de 4 tarjetas (los números los calcula el main) pintadas
+         con el renderer compartido del módulo (📦1156 · las mismas cards
+         del Dashboard)
        · Toolbar única: segmentado Tabla | Tablero, buscador, filtro de
          período, filtro de cargo, filtro de estado, "Dados de baja (N)",
          Exportar, Importar CSV y "+ Nuevo aspirante" (primario azul)
@@ -18,8 +20,8 @@
 
 <div class="selg-wrap" id="selg-wrap">
 
-  <!-- ═══ KPI strip (cap. 6.2) ═══ -->
-  <div class="selg-kpis" id="selg-kpis" role="group" aria-label="Indicadores del seguimiento"></div>
+  <!-- ═══ KPI strip (cap. 6.2 · cards del módulo, 📦1156) ═══ -->
+  <div class="selg-kpis gh-cards" id="selg-kpis" role="group" aria-label="Indicadores del seguimiento"></div>
 
   <!-- ═══ Toolbar (cap. 6.3) ═══ -->
   <div class="selg-toolbar" id="selg-toolbar">

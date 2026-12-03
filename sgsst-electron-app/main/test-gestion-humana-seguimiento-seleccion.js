@@ -9,6 +9,7 @@
 //   · El exportador con las 11 cabeceras literales del cap. 7.7.
 //   · La vista (tabla, tablero, expediente, filtros) en jsdom.
 //   · El expediente y los modales por encima del header de la app (📦1155).
+//   · Las 4 cards del KPI strip pintadas con el renderer compartido (📦1156).
 //
 // Las MORDIDAS son mutaciones del código que tienen que hacer caer el test:
 // si una mordida no muerde, el test no está probando lo que dice.
@@ -30,6 +31,7 @@ const RUTA_BRIDGE = path.join(__dirname, 'seleccion-seguimiento-bridge.js');
 const RUTA_VISTA = path.join(__dirname, '..', 'modules', 'gestion-humana', 'seleccion', 'index.js');
 const RUTA_HTML = path.join(__dirname, '..', 'modules', 'gestion-humana', 'seleccion', 'index.html');
 const RUTA_CSS = path.join(__dirname, '..', 'modules', 'gestion-humana', 'seleccion', 'index.css');
+const RUTA_HELPER = path.join(__dirname, '..', 'modules', 'gestion-humana', 'shared', 'kpi-cards.js');
 
 // ═══════════════════════════════════════════════════════════════════
 // EL FIXTURE CANÓNICO (cap. 2.4 y Apéndice A)
@@ -511,6 +513,9 @@ async function correr(A) {
   win.fetch = function () {
     return Promise.resolve({ ok: true, text: function () { return Promise.resolve(A.html); } });
   };
+  // 📦1156 · La vista pinta sus KPIs con el renderer compartido del módulo: en
+  // la app real lo carga el index.html, aquí se inyecta antes de la vista.
+  win.eval(A.helper);
   win.eval(A.sel);
 
   const raiz = win.document.getElementById('raiz');
@@ -563,6 +568,50 @@ async function correr(A) {
   chk(kpiTexto.indexOf('Aspirantes del mes') >= 0, 'el KPI strip trae Aspirantes del mes');
   chk(kpiTexto.indexOf('Pruebas pendientes') >= 0, 'el KPI strip trae Pruebas pendientes');
   chk(kpiTexto.indexOf('Contratados') >= 0, 'el KPI strip trae Contratados');
+
+  // 📦1156 · Las 4 tarjetas del cap. 6.2 se pintan con el RENDERER COMPARTIDO
+  // del módulo: la misma estructura de las cards del Dashboard.
+  const tiraKpi = win.document.getElementById('selg-kpis');
+  eq(tiraKpi.querySelectorAll('article.gh-metric').length, 4,
+    '📦1156 · la tira trae las 4 cards del módulo');
+  chk(tiraKpi.classList.contains('gh-cards'),
+    '📦1156 · la tira usa el grid compartido del módulo');
+  eq(tiraKpi.querySelectorAll('.gh-metric__foot').length, 4,
+    '📦1156 · cada card trae su pie (el botón)');
+  eq(tiraKpi.querySelectorAll('svg.gh-metric__spark__svg').length, 4,
+    '📦1156 · cada card trae su curva');
+  eq(win.document.querySelectorAll('.selg-kpi').length, 0,
+    '📦1156 · no queda ninguna card vieja');
+  chk(A.css.indexOf('.selg-kpi {') < 0 && A.css.indexOf('.selg-kpi__') < 0,
+    '📦1156 · el CSS de la vista ya no declara la anatomía vieja');
+
+  // El pie es el que filtra: la tarjeta ya no es botón.
+  const filasAntes = win.document.querySelectorAll('#selg-tbody tr[data-id]').length;
+  const pieAsp = tiraKpi.querySelector('[data-gh-foot="aspirantes"]');
+  chk(!!pieAsp, '📦1156 · la card de aspirantes trae su pie');
+  if (pieAsp) pieAsp.click();
+  await new Promise(function (r) { setTimeout(r, 20); });
+  eq(win.document.querySelectorAll('#selg-tbody tr[data-id]').length, filasAntes,
+    '📦1156 · el pie de "Aspirantes" no filtra (solo baja a la tabla)');
+
+  const piePruebas = win.document.querySelector('#selg-kpis [data-gh-foot="pruebas"]');
+  chk(!!piePruebas, '📦1156 · la card de pruebas trae su pie');
+  if (piePruebas) piePruebas.click();
+  await new Promise(function (r) { setTimeout(r, 20); });
+  eq(comp.filtros.pruebas, true, '📦1156 · el pie aplica el filtro de pruebas');
+  const filasFiltro = win.document.querySelectorAll('#selg-tbody tr[data-id]').length;
+  chk(filasFiltro === comp._visibles().length && filasFiltro < filasAntes,
+    '📦1156 · la tabla queda filtrada por el pie',
+    filasFiltro + ' de ' + filasAntes);
+  chk(win.document.querySelector('#selg-kpis [data-gh-foot="pruebas"]').textContent.indexOf('Quitar') >= 0,
+    '📦1156 · el pie pasa a "Quitar el filtro"');
+
+  const piePruebas2 = win.document.querySelector('#selg-kpis [data-gh-foot="pruebas"]');
+  if (piePruebas2) piePruebas2.click();
+  await new Promise(function (r) { setTimeout(r, 20); });
+  eq(comp.filtros.pruebas, false, '📦1156 · el segundo clic quita el filtro');
+  eq(win.document.querySelectorAll('#selg-tbody tr[data-id]').length, filasAntes,
+    '📦1156 · la tabla vuelve a todas las filas');
 
   // El buscador (debounce 260 ms).
   const buscar = win.document.getElementById('selg-buscar');
@@ -1062,6 +1111,35 @@ const MORDIDAS = [
     muta: function (A) {
       A.css = mutar(A.css, ".selg-exp[hidden] { display: none; }", ".selg-exp[hidden] { display: flex; }");
     }
+  },
+  {
+    nombre: '📦1156 · la vista vuelve a su KPI strip propio (sin las cards del módulo)',
+    muta: function (A) {
+      A.sel = mutar(A.sel,
+        "    window.GHKpiCards.render(bar, this._cardsKpis(), function (vista) {",
+        "    bar.innerHTML = '<span class=\"selg-kpi__l\">viejo</span>';\n" +
+        "    if (false) window.GHKpiCards.render(bar, this._cardsKpis(), function (vista) {");
+    }
+  },
+  {
+    nombre: '📦1156 · el pie deja de filtrar',
+    muta: function (A) {
+      A.sel = mutar(A.sel, "      self._kpiClic(vista);", "      void vista;");
+    }
+  },
+  {
+    nombre: '📦1156 · la tira deja de usar el grid compartido del módulo',
+    muta: function (A) {
+      A.html = mutar(A.html,
+        'class="selg-kpis gh-cards" id="selg-kpis"',
+        'class="selg-kpis" id="selg-kpis"');
+    }
+  },
+  {
+    nombre: '📦1156 · el CSS vuelve a declarar la anatomía vieja',
+    muta: function (A) {
+      A.css = A.css + '\n.selg-kpi { padding: 13px 16px; }\n.selg-kpi__v { font-size: 24px; }\n';
+    }
   }
 ];
 
@@ -1078,6 +1156,7 @@ const MORDIDAS = [
     sel: fs.readFileSync(RUTA_VISTA, 'utf8'),
     html: fs.readFileSync(RUTA_HTML, 'utf8'),
     css: fs.readFileSync(RUTA_CSS, 'utf8'),
+    helper: fs.readFileSync(RUTA_HELPER, 'utf8'),
     bridge: fs.readFileSync(RUTA_BRIDGE, 'utf8'),
     bridgePath: RUTA_BRIDGE
   };
@@ -1132,6 +1211,7 @@ const MORDIDAS = [
   console.log('   · la tabla, el tablero de 6 columnas y el expediente funcionan');
   console.log('   · la baja es logica: motivo obligatorio, autor, fecha y restauración');
   console.log('   · ningún modal se cierra sin permiso: clic por fuera, X, Cancelar y Esc preguntan');
+  console.log('   · los 4 KPIs se pintan con las cards del módulo y el pie es el que filtra');
   process.exit(0);
 })().catch(function (e) {
   console.error('\n❌ el test reventó:', e && e.stack ? e.stack : e);

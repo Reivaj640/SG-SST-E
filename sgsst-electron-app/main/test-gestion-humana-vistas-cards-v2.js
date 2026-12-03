@@ -3,23 +3,23 @@
 // las CARDS v2 (las mismas del Dashboard): 4 cards, cada una con su curva REAL
 // de 12 meses y su pie que lleva a la sección de la misma pantalla.
 //
-// 📦1152 · ST-09 · LA VISTA "SELECCIÓN" YA NO USA LAS CARDS v2: ahora trae su
-// propio KPI strip (el del cap. 6.2 de ST-09) sobre el dataset del
-// seguimiento (`sel_aspirantes`), y sus números los calcula el MAIN. Este test
-// sigue cubriendo las CARDS v2 de la vista "Contratación" (que no cambió) y
-// verifica que la vista "Selección" NO vuelva a las cards: que trae su strip
-// propio, con los 4 rótulos del cap. 6.2, y que el MAIN es quien los calcula.
+// 📦1156 · LA VISTA "SELECCIÓN" VUELVE AL LENGUAJE DEL MÓDULO: sus 4 KPIs del
+// cap. 6.2 de ST-09 se pintan con el renderer compartido (window.GHKpiCards),
+// igual que el Dashboard y la Contratación. Los números los sigue calculando el
+// MAIN; lo que cambia es la estructura (card dentro de card, chip, curva y pie)
+// y que el clic que filtra pasa al PIE (la tarjeta ya no es botón).
 //
 // -- Lo que este test fija --
-//   1. LA VISTA DE SELECCIÓN NO USA LAS CARDS v2 (tiene su KPI strip propio)
-//      y la de Contratación sigue con el grid compartido del módulo.
-//   2. Los 4 rótulos del KPI strip de la vista de Selección son los del
-//      cap. 6.2 de ST-09 y sus números los calcula el MAIN (no la vista).
+//   1. LAS DOS VISTAS USAN LAS CARDS v2 del módulo (4 cada una), con el grid
+//      compartido (.gh-cards) y la curva plana del Dashboard.
+//   2. Los 4 rótulos de la vista de Selección son los del cap. 6.2 de ST-09 y
+//      sus números los calcula el MAIN (no la vista).
 //   3. LAS CURVAS SON REALES: cada curva cuenta SU fecha (la del paso), no la
 //      de creación. Una curva sin dato dibuja la línea de puntos, nunca un 0.
 //   4. "EN PROCESO" DE LA CONTRATACIÓN cuenta las etapas 4 a 6 (lo que esa
 //      pantalla muestra), no todo el módulo.
-//   5. EL PIE LLEVA A LA SECCIÓN DE LA MISMA PANTALLA (baja y la marca).
+//   5. EL PIE LLEVA A LA SECCIÓN DE LA MISMA PANTALLA (baja y la marca): en
+//      Selección, además, APLICA el filtro de la card.
 //   6. EL CSS COMPACTO VIVE UNA VEZ (el archivo compartido del módulo).
 //   7. LA INTEGRIDAD: sin CJK, EOL LF, sellos al día y todo compila.
 //
@@ -28,7 +28,6 @@
 // del codigo real que DEBEN hacer caer este test.
 //
 // Uso: node main/test-gestion-humana-vistas-cards-v2.js
-
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -50,6 +49,7 @@ const ORIGINAL = {
     sel: leer('modules/gestion-humana/seleccion/index.js'),
     htmlCt: leer('modules/gestion-humana/contratacion/index.html'),
     htmlSel: leer('modules/gestion-humana/seleccion/index.html'),
+    cssSel: leer('modules/gestion-humana/seleccion/index.css'),
     cssModulo: leer('modules/gestion-humana/gestion-humana-home.css'),
     idx: leer('index.html')
 };
@@ -84,6 +84,28 @@ function isoMes(offset, dia) {
     return yy + '-' + ('0' + (mm + 1)).slice(-2) + '-' + ('0' + (dia || 15)).slice(-2);
 }
 function creado(offset) { return isoMes(offset) + 'T15:00:00.000Z'; }
+
+// 📦1156 · La muestra de la vista de Selección (el dataset `sel_aspirantes`).
+// OJO: el apto de a-1 es de hace 1 mes y el de a-3 de este mes, pero se
+// INICIARON hace 0 y 2 meses: así el test ve que la curva de contratados cuenta
+// la fecha del APTO y no la de inicio.
+function ASPIRANTES() {
+    return [
+        { id: 'a-1', nombre: 'UNO', cargo: 'ANALISTA', fechaInicio: isoMes(0),
+          aptoEstado: 'contratado',
+          etapas: { pruebas: { estado: 'realizado', fecha: isoMes(0) },
+                    examenes: { estado: 'programado', fecha: isoMes(1) },
+                    apto: { estado: 'realizado', fecha: isoMes(-1) },
+                    contratacion: { estado: 'pendiente', fecha: null } } },
+        { id: 'a-2', nombre: 'DOS', cargo: 'ANALISTA', fechaInicio: isoMes(-2),
+          aptoEstado: 'pendiente',
+          etapas: { pruebas: { estado: 'pendiente', fecha: null } } },
+        { id: 'a-3', nombre: 'TRES', cargo: 'AUXILIAR', fechaInicio: isoMes(-2),
+          aptoEstado: 'contratado',
+          etapas: { pruebas: { estado: 'realizado', fecha: isoMes(-2) },
+                    apto: { estado: 'realizado', fecha: isoMes(0) } } }
+    ];
+}
 
 // OJO: el createdAt y la fecha del paso van en meses DISTINTOS a proposito:
 // asi el test ve que cada curva cuenta SU fecha y no la de creacion.
@@ -153,14 +175,21 @@ function nodoKpi() {
 // 📦1152 · Cada vista pide SU nodo: la de Contratación pide '#ct-kpi-bar' y la
 // de Selección '#selg-kpis'. Lo que no es de ninguno es un "destino" (el pie
 // baja y marca).
-function contenedor(nodos) {
+// 📦1156 · Cada vista pide SU nodo: la de Contratación pide '#ct-kpi-bar' y la
+// de Selección '#selg-kpis'. Lo que no es de ninguno es un "destino" (el pie
+// baja y marca). `soloDestinos` acota qué selectores SON destino: la vista de
+// Selección repinta la tabla al filtrar y en este vm no hay tabla (si el nodo
+// existiera, `_renderTabla` le pediría `querySelectorAll` y reventaría).
+function contenedor(nodos, soloDestinos) {
     const destinos = {};
     const mapa = nodos || {};
+    const lista = soloDestinos || null;
     return {
         _destinos: destinos,
         innerHTML: '', textContent: '', style: {}, children: [],
         querySelector: function (sel) {
             if (Object.prototype.hasOwnProperty.call(mapa, sel)) return mapa[sel];
+            if (lista && lista.indexOf(sel) < 0) return null;
             if (!destinos[sel]) {
                 destinos[sel] = {
                     sel: sel,
@@ -213,11 +242,14 @@ function vistasEnVm(A) {
     vm.runInContext(A.ct, sandbox, { filename: 'contratacion/index.js' });
     vm.runInContext(A.sel, sandbox, { filename: 'seleccion/index.js' });
 
-    // 📦1152 · La vista de Selección ya NO pinta cards: pinta su KPI strip
-    // propio (el del cap. 6.2 de ST-09). Se le da su nodo y se pinta.
+    // 📦1156 · La vista de Selección pinta sus 4 KPIs con el renderer
+    // compartido: se le da su nodo, su dataset y los KPIs que calcula el MAIN.
     const kpiSel = nodoKpi();
-    const contSel = contenedor({ '#selg-kpis': kpiSel });
+    const contSel = contenedor({ '#selg-kpis': kpiSel }, ['#selg-panel-tabla']);
     const instSel = new sandbox.window.SeleccionComponent(contSel, 'EMPRESA DEMO', 'Selección y Contratación', 'Selección', function () { });
+    instSel.aspirantes = ASPIRANTES();
+    instSel.kpis = { aspirantesMes: 3, pruebasPendientes: 1, examenesPorCoordinar: 1, contratados: 2 };
+    instSel.periodo = isoMes(0).slice(0, 7);
     instSel._renderKpis();
 
     const kpiCt = nodoKpi();
@@ -229,6 +261,7 @@ function vistasEnVm(A) {
     return {
         instSel: instSel, contSel: contSel, kpiSel: kpiSel,
         instCt: instCt, contCt: contCt, kpiCt: kpiCt,
+        cardsSel: instSel._cardsKpis(),
         cardsCt: instCt._cardsContratacion()
     };
 }
@@ -243,9 +276,9 @@ function sinPuntuacion(ancla) {
 function rotulos(html) {
     return (html.match(/gh-metric__label">([^<]*)/g) || []).map(function (s) { return s.split('">')[1]; });
 }
-// 📦1152 · Los rotulos del KPI strip de la vista de Selección (ST-09, cap. 6.2).
+// 📦1156 · Los rotulos de las cards de la vista de Selección (ST-09, cap. 6.2).
 function rotulosSel(html) {
-    return (html.match(/selg-kpi__l">([^<]*)/g) || []).map(function (s) { return s.split('">')[1]; });
+    return (html.match(/gh-metric__label">([^<]*)/g) || []).map(function (s) { return s.split('">')[1]; });
 }
 function chips(html) {
     return (html.match(/gh-metric__chip gh-metric__chip--[a-z]+">([^<]*)/g) || []).map(function (s) { return s.split('">')[1]; });
@@ -266,25 +299,29 @@ function correr(A) {
     const htmlSel = v.kpiSel.innerHTML;
     const htmlCt = v.kpiCt.innerHTML;
 
-    /* ══ 1 · LA SELECCIÓN NO USA LAS CARDS v2 ══ */
-    ok('1) la vista de seleccion ya NO usa las CARDS v2 (tiene su strip del cap. 6.2)',
-        (htmlSel.match(/<article class="gh-metric/g) || []).length === 0 &&
-        htmlSel.indexOf('gh-kpi-bar') < 0 && A.sel.indexOf('GHKpiCards') < 0 &&
+    /* ══ 1 · LAS DOS VISTAS USAN LAS CARDS v2 DEL MÓDULO ══ */
+    ok('1) la vista de seleccion pinta 4 CARDS v2 (las mismas del Dashboard)',
+        (htmlSel.match(/<article class="gh-metric/g) || []).length === 4 &&
+        htmlSel.indexOf('gh-kpi-bar') < 0 && A.sel.indexOf('GHKpiCards') >= 0 &&
         A.htmlSel.indexOf('id="selg-kpis"') >= 0,
         (htmlSel.match(/<article class="gh-metric/g) || []).length + ' cards');
     ok('1) la vista de contratacion pinta 4 CARDS (no la barra vieja)',
         (htmlCt.match(/<article class="gh-metric/g) || []).length === 4 &&
         htmlCt.indexOf('gh-kpi-bar') < 0,
         (htmlCt.match(/<article class="gh-metric/g) || []).length + ' cards');
-    ok('1) cada vista declara su propio strip (el grid compartido es el de contratacion)',
+    ok('1) cada vista declara el grid compartido del modulo (gh-cards)',
         /id="ct-kpi-bar" class="ct-kpi-bar gh-cards"/.test(A.htmlCt) &&
-        /id="selg-kpis"/.test(A.htmlSel) &&
+        /class="selg-kpis gh-cards" id="selg-kpis"/.test(A.htmlSel) &&
         A.htmlCt.indexOf('gh-metrics') < 0 && A.htmlSel.indexOf('gh-metrics') < 0,
         'la clase vive en el HTML de cada vista');
-    ok('1) la vista de contratacion usa la curva plana (viewBox 200x12)',
-        (htmlCt.match(/viewBox="0 0 200 12"/g) || []).length === 4,
-        (htmlCt.match(/viewBox="0 0 200 12"/g) || []).length + ' curvas');
-
+    ok('1) las dos vistas usan la curva plana (viewBox 200x12)',
+        (htmlCt.match(/viewBox="0 0 200 12"/g) || []).length === 4 &&
+        (htmlSel.match(/viewBox="0 0 200 12"/g) || []).length === 4,
+        (htmlSel.match(/viewBox="0 0 200 12"/g) || []).length + ' curvas en seleccion');
+    ok('1) la vista de seleccion ya NO trae la anatomia vieja de su strip',
+        htmlSel.indexOf('selg-kpi') < 0 && A.sel.indexOf('selg-kpi__') < 0 &&
+        A.cssSel.indexOf('.selg-kpi {') < 0 && A.cssSel.indexOf('.selg-kpi__') < 0,
+        'ni el HTML pintado, ni el JS, ni el CSS de la vista');
     /* ══ 2 · LOS 4 KPI DE LA SELECCIÓN (cap. 6.2 de ST-09) ══ */
     const rSel = rotulosSel(htmlSel);
     ok('2) la vista de seleccion pinta los 4 KPI del cap. 6.2 (ST-09)',
@@ -294,6 +331,9 @@ function correr(A) {
     ok('2) los KPI de la seleccion los calcula el MAIN (no la vista)',
         A.sel.indexOf('this.kpis = d.kpis') >= 0 && A.sel.indexOf('selGetSeguimiento') >= 0,
         'la vista solo pinta lo que le llega');
+    ok('2) la card de aspirantes trae el numero del MAIN (no el de la serie)',
+        v.cardsSel[0].value === 3 && v.cardsSel[0].serie.length === 12,
+        v.cardsSel[0].value + ' | ' + JSON.stringify(v.cardsSel[0].serie));
     const rCt = rotulos(htmlCt);
     ok('2) la contratacion cuenta su pipeline',
         rCt.length === 4 && rCt[0] === 'Total procesos' && rCt[1] === 'En proceso' &&
@@ -310,8 +350,15 @@ function correr(A) {
     ok('3) la curva de completados cuenta el mes del cierre (S400)',
         serieCerrados[10] === 1 && serieCerrados[11] === 0,
         JSON.stringify(serieCerrados));
+    // 📦1156 · La curva de contratados de la Selección cuenta el mes del APTO
+    // (a-1 lo tiene hace 1 mes y a-3 este mes), no el de inicio.
+    const serieSel = v.cardsSel[3].serie;
+    ok('3) la curva de contratados de la seleccion cuenta el mes del apto',
+        serieSel[10] === 1 && serieSel[11] === 1 && serieSel[9] === 0,
+        JSON.stringify(serieSel));
     ok('3) la curva sin dato NO se inventa (la linea de puntos)',
-        htmlCt.indexOf('stroke-dasharray="3 4"') >= 0,
+        htmlCt.indexOf('stroke-dasharray="3 4"') >= 0 &&
+        htmlSel.indexOf('stroke-dasharray="3 4"') >= 0,
         'la card de examenes no tiene historial');
     ok('3) la curva NO se estira (sin preserveAspectRatio)',
         htmlSel.indexOf('preserveAspectRatio') < 0 && htmlCt.indexOf('preserveAspectRatio') < 0);
@@ -343,6 +390,19 @@ function correr(A) {
         v.cardsCt.every(function (c) { return A.htmlCt.indexOf(sinPuntuacion(c.ancla)) >= 0; }),
         'los bloques existen');
 
+    // 📦1156 · Los pies de la Selección: bajan a la tabla y aplican su filtro.
+    const piesSel = v.kpiSel.querySelectorAll('.gh-metric__foot');
+    ok('5) la seleccion tiene 4 pies', piesSel.length === 4, piesSel.length);
+    piesSel.forEach(function (p) { p.click(); });
+    const destinoSel = v.contSel._destinos['#selg-panel-tabla'];
+    ok('5) el pie de la seleccion baja a la tabla',
+        !!destinoSel && destinoSel.scrolls === 4,
+        destinoSel ? destinoSel.scrolls + ' bajadas' : 'sin destino');
+    ok('5) el pie de la seleccion aplica el filtro de su card',
+        v.instSel.filtros.pruebas === true && v.instSel.filtros.examenes === true &&
+        v.instSel.filtros.estado === 'contratados',
+        JSON.stringify(v.instSel.filtros));
+
     /* ══ 6 · EL CSS COMPACTO VIVE UNA VEZ ══ */
     ok('6) el CSS compacto esta en el archivo compartido del modulo (y en uno solo)',
         /\.gh-cards\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fit/.test(A.css) &&
@@ -354,18 +414,21 @@ function correr(A) {
         'el CSS compartido del modulo se queda como estaba');
     ok('6) el index.html carga el CSS compartido de las cards',
         /shared\/kpi-cards\.css\?v=GH-20261130-cards-v5/.test(A.idx));
+    ok('7) el index.html carga la vista de seleccion con el sello nuevo',
+        /seleccion\/index\.css\?v=GH-20261203-cards1156/.test(A.idx));
 
     /* ══ 7 · LA INTEGRIDAD ══ */
     const cjk = /[\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF\u0400-\u04FF]/;
     ok('7) sin CJK, cirilico ni hangul en lo que se toco',
-        !cjk.test(A.sel) && !cjk.test(A.ct) && !cjk.test(A.css));
+        !cjk.test(A.sel) && !cjk.test(A.ct) && !cjk.test(A.css) && !cjk.test(A.cssSel));
     ok('7) el EOL de lo que se toco es LF puro',
-        eolDe(A.sel) === 'lf' && eolDe(A.ct) === 'lf' && eolDe(A.css) === 'lf',
+        eolDe(A.sel) === 'lf' && eolDe(A.ct) === 'lf' && eolDe(A.css) === 'lf' &&
+        eolDe(A.cssSel) === 'lf',
         eolDe(A.sel) + '/' + eolDe(A.ct) + '/' + eolDe(A.css));
     ok('7) las 2 vistas y el helper compilan',
         compila(A.sel) && compila(A.ct) && compila(A.helper));
     ok('7) el index.html carga las 2 vistas con el sello nuevo',
-        /seleccion\/index\.js\?v=GH-20261203-centrado1155/.test(A.idx) &&
+        /seleccion\/index\.js\?v=GH-20261203-cards1156/.test(A.idx) &&
         /contratacion\/index\.js\?v=GH-20261130-cards-v4/.test(A.idx));
 
     return {
@@ -377,14 +440,12 @@ function correr(A) {
 // -- Las mordidas -------------------------------------------------------------
 const MORDIDAS = [
     {
-        nombre: 'la seleccion vuelve a las CARDS v2',
+        nombre: 'la seleccion vuelve a su KPI strip propio (sin las cards v2)',
         muta: function (A) {
             A.sel = mutar(A.sel,
-                "  _renderKpis() {\n" +
-                "    var bar = this.container.querySelector('#selg-kpis');",
-                "  _renderKpis() {\n" +
-                "    var bar = this.container.querySelector('#selg-kpis');\n" +
-                "    if (window.GHKpiCards) window.GHKpiCards.render(bar, [], function () {});",
+                "    window.GHKpiCards.render(bar, this._cardsKpis(), function (vista) {",
+                "    bar.innerHTML = '<span class=\"selg-kpi__l\">viejo</span>';\n" +
+                "    if (false) window.GHKpiCards.render(bar, this._cardsKpis(), function (vista) {",
                 'mordida 1');
         }
     },
@@ -445,7 +506,7 @@ const MORDIDAS = [
         nombre: 'los sellos no se bumpean',
         muta: function (A) {
             A.idx = mutar(A.idx,
-                'modules/gestion-humana/seleccion/index.js?v=GH-20261203-centrado1155',
+                'modules/gestion-humana/seleccion/index.js?v=GH-20261203-cards1156',
                 'modules/gestion-humana/seleccion/index.js?v=GH-20261202-st08',
                 'mordida 7');
         }
@@ -459,6 +520,24 @@ const MORDIDAS = [
                 "'<svg viewBox=\"0 0 ' + W + ' ' + H + '\" class=\"gh-metric__spark__svg\" preserveAspectRatio=\"none\" aria-hidden=\"true\">' +\n" +
                 "        '<line",
                 'mordida 8');
+        }
+    },
+    {
+        nombre: 'el pie de la seleccion deja de bajar a la tabla',
+        muta: function (A) {
+            A.sel = mutar(A.sel,
+                "      window.GHKpiCards.irA(self.container, '#selg-panel-tabla');",
+                "      window.GHKpiCards.irA(self.container, '');",
+                'mordida 9');
+        }
+    },
+    {
+        nombre: 'la curva de contratados de la seleccion cuenta la fecha de inicio',
+        muta: function (A) {
+            A.sel = mutar(A.sel,
+                "function (a) { return a.etapas && a.etapas.apto ? a.etapas.apto.fecha : null; }",
+                "function (a) { return a.fechaInicio; }",
+                'mordida 10');
         }
     }
 ];
@@ -503,9 +582,8 @@ console.log('   ' + mudas + '/' + MORDIDAS.length + ' mordidas muerden');
 
 console.log('\n── 3 · el resumen ────────────────────────────────────────────────');
 console.log('   ' + res.checks.length + '/' + res.checks.length + ' checks | ' + mudas + ' mordidas');
-console.log('\n✅ La vista "Contratación" sigue con las cards del módulo y la vista');
-console.log('   "Selección" con su KPI strip propio de ST-09 (cap. 6.2):');
-console.log('   · 4 cards en Contratación, con la curva REAL de su etapa');
-console.log('   · el pie baja a la sección de la misma pantalla');
+console.log('\n✅ Las dos vistas usan las CARDS v2 del módulo (las del Dashboard):');
+console.log('   · 4 cards en Selección y 4 en Contratación, con la curva REAL de su fecha');
+console.log('   · el pie baja a la sección de la misma pantalla (y en Selección filtra)');
 console.log('   · el CSS compacto vive una vez, en el archivo compartido');
 console.log('=======================================');

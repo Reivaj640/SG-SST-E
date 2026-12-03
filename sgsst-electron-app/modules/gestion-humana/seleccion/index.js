@@ -81,7 +81,7 @@ class SeleccionComponent {
     // Fallback inline: los MISMOS contenedores que el archivo HTML declara
     // (el test verifica que los dos coincidan en los ids que la vista usa).
     return '<div class="selg-wrap" id="selg-wrap">' +
-      '<div class="selg-kpis" id="selg-kpis" role="group" aria-label="Indicadores del seguimiento"></div>' +
+      '<div class="selg-kpis gh-cards" id="selg-kpis" role="group" aria-label="Indicadores del seguimiento"></div>' +
       '<div class="selg-toolbar" id="selg-toolbar">' +
         '<div class="selg-seg" role="tablist" aria-label="Vista del seguimiento">' +
           '<button type="button" role="tab" class="selg-seg__btn is-on" data-selg-lente="tabla" aria-selected="true">Tabla</button>' +
@@ -172,65 +172,100 @@ class SeleccionComponent {
   // KPIs (cap. 6.2 y 7.3 · los números los calcula el main)
   // ═══════════════════════════════════════════════════════════════════
 
+  // 📦1156 · Las 4 tarjetas del cap. 6.2 se pintan con el RENDERER COMPARTIDO
+  // del módulo (window.GHKpiCards): la MISMA estructura de las cards del
+  // Dashboard (card dentro de card, rótulo, valor + chip, bajada, curva y el
+  // pie que es el botón). Los números siguen viniendo del main.
   _renderKpis() {
     var bar = this.container.querySelector('#selg-kpis');
-    if (!bar) return;
-    var k = this.kpis || {};
+    if (!bar || !window.GHKpiCards) return;
     var self = this;
-    var mes = this.periodo && this.periodo !== 'todos' ? this._mesEnPalabras(this.periodo) : 'Todos los periodos';
+    window.GHKpiCards.render(bar, this._cardsKpis(), function (vista) {
+      // El pie es el botón: aplica el filtro de la card (el de "Aspirantes"
+      // no tiene) y baja a la tabla, que es la sección que explica el número.
+      self._kpiClic(vista);
+      if (self.lente !== 'tabla') self._cambiarLente('tabla');
+      window.GHKpiCards.irA(self.container, '#selg-panel-tabla');
+    });
+  }
 
-    var tarjetas = [
+  // 📦1156 · Los 4 ítems del renderer compartido. El rótulo es el del cap. 6.2,
+  // el valor lo calcula el main y el chip se deriva del dato (nunca se inventa).
+  _cardsKpis() {
+    var k = this.kpis || {};
+    var H = window.GHKpiCards;
+    var f = H.fmt;
+    var mes = this.periodo && this.periodo !== 'todos' ? this._mesEnPalabras(this.periodo) : 'Todos los periodos';
+    var nAsp = k.aspirantesMes || 0;
+    var nPruebas = k.pruebasPendientes || 0;
+    var nExamenes = k.examenesPorCoordinar || 0;
+    var nContratados = k.contratados || 0;
+
+    // La ventana de 12 meses la cuenta el helper (una sola vez en el módulo):
+    // los iniciados por su fecha de inicio y los contratados por la fecha en
+    // que se decidió el apto (de ahí sale `aptoEstado`). El que no tenga esa
+    // fecha no entra en la curva, y sin dato la curva dibuja la línea de
+    // puntos: nunca un 0 inventado.
+    var iniciados = H.serie12Meses(this.aspirantes, function (a) { return a.fechaInicio; });
+    var contratados = H.serie12Meses(this.aspirantes.filter(function (a) {
+      return a.aptoEstado === 'contratado';
+    }), function (a) { return a.etapas && a.etapas.apto ? a.etapas.apto.fecha : null; });
+
+    var en12 = iniciados.reduce(function (n, v) { return n + v; }, 0);
+    var conPruebas = Math.max(0, nAsp - nPruebas);
+    var pct = nAsp > 0 ? Math.round((nContratados / nAsp) * 100) : 0;
+
+    return [
       {
         clave: 'aspirantes',
-        etiqueta: 'Aspirantes del mes',
-        valor: k.aspirantesMes || 0,
-        badge: '+' + (k.aspirantesMes || 0),
-        tono: 'blue',
-        pie: 'Iniciados · ' + mes,
-        filtro: null
+        sparkH: 12,
+        label: 'Aspirantes del mes',
+        value: nAsp,
+        chipTone: nAsp > 0 ? 'blue' : 'slate',
+        chipTexto: nAsp > 0 ? f(en12) + ' en 12 meses' : 'Sin aspirantes',
+        sub: 'Iniciados · ' + mes,
+        serie: iniciados,
+        pieTexto: 'Ver la tabla',
+        vista: 'aspirantes'
       },
       {
         clave: 'pruebas',
-        etiqueta: 'Pruebas pendientes',
-        valor: k.pruebasPendientes || 0,
-        badge: (k.pruebasPendientes || 0) > 0 ? (k.pruebasPendientes + ' este mes') : 'Al dia',
-        tono: (k.pruebasPendientes || 0) > 0 ? 'amber' : 'green',
-        pie: 'Sin resultado de pruebas',
-        filtro: 'pruebas'
+        sparkH: 12,
+        label: 'Pruebas pendientes',
+        value: nPruebas,
+        chipTone: nPruebas > 0 ? 'warn' : 'ok',
+        chipTexto: nPruebas > 0 ? f(conPruebas) + ' con pruebas' : 'Al día',
+        sub: 'Sin resultado de pruebas',
+        // El estado de hoy no tiene histórico guardado: sin curva.
+        serie: [],
+        pieTexto: this.filtros.pruebas ? 'Quitar el filtro' : 'Filtrar pruebas',
+        vista: 'pruebas'
       },
       {
         clave: 'examenes',
-        etiqueta: 'Exámenes por coordinar',
-        valor: k.examenesPorCoordinar || 0,
-        badge: this._chipExamenes(),
-        tono: (k.examenesPorCoordinar || 0) > 0 ? 'amber' : 'green',
-        pie: 'Programados según observación',
-        filtro: 'examenes'
+        sparkH: 12,
+        label: 'Exámenes por coordinar',
+        value: nExamenes,
+        chipTone: nExamenes > 0 ? 'warn' : 'ok',
+        chipTexto: this._chipExamenes(),
+        sub: 'Programados según observación',
+        serie: [],
+        pieTexto: this.filtros.examenes ? 'Quitar el filtro' : 'Filtrar exámenes',
+        vista: 'examenes'
       },
       {
         clave: 'contratados',
-        etiqueta: 'Contratados',
-        valor: k.contratados || 0,
-        badge: 'Al dia',
-        tono: 'green',
-        pie: 'Apto CONTRATADO · ' + mes,
-        filtro: 'contratados'
+        sparkH: 12,
+        label: 'Contratados',
+        value: nContratados,
+        chipTone: pct >= 50 ? 'ok' : (pct > 0 ? 'warn' : 'slate'),
+        chipTexto: nAsp > 0 ? f(pct) + '% del periodo' : 'Sin aspirantes',
+        sub: 'Apto CONTRATADO · ' + mes,
+        serie: contratados,
+        pieTexto: this.filtros.estado === 'contratados' ? 'Quitar el filtro' : 'Filtrar contratados',
+        vista: 'contratados'
       }
     ];
-
-    bar.innerHTML = tarjetas.map(function (t) {
-      return '<button type="button" class="selg-kpi" data-selg-kpi="' + t.clave + '" ' +
-        'aria-label="' + self._escHtml(t.etiqueta + ': ' + t.valor) + '">' +
-        '<span class="selg-kpi__l">' + self._escHtml(t.etiqueta) + '</span>' +
-        '<span class="selg-kpi__v">' + t.valor + '</span>' +
-        '<span class="selg-kpi__c">' + self._escHtml(t.pie) + '</span>' +
-        '<span class="selg-badge selg-badge--' + t.tono + '">' + self._escHtml(t.badge) + '</span>' +
-      '</button>';
-    }).join('');
-
-    bar.querySelectorAll('[data-selg-kpi]').forEach(function (btn) {
-      btn.onclick = function () { self._kpiClic(btn.getAttribute('data-selg-kpi')); };
-    });
   }
 
   // El chip de "Examenes por coordinar" muestra la fecha de la ventana de
@@ -249,7 +284,6 @@ class SeleccionComponent {
 
   // Clic en un KPI = aplicar el filtro asociado (cap. 6.1 punto 3).
   _kpiClic(clave) {
-    var self = this;
     if (clave === 'pruebas') {
       this.filtros.pruebas = !this.filtros.pruebas;
       this._avisarFiltro(this.filtros.pruebas ? 'Mostrando solo los que tienen pruebas pendientes.' : 'Filtro de pruebas quitado.');
@@ -267,7 +301,9 @@ class SeleccionComponent {
     this.pagina = 1;
     this._renderTabla();
     this._renderEstados();
-    void self;
+    // 📦1156 · El pie de la card dice lo que hace el clic: se repinta la tira
+    // para que pase de "Filtrar ..." a "Quitar el filtro".
+    this._renderKpis();
   }
 
   _avisarFiltro(msg) {

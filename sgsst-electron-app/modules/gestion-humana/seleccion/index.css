@@ -19,54 +19,15 @@
 }
 
 /* ═══════════════════════════════════════════════
-   KPI strip (cap. 6.2 · tabla 17)
-   ═══════════════════════════════════════════════ */
+   KPI strip (cap. 6.2 · 📦1156)
+   ═══════════════════════════════════════════════
+   La tira ya NO trae anatomía propia: las 4 tarjetas las pinta el renderer
+   compartido del módulo (window.GHKpiCards) con las clases gh-metric--v2 y
+   el grid es el compartido (.gh-cards, en shared/kpi-cards.css). Aquí solo
+   queda el aire de abajo: si esta vista vuelve a declarar columnas, le gana
+   al grid del módulo y las cards dejan de verse como las del Dashboard. */
 .selg-kpis {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
   margin-bottom: 14px;
-}
-
-.selg-kpi {
-  position: relative;
-  display: block;
-  width: 100%;
-  text-align: left;
-  padding: 13px 16px;
-  background: var(--kair-card);
-  border: 1px solid var(--kair-line);
-  border-radius: 16px;
-  box-shadow: var(--kair-shadow);
-  cursor: pointer;
-  transition: border-color var(--kair-t), transform var(--kair-t);
-}
-.selg-kpi:hover { border-color: rgba(32, 87, 184, .4); }
-.selg-kpi:focus-visible { outline: 2px solid var(--kair-blue); outline-offset: 2px; }
-
-.selg-kpi__l {
-  display: block;
-  padding-right: 78px;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-  color: var(--kair-text-3);
-}
-.selg-kpi__v {
-  display: block;
-  margin-top: 4px;
-  font-family: var(--kair-font-title);
-  font-weight: 800;
-  font-size: 24px;
-  line-height: 1.1;
-  color: var(--kair-text);
-}
-.selg-kpi__c {
-  display: block;
-  margin-top: 2px;
-  font-size: 11px;
-  color: var(--kair-text-3);
 }
 
 /* Badges (cap. 9.2) */
@@ -79,12 +40,6 @@
   font-size: 10.5px;
   font-weight: 700;
   white-space: nowrap;
-}
-.selg-kpi .selg-badge {
-  position: absolute;
-  top: 13px;
-  right: 14px;
-  height: 22px;
 }
 .selg-badge--green { background: var(--kair-green-soft); color: var(--kair-green-text); }
 .selg-badge--amber { background: var(--kair-amber-soft); color: var(--kair-amber-text); }
@@ -792,9 +747,9 @@
    Responsive (cap. 6.7)
    ═══════════════════════════════════════════════ */
 
-/* 640-1023: KPIs 2x2, el expediente pasa a drawer de 480 px */
+/* 640-1023: el expediente pasa a drawer de 480 px (el grid de las cards lo
+   pone el módulo: 4 en fila y apiladas a <=900px) */
 @media (max-width: 1023px) {
-  .selg-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .selg-exp { padding: 0; }
   .selg-exp__inner {
     grid-template-columns: 1fr;
@@ -807,9 +762,8 @@
   .selg-ml__body { max-height: 200px; }
 }
 
-/* <640: KPIs apilados, toolbar en dos filas, expediente apilado */
+/* <640: toolbar en dos filas, expediente apilado */
 @media (max-width: 639px) {
-  .selg-kpis { grid-template-columns: 1fr; }
   .selg-toolbar { gap: 8px; }
   .selg-search { flex-basis: 100%; order: -1; }
   .selg-select { flex: 1 1 44%; max-width: none; }
