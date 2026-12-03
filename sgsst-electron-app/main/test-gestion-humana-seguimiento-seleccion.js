@@ -2,7 +2,7 @@
 // 📦1152 · ST-09 · Test propio del Seguimiento de procesos de selección.
 //
 // Qué prueba:
-//   · El modelo de datos y los 9 canales IPC (cap. 4 y 5 de ST-09).
+//   · El modelo de datos y los 10 canales IPC (9 de ST-09 + restaurarAspirante).
 //   · El importador con el CSV literal del Apéndice A (cap. 8).
 //   · El expediente de MARRIAGA con el JSON del Apéndice B (cap. 2.4).
 //   · Los KPIs del cap. 7.3 con el fixture (7 / 2 / 4 / 4).
@@ -158,6 +158,25 @@ async function correr(A) {
   );
   const db = _wrapSqlJsAsBetterSqlite(rawDb);
 
+  // 📦1153 · La migracion sobre una tabla que YA existe (el upgrade en caliente de
+  // la base real): CREATE TABLE IF NOT EXISTS no agrega columnas, lo hacen los
+  // ALTER de MIGRATIONS_SQL.
+  const dbVieja = new SQL.Database();
+  dbVieja.exec(
+    'CREATE TABLE sel_aspirantes (id TEXT PRIMARY KEY, empresa_id TEXT NOT NULL,' +
+    ' nombre TEXT NOT NULL, cedula TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);'
+  );
+  MIGRATIONS_SQL.forEach(function (sql) {
+    try { dbVieja.exec(sql); } catch (e) { /* idempotente */ }
+  });
+  const colsVieja = dbVieja.exec('PRAGMA table_info(sel_aspirantes)')[0].values
+    .map(function (v) { return v[1]; });
+  chk(colsVieja.indexOf('eliminado_en') >= 0 && colsVieja.indexOf('eliminado_por') >= 0 &&
+    colsVieja.indexOf('motivo_baja') >= 0,
+    '📦1153 · la migración agrega las 3 columnas a una tabla que ya existe',
+    colsVieja.join(','));
+  dbVieja.close();
+
   // El bridge bajo prueba (puede estar mutado por una mordida).
   const mod = require(A.bridgePath || RUTA_BRIDGE);
   const handlers = {};
@@ -165,9 +184,18 @@ async function correr(A) {
     handle: function (canal, fn) { handlers[canal] = fn; }
   };
   mod.registerSeleccionSeguimientoHandlers.init(ipcMain);
+  // 📦1153 · La sesion de mentira: el token 'tok-prueba' devuelve un usuario con
+  // nombre; cualquier otro token se rechaza (el registro queda SIN autor).
   mod.registerSeleccionSeguimientoHandlers(
     { getPath: function () { return os.tmpdir(); } },
-    { getDb: function () { return db; } }
+    {
+      getDb: function () { return db; },
+      validateSession: function (token) {
+        return token === 'tok-prueba'
+          ? { ok: true, user: { id: 7, full_name: 'Javier Robles', email: 'jrf@kair.local' } }
+          : { ok: false, error: { code: 'INVALID_SESSION' } };
+      }
+    }
   );
 
   const invoke = function (canal, payload) { return handlers[canal]({}, payload || {}); };
@@ -175,13 +203,15 @@ async function correr(A) {
   // ── 2 · los 9 canales (cap. 5) ───────────────────────────────────────
   const canales = [
     'getSeleccionSeguimiento', 'createAspirante', 'updateAspirante', 'deleteAspirante',
+    'restaurarAspirante',
     'registrarAvance', 'setProximoContacto', 'agregarObservacion',
     'importarSeleccionCSV', 'exportarSeleccionCSV'
   ];
   canales.forEach(function (c) {
     chk(typeof handlers[c] === 'function', 'el canal ' + c + ' está registrado');
   });
-  chk(Object.keys(handlers).length === 9, 'el bridge registra exactamente 9 canales',
+  chk(Object.keys(handlers).length === 10,
+    'el bridge registra exactamente 10 canales (9 de ST-09 + restaurarAspirante)',
     Object.keys(handlers).length);
 
   // ── 3 · QA-01 · la importación del Apéndice A ────────────────────────
@@ -373,13 +403,87 @@ async function correr(A) {
   eq(otra.data.aspirantes.length, 0, 'QA-13 · Tempoactiva no ve los datos de Aseplus');
   eq(otra.data.kpis.aspirantesMes, 0, 'QA-13 · los KPIs de Tempoactiva están en cero');
 
-  // ── 13 · QA-12 · el borrado en cascada ────────────────────────────────
-  const del = invoke('deleteAspirante', { id: sanguino.id });
-  chk(del.success === true, 'QA-12 · deleteAspirante responde ok');
-  eq(db.prepare('SELECT COUNT(*) AS n FROM sel_aspirantes WHERE id = ?').get(sanguino.id).n, 0,
-    'QA-12 · la fila se fue de la tabla');
-  eq(db.prepare('SELECT COUNT(*) AS n FROM sel_eventos WHERE aspirante_id = ?').get(sanguino.id).n, 0,
-    'QA-12 · los eventos se borraron en cascada');
+  // ── 13 · 📦1153 · la BAJA LOGICA (QA-12 invertido: ya NO se borra) ─────
+  const sinMotivo = invoke('deleteAspirante', { id: sanguino.id });
+  chk(sinMotivo.success === false, '📦1153 · la baja sin motivo se rechaza');
+  eq(sinMotivo.error.extra.errores.motivo, 'El motivo de la baja es obligatorio.',
+    '📦1153 · el mensaje exacto del motivo obligatorio');
+  const otroSinDetalle = invoke('deleteAspirante', { id: sanguino.id, motivo: 'Otro' });
+  chk(otroSinDetalle.success === false, '📦1153 · "Otro" sin detalle se rechaza');
+  eq(otroSinDetalle.error.extra.errores.detalle, 'Escribe el motivo de la baja.',
+    '📦1153 · el mensaje exacto del detalle obligatorio');
+  chk(db.prepare('SELECT eliminado_en FROM sel_aspirantes WHERE id = ?').get(sanguino.id).eliminado_en == null,
+    '📦1153 · los rechazos NO dejan la fila marcada');
+
+  const del = invoke('deleteAspirante', {
+    id: sanguino.id, motivo: 'No superó las pruebas',
+    detalle: 'Se fue a otra ciudad', token: 'tok-prueba'
+  });
+  chk(del.success === true, '📦1153 · la baja con motivo responde ok');
+  eq(del.data.motivoBaja, 'No superó las pruebas: Se fue a otra ciudad',
+    '📦1153 · el motivo guardado es motivo + detalle');
+  eq(del.data.eliminadoPor, 'Javier Robles', '📦1153 · el autor sale de la sesión');
+  // QA-12 invertido: la fila y sus eventos SIGUEN en la base.
+  eq(db.prepare('SELECT COUNT(*) AS n FROM sel_aspirantes WHERE id = ?').get(sanguino.id).n, 1,
+    'QA-12 invertido · la fila NO se borra');
+  chk(db.prepare('SELECT COUNT(*) AS n FROM sel_eventos WHERE aspirante_id = ?').get(sanguino.id).n >= 2,
+    'QA-12 invertido · los eventos NO se borran en cascada');
+  eq(db.prepare('SELECT COUNT(*) AS n FROM sel_eventos WHERE aspirante_id = ? AND tipo = ?').get(sanguino.id, 'baja').n, 1,
+    '📦1153 · la baja deja su evento en la línea de tiempo');
+  const filaBaja = db.prepare('SELECT eliminado_en, eliminado_por, motivo_baja FROM sel_aspirantes WHERE id = ?').get(sanguino.id);
+  chk(!!filaBaja.eliminado_en, '📦1153 · la fila queda con eliminado_en');
+  eq(filaBaja.eliminado_por, 'Javier Robles', '📦1153 · la fila queda con el autor');
+  eq(filaBaja.motivo_baja, 'No superó las pruebas: Se fue a otra ciudad',
+    '📦1153 · la fila queda con el motivo');
+
+  const trasBaja = invoke('getSeleccionSeguimiento', { empresaId: 'Aseplus' });
+  eq(trasBaja.data.aspirantes.length, 6, '📦1153 · el listado activo ya no trae al dado de baja');
+  eq(trasBaja.data.bajas.length, 1, '📦1153 · el listado de bajas trae 1');
+  eq(trasBaja.data.bajas[0].id, sanguino.id, '📦1153 · la baja es la de SANGUINO');
+  chk(trasBaja.data.bajas[0].baja === true, '📦1153 · la baja viene marcada');
+  eq(trasBaja.data.kpis.aspirantesMes, 6, '📦1153 · el KPI no cuenta al dado de baja');
+  chk(Array.isArray(trasBaja.data.motivosBaja) && trasBaja.data.motivosBaja.indexOf('Otro') >= 0,
+    '📦1153 · la vista recibe la lista de motivos');
+
+  const expBaja = invoke('exportarSeleccionCSV', {
+    empresaId: 'Aseplus', periodo: '2026-11',
+    filtros: { busqueda: '', cargo: '', estado: '', columna: 'fechaInicio', direccion: 'desc' }
+  });
+  eq(expBaja.data.filas, 6, '📦1153 · el export no incluye al dado de baja');
+  chk(fs.readFileSync(expBaja.data.ruta, 'utf8').indexOf('SANGUINO') < 0,
+    '📦1153 · el CSV exportado no trae la fila del dado de baja');
+
+  const avBaja = invoke('registrarAvance', {
+    id: sanguino.id, etapa: 'pruebas', estado: 'realizado', fecha: '2026-12-05'
+  });
+  chk(avBaja.success === false, '📦1153 · un dado de baja no admite avance');
+  eq(avBaja.error.code, 'BAJA', '📦1153 · el código de error de la baja es BAJA');
+  const obsBaja = invoke('agregarObservacion', { id: sanguino.id, texto: 'otra cosa' });
+  chk(obsBaja.success === false, '📦1153 · un dado de baja no admite observación');
+  const yaBaja = invoke('deleteAspirante', { id: sanguino.id, motivo: 'Otro', detalle: 'otra vez' });
+  chk(yaBaja.success === false && yaBaja.error.code === 'YA_BAJA',
+    '📦1153 · no se da de baja dos veces');
+
+  const reBaja = invoke('importarSeleccionCSV', { empresaId: 'Aseplus', csv: CSV_APENDICE_A });
+  eq(reBaja.data.creados, 0, '📦1153 · la reimportación no crea nada');
+  eq(reBaja.data.actualizados, 6, '📦1153 · la reimportación actualiza solo los 6 activos');
+  eq(reBaja.data.omitidos, 1, '📦1153 · la reimportación omite la cédula dada de baja');
+  const preBaja = invoke('importarSeleccionCSV', {
+    empresaId: 'Aseplus', csv: CSV_APENDICE_A, previsualizar: true
+  });
+  chk(preBaja.data.advertencias.some(function (w) { return w.omite === true; }),
+    '📦1153 · la previsualización avisa de la cédula dada de baja');
+  chk(invoke('getSeleccionSeguimiento', { empresaId: 'Aseplus' }).data.bajas.length === 1,
+    '📦1153 · el import NO resucita al dado de baja');
+
+  const altaBaja = invoke('createAspirante', {
+    empresaId: 'Aseplus', nombre: 'REINGRESO SANGUINO', cedula: '1140888283',
+    celular: '3001234567', correo: 'x@correo.com', cargo: 'ANALISTA', fechaInicio: '2026-11-23'
+  });
+  chk(altaBaja.success === false, '📦1153 · no se da de alta la cédula de un baja');
+  chk(altaBaja.error.extra.errores.cedula.indexOf('dada de baja') >= 0,
+    '📦1153 · el mensaje explica que la cédula está dada de baja',
+    altaBaja.error.extra.errores.cedula);
 
   // ── 14 · la VISTA (jsdom) ─────────────────────────────────────────────
   const dom = new JSDOM(
@@ -392,6 +496,7 @@ async function correr(A) {
     selCreateAspirante: function (p) { return invoke('createAspirante', p); },
     selUpdateAspirante: function (p) { return invoke('updateAspirante', p); },
     selDeleteAspirante: function (p) { return invoke('deleteAspirante', p); },
+    selRestaurarAspirante: function (p) { return invoke('restaurarAspirante', p); },
     selRegistrarAvance: function (p) { return invoke('registrarAvance', p); },
     selSetProximoContacto: function (p) { return invoke('setProximoContacto', p); },
     selAgregarObservacion: function (p) { return invoke('agregarObservacion', p); },
@@ -433,6 +538,20 @@ async function correr(A) {
     'la columna Avance trae la etiqueta de la etapa actual (Exámenes)');
   chk(htmlTabla.indexOf('23/11/2026') >= 0, 'la columna Inicio muestra la fecha en dd/mm/yyyy');
   chk(htmlTabla.indexOf('data-selg-accion="menu"') >= 0, 'la columna Acciones trae el menú de 3 puntos');
+
+  // 📦1153 · El menú tiene que ABRIRSE. El botón existe en el HTML aunque el
+  // clic le pase el id equivocado: solo el DOM montado lo delata.
+  const btnMenu = win.document.querySelector('#selg-tbody tr[data-id] [data-selg-accion="menu"]');
+  chk(!!btnMenu, 'la fila trae el botón de acciones');
+  if (btnMenu) btnMenu.click();
+  await new Promise(function (r) { setTimeout(r, 30); });
+  const menuAbierto = win.document.querySelector('.selg-menu');
+  chk(!!menuAbierto, '📦1153 · el menú de 3 puntos se abre');
+  chk(!!menuAbierto && menuAbierto.querySelectorAll('[data-menu]').length === 4,
+    '📦1153 · el menú del activo trae sus 4 acciones');
+  chk(!!menuAbierto && (menuAbierto.querySelector('[data-menu="eliminar"]') || {}).textContent === 'Dar de baja',
+    '📦1153 · la acción se llama "Dar de baja", no "Eliminar"');
+  comp._cerrarMenu();
   chk(htmlTabla.indexOf('tel:3216480746') >= 0, 'el celular es una acción tel:');
   const thInicio = win.document.querySelector('th[data-selg-sort="fechaInicio"]');
   chk(thInicio && thInicio.getAttribute('aria-sort') === 'descending',
@@ -534,6 +653,151 @@ async function correr(A) {
   } catch (e) {
     chk(false, 'QA-14 · la tecla Esc cierra el expediente', e.message);
   }
+
+  // ── 📦1153 · la vista en "Dados de baja" ────────────────────────────────
+  const btnBajas = win.document.getElementById('selg-bajas');
+  chk(!!btnBajas, 'la toolbar trae el botón de Dados de baja');
+  chk(btnBajas.textContent.indexOf('(1)') >= 0, 'el botón cuenta las bajas', btnBajas.textContent);
+  btnBajas.click();
+  await new Promise(function (r) { setTimeout(r, 30); });
+  eq(win.document.querySelectorAll('#selg-tbody tr[data-id]').length, 1,
+    '📦1153 · en Dados de baja la tabla muestra la baja');
+  const htmlBajas = win.document.getElementById('selg-tbody').innerHTML;
+  chk(htmlBajas.indexOf('DADO DE BAJA') >= 0, '📦1153 · la fila de la baja trae su badge');
+  chk(htmlBajas.indexOf('No superó las pruebas: Se fue a otra ciudad') >= 0,
+    '📦1153 · la fila de la baja muestra el motivo');
+  chk(htmlBajas.indexOf('Javier Robles') >= 0, '📦1153 · la fila de la baja muestra el autor');
+  chk(win.document.getElementById('selg-exportar').disabled === true,
+    '📦1153 · en bajas el export queda deshabilitado');
+  chk(win.document.getElementById('selg-panel-tablero').hidden === true,
+    '📦1153 · en bajas no hay tablero');
+  btnBajas.click();
+  await new Promise(function (r) { setTimeout(r, 30); });
+  eq(win.document.querySelectorAll('#selg-tbody tr[data-id]').length, 6,
+    '📦1153 · al volver a los activos la tabla muestra los 6');
+
+  // El modal de baja: motivo obligatorio (sin guardar: el estado queda quieto).
+  comp._modalBaja(comp.aspirantes[0]);
+  await new Promise(function (r) { setTimeout(r, 20); });
+  const modalBaja = win.document.getElementById('selg-backdrop');
+  chk(!!modalBaja, '📦1153 · el modal de baja se abre');
+  const selMotivo = win.document.getElementById('selg-baja-motivo');
+  const btnGuardar = modalBaja.querySelector('[data-action="save"]');
+  chk(btnGuardar.disabled === true, '📦1153 · sin motivo el botón queda deshabilitado');
+  selMotivo.value = 'Retiro voluntario del candidato';
+  selMotivo.dispatchEvent(new win.Event('change'));
+  chk(btnGuardar.disabled === false, '📦1153 · con motivo el botón se habilita');
+  eq(selMotivo.options.length, 8, '📦1153 · el select trae la opción vacía + los 7 motivos',
+    selMotivo.options.length);
+  chk(modalBaja.textContent.indexOf('autor') >= 0, '📦1153 · el modal habla del autor');
+  // 📦1154 · Cancelar ya no cierra de una: pregunta antes de descartar.
+  modalBaja.querySelector('[data-action="close"]').click();
+  await new Promise(function (r) { setTimeout(r, 20); });
+  chk(!!win.document.getElementById('selg-backdrop'), '📦1154 · Cancelar no cierra el modal sin permiso');
+  const preguntaBaja = win.document.getElementById('selg-confirm-backdrop');
+  chk(!!preguntaBaja, '📦1154 · Cancelar abre la pregunta de cierre');
+  chk(!!preguntaBaja && (preguntaBaja.querySelector('[data-action="no"]') || {}).textContent === 'Seguir editando',
+    '📦1154 · la pregunta ofrece "Seguir editando"');
+  chk(!!preguntaBaja && (preguntaBaja.querySelector('[data-action="yes"]') || {}).textContent === 'Cerrar sin guardar',
+    '📦1154 · la pregunta ofrece "Cerrar sin guardar"');
+  if (preguntaBaja) preguntaBaja.querySelector('[data-action="yes"]').click();
+  await new Promise(function (r) { setTimeout(r, 20); });
+  chk(!win.document.getElementById('selg-backdrop'), '📦1154 · con permiso el modal se cierra');
+
+  // ── 📦1153 · la restauración ───────────────────────────────────────────
+  const sinBaja = invoke('restaurarAspirante', { id: marriaga.id });
+  chk(sinBaja.success === false && sinBaja.error.code === 'NO_BAJA',
+    '📦1153 · no se restaura a quien no está dado de baja');
+  const rest = invoke('restaurarAspirante', { id: sanguino.id, token: 'tok-prueba' });
+  chk(rest.success === true, '📦1153 · la restauración responde ok');
+  const trasRest = invoke('getSeleccionSeguimiento', { empresaId: 'Aseplus' });
+  eq(trasRest.data.aspirantes.length, 7, '📦1153 · el restaurado vuelve al listado activo');
+  eq(trasRest.data.bajas.length, 0, '📦1153 · ya no queda ninguna baja');
+  const filaRest = db.prepare('SELECT eliminado_en, eliminado_por, motivo_baja FROM sel_aspirantes WHERE id = ?').get(sanguino.id);
+  chk(filaRest.eliminado_en == null && filaRest.eliminado_por == null && filaRest.motivo_baja == null,
+    '📦1153 · la restauración limpia el motivo, el autor y la fecha');
+  eq(db.prepare('SELECT COUNT(*) AS n FROM sel_eventos WHERE aspirante_id = ? AND tipo = ?').get(sanguino.id, 'restauracion').n, 1,
+    '📦1153 · la restauración deja su evento');
+  chk(db.prepare('SELECT texto FROM sel_eventos WHERE aspirante_id = ? AND tipo = ?').get(sanguino.id, 'baja').texto
+    .indexOf('Se fue a otra ciudad') >= 0,
+    '📦1153 · el evento de baja conserva el motivo aunque la fila se limpie');
+  await comp._cargar();
+  chk(win.document.getElementById('selg-bajas').textContent.indexOf('(0)') >= 0,
+    '📦1153 · tras restaurar el botón vuelve a (0)');
+
+  // ── 📦1154 · ningún modal se cierra sin permiso ─────────────────────────
+  comp._modalNuevo();
+  await new Promise(function (r) { setTimeout(r, 20); });
+  const modalNuevo = win.document.getElementById('selg-backdrop');
+  chk(!!modalNuevo, '📦1154 · el modal de nuevo aspireante se abre');
+  const campoNombre = win.document.getElementById('selg-nu-nombre');
+  const cerrarPregunta = function (accion) {
+    const p = win.document.getElementById('selg-confirm-backdrop');
+    if (!p) return;
+    const b = p.querySelector('[data-action="' + accion + '"]');
+    if (b) b.click();
+  };
+  campoNombre.value = 'PRUEBA CIERRE';
+  campoNombre.dispatchEvent(new win.Event('input', { bubbles: true }));
+
+  // el clic por fuera (y el arrastre que termina afuera) ya no descarta
+  modalNuevo.dispatchEvent(new win.MouseEvent('click', { bubbles: true }));
+  await new Promise(function (r) { setTimeout(r, 20); });
+  chk(!!win.document.getElementById('selg-backdrop'), '📦1154 · el clic por fuera NO cierra el modal');
+  chk(!!win.document.getElementById('selg-confirm-backdrop'), '📦1154 · el clic por fuera abre la pregunta');
+  const campoTrasClic = win.document.getElementById('selg-nu-nombre');
+  chk(!!campoTrasClic && campoTrasClic.value === 'PRUEBA CIERRE',
+    '📦1154 · lo escrito sigue en el formulario');
+  cerrarPregunta('no');
+  await new Promise(function (r) { setTimeout(r, 20); });
+  chk(!win.document.getElementById('selg-confirm-backdrop'), '📦1154 · "Seguir editando" cierra la pregunta');
+  chk(!!win.document.getElementById('selg-backdrop'), '📦1154 · "Seguir editando" deja el modal abierto');
+
+  // la X tambien pregunta
+  modalNuevo.querySelector('.ct-modal__close').click();
+  await new Promise(function (r) { setTimeout(r, 20); });
+  chk(!!win.document.getElementById('selg-confirm-backdrop'), '📦1154 · la X abre la pregunta');
+  chk(!!win.document.getElementById('selg-backdrop'), '📦1154 · la X no cierra el modal');
+  cerrarPregunta('no');
+  await new Promise(function (r) { setTimeout(r, 20); });
+
+  // Esc con el modal abierto pregunta; Esc con la pregunta abierta la cierra
+  win.document.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await new Promise(function (r) { setTimeout(r, 20); });
+  chk(!!win.document.getElementById('selg-confirm-backdrop'), '📦1154 · Esc con el modal abre la pregunta');
+  chk(!!win.document.getElementById('selg-backdrop'), '📦1154 · Esc con el modal no lo cierra');
+  win.document.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await new Promise(function (r) { setTimeout(r, 20); });
+  chk(!win.document.getElementById('selg-confirm-backdrop'), '📦1154 · Esc con la pregunta la cierra');
+  chk(!!win.document.getElementById('selg-backdrop'), '📦1154 · Esc con la pregunta deja el modal abierto');
+
+  // "Cerrar sin guardar" cierra de verdad
+  modalNuevo.querySelector('[data-action="close"]').click();
+  await new Promise(function (r) { setTimeout(r, 20); });
+  cerrarPregunta('yes');
+  await new Promise(function (r) { setTimeout(r, 20); });
+  chk(!win.document.getElementById('selg-backdrop'), '📦1154 · "Cerrar sin guardar" cierra el modal');
+
+  // Guardar cierra directo: no hay nada que descartar
+  comp._modalNuevo();
+  await new Promise(function (r) { setTimeout(r, 20); });
+  const modalGuardar = win.document.getElementById('selg-backdrop');
+  const poner = function (id, v) {
+    const el = win.document.getElementById(id);
+    el.value = v;
+    el.dispatchEvent(new win.Event('input', { bubbles: true }));
+  };
+  poner('selg-nu-nombre', 'PRUEBA GUARDAR');
+  poner('selg-nu-cedula', '9876543210');
+  poner('selg-nu-celular', '3009876543');
+  poner('selg-nu-cargo', 'AUXILIAR');
+  const btnGuardarNuevo = modalGuardar ? modalGuardar.querySelector('[data-action="save"]') : null;
+  chk(!!btnGuardarNuevo, '📦1154 · el modal de guardar trae su botón');
+  chk(btnGuardarNuevo.disabled === false, '📦1154 · con los datos completos el Guardar se habilita');
+  btnGuardarNuevo.click();
+  await new Promise(function (r) { setTimeout(r, 140); });
+  chk(!win.document.getElementById('selg-confirm-backdrop'), '📦1154 · Guardar no abre la pregunta');
+  chk(!win.document.getElementById('selg-backdrop'), '📦1154 · Guardar cierra el modal');
 
   dom.window.close();
 
@@ -657,6 +921,81 @@ const MORDIDAS = [
         "    if (panel) panel.hidden = total === 0 || this.lente !== 'tabla';",
         "    if (panel) panel.hidden = total === 0;");
     }
+  },
+  {
+    nombre: 'la baja deja de exigir el motivo',
+    muta: function (A) {
+      A.bridge = mutar(A.bridge, '  if (!motivo) {', '  if (false) {');
+    }
+  },
+  {
+    nombre: 'la baja vuelve a borrar la fila',
+    muta: function (A) {
+      A.bridge = mutar(A.bridge,
+        '  ).run(ahora, autor, motivoCompleto, ahora, a.id);',
+        "  ).run(ahora, autor, motivoCompleto, ahora, a.id); db.prepare('DELETE FROM sel_aspirantes WHERE id = ?').run(a.id);");
+    }
+  },
+  {
+    nombre: 'el listado activo deja de excluir a las bajas',
+    muta: function (A) {
+      A.bridge = mutar(A.bridge,
+        "  if (!op.incluirBajas) sql += ' AND eliminado_en IS NULL';",
+        "  if (false) sql += ' AND eliminado_en IS NULL';");
+    }
+  },
+  {
+    nombre: 'la restauración no limpia el motivo',
+    muta: function (A) {
+      A.bridge = mutar(A.bridge,
+        "'UPDATE sel_aspirantes SET eliminado_en = NULL, eliminado_por = NULL, motivo_baja = NULL, updated_at = ? WHERE id = ?'",
+        "'UPDATE sel_aspirantes SET updated_at = ? WHERE id = ?'");
+    }
+  },
+  {
+    nombre: 'la vista deja de entrar en Dados de baja',
+    muta: function (A) {
+      A.sel = mutar(A.sel, '    if (this.verBajas) return this._visiblesBajas();',
+        '    if (false) return this._visiblesBajas();');
+    }
+  },
+  {
+    nombre: 'la fila de la baja no muestra el motivo',
+    muta: function (A) {
+      A.sel = mutar(A.sel,
+        "this._escHtml(a.motivoBaja || '—')",
+        "this._escHtml('—')");
+    }
+  },
+  {
+    nombre: 'el menú de 3 puntos recibe la acción en vez del id (no abre)',
+    muta: function (A) {
+      A.sel = mutar(A.sel,
+        "self._menuFila(btn, btn.getAttribute('data-id'));",
+        "self._menuFila(btn, btn.getAttribute('data-selg-accion'));");
+    }
+  },
+  {
+    nombre: 'el clic por fuera vuelve a cerrar sin preguntar',
+    muta: function (A) {
+      A.sel = mutar(A.sel,
+        "backdrop.onclick = function (e) { if (e.target === backdrop) pedirCierre(); };",
+        "backdrop.onclick = function (e) { if (e.target === backdrop) cerrar(); };");
+    }
+  },
+  {
+    nombre: 'Esc vuelve a cerrar el modal sin preguntar',
+    muta: function (A) {
+      A.sel = mutar(A.sel,
+        "        self._cerrarConPregunta(backdrop, function () {",
+        "        if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop); if (false) self._cerrarConPregunta(backdrop, function () {");
+    }
+  },
+  {
+    nombre: 'la pregunta de cierre no ofrece Seguir editando',
+    muta: function (A) {
+      A.sel = mutar(A.sel, "no: 'Seguir editando'", "no: 'Cancelar'");
+    }
   }
 ];
 
@@ -724,6 +1063,8 @@ const MORDIDAS = [
   console.log('   · los KPIs del cap. 7.3 dan 7 / 2 / 4 / 4 con el fixture');
   console.log('   · el exportador devuelve el CSV con BOM y las 11 cabeceras literales');
   console.log('   · la tabla, el tablero de 6 columnas y el expediente funcionan');
+  console.log('   · la baja es logica: motivo obligatorio, autor, fecha y restauración');
+  console.log('   · ningún modal se cierra sin permiso: clic por fuera, X, Cancelar y Esc preguntan');
   process.exit(0);
 })().catch(function (e) {
   console.error('\n❌ el test reventó:', e && e.stack ? e.stack : e);

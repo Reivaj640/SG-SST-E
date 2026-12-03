@@ -3152,3 +3152,17 @@ Detalle histórico en `CHANGELOG.md` y en los commits del repo.
 **Una dependencia transitiva ANIDADA no es una declaración.** `@napi-rs/canvas` la usa `pdfjs-dist` y, por lo tanto, el **proceso principal** de la app (`main/gh-render-plantilla.js`); npm la había dejado anidada en `node_modules/pdfjs-dist/node_modules/`, y esa ubicación depende de la versión de npm. Ahora está en `dependencies` (no en `devDependencies`) y su binding nativo sigue saliendo del asar por `build.asarUnpack` (`**/node_modules/@napi-rs/canvas*/**`).
 
 **El estado.** Batería global: **100 verdes / 0 rojos** (antes 97/3). El commit 📦1147 es **solo** `package.json` + `package-lock.json`: no se tocó código de la app.
+
+## 📋 Gestión Humana — el seguimiento de procesos de selección según ST-09 (📦1152)
+
+**La vista "Selección" ya no es una subclase de "Contratación" (📦1152).** La ronda anterior (📦1151) había resuelto ST-09 al revés (7 columnas nuevas en `contrataciones`); el owner entregó la guía de nuevo y se reimplementó al pie: el seguimiento es un **dataset propio** con dos tablas nuevas (`sel_aspirantes` y `sel_eventos`), sus 7 etapas, sus 4 KPIs, su tablero de 6 columnas con arrastre y su expediente con la línea de tiempo. El bridge vive en `main/seleccion-seguimiento-bridge.js`.
+
+**El plan y las decisiones.** `docs/plans/2026-12-02-seguimiento-seleccion.md`. El owner confirmó los 3 supuestos del cap. 2.3 (`APTO` = puntaje, `ESTADO` = próximo contacto, `EXA-dd-mm` = exámenes programados), pidió que la Fase 3 (tablero) entrara en la ronda y fijó el WhatsApp con prefijo de Colombia (`wa.me/57`).
+
+## 📋 Gestión Humana — la baja lógica con motivo y el modal que ya no se cierra solo (📦1153)
+
+**Borrar un aspireante ya no borra nada: lo da de baja (📦1153).** El borrado era físico y sin motivo. Ahora la baja es **lógica**: tres columnas nuevas en `sel_aspirantes` (`eliminado_en`, `eliminado_por`, `motivo_baja`) con sus migraciones idempotentes, motivo obligatorio (7 motivos; "Otro" exige detalle), autor tomado de la sesión, fecha, y un canal nuevo `restaurarAspirante` que devuelve el aspireante al listado activo. El bridge pasó de 9 a **10 canales**. Un dado de baja no se edita ni avanza, el import no lo resucita y el export lo excluye; el botón **Dados de baja (N)** de la toolbar muestra esa lente.
+
+**Ningún modal de la vista se cierra sin permiso (📦1153).** El owner perdió un formulario porque el modal se cerraba con un clic por fuera del cuadro, con un arrastre que terminaba afuera o con Escape. Los 7 modales de Selección y Contratación ahora **preguntan antes de cerrar** (clic por fuera, arrastre, X, Cancelar y Escape), con "Seguir editando" y "Cerrar sin guardar"; Guardar cierra directo. El mismo patrón sigue en otros módulos (vacaciones, permisos, contratación, documentos, ausentismo): un clic por fuera sigue descartando lo escrito ahí.
+
+**El estado.** Test propio de la vista: **219/219 checks + 25 mordidas**. Batería global: **102 verdes / 0 rojos**. Barrido CJK/EOL: **0**. La migración de las 3 columnas **ya corrió en la base real** (verificado sobre una copia: `integrity_check: ok`).

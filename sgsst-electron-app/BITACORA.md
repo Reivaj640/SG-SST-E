@@ -12145,3 +12145,21 @@ Entorno - la bateria global vuelve a 100 verdes (1147)
 **Bateria.** Los 3 reparados, uno por uno: `test-python-deps-guard-986.js` 18/18 + 5 mordidas, `test-scripts-batch-1085.js` 19/19 + 10/10 mutaciones, `test-plantillas-editar.js` 52/52 (el PDF se genera, se aplican los 8 datos y quedan verificados dentro). Bateria global: **100 verdes / 0 rojos** (antes 97/3). Barrido CJK/EOL: 0.
 
 **Lo que NO se hizo.** No se toco codigo de la app: el commit 1147 es **solo** `package.json` + `package-lock.json`.
+
+Gestion Humana - la baja logica con motivo y el modal que ya no se cierra solo (1153)
+
+**Lo que pidio el owner.** Dos pedidos el 3-dic-2026: (1) borrar un aspireante dejando el registro del motivo de manera controlada; (2) implementar la baja logica con motivo obligatorio, autor, fecha y restauracion. Y despues, en la misma jornada: "estaba editando para ingresar un nuevo aspireante y se me cerro el modal".
+
+**La baja logica.** El borrado era fisico y sin motivo (`DELETE FROM sel_eventos` + `DELETE FROM sel_aspirantes`, con `ON DELETE CASCADE`). ST-09 no define borrado logico: se le propusieron dos caminos y el owner eligio la baja logica sobre la misma tabla. Tres columnas nuevas (`eliminado_en`, `eliminado_por`, `motivo_baja`) con sus tres `ALTER TABLE` idempotentes; el motivo se guarda combinado (`motivo + ': ' + detalle`) y el evento `baja` conserva el texto completo aunque la fila se limpie al restaurar; el autor sale de la sesion (`validateSession` de `main.js`) y sin token valido queda `null` (la UI dice "sin autor registrado", no inventa un nombre); el log nunca imprime el motivo. El canal nuevo `restaurarAspirante` lleva el bridge de 9 a 10 canales, y un dado de baja no se edita, no avanza, no recibe observaciones ni proximo contacto, el import no lo resucita y el export lo excluye.
+
+**El bug que hacia inalcanzable la feature.** El clic del menu de 3 puntos pasaba `btn.getAttribute('data-selg-accion')` (la cadena "menu") donde `_menuFila` espera el id del aspireante: el menu nunca abria. Corregido a `data-id`, con check de DOM montado y mordida que lo deshace. Sin ese fix, "Dar de baja" no se podia usar desde la tabla.
+
+**Por que se cerraba el modal (la leccion de la ronda).** El owner perdio un formulario entero sin saber por que. Verificado en la app real con clics y teclas de verdad, cierran el modal y descartan lo escrito: (a) el clic en la zona oscura por fuera del cuadro, (b) un arrastre que empieza en un campo y termina afuera — el caso mas frecuente: seleccionar texto y que el mouse se escape — y (c) Escape. La causa es una sola: `backdrop.onclick = function (e) { if (e.target === backdrop) cerrar(); }`. En el caso del arrastre, el `click` se dispara en el ancestro comun del mousedown y el mouseup, que es el backdrop: el handler lo toma como "clic afuera" y cierra. El patron NO es de esta ronda (el modal de nuevo aspireante no se toco) y sigue vivo en otros modulos.
+
+**El arreglo.** Los 7 modales de la vista preguntan antes de cerrar (clic por fuera, arrastre, X, Cancelar y Escape): "¿Cerrar el formulario? Si escribiste algo, se va a descartar.", con "Seguir editando" y "Cerrar sin guardar". Guardar cierra directo y Escape con una pregunta abierta cierra la pregunta, no el formulario. El owner eligio "siempre pregunta antes de cerrar" y solo en Seleccion y Contratacion.
+
+**La trampa propia de la jornada.** Al cerrar la instancia de prueba de Electron se filtro por hora de arranque y se mato la app del owner, que habia reabierto 5 minutos antes. La base no sufrio (verificado sobre una copia: `integrity_check: ok`), pero la app quedo cerrada. Queda como trampa 307: los PIDs de tu instancia se anotan al lanzarla y se matan por PID.
+
+**Bateria.** Test propio 219/219 checks + 25 mordidas (las 3 nuevas: el clic por fuera vuelve a cerrar, Esc vuelve a cerrar, la pregunta no ofrece "Seguir editando"); los otros tests del modulo 41/41, 23/23 y 35/35; bateria global 102 verdes / 0 rojos; barrido CJK/EOL 0; app real por CDP con los 5 escenarios del cierre y la baja completa (7 -> 6 activos, "Dados de baja (1)", restaurar -> 7 y 0 bajas).
+
+**Lo que NO se hizo.** El arreglo del modal es solo de Seleccion y Contratacion: el mismo `backdrop.onclick` sigue en vacaciones, permisos, contratacion, documentos y ausentismo, donde un clic por fuera sigue descartando lo escrito.

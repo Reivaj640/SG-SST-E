@@ -11486,3 +11486,58 @@ que va sobre la animación) y la **§7.2b** (una pantalla se prueba montada en u
 **El commit.** `1c9546ab` — 📦1149 # feat(empresas): la pantalla de empresas con la tarjeta de la ultima
 sesion y la grilla de chips (7 archivos, +1129 / −106). **Sin push**: el push lo pide el owner.
 
+## 📦1151 · Gestión Humana: la pestaña de documentos de contratación (y el ST-09 que se resolvió al revés)
+
+**Lo que pidió el owner.** El 2-dic-2026 entregó la guía técnica **ST-09** ("Seguimiento de procesos de selección", 47 págs) para que se siguiera al pie.
+
+**Lo que se hizo mal y quedó descartado.** Esta ronda resolvió el pedido **al revés**: metió 7 columnas nuevas en la tabla `contrataciones` (la del pipeline de ingreso) y dejó la vista "Selección" como subclase de "Contratación". La Tabla 8.5 de ST-09 dice otra cosa: el seguimiento es un **dataset propio** (`sel_aspirantes`), con sus etapas, sus KPIs y su tablero. El owner respondió que "no quedó bien implementado" y entregó la guía de nuevo: eso es la 📦1152.
+
+**Lo único que se conservó.** El trabajo de otra especificación ("Documentos de Contratación"): la pestaña `carpetas` en el módulo 1 y su rótulo nuevo, que no contradice ST-09.
+
+**El commit.** `648cdae1` — 📦1151 # feat(gestion-humana): la pestaña de documentos de contratacion en el modulo de seleccion (4 archivos, +10 / −8). Ya está en `origin/Dev-Port`.
+
+## 📦1152 · Gestión Humana: el seguimiento de procesos de selección según ST-09
+
+**Lo que pidió el owner.** "Te entrego nuevamente la guía técnica para que la sigas al pie ya que no quedó bien implementado" (ST-09, 47 págs, con su mockup aprobado). El plan de la ronda quedó en `docs/plans/2026-12-02-seguimiento-seleccion.md`.
+
+**Lo que se implementó (al pie de la guía).**
+- **Dos tablas nuevas** en `main/gestion-humana-schema-sql.js`: `sel_aspirantes` (la fila de la hoja: datos, `aptoEstado`, `aptoPuntaje`, etapas y etiquetas en JSON) y `sel_eventos` (la línea de tiempo, append-only, FK en cascada). `EXPECTED_TABLES: 19`, `EXPECTED_INDEXES: 57`.
+- **Las 7 etapas** (`memo · contacto · pruebas · entrevista · apto · examenes · contratacion`) con su estado; la **etapa actual** es la primera no realizada (cap. 4.6) y es la que define la columna del tablero.
+- **La vista "Selección"**: tabla con sus 4 KPIs, **tablero de 6 columnas** con arrastre, **expediente** con la línea de tiempo, e importador y exportador CSV (con BOM y las 11 cabeceras literales del Apéndice A).
+- **El bridge nuevo** `main/seleccion-seguimiento-bridge.js` con sus 9 canales (la 📦1153 le agrega el décimo).
+
+**Las decisiones del owner (2-dic-2026).** (1) Los 3 supuestos del cap. 2.3 quedan confirmados: `APTO` = puntaje, `ESTADO` = próximo contacto, `EXA-dd-mm` = exámenes programados. (2) La Fase 3 (tablero) entra en esta ronda. (3) WhatsApp con prefijo de Colombia (`wa.me/57`).
+
+**Los bugs que aparecieron (y cómo se cazaron).** El rótulo en inglés "Exámenes por coordinating" (el test de cards v2 al adaptarlo); un `criado()` con recursión infinita, preexistente de la 📦1144 (la batería global); una mordida del CJK que era **vacía** porque su ancla no existía, y el archivo tenía CJK literal (el barrido); el arrastre que no movía la tarjeta (la app real por CDP); y **la tabla tapaba al tablero** porque `_renderEstados()` volvía a mostrar el panel de la tabla (la captura de la app real).
+
+**Batería.** Test propio nuevo `main/test-gestion-humana-seguimiento-seleccion.js`: **139 checks + 15 mordidas**; el test de la vista reescrito: **40 + 8**; el de las cards v2 adaptado: **23 + 8**. Batería global: **102 verdes / 0 rojos**. Barrido CJK/EOL: **0**.
+
+**El commit.** `e27513f6` — 📦1152 # feat(gestion-humana): el seguimiento de procesos de seleccion segun ST-09 (12 archivos, +5417 / −877). Ya está en `origin/Dev-Port`.
+
+## 📦1153 · Gestión Humana: la baja lógica con motivo, y el modal que ya no se cierra solo
+
+**Lo que pidió el owner (dos veces, el 3-dic-2026).** (1) "¿Tengo alguna forma de borrarlo y dejar el registro del motivo por el cual se elimina de la base de datos de manera controlada?" (2) "Implementá la baja lógica con motivo obligatorio, autor, fecha y opción de restauración."
+
+**Lo que había.** El borrado era **físico** y sin motivo: `DELETE FROM sel_eventos` + `DELETE FROM sel_aspirantes` (con `ON DELETE CASCADE`) y una sola línea de consola. ST-09 no define borrado lógico. Se le propusieron dos caminos (A: baja lógica sobre la misma tabla; B: tabla de bajas aparte) y **eligió A**.
+
+**La baja lógica.** Tres columnas nuevas en `sel_aspirantes` (`eliminado_en`, `eliminado_por`, `motivo_baja`) y tres `ALTER TABLE` idempotentes; el `tipo` de `sel_eventos` admite `baja | restauracion`. El motivo se guarda **combinado** (`motivo + ': ' + detalle`) y el evento `baja` conserva el texto completo aunque la fila se limpie al restaurar. El **autor sale de la sesión** (`validateSession` de `main.js`); sin token válido queda `null` y la UI dice "sin autor registrado" en vez de inventar un nombre. El log **nunca imprime el motivo** (puede traer datos personales).
+
+**El canal nuevo y las guardas.** `restaurarAspirante` (limpia las 3 columnas y deja su evento) → el bridge pasa de 9 a **10 canales**. Un dado de baja no se edita, no avanza, no recibe observaciones ni próximo contacto; el import **no lo resucita** (lo omite y avisa, también en la previsualización); el export lo excluye; y el alta con la cédula de un baja se rechaza con el mensaje real, no con "ya existe".
+
+**La vista.** Botón **Dados de baja (N)** en la toolbar (deshabilita export y tablero en esa lente), fila con badge `DADO DE BAJA` + motivo + "Baja el dd/mm/yyyy por <autor>", modal de baja con motivo obligatorio (7 motivos; "Otro" exige detalle) y la línea de autor, expediente con banner y una sola acción (**Restaurar**), y la línea de tiempo con `Baja del aspireante` / `Restauración`. El periodo **no** filtra las bajas (una baja de otro mes sigue visible); sí filtran cargo y búsqueda.
+
+**El bug preexistente que se encontró (y que hacía inalcanzable la feature).** El clic del menú de 3 puntos pasaba `btn.getAttribute('data-selg-accion')` (la cadena `"menu"`) donde `_menuFila` espera el **id del aspireante**: el menú nunca abría. Corregido a `data-id`, con check de DOM montado y mordida que lo deshace.
+
+**El segundo pedido: el modal se cerraba solo.** El owner reportó que estaba ingresando un aspireante y el modal se cerró. **Verificado en la app real con clics y teclas de verdad** (perfil de prueba, su base no se tocó): cierran el modal y descartan lo escrito (a) el clic en la zona oscura por fuera del cuadro, (b) **un arrastre que empieza en un campo y termina afuera** —el caso más traicionero: seleccionar texto y que el mouse se escape— y (c) la tecla Escape. El diagnóstico no es de esta ronda: el modal de "Nuevo aspireante" no se tocó en la 📦1153; el patrón venía de antes. En la base **no se perdió nada** (7 activos, 0 bajas).
+
+**La decisión del owner.** "¿Qué querés que haga?" → **"Siempre pregunta antes de cerrar"**, y **solo en Selección y Contratación**. Los 7 modales de la vista (nuevo aspireante, editar, avance, observación, próximo contacto, importar y dar de baja) ahora preguntan antes de cerrar por clic por fuera, arrastre, X, Cancelar o Escape: *"¿Cerrar el formulario? Si escribiste algo, se va a descartar."*, con **Seguir editando** y **Cerrar sin guardar**. Guardar cierra directo (no hay nada que descartar) y, si hay una pregunta abierta, Escape la cierra y devuelve el formulario.
+
+**Batería.** Test propio: **219/219 checks · 25 mordidas, las 25 muerden** (las 3 nuevas: el clic por fuera vuelve a cerrar, Esc vuelve a cerrar, la pregunta no ofrece "Seguir editando"). Los otros tests del módulo: **41/41 · 23/23 · 35/35**. Batería global: **102 verdes / 0 rojos**. Barrido CJK/EOL: **0** (11 archivos en LF). App real por CDP: los 5 escenarios del cierre con confirmación, más la baja completa (7 → 6 activos, "Dados de baja (1)", restaurar → 7 y 0 bajas).
+
+**La migración ya corrió en la base real del owner.** Verificado sobre una **copia** en `%TEMP%` (el original no se abrió): `integrity_check: ok`, 82 tablas y `sel_aspirantes` con 19 columnas, las 3 de la baja incluidas.
+
+**Lo que NO se hizo.** (1) El arreglo del modal es **solo** de Selección y Contratación: el mismo patrón (`backdrop.onclick` con `e.target === backdrop`) sigue en otros módulos (vacaciones, permisos, contratación, documentos, ausentismo), donde un clic por fuera sigue descartando lo escrito. (2) No se agregaron tablas ni índices: `EXPECTED_TABLES` / `EXPECTED_INDEXES` siguen en 19 / 57. (3) El push no está autorizado.
+
+**La cola para la próxima jornada.** (1) **El push** del commit de esta ronda (los de la 📦1151 y la 📦1152 ya están en `origin/Dev-Port`). (2) **El mismo arreglo del modal en los otros módulos**, donde el clic por fuera sigue descartando lo escrito.
+
+**El commit.** Los dos temas van en **un solo commit** (la 📦1153 nunca se commiteó, así que los dos quedaron en los mismos archivos); su hash se mira en `git log`. **Sin push**: el push lo pide el owner.

@@ -811,3 +811,32 @@
   .selg-ml-row { min-height: 44px; }
   .selg-exp__inner { border-radius: 0; }
 }
+/* ═══════════════════════════════════════════════
+   Dados de baja (📦1153 · baja logica con motivo, autor y fecha)
+   ═══════════════════════════════════════════════ */
+.selg-btn.is-on {
+  background: var(--kair-blue-soft);
+  border-color: var(--kair-blue);
+  color: var(--kair-blue-text);
+}
+.selg-table tr.is-baja td { background: var(--kair-soft); }
+.selg-baja__meta {
+  display: block;
+  margin-top: 4px;
+  font-size: 10.5px;
+  color: var(--kair-text-3);
+}
+.selg-baja__autor {
+  margin: 0 0 8px;
+  font-size: 11px;
+  color: var(--kair-text-3);
+}
+.selg-aviso--info {
+  background: var(--kair-blue-soft);
+  color: var(--kair-blue-text);
+}
+.selg-aviso--baja {
+  margin: 10px 0;
+  background: var(--kair-amber-soft);
+  color: var(--kair-amber-text);
+}

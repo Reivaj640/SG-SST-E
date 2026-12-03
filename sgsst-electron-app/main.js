@@ -11083,7 +11083,7 @@ try {
   // para que los tests puedan inyectar el mock sin Module._resolveFilename hack.
   registerGestionHumanaHandlers.init(ipcMain);
   registerGestionHumanaHandlers(app, { getDb, validateSession });
-  // 📦1152 (2026-12-02) — ST-09 · Seguimiento de Selección: 9 canales
+  // 📦1152 (2026-12-02) — ST-09 · Seguimiento de Selección: 9 canales + restaurarAspirante (📦1153)
   // camelCase (getSeleccionSeguimiento, createAspirante, …). Mismo patrón
   // .init(ipcMain) para que los tests inyecten el mock.
   registerSeleccionSeguimientoHandlers.init(ipcMain);

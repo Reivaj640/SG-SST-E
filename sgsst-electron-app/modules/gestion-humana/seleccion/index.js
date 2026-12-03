@@ -10,6 +10,7 @@
 //   · 6.5  Vista Tablero (Fase 3: 6 columnas, arrastrar = registrar avance)
 //   · 6.6  Estados de la interfaz (skeleton, vacío, sin resultados, error)
 //   · 6.7  Responsive (>=1024 / 640-1023 / <640)
+//   · 6.8  Dados de baja con motivo, autor y fecha (📦1153 · fuera de ST-09)
 //
 // REGLA DE ORO (cap. 1): Tabla, Expediente, Tablero y KPIs son vistas del
 // MISMO dataset. Ninguna vista calcula ni guarda estado propio: toda
@@ -30,6 +31,11 @@ class SeleccionComponent {
 
     // Dataset (viene del main; el renderer no guarda estado del proceso).
     this.aspirantes = [];
+    // 📦1153 · Los dados de baja llegan aparte: no entran en la tabla, el tablero
+    // ni los KPIs hasta que se restauran.
+    this.bajas = [];
+    this.motivosBaja = [];
+    this.verBajas = false;
     this.kpis = { aspirantesMes: 0, pruebasPendientes: 0, examenesPorCoordinar: 0, contratados: 0 };
     this.eventosResumen = { proximos7dias: 0, vencidos: 0 };
     this.periodos = [];
@@ -86,6 +92,7 @@ class SeleccionComponent {
         '<select id="selg-periodo" class="selg-select" aria-label="Filtrar por período"></select>' +
         '<select id="selg-cargo" class="selg-select" aria-label="Filtrar por cargo"></select>' +
         '<select id="selg-estado" class="selg-select" aria-label="Filtrar por estado"></select>' +
+        '<button type="button" class="selg-btn selg-btn--ghost" id="selg-bajas" aria-pressed="false">Dados de baja (0)</button>' +
         '<button type="button" class="selg-btn selg-btn--ghost" id="selg-exportar">Exportar</button>' +
         '<button type="button" class="selg-btn selg-btn--ghost" id="selg-importar">Importar CSV</button>' +
         '<button type="button" class="selg-btn selg-btn--primary" id="selg-nuevo">+ Nuevo aspirante</button>' +
@@ -134,6 +141,8 @@ class SeleccionComponent {
       }
       var d = r.data || {};
       this.aspirantes = d.aspirantes || [];
+      this.bajas = d.bajas || [];
+      this.motivosBaja = d.motivosBaja || [];
       this.kpis = d.kpis || this.kpis;
       this.eventosResumen = d.eventosResumen || this.eventosResumen;
       this.periodos = d.periodos || [];
@@ -154,6 +163,7 @@ class SeleccionComponent {
   _renderTodo() {
     this._renderKpis();
     this._renderOpcionesFiltros();
+    this._actualizarBotonBajas();
     this._renderTabla();
     this._renderTablero();
     this._renderEstados();
@@ -310,6 +320,8 @@ class SeleccionComponent {
   // La lista que ve el usuario: dataset + filtros de la vista.
   _visibles() {
     var f = this.filtros;
+    // 📦1153 · En "Dados de baja" la lista sale de las bajas.
+    if (this.verBajas) return this._visiblesBajas();
     var lista = this.aspirantes.slice();
     if (this.periodo && this.periodo !== 'todos') {
       lista = lista.filter(function (a) {
@@ -350,6 +362,31 @@ class SeleccionComponent {
       }
     }
     return this._ordenar(lista);
+  }
+
+  // 📦1153 · Las bajas de la empresa, filtradas por cargo y búsqueda. El periodo
+  // NO aplica: una baja de otro mes tiene que seguir siendo visible. La más
+  // reciente primero.
+  _visiblesBajas() {
+    var f = this.filtros;
+    var lista = (this.bajas || []).slice();
+    if (f.cargo) {
+      lista = lista.filter(function (a) { return (a.cargo || '') === f.cargo; });
+    }
+    if (f.busqueda) {
+      var q = f.busqueda.trim().toLowerCase();
+      if (q) {
+        lista = lista.filter(function (a) {
+          return (a.nombre || '').toLowerCase().indexOf(q) >= 0 ||
+            (a.cedula || '').indexOf(q) >= 0 ||
+            (a.correo || '').toLowerCase().indexOf(q) >= 0 ||
+            (a.celular || '').indexOf(q) >= 0;
+        });
+      }
+    }
+    return lista.sort(function (x, y) {
+      return String(y.eliminadoEn || '').localeCompare(String(x.eliminadoEn || ''));
+    });
   }
 
   _ordenar(lista) {
@@ -415,7 +452,9 @@ class SeleccionComponent {
     tbody.querySelectorAll('[data-selg-accion]').forEach(function (btn) {
       btn.addEventListener('click', function (e) {
         e.stopPropagation();
-        self._menuFila(btn, btn.getAttribute('data-selg-accion'));
+        // 📦1153 · El id del Aspirante es data-id. Con data-selg-accion el menú
+        // recibía la cadena "menu", no hallaba al Aspirante y no abría nunca.
+        self._menuFila(btn, btn.getAttribute('data-id'));
       });
     });
 
@@ -426,10 +465,15 @@ class SeleccionComponent {
   _fila(a) {
     var self = this;
     var obs = a.observacion || (a.etiquetas && a.etiquetas.length ? a.etiquetas[0] : '');
-    return '<tr tabindex="0" data-id="' + this._escHtml(a.id) + '">' +
+    // 📦1153 · La fila de un dado de baja lo dice y muestra el motivo, la fecha y
+    // el autor en la columna de observación.
+    var esBaja = !!a.baja;
+    return '<tr tabindex="0" data-id="' + this._escHtml(a.id) + '"' +
+      (esBaja ? ' class="is-baja"' : '') + '>' +
       '<td><span class="selg-asp">' +
         '<span class="selg-av">' + this._escHtml(this._iniciales(a.nombre)) + '</span>' +
         '<span><span class="selg-asp__n">' + this._escHtml(a.nombre || '') + '</span>' +
+        (esBaja ? '<span class="selg-badge selg-badge--amber">DADO DE BAJA</span>' : '') +
         '<span class="selg-asp__m">' + this._escHtml(a.correo || '') + '</span></span>' +
       '</span></td>' +
       '<td class="selg-num">' + this._escHtml(a.cedula || '') + '</td>' +
@@ -445,13 +489,24 @@ class SeleccionComponent {
       '<td>' + this._puntosAvance(a) + '</td>' +
       '<td>' + this._badgeApto(a) + '</td>' +
       '<td>' + this._chipEstado(a) + '</td>' +
-      '<td>' + (obs
-        ? '<span class="selg-chip selg-chip--slate">' + this._escHtml(obs) + '</span>'
-        : '<span class="selg-vacio">—</span>') + '</td>' +
+      '<td>' + (esBaja
+        ? '<span class="selg-chip selg-chip--slate">' + this._escHtml(a.motivoBaja || '—') + '</span>' +
+          '<span class="selg-baja__meta">' + this._escHtml(this._textoBaja(a)) + '</span>'
+        : (obs
+          ? '<span class="selg-chip selg-chip--slate">' + this._escHtml(obs) + '</span>'
+          : '<span class="selg-vacio">—</span>')) + '</td>' +
       '<td><button type="button" class="selg-rowmenu" data-selg-accion="menu" data-id="' + this._escHtml(a.id) + '" ' +
         'aria-label="Acciones de ' + this._escHtml(a.nombre || '') + '">' + this._iconoPuntos() + '</button></td>' +
     '</tr>';
     void self;
+  }
+
+  // 📦1153 · La línea de la baja: fecha + autor. Si la sesión no estaba activa el
+  // main lo deja en null y acá se dice, en vez de mostrar un nombre inventado.
+  _textoBaja(a) {
+    var fecha = this._fechaUI(String(a.eliminadoEn || '').substring(0, 10));
+    return 'Baja el ' + fecha +
+      (a.eliminadoPor ? ' por ' + a.eliminadoPor : ' (sin autor registrado)');
   }
 
   // Los 4 puntos de avance (cap. 6.3 y 9.2).
@@ -515,9 +570,12 @@ class SeleccionComponent {
     if (conteo) {
       var desde = total === 0 ? 0 : ((this.pagina - 1) * this.paginacion) + 1;
       var hasta = Math.min(total, this.pagina * this.paginacion);
-      conteo.textContent = total + (total === 1 ? ' aspirante' : ' aspirantes') +
-        (total ? ' · mostrando ' + desde + '-' + hasta : '') +
-        ' · ' + this._mesEnPalabras(this.periodo || 'todos');
+      conteo.textContent = this.verBajas
+        ? total + (total === 1 ? ' dado de baja' : ' dados de baja') +
+          (total ? ' · mostrando ' + desde + '-' + hasta : '') + ' · toda la empresa'
+        : total + (total === 1 ? ' aspirante' : ' aspirantes') +
+          (total ? ' · mostrando ' + desde + '-' + hasta : '') +
+          ' · ' + this._mesEnPalabras(this.periodo || 'todos');
     }
     if (!cont) return;
     if (paginas <= 1) { cont.innerHTML = ''; return; }
@@ -586,6 +644,8 @@ class SeleccionComponent {
     var self = this;
     var board = this.container.querySelector('#selg-board');
     if (!board) return;
+    // 📦1153 · El tablero es de los activos: en "Dados de baja" no se pinta.
+    if (this.verBajas) { board.innerHTML = ''; return; }
     var lista = this._visibles();
     var cols = this._columnasTablero();
     var porColumna = {};
@@ -707,7 +767,7 @@ class SeleccionComponent {
 
     var lista = this._visibles();
     var a = lista.filter(function (x) { return x.id === id; })[0] ||
-      this.aspirantes.filter(function (x) { return x.id === id; })[0];
+      this._buscarEnVista(id);
     if (!a) return;
 
     this._renderExpediente(a, []);
@@ -764,6 +824,13 @@ class SeleccionComponent {
       '<span class="selg-mchip">' + this._iconoId() + 'C.C. ' + this._escHtml(a.cedula || '—') + '</span>' +
       '<span class="selg-mchip">' + this._iconoCalendario() + 'Ingreso ' + this._escHtml(this._fechaUI(a.fechaInicio)) + '</span>';
 
+    // 📦1153 · El expediente de un dado de baja lo dice arriba y cambia las
+    // acciones: no se registra avance ni observación, se restaura.
+    var avisoBaja = a.baja
+      ? '<p class="selg-aviso selg-aviso--baja"><b>Dado de baja</b> · ' +
+        this._escHtml(this._textoBaja(a) + ' · Motivo: ' + (a.motivoBaja || '—')) + '</p>'
+      : '';
+
     panel.innerHTML =
       '<div class="selg-exp__inner">' +
         '<div class="selg-ml" role="group" aria-label="Aspirantes">' +
@@ -778,17 +845,23 @@ class SeleccionComponent {
             '<button type="button" class="selg-det__volver" id="selg-volver" aria-label="Cerrar el expediente">Volver</button>' +
           '</div>' +
           '<div class="selg-contact">' + contacto + '</div>' +
+          avisoBaja +
           '<div class="selg-tl">' + this._timeline(a, eventos) + '</div>' +
-          '<div class="selg-actions">' +
-            '<button type="button" class="selg-btn selg-btn--primary" data-selg-accion="avance" data-id="' + this._escHtml(a.id) + '">' +
-              this._iconoMas() + 'Registrar avance</button>' +
-            '<a class="selg-btn selg-btn--ghost" href="tel:' + this._escHtml(a.celular || '') + '">' +
-              this._iconoTelefono() + 'Llamar</a>' +
-            '<a class="selg-btn selg-btn--ghost" href="mailto:' + this._escHtml(a.correo || '') + '">' +
-              this._iconoSobre() + 'Correo</a>' +
-            '<a class="selg-btn selg-btn--ghost selg-btn--wa" href="' + this._escHtml(this._urlWhatsapp(a.celular)) + '" target="_blank" rel="noopener">' +
-              this._iconoWhatsapp() + 'WhatsApp</a>' +
-          '</div>' +
+          (a.baja
+            ? '<div class="selg-actions">' +
+                '<button type="button" class="selg-btn selg-btn--primary" data-selg-accion="restaurar" data-id="' + this._escHtml(a.id) + '">' +
+                  this._iconoMas() + 'Restaurar</button>' +
+              '</div>'
+            : '<div class="selg-actions">' +
+                '<button type="button" class="selg-btn selg-btn--primary" data-selg-accion="avance" data-id="' + this._escHtml(a.id) + '">' +
+                  this._iconoMas() + 'Registrar avance</button>' +
+                '<a class="selg-btn selg-btn--ghost" href="tel:' + this._escHtml(a.celular || '') + '">' +
+                  this._iconoTelefono() + 'Llamar</a>' +
+                '<a class="selg-btn selg-btn--ghost" href="mailto:' + this._escHtml(a.correo || '') + '">' +
+                  this._iconoSobre() + 'Correo</a>' +
+                '<a class="selg-btn selg-btn--ghost selg-btn--wa" href="' + this._escHtml(this._urlWhatsapp(a.celular)) + '" target="_blank" rel="noopener">' +
+                  this._iconoWhatsapp() + 'WhatsApp</a>' +
+              '</div>') +
           '<div class="selg-obs">' +
             '<span class="selg-obs__tag">OBSERVACION</span>' +
             '<p class="selg-obs__p">' + (obs ? this._escHtml(obs) : '<span class="selg-vacio">Sin observaciones</span>') + '</p>' +
@@ -797,8 +870,9 @@ class SeleccionComponent {
                   return '<span class="selg-chip selg-chip--slate">' + self._escHtml(t) + '</span>';
                 }).join('') + '</span>'
               : '') +
-            '<button type="button" class="selg-btn selg-btn--ghost selg-btn--sm" data-selg-accion="observacion" data-id="' + this._escHtml(a.id) + '">' +
-              this._iconoMas() + 'Agregar observacion</button>' +
+            (a.baja ? '' :
+              '<button type="button" class="selg-btn selg-btn--ghost selg-btn--sm" data-selg-accion="observacion" data-id="' + this._escHtml(a.id) + '">' +
+                this._iconoMas() + 'Agregar observacion</button>') +
           '</div>' +
         '</div>' +
       '</div>';
@@ -817,6 +891,10 @@ class SeleccionComponent {
         var id = btn.getAttribute('data-id');
         if (acc === 'avance') self._modalAvance(id);
         else if (acc === 'observacion') self._modalObservacion(id);
+        else if (acc === 'restaurar') {
+          var obj = self._buscarEnVista(id);
+          if (obj) self._restaurar(obj);
+        }
       });
     });
   }
@@ -865,6 +943,8 @@ class SeleccionComponent {
 
   _tituloEvento(ev) {
     if (ev.tipo === 'alta') return 'Ingreso del aspirante';
+    if (ev.tipo === 'baja') return 'Baja del aspirante';
+    if (ev.tipo === 'restauracion') return 'Restauración';
     if (ev.tipo === 'proximo_contacto') return 'Próximo contacto';
     if (ev.tipo === 'observacion') return 'Observación';
     if (ev.etapa === 'contacto') return 'Contacto';
@@ -878,6 +958,8 @@ class SeleccionComponent {
   }
 
   _badgeEvento(ev) {
+    if (ev.tipo === 'baja') return { tone: 'amber', texto: 'DADO DE BAJA' };
+    if (ev.tipo === 'restauracion') return { tone: 'green', texto: 'RESTAURADO' };
     if (ev.etapa === 'examenes') return { tone: 'blue', texto: 'PROGRAMADO' };
     if (ev.etapa === 'apto' && String(ev.texto || '').toUpperCase() === 'CONTRATADO') {
       return { tone: 'green', texto: 'CONTRATADO' };
@@ -973,9 +1055,10 @@ class SeleccionComponent {
     document.body.appendChild(backdrop);
 
     var cerrar = function () { if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop); };
-    backdrop.querySelector('.ct-modal__close').onclick = cerrar;
-    backdrop.querySelector('[data-action="close"]').onclick = cerrar;
-    backdrop.onclick = function (e) { if (e.target === backdrop) cerrar(); };
+    var pedirCierre = function () { self._cerrarConPregunta(backdrop, cerrar); };
+    backdrop.querySelector('.ct-modal__close').onclick = pedirCierre;
+    backdrop.querySelector('[data-action="close"]').onclick = pedirCierre;
+    backdrop.onclick = function (e) { if (e.target === backdrop) pedirCierre(); };
 
     var aviso = backdrop.querySelector('#selg-aviso');
     var boton = backdrop.querySelector('[data-action="save"]');
@@ -1040,9 +1123,10 @@ class SeleccionComponent {
     var backdrop = wrap.firstChild;
     document.body.appendChild(backdrop);
     var cerrar = function () { if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop); };
-    backdrop.querySelector('.ct-modal__close').onclick = cerrar;
-    backdrop.querySelector('[data-action="close"]').onclick = cerrar;
-    backdrop.onclick = function (e) { if (e.target === backdrop) cerrar(); };
+    var pedirCierre = function () { self._cerrarConPregunta(backdrop, cerrar); };
+    backdrop.querySelector('.ct-modal__close').onclick = pedirCierre;
+    backdrop.querySelector('[data-action="close"]').onclick = pedirCierre;
+    backdrop.onclick = function (e) { if (e.target === backdrop) pedirCierre(); };
     backdrop.querySelector('[data-action="save"]').onclick = async function () {
       var texto = backdrop.querySelector('#selg-ob-texto').value.trim();
       var etiquetas = backdrop.querySelector('#selg-ob-etiquetas').value
@@ -1099,9 +1183,10 @@ class SeleccionComponent {
     var backdrop = wrap.firstChild;
     document.body.appendChild(backdrop);
     var cerrar = function () { if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop); };
-    backdrop.querySelector('.ct-modal__close').onclick = cerrar;
-    backdrop.querySelector('[data-action="close"]').onclick = cerrar;
-    backdrop.onclick = function (e) { if (e.target === backdrop) cerrar(); };
+    var pedirCierre = function () { self._cerrarConPregunta(backdrop, cerrar); };
+    backdrop.querySelector('.ct-modal__close').onclick = pedirCierre;
+    backdrop.querySelector('[data-action="close"]').onclick = pedirCierre;
+    backdrop.onclick = function (e) { if (e.target === backdrop) pedirCierre(); };
 
     var boton = backdrop.querySelector('[data-action="save"]');
     var cajaErrores = backdrop.querySelector('#selg-nu-errores');
@@ -1210,9 +1295,10 @@ class SeleccionComponent {
     var backdrop = wrap.firstChild;
     document.body.appendChild(backdrop);
     var cerrar = function () { if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop); };
-    backdrop.querySelector('.ct-modal__close').onclick = cerrar;
-    backdrop.querySelector('[data-action="close"]').onclick = cerrar;
-    backdrop.onclick = function (e) { if (e.target === backdrop) cerrar(); };
+    var pedirCierre = function () { self._cerrarConPregunta(backdrop, cerrar); };
+    backdrop.querySelector('.ct-modal__close').onclick = pedirCierre;
+    backdrop.querySelector('[data-action="close"]').onclick = pedirCierre;
+    backdrop.onclick = function (e) { if (e.target === backdrop) pedirCierre(); };
 
     var archivo = backdrop.querySelector('#selg-imp-archivo');
     var texto = backdrop.querySelector('#selg-imp-texto');
@@ -1370,6 +1456,8 @@ class SeleccionComponent {
       };
     }
 
+    var bajas = this.container.querySelector('#selg-bajas');
+    if (bajas) bajas.onclick = function () { self._cambiarVerBajas(!self.verBajas); };
     var nuevo = this.container.querySelector('#selg-nuevo');
     if (nuevo) nuevo.onclick = function () { self._modalNuevo(); };
     var importar = this.container.querySelector('#selg-importar');
@@ -1437,9 +1525,10 @@ class SeleccionComponent {
     var backdrop = wrap.firstChild;
     document.body.appendChild(backdrop);
     var cerrar = function () { if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop); };
-    backdrop.querySelector('.ct-modal__close').onclick = cerrar;
-    backdrop.querySelector('[data-action="close"]').onclick = cerrar;
-    backdrop.onclick = function (e) { if (e.target === backdrop) cerrar(); };
+    var pedirCierre = function () { self._cerrarConPregunta(backdrop, cerrar); };
+    backdrop.querySelector('.ct-modal__close').onclick = pedirCierre;
+    backdrop.querySelector('[data-action="close"]').onclick = pedirCierre;
+    backdrop.onclick = function (e) { if (e.target === backdrop) pedirCierre(); };
     backdrop.querySelector('[data-action="save"]').onclick = async function () {
       var fecha = backdrop.querySelector('#selg-pc-fecha').value;
       var r = await window.electronAPI.selSetProximoContacto({ id: id, fecha: fecha || null });
@@ -1453,19 +1542,29 @@ class SeleccionComponent {
     };
   }
 
+  // 📦1153 · El Aspirante puede estar en los activos o en las bajas.
+  _buscarEnVista(id) {
+    return this.aspirantes.concat(this.bajas || [])
+      .filter(function (x) { return x.id === id; })[0] || null;
+  }
+
   // El menú de 3 puntos de la fila (cap. 6.3).
   _menuFila(btn, id) {
     var self = this;
     this._cerrarMenu();
-    var a = this.aspirantes.filter(function (x) { return x.id === id; })[0];
+    var a = this._buscarEnVista(id);
     if (!a) return;
     var menu = document.createElement('div');
     menu.className = 'selg-menu';
-    menu.innerHTML =
-      '<button type="button" data-menu="ver">Ver expediente</button>' +
-      '<button type="button" data-menu="editar">Editar</button>' +
-      '<button type="button" data-menu="avance">Registrar avance</button>' +
-      '<button type="button" data-menu="eliminar" class="is-danger">Eliminar</button>';
+    // 📦1153 · Un dado de baja no se edita ni avanza: solo se consulta o se
+    // restaura. El backend rechaza esas mutaciones igual.
+    menu.innerHTML = a.baja
+      ? '<button type="button" data-menu="ver">Ver expediente</button>' +
+        '<button type="button" data-menu="restaurar">Restaurar</button>'
+      : '<button type="button" data-menu="ver">Ver expediente</button>' +
+        '<button type="button" data-menu="editar">Editar</button>' +
+        '<button type="button" data-menu="avance">Registrar avance</button>' +
+        '<button type="button" data-menu="eliminar" class="is-danger">Dar de baja</button>';
     document.body.appendChild(menu);
     var r = btn.getBoundingClientRect();
     var top = Math.min(r.bottom + 6, window.innerHeight - 170);
@@ -1481,7 +1580,8 @@ class SeleccionComponent {
         if (acc === 'ver') self._abrirExpediente(id, btn);
         else if (acc === 'avance') self._modalAvance(id);
         else if (acc === 'editar') self._modalEditar(a);
-        else if (acc === 'eliminar') self._eliminar(a);
+        else if (acc === 'eliminar') self._modalBaja(a);
+        else if (acc === 'restaurar') self._restaurar(a);
       };
     });
     setTimeout(function () {
@@ -1520,9 +1620,10 @@ class SeleccionComponent {
     var backdrop = wrap.firstChild;
     document.body.appendChild(backdrop);
     var cerrar = function () { if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop); };
-    backdrop.querySelector('.ct-modal__close').onclick = cerrar;
-    backdrop.querySelector('[data-action="close"]').onclick = cerrar;
-    backdrop.onclick = function (e) { if (e.target === backdrop) cerrar(); };
+    var pedirCierre = function () { self._cerrarConPregunta(backdrop, cerrar); };
+    backdrop.querySelector('.ct-modal__close').onclick = pedirCierre;
+    backdrop.querySelector('[data-action="close"]').onclick = pedirCierre;
+    backdrop.onclick = function (e) { if (e.target === backdrop) pedirCierre(); };
     backdrop.querySelector('[data-action="save"]').onclick = async function () {
       var datos = {
         id: a.id,
@@ -1550,18 +1651,117 @@ class SeleccionComponent {
     };
   }
 
-  _eliminar(a) {
+  // 📦1153 · El token de la sesión vive en renderer.js (authToken) y en
+  // localStorage: el main lo valida para saber QUIÉN dio de baja o restauró.
+  _tokenSesion() {
+    try {
+      if (typeof authToken !== 'undefined' && authToken) return authToken;
+    } catch (e) { /* no hay sesion en este contexto */ }
+    try {
+      return window.localStorage.getItem('kair-auth-token') || null;
+    } catch (e) { return null; }
+  }
+
+  // El nombre que se va a registrar como autor (solo para mostrarlo antes de
+  // confirmar: el que queda en la base lo resuelve el main con la sesión).
+  _autorVisible() {
+    try {
+      if (typeof currentUser !== 'undefined' && currentUser) {
+        return currentUser.full_name || currentUser.email || null;
+      }
+    } catch (e) { /* noop */ }
+    return null;
+  }
+
+  // 📦1153 · La BAJA LOGICA: motivo OBLIGATORIO (lista + detalle). El autor y la
+  // fecha los pone el main. No se borra nada: el historial se conserva.
+  _modalBaja(a) {
     var self = this;
-    this._confirmar('Eliminar a ' + (a.nombre || 'este aspirante') +
-      '? También se borra su historial de avances.', async function () {
-      var r = await window.electronAPI.selDeleteAspirante({ id: a.id });
+    var motivos = (this.motivosBaja && this.motivosBaja.length) ? this.motivosBaja : ['Otro'];
+    var autor = this._autorVisible();
+    var html = '<div class="selg-modal-backdrop" id="selg-backdrop">' +
+      '<div class="ct-modal selg-modal selg-modal--sm" role="dialog" aria-modal="true">' +
+        '<div class="ct-modal__head"><div><h2 class="ct-modal__title">Dar de baja</h2>' +
+        '<p class="ct-modal__sub">' + this._escHtml(a.nombre || '') + '</p></div>' +
+        '<button class="ct-modal__close" type="button" aria-label="Cerrar">×</button></div>' +
+        '<div class="ct-modal__body">' +
+          '<p class="selg-aviso selg-aviso--info">El aspirante sale del listado, pero su historial se conserva. Podés restaurarlo desde "Dados de baja".</p>' +
+          '<label class="selg-field"><span>Motivo de la baja</span>' +
+            '<select id="selg-baja-motivo"><option value="">Selecciona un motivo</option>' +
+            motivos.map(function (m) {
+              return '<option value="' + self._escHtml(m) + '">' + self._escHtml(m) + '</option>';
+            }).join('') + '</select></label>' +
+          '<label class="selg-field"><span>Detalle (obligatorio si el motivo es Otro)</span>' +
+            '<textarea id="selg-baja-detalle" maxlength="280" rows="3" placeholder="Qué pasó, en una línea"></textarea></label>' +
+          '<p class="selg-baja__autor">' + (autor
+            ? 'Se registrará como autor: ' + this._escHtml(autor)
+            : 'No hay sesión activa: la baja quedará sin autor registrado.') + '</p>' +
+          '<p class="selg-aviso" id="selg-baja-errores" hidden></p>' +
+        '</div>' +
+        '<div class="ct-modal__foot">' +
+          '<button class="ct-btn ct-btn--ghost" type="button" data-action="close">Cancelar</button>' +
+          '<button class="ct-btn ct-btn--primary" type="button" data-action="save" disabled>Dar de baja</button>' +
+        '</div>' +
+      '</div></div>';
+
+    var wrap = document.createElement('div');
+    wrap.innerHTML = html;
+    var backdrop = wrap.firstChild;
+    document.body.appendChild(backdrop);
+    var cerrar = function () { if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop); };
+    var pedirCierre = function () { self._cerrarConPregunta(backdrop, cerrar); };
+    backdrop.querySelector('.ct-modal__close').onclick = pedirCierre;
+    backdrop.querySelector('[data-action="close"]').onclick = pedirCierre;
+    backdrop.onclick = function (e) { if (e.target === backdrop) pedirCierre(); };
+
+    var selMotivo = backdrop.querySelector('#selg-baja-motivo');
+    var txtDetalle = backdrop.querySelector('#selg-baja-detalle');
+    var boton = backdrop.querySelector('[data-action="save"]');
+    var caja = backdrop.querySelector('#selg-baja-errores');
+    var revalidar = function () {
+      var motivo = selMotivo.value;
+      var detalle = txtDetalle.value.trim();
+      boton.disabled = !motivo || (motivo === 'Otro' && !detalle);
+      caja.hidden = true;
+    };
+    selMotivo.addEventListener('change', revalidar);
+    txtDetalle.addEventListener('input', revalidar);
+
+    boton.onclick = async function () {
+      var r = await window.electronAPI.selDeleteAspirante({
+        id: a.id,
+        motivo: selMotivo.value,
+        detalle: txtDetalle.value.trim(),
+        token: self._tokenSesion()
+      });
       if (!r || !r.success) {
-        self._error(r && r.error ? r.error.message : 'No se pudo eliminar.');
+        var err = (r && r.error && r.error.extra && r.error.extra.errores) || {};
+        caja.hidden = false;
+        caja.textContent = Object.keys(err).length
+          ? Object.keys(err).map(function (k) { return err[k]; }).join(' ')
+          : ((r && r.error && r.error.message) || 'No se pudo dar de baja.');
+        return;
+      }
+      cerrar();
+      if (self.seleccionado === a.id) self._cerrarExpediente();
+      await self._cargar();
+      self._ok('Aspirante dado de baja');
+    };
+  }
+
+  // 📦1153 · La restauración devuelve el Aspirante al listado activo.
+  _restaurar(a) {
+    var self = this;
+    this._confirmar('¿Restaurar a ' + (a.nombre || 'este aspirante') +
+      '? Volverá al listado de aspirantes activos con todo su historial.', async function () {
+      var r = await window.electronAPI.selRestaurarAspirante({ id: a.id, token: self._tokenSesion() });
+      if (!r || !r.success) {
+        self._error(r && r.error ? r.error.message : 'No se pudo restaurar.');
         return;
       }
       if (self.seleccionado === a.id) self._cerrarExpediente();
       await self._cargar();
-      self._ok('Aspirante eliminado');
+      self._ok('Aspirante restaurado');
     });
   }
 
@@ -1597,6 +1797,38 @@ class SeleccionComponent {
     var board = this.container.querySelector('#selg-panel-tablero');
     var total = this.aspirantes.length;
     var visibles = this._visibles().length;
+
+    // 📦1153 · En "Dados de baja" la tabla muestra las bajas y no hay tablero.
+    if (this.verBajas) {
+      var selfB = this;
+      var nb = visibles;
+      var hayBajas = (this.bajas || []).length > 0;
+      if (vacio) vacio.hidden = true;
+      if (sinRes) {
+        sinRes.hidden = nb !== 0;
+        if (nb === 0) {
+          sinRes.innerHTML = '<div class="selg-estado__caja">' +
+            '<h3 class="selg-estado__t">' +
+              (hayBajas ? 'Sin bajas para el filtro actual' : 'No hay aspirantes dados de baja') +
+            '</h3>' +
+            '<p class="selg-estado__p">' +
+              (hayBajas
+                ? 'Prueba con otro cargo o término de búsqueda.'
+                : 'Cuando des de baja a un aspirante queda aquí, con su motivo, su fecha y su autor.') +
+            '</p>' +
+            '<div class="selg-estado__cta">' +
+              '<button type="button" class="selg-btn selg-btn--ghost" data-selg-cta="activos">Volver a los activos</button>' +
+            '</div>' +
+          '</div>';
+        }
+      }
+      if (panel) panel.hidden = nb === 0;
+      if (board) board.hidden = true;
+      this.container.querySelectorAll('[data-selg-cta="activos"]').forEach(function (b) {
+        b.onclick = function () { selfB._cambiarVerBajas(false); };
+      });
+      return;
+    }
 
     var hayFiltros = !!(this.filtros.busqueda || this.filtros.cargo || this.filtros.estado ||
       this.filtros.pruebas || this.filtros.examenes ||
@@ -1640,6 +1872,7 @@ class SeleccionComponent {
         if (acc === 'nuevo') self._modalNuevo();
         else if (acc === 'importar') self._modalImportar();
         else if (acc === 'limpiar') self._limpiarFiltros();
+        else if (acc === 'activos') self._cambiarVerBajas(false);
       };
     });
   }
@@ -1683,6 +1916,35 @@ class SeleccionComponent {
   // LENTES, TECLADO Y UTILIDADES
   // ═══════════════════════════════════════════════════════════════════
 
+  // 📦1153 · El interruptor de "Dados de baja": muestra las bajas con su motivo,
+  // su fecha y su autor, y desactiva el tablero y el export (son de los activos).
+  _cambiarVerBajas(on) {
+    this.verBajas = !!on;
+    this.pagina = 1;
+    if (this.verBajas && this.lente === 'tablero') this._cambiarLente('tabla');
+    this._actualizarBotonBajas();
+    this._renderTabla();
+    this._renderEstados();
+  }
+
+  _actualizarBotonBajas() {
+    var btn = this.container.querySelector('#selg-bajas');
+    if (btn) {
+      var n = (this.bajas || []).length;
+      btn.textContent = 'Dados de baja (' + n + ')';
+      btn.classList.toggle('is-on', !!this.verBajas);
+      btn.setAttribute('aria-pressed', this.verBajas ? 'true' : 'false');
+    }
+    var exp = this.container.querySelector('#selg-exportar');
+    if (exp) {
+      exp.disabled = !!this.verBajas;
+      exp.title = this.verBajas ? 'El export es de los aspirantes activos' : '';
+    }
+    this.container.querySelectorAll('[data-selg-lente]').forEach(function (b) {
+      if (b.getAttribute('data-selg-lente') === 'tablero') b.disabled = !!this.verBajas;
+    }, this);
+  }
+
   _lenteRecordada() {
     try {
       var l = window.localStorage.getItem('kair.seleccion.lente');
@@ -1709,11 +1971,24 @@ class SeleccionComponent {
   _wireTeclado() {
     var self = this;
     this._onKey = function (e) {
-      if (e.key === 'Escape') {
-        var backdrop = document.querySelector('.selg-modal-backdrop');
-        if (backdrop) { if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop); return; }
-        if (self.seleccionado) { self._cerrarExpediente(); return; }
+      if (e.key !== 'Escape') return;
+      // 📦1154 · Con una pregunta abierta, Esc es "seguir editando".
+      var pregunta = document.getElementById('selg-confirm-backdrop');
+      if (pregunta) {
+        var no = pregunta.querySelector('[data-action="no"]');
+        if (no) no.click();
+        else if (pregunta.parentNode) pregunta.parentNode.removeChild(pregunta);
+        return;
       }
+      // 📦1154 · Con un modal abierto, Esc pregunta antes de descartar.
+      var backdrop = document.querySelector('.selg-modal-backdrop');
+      if (backdrop) {
+        self._cerrarConPregunta(backdrop, function () {
+          if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
+        });
+        return;
+      }
+      if (self.seleccionado) { self._cerrarExpediente(); return; }
     };
     document.addEventListener('keydown', this._onKey);
   }
@@ -1725,15 +2000,33 @@ class SeleccionComponent {
 
   // ─── El diálogo de confirmación (advertencias del cap. 7.2 y export
   // sin período acotado, cap. 10.3) ──────────────────────────────────────
-  _confirmar(mensaje, onOk) {
+  // 📦1154 · Ningún modal de esta vista se cierra de una: el clic por
+  // fuera (o un arrastre que termina afuera), la X, Cancelar y Esc preguntan
+  // antes de descartar. Guardar cierra directo: ahí no hay nada que descartar.
+  _cerrarConPregunta(backdrop, cerrar) {
+    if (!backdrop || !backdrop.parentNode) return;
+    if (document.getElementById('selg-confirm-backdrop')) return;   // ya hay una pregunta
+    this._confirmar(
+      'Si escribiste algo, se va a descartar.',
+      cerrar,
+      { titulo: '¿Cerrar el formulario?', no: 'Seguir editando', si: 'Cerrar sin guardar' }
+    );
+  }
+
+  _confirmar(mensaje, onOk, opts) {
+    // 📦1154 · El título y las etiquetas se pueden cambiar.
+    opts = opts || {};
+    var titulo = opts.titulo || 'Confirmar';
+    var textoNo = opts.no || 'Cancelar';
+    var textoSi = opts.si || 'Continuar';
     var html = '<div class="selg-modal-backdrop" id="selg-confirm-backdrop">' +
       '<div class="ct-modal selg-modal selg-modal--sm" role="alertdialog" aria-modal="true">' +
-        '<div class="ct-modal__head"><div><h2 class="ct-modal__title">Confirmar</h2></div>' +
+        '<div class="ct-modal__head"><div><h2 class="ct-modal__title">' + this._escHtml(titulo) + '</h2></div>' +
         '<button class="ct-modal__close" type="button" aria-label="Cerrar">×</button></div>' +
         '<div class="ct-modal__body"><p class="selg-confirm__p">' + this._escHtml(mensaje) + '</p></div>' +
         '<div class="ct-modal__foot">' +
-          '<button class="ct-btn ct-btn--ghost" type="button" data-action="no">Cancelar</button>' +
-          '<button class="ct-btn ct-btn--primary" type="button" data-action="yes">Continuar</button>' +
+          '<button class="ct-btn ct-btn--ghost" type="button" data-action="no">' + this._escHtml(textoNo) + '</button>' +
+          '<button class="ct-btn ct-btn--primary" type="button" data-action="yes">' + this._escHtml(textoSi) + '</button>' +
         '</div>' +
       '</div></div>';
     var wrap = document.createElement('div');
@@ -1741,9 +2034,10 @@ class SeleccionComponent {
     var backdrop = wrap.firstChild;
     document.body.appendChild(backdrop);
     var cerrar = function () { if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop); };
-    backdrop.querySelector('.ct-modal__close').onclick = cerrar;
-    backdrop.querySelector('[data-action="no"]').onclick = cerrar;
-    backdrop.onclick = function (e) { if (e.target === backdrop) cerrar(); };
+    var cancelar = function () { cerrar(); if (typeof opts.onNo === 'function') opts.onNo(); };
+    backdrop.querySelector('.ct-modal__close').onclick = cancelar;
+    backdrop.querySelector('[data-action="no"]').onclick = cancelar;
+    backdrop.onclick = function (e) { if (e.target === backdrop) cancelar(); };
     backdrop.querySelector('[data-action="yes"]').onclick = function () {
       cerrar();
       if (typeof onOk === 'function') onOk();

@@ -323,7 +323,7 @@ const MORDIDAS = [
     }
     console.log('\n✅ La vista "Selección" quedo como la pide ST-09:');
     console.log('   · es una vista propia (ya no duplica el pipeline de Contratacion)');
-    console.log('   · habla con los 9 canales del seguimiento');
+    console.log('   · habla con los 10 canales del seguimiento (9 de ST-09 + restaurarAspirante)');
     console.log('   · el home la monta y su HTML coincide con lo que la vista busca');
     process.exit(0);
 })();

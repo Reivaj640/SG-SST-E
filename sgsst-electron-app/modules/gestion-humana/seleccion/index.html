@@ -5,8 +5,10 @@
      Estructura (cap. 6.1 de ST-09):
        · KPI strip de 4 tarjetas (los números los calcula el main)
        · Toolbar única: segmentado Tabla | Tablero, buscador, filtro de
-         período, filtro de cargo, filtro de estado, Exportar, Importar CSV
-         y "+ Nuevo aspirante" (primario azul)
+         período, filtro de cargo, filtro de estado, "Dados de baja (N)",
+         Exportar, Importar CSV y "+ Nuevo aspirante" (primario azul)
+       · 📦1153 · La baja es LOGICA: el motivo, la fecha y el autor quedan en
+         la base y el historial se conserva; desde "Dados de baja" se restaura
        · Contenido: vista Tabla (defecto) o vista Tablero (6 columnas)
        · Expediente: panel de dos columnas (lista maestra + detalle)
        · Estados: skeleton, vacío, sin resultados y error (cap. 6.6)
@@ -40,6 +42,7 @@
       <option value="contratados">Contratados</option>
     </select>
 
+    <button type="button" class="selg-btn selg-btn--ghost" id="selg-bajas" aria-pressed="false">Dados de baja (0)</button>
     <button type="button" class="selg-btn selg-btn--ghost" id="selg-exportar">Exportar</button>
     <button type="button" class="selg-btn selg-btn--ghost" id="selg-importar">Importar CSV</button>
     <button type="button" class="selg-btn selg-btn--primary" id="selg-nuevo">+ Nuevo aspirante</button>

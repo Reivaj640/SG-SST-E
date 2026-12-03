@@ -568,12 +568,15 @@ contextBridge.exposeInMainWorld('electronAPI', {
   ghListDocumentosContratacionByBp: (payload) => ipcRenderer.invoke('gh:list-documentos-contratacion-by-bp', payload),
   ghAbrirSoporteContratacion: (payload) => ipcRenderer.invoke('gh:abrir-soporte-contratacion', payload),
   // 📦1152 (2026-12-02) — ST-09 · Seguimiento de procesos de selección.
-  // 9 canales camelCase RESERVADOS a este módulo (cap. 5 de ST-09).
-  // No cambia ningún contrato existente.
+  // 9 canales camelCase RESERVADOS a este módulo (cap. 5 de ST-09) + 1 de 📦1153
+  // (restaurarAspirante, el alta de la baja logica). No cambia ningún contrato existente.
   selGetSeguimiento: (payload) => ipcRenderer.invoke('getSeleccionSeguimiento', payload),
   selCreateAspirante: (payload) => ipcRenderer.invoke('createAspirante', payload),
   selUpdateAspirante: (payload) => ipcRenderer.invoke('updateAspirante', payload),
   selDeleteAspirante: (payload) => ipcRenderer.invoke('deleteAspirante', payload),
+  // 📦1153 · Baja logica: deleteAspirante ya NO borra (marca con motivo, autor y
+  // fecha) y restaurarAspirante devuelve el Aspirante al listado activo.
+  selRestaurarAspirante: (payload) => ipcRenderer.invoke('restaurarAspirante', payload),
   selRegistrarAvance: (payload) => ipcRenderer.invoke('registrarAvance', payload),
   selSetProximoContacto: (payload) => ipcRenderer.invoke('setProximoContacto', payload),
   selAgregarObservacion: (payload) => ipcRenderer.invoke('agregarObservacion', payload),

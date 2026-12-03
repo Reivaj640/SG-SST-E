@@ -78,6 +78,18 @@ const DEBOUNCE_BUSQUEDA_MS = 260;
 const SKELETON_MINIMO_MS = 550;
 const PREFIJO_WHATSAPP = '57';
 
+// 📦1153 · Motivos de baja. La lista es la fuente de verdad: la vista la recibe
+// en getSeleccionSeguimiento y no la duplica. "Otro" obliga a escribir el detalle.
+const MOTIVOS_BAJA = [
+  'Retiro voluntario del candidato',
+  'No superó las pruebas',
+  'No aprobó la entrevista',
+  'No apto en el examen médico',
+  'Error de digitación',
+  'Registro duplicado',
+  'Otro'
+];
+
 // Cabeceras literales del CSV de la hoja (cap. 7.7). El export reproduce
 // estas 11 columnas para que el archivo se pueda reabrir en Sheets.
 const CSV_ENCABEZADO = [
@@ -89,6 +101,7 @@ const CSV_ENCABEZADO = [
 const ETAPAS_AVANCE = ['pruebas', 'entrevista', 'apto', 'examenes'];
 
 let _getDb = null;
+let _validateSession = null;
 let _app = null;
 let _crypto = null;
 
@@ -267,6 +280,10 @@ function _rowToAspirante(row) {
     etiquetas: etiquetas,
     etapaActual: etapaActual,
     etiquetaActual: ETIQUETA_ETAPA_CORTA[etapaActual] || etapaActual,
+    eliminadoEn: row.eliminado_en || null,
+    eliminadoPor: row.eliminado_por || null,
+    motivoBaja: row.motivo_baja || null,
+    baja: !!row.eliminado_en,
     createdAt: row.created_at,
     updatedAt: row.updated_at
   };
@@ -301,20 +318,64 @@ function _resolverEmpresa(empresaRef) {
   return { id: ref, company_key: ref, display_name: ref };
 }
 
-function _listarAspirantes(empresaId) {
+// 📦1153 · Por defecto SOLO los activos: un dado de baja no entra en la tabla,
+// el tablero, los KPIs ni el export. incluirBajas lo pide el listado de bajas.
+function _listarAspirantes(empresaId, opciones) {
+  var op = opciones || {};
   var db = _getDb();
   if (!db) return [];
-  var filas = db.prepare(
-    'SELECT * FROM sel_aspirantes WHERE empresa_id = ? ORDER BY fecha_inicio DESC, nombre ASC'
-  ).all(empresaId);
-  return filas.map(_rowToAspirante);
+  var sql = 'SELECT * FROM sel_aspirantes WHERE empresa_id = ?';
+  if (!op.incluirBajas) sql += ' AND eliminado_en IS NULL';
+  sql += ' ORDER BY fecha_inicio DESC, nombre ASC';
+  return db.prepare(sql).all(empresaId).map(_rowToAspirante);
 }
 
+// Trae el Aspirante exista o no dado de baja: los handlers de mutacion usan
+// esto para poder decir "ya está dado de baja" en vez de "no existe".
 function _buscarAspirante(id) {
   var db = _getDb();
   if (!db) return null;
   var fila = db.prepare('SELECT * FROM sel_aspirantes WHERE id = ? LIMIT 1').get(id);
   return _rowToAspirante(fila);
+}
+
+// 📦1153 · El autor de la baja/restauracion sale de la sesion. Sin token valido
+// el registro queda SIN autor y se avisa en el log: es preferible a inventar un
+// nombre. El log nunca imprime el motivo (puede traer datos personales).
+function _autorDeSesion(token) {
+  if (!token || typeof _validateSession !== 'function') {
+    _log('AUTOR', 'WARN', 'sin token de sesion: el registro queda sin autor');
+    return null;
+  }
+  try {
+    var s = _validateSession(token);
+    if (!s || !s.ok || !s.user) {
+      _log('AUTOR', 'WARN', 'sesion invalida: el registro queda sin autor');
+      return null;
+    }
+    var u = s.user;
+    var nombre = String(u.full_name || u.email || ('usuario ' + u.id) || '').trim();
+    return nombre || null;
+  } catch (e) {
+    _log('AUTOR', 'WARN', 'no se pudo leer la sesion: ' + e.message);
+    return null;
+  }
+}
+
+// 📦1153 · Un dado de baja no se edita ni avanza: primero se restaura.
+function _rechazarSiBaja(a) {
+  if (a && a.baja) {
+    return _err('BAJA', 'El aspirante está dado de baja. Restáuralo para modificarlo.');
+  }
+  return null;
+}
+
+// 📦1153 · La cedula de un dado de baja sigue ocupando el UNIQUE: el alta se
+// rechaza con el motivo real, no con "ya existe".
+function _mensajeCedulaBaja(fila) {
+  var motivo = fila.motivo_baja ? ' Motivo: ' + fila.motivo_baja + '.' : '';
+  return 'Esa cédula está dada de baja en esta empresa.' + motivo +
+    ' Restáurala desde "Dados de baja".';
 }
 
 // ═══════════════════════════════════════════════════════════════════
@@ -339,7 +400,11 @@ function _validarAspirante(datos, opciones) {
   } else if (op.buscarDuplicado) {
     var existente = op.buscarDuplicado(cedula);
     if (existente) {
-      errores.cedula = 'Ya existe un aspirante con esa cédula en esta empresa.';
+      // 📦1153 · El callback puede devolver un mensaje propio: la cedula de un
+      // dado de baja no es "ya existe", es "está dado de baja".
+      errores.cedula = (typeof existente === 'string')
+        ? existente
+        : 'Ya existe un aspirante con esa cédula en esta empresa.';
     }
   }
 
@@ -940,6 +1005,8 @@ function _handlerGetSeleccionSeguimiento(payload) {
   if (!empresa) return _err('INVALID_INPUT', 'Falta la empresa activa.');
 
   var lista = _listarAspirantes(empresa.id);
+  var bajas = _listarAspirantes(empresa.id, { incluirBajas: true })
+    .filter(function (a) { return a.baja; });
   var periodos = _periodosDisponibles(lista);
   var periodo = p.periodo === 'todos' || p.periodo === 'TODOS' ? 'todos'
     : (p.periodo || _periodoPorDefecto(lista));
@@ -957,6 +1024,8 @@ function _handlerGetSeleccionSeguimiento(payload) {
     ahora: _ahora(),
     periodoActivo: periodo,
     periodos: periodos,
+    bajas: bajas,
+    motivosBaja: MOTIVOS_BAJA,
     empresaId: empresa.id,
     empresaNombre: empresa.display_name
   });
@@ -973,9 +1042,10 @@ function _handlerCreateAspirante(payload) {
   var val = _validarAspirante(p, {
     buscarDuplicado: function (cedula) {
       var fila = db.prepare(
-        'SELECT id FROM sel_aspirantes WHERE empresa_id = ? AND cedula = ? LIMIT 1'
+        'SELECT id, eliminado_en, motivo_baja FROM sel_aspirantes WHERE empresa_id = ? AND cedula = ? LIMIT 1'
       ).get(empresa.id, cedula);
-      return !!fila;
+      if (!fila) return false;
+      return fila.eliminado_en ? _mensajeCedulaBaja(fila) : true;
     }
   });
   if (!val.ok) {
@@ -1013,13 +1083,16 @@ function _handlerUpdateAspirante(payload) {
     _log('UPDATE', 'ERROR', 'no existe');
     return _err('NOT_FOUND', 'El aspirante no existe.');
   }
+  var baja = _rechazarSiBaja(a);
+  if (baja) return baja;
   var db = _getDb();
   var val = _validarAspirante(p, {
     buscarDuplicado: function (cedula) {
       var fila = db.prepare(
-        'SELECT id FROM sel_aspirantes WHERE empresa_id = ? AND cedula = ? AND id <> ? LIMIT 1'
+        'SELECT id, eliminado_en, motivo_baja FROM sel_aspirantes WHERE empresa_id = ? AND cedula = ? AND id <> ? LIMIT 1'
       ).get(a.empresaId, cedula, a.id);
-      return !!fila;
+      if (!fila) return false;
+      return fila.eliminado_en ? _mensajeCedulaBaja(fila) : true;
     }
   });
   if (!val.ok) {
@@ -1052,17 +1125,81 @@ function _handlerUpdateAspirante(payload) {
   return _ok({ id: a.id });
 }
 
+// 📦1153 · La BAJA LOGICA: no se borra ninguna fila. Quedan el motivo, la fecha
+// y el autor, y el historial de eventos se conserva entero. El motivo es
+// OBLIGATORIO: sin motivo la baja se rechaza.
 function _handlerDeleteAspirante(payload) {
   var p = payload || {};
   var a = _buscarAspirante(p.id);
   if (!a) {
-    _log('DELETE', 'ERROR', 'no existe');
+    _log('BAJA', 'ERROR', 'no existe');
     return _err('NOT_FOUND', 'El aspirante no existe.');
   }
+  if (a.baja) {
+    _log('BAJA', 'ERROR', 'ya estaba dado de baja');
+    return _err('YA_BAJA', 'El aspirante ya está dado de baja.');
+  }
+  var motivo = _normEspacios(p.motivo);
+  if (!motivo) {
+    _log('BAJA', 'ERROR', 'sin motivo');
+    return _err('VALIDATION', 'El motivo de la baja es obligatorio.', {
+      errores: { motivo: 'El motivo de la baja es obligatorio.' }
+    });
+  }
+  if (motivo.length > 120) {
+    _log('BAJA', 'ERROR', 'motivo largo');
+    return _err('VALIDATION', 'El motivo admite máximo 120 caracteres.', {
+      errores: { motivo: 'El motivo admite máximo 120 caracteres.' }
+    });
+  }
+  var detalle = String(p.detalle || '').trim();
+  if (detalle.length > 280) {
+    _log('BAJA', 'ERROR', 'detalle largo');
+    return _err('VALIDATION', 'El detalle admite máximo 280 caracteres.', {
+      errores: { detalle: 'El detalle admite máximo 280 caracteres.' }
+    });
+  }
+  if (motivo === 'Otro' && !detalle) {
+    _log('BAJA', 'ERROR', 'otro sin detalle');
+    return _err('VALIDATION', 'Escribe el motivo de la baja.', {
+      errores: { detalle: 'Escribe el motivo de la baja.' }
+    });
+  }
+  var motivoCompleto = detalle ? motivo + ': ' + detalle : motivo;
+  var autor = _autorDeSesion(p.token);
+  var ahora = _ahora();
   var db = _getDb();
-  db.prepare('DELETE FROM sel_eventos WHERE aspirante_id = ?').run(a.id);
-  db.prepare('DELETE FROM sel_aspirantes WHERE id = ?').run(a.id);
-  _log('DELETE', 'OK', 'aspirante ' + a.id + ' (eventos en cascada)');
+  db.prepare(
+    'UPDATE sel_aspirantes SET eliminado_en = ?, eliminado_por = ?, motivo_baja = ?, updated_at = ? WHERE id = ?'
+  ).run(ahora, autor, motivoCompleto, ahora, a.id);
+  _crearEvento(a.id, 'baja', null, _hoyIso(), 'Baja: ' + motivoCompleto, 'manual');
+  _log('BAJA', 'OK', 'aspirante ' + a.id + (autor ? ' · con autor' : ' · SIN autor'));
+  return _ok({ id: a.id, eliminadoEn: ahora, eliminadoPor: autor, motivoBaja: motivoCompleto });
+}
+
+// 📦1153 · La RESTAURACION devuelve el Aspirante al listado activo. El motivo y
+// el autor salen de la fila, pero el evento de baja los conserva en la linea de
+// tiempo (append-only).
+function _handlerRestaurarAspirante(payload) {
+  var p = payload || {};
+  var a = _buscarAspirante(p.id);
+  if (!a) {
+    _log('RESTAURAR', 'ERROR', 'no existe');
+    return _err('NOT_FOUND', 'El aspirante no existe.');
+  }
+  if (!a.baja) {
+    _log('RESTAURAR', 'ERROR', 'no estaba dado de baja');
+    return _err('NO_BAJA', 'El aspirante no está dado de baja.');
+  }
+  var autor = _autorDeSesion(p.token);
+  var db = _getDb();
+  db.prepare(
+    'UPDATE sel_aspirantes SET eliminado_en = NULL, eliminado_por = NULL, motivo_baja = NULL, updated_at = ? WHERE id = ?'
+  ).run(_ahora(), a.id);
+  _crearEvento(a.id, 'restauracion', null, _hoyIso(),
+    'Restaurado' + (autor ? ' por ' + autor : '') + '. Estuvo dado de baja por: ' + (a.motivoBaja || 'sin motivo'),
+    'manual');
+  _log('RESTAURAR', 'OK', 'aspirante ' + a.id);
   return _ok({ id: a.id });
 }
 
@@ -1073,6 +1210,8 @@ function _handlerRegistrarAvance(payload) {
     _log('AVANCE', 'ERROR', 'no existe');
     return _err('NOT_FOUND', 'El aspirante no existe.');
   }
+  var baja = _rechazarSiBaja(a);
+  if (baja) return baja;
   if (SELECCION_ETAPAS.indexOf(p.etapa) < 0) {
     return _err('INVALID_INPUT', 'La etapa indicada no existe.');
   }
@@ -1092,6 +1231,8 @@ function _handlerSetProximoContacto(payload) {
     _log('CONTACTO', 'ERROR', 'no existe');
     return _err('NOT_FOUND', 'El aspirante no existe.');
   }
+  var baja = _rechazarSiBaja(a);
+  if (baja) return baja;
   a.proximoContacto = p.fecha ? (_fechaIso(p.fecha) || null) : null;
   a.updatedAt = _ahora();
   _guardarAspirante(a);
@@ -1109,6 +1250,8 @@ function _handlerAgregarObservacion(payload) {
     _log('CONTACTO', 'ERROR', 'no existe');
     return _err('NOT_FOUND', 'El aspirante no existe.');
   }
+  var baja = _rechazarSiBaja(a);
+  if (baja) return baja;
   var texto = String(p.texto || '').trim();
   if (!texto) {
     return _err('INVALID_INPUT', 'La observación no puede estar vacía.');
@@ -1179,6 +1322,22 @@ function _handlerImportarSeleccionCSV(payload) {
 
   // ── Previsualización: no se escribe nada ────────────────────────────────
   if (p.previsualizar) {
+    // 📦1153 · La previsualización también avisa de las cédulas dadas de baja
+    // (la importación real las omite): si no, el preview promete 7 filas y la
+    // importación real omite una.
+    preparacion.forEach(function (item) {
+      var yaBaja = db.prepare(
+        'SELECT eliminado_en FROM sel_aspirantes WHERE empresa_id = ? AND cedula = ? LIMIT 1'
+      ).get(empresa.id, item.datos.cedula);
+      if (yaBaja && yaBaja.eliminado_en) {
+        advertencias.push({
+          fila: item.fila,
+          campo: 'CEDULA',
+          mensaje: 'La cédula está dada de baja en esta empresa: la fila se omite. Restáurala desde "Dados de baja".',
+          omite: true
+        });
+      }
+    });
     return _ok({
       previsualizacion: true,
       filas: preparacion.map(function (item) {
@@ -1212,6 +1371,17 @@ function _handlerImportarSeleccionCSV(payload) {
       ).get(empresa.id, d.cedula);
 
       if (existente) {
+        // 📦1153 · Un dado de baja NO se resucita con el import: la fila se omite
+        // y se avisa. Para volver a tenerlo hay que restaurarlo.
+        if (existente.eliminado_en) {
+          advertencias.push({
+            fila: item.fila,
+            campo: 'CEDULA',
+            mensaje: 'La cédula está dada de baja en esta empresa: la fila se omite. Restáurala desde "Dados de baja".',
+            omite: true
+          });
+          return;
+        }
         var a = _rowToAspirante(existente);
         a.nombre = d.nombre;
         a.celular = d.celular;
@@ -1390,6 +1560,7 @@ function _canales() {
     ['createAspirante', _handlerCreateAspirante],
     ['updateAspirante', _handlerUpdateAspirante],
     ['deleteAspirante', _handlerDeleteAspirante],
+    ['restaurarAspirante', _handlerRestaurarAspirante],
     ['registrarAvance', _handlerRegistrarAvance],
     ['setProximoContacto', _handlerSetProximoContacto],
     ['agregarObservacion', _handlerAgregarObservacion],
@@ -1400,6 +1571,7 @@ function _canales() {
 
 function registerSeleccionSeguimientoHandlers(app, deps) {
   _getDb = (deps && typeof deps.getDb === 'function') ? deps.getDb : null;
+  _validateSession = (deps && typeof deps.validateSession === 'function') ? deps.validateSession : null;
   _app = app || null;
   try { fs = require('fs'); } catch (e) { fs = null; }
   try { path = require('path'); } catch (e) { path = null; }
@@ -1415,7 +1587,9 @@ function registerSeleccionSeguimientoHandlers(app, deps) {
     var fn = par[1];
     ipcMainHandle(canal, function (event, payload) {
       try {
-        return fn(payload || {});
+        // 📦1153 · El evento IPC queda a mano del handler (hoy ninguno lo usa: el
+        // autor de la baja viaja en el payload y se valida con validateSession).
+        return fn(payload || {}, event);
       } catch (e) {
         console.error('[K+AIRSEL][SEGUIMIENTO][' + canal + ']', e.message);
         return _err('INTERNAL', e.message);
@@ -1472,5 +1646,6 @@ module.exports = {
   SKELETON_MINIMO_MS: SKELETON_MINIMO_MS,
   PREFIJO_WHATSAPP: PREFIJO_WHATSAPP,
   CSV_ENCABEZADO: CSV_ENCABEZADO,
-  ETAPAS_AVANCE: ETAPAS_AVANCE
+  ETAPAS_AVANCE: ETAPAS_AVANCE,
+  MOTIVOS_BAJA: MOTIVOS_BAJA
 };

@@ -434,6 +434,9 @@ CREATE TABLE IF NOT EXISTS sel_aspirantes (
   proximo_contacto TEXT,
   observacion TEXT,
   etiquetas TEXT NOT NULL DEFAULT '[]',          -- JSON: tokens EXA-dd-mm
+  eliminado_en TEXT,                             -- 📦1153 · baja logica: NULL = activo
+  eliminado_por TEXT,                            -- 📦1153 · autor de la baja (nombre de la sesion)
+  motivo_baja TEXT,                              -- 📦1153 · motivo obligatorio de la baja
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -441,13 +444,14 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_sel_asp_empresa_cedula ON sel_aspirantes(e
 CREATE INDEX IF NOT EXISTS idx_sel_asp_listado ON sel_aspirantes(empresa_id, fecha_inicio DESC, nombre);
 
 -- 📦1152 · ST-09 · sel_eventos · bitácora append-only de la línea de tiempo
--- Los eventos NUNCA se editan ni se borran (salvo el borrado en cascada
--- del aspirante). La columna fuente distingue lo que vino del import de lo que
--- escribió una persona.
+-- Los eventos NUNCA se editan ni se borran. El ON DELETE CASCADE de abajo queda
+-- como red de seguridad para una limpieza manual: desde 📦1153 la app ya NO borra
+-- aspirantes, los da de BAJA con motivo y conserva su historial entero.
+-- La columna fuente distingue lo que vino del import de lo que escribió una persona.
 CREATE TABLE IF NOT EXISTS sel_eventos (
   id TEXT PRIMARY KEY,
   aspirante_id TEXT NOT NULL,
-  tipo TEXT NOT NULL,          -- alta | etapa | proximo_contacto | observacion | import
+  tipo TEXT NOT NULL,          -- alta | etapa | proximo_contacto | observacion | import | baja | restauracion
   etapa TEXT,                  -- clave de SELECCION_ETAPAS si tipo = etapa
   fecha TEXT NOT NULL,
   texto TEXT,
@@ -526,7 +530,13 @@ const MIGRATIONS_SQL = [
   // Solo se limpian valores SIN año de 4 dígitos (una fecha real siempre lo trae):
   // "0", vacíos, "S/D"… → NULL. Idempotente: en el arranque siguiente no halla nada.
   "UPDATE base_personal SET fecha_ingreso = NULL WHERE fecha_ingreso IS NOT NULL AND fecha_ingreso NOT GLOB '*[0-9][0-9][0-9][0-9]*';",
-  "UPDATE base_personal SET fecha_retiro = NULL WHERE fecha_retiro IS NOT NULL AND fecha_retiro NOT GLOB '*[0-9][0-9][0-9][0-9]*';"
+  "UPDATE base_personal SET fecha_retiro = NULL WHERE fecha_retiro IS NOT NULL AND fecha_retiro NOT GLOB '*[0-9][0-9][0-9][0-9]*';",
+  // 📦1153 · Baja logica con motivo de los aspirantes de ST-09. CREATE TABLE IF NOT EXISTS
+  // no agrega columnas a una tabla que ya existe: por eso van como ALTER idempotentes
+  // (main.js las aplica una por una y ignora "duplicate column name").
+  "ALTER TABLE sel_aspirantes ADD COLUMN eliminado_en TEXT;",
+  "ALTER TABLE sel_aspirantes ADD COLUMN eliminado_por TEXT;",
+  "ALTER TABLE sel_aspirantes ADD COLUMN motivo_baja TEXT;"
 ];
 
 module.exports = {
