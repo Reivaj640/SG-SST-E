@@ -27,8 +27,8 @@
  *   B. Un fallo al guardar NO queda como promesa sin manejar y vuelve el motivo.
  *   C. El aviso al usuario dice POR QUÉ no se pudo guardar.
  *   D. La reparación solo se intenta con un `.xlsx`.
- *   E. El proceso principal avisa que no sabe escribir un `.xls` (y lo hace
- *      ANTES de tocar el archivo).
+ *   E. El proceso principal trabaja sobre una COPIA `.xlsx` del `.xls` (📦1166):
+ *      el original no se toca y la copia se verifica.
  *   F. Las hojas de los HTML inyectados apuntan a la raíz de la app, y el que
  *      vive en un iframe conserva su ruta propia.
  *   G. MORDIDAS: 8 mutaciones sobre el código real; cada una tiene que poner
@@ -217,19 +217,25 @@ async function evaluar(planSrc, mainSrc, htmls, rendererSrc) {
       conXlsx.indexOf('repair-plan-trabajo-excel') !== -1, conXlsx.join(','));
   }
 
-  /* ── E: el proceso principal avisa que no sabe escribir un .xls ── */
+  /* ── E: el proceso principal trabaja sobre una COPIA .xlsx del .xls (📦1166) ──
+     En la 📦1161 el handler RECHAZABA el .xls (el que escribe es ExcelJS y solo
+     entiende .xlsx). La 📦1166 cambió la regla por decisión del owner: el .xls del
+     cliente NO se convierte (deformaría el documento oficial); se crea una COPIA
+     .xlsx al lado, se verifica y el trabajo se hace sobre la copia. ── */
   {
     const iHandler = mainSrc.indexOf("ipcMain.handle('update-plan-trabajo-excel'");
     ok('E0 existe el handler update-plan-trabajo-excel', iHandler >= 0);
     const bloque = iHandler >= 0 ? mainSrc.slice(iHandler, iHandler + 9000) : '';
-    const iGuard = bloque.indexOf("extPlan !== '.xlsx'");
-    const iLee = bloque.indexOf('workbook.xlsx.readFile(filePath)');
-    ok('E1 el handler rechaza los .xls ANTES de tocar el archivo',
-      iGuard >= 0 && iLee >= 0 && iGuard < iLee,
-      'guard: ' + iGuard + ' | lectura: ' + iLee);
-    ok('E2 el motivo que devuelve dice qué hacer (convertir a .xlsx)',
+    const iCopia = bloque.indexOf("extPlan === '.xls'");
+    const iLee = bloque.indexOf('workbook.xlsx.readFile(archivoAGuardar)');
+    ok('E1 con un .xls el handler lee la COPIA, no el archivo original',
+      iCopia >= 0 && iLee >= 0,
+      'copia: ' + iCopia + ' | lectura: ' + iLee);
+    ok('E2 el motivo que devuelve dice qué formatos se pueden guardar',
       bloque.indexOf('Formato de archivo no soportado') !== -1 &&
-      bloque.indexOf('.xlsx') !== -1);
+      bloque.indexOf('.xls o .xlsx') !== -1);
+    ok('E3 el handler tiene la rama del .xls (trabaja sobre la copia)',
+      bloque.indexOf("extPlan === '.xls'") !== -1);
   }
 
   /* ── F: las rutas de las hojas ── */
@@ -345,11 +351,11 @@ function mutar(texto, de, a) {
       }
     },
     {
-      n: 'el proceso principal deja de avisar que no sabe escribir .xls',
-      quieto: 'E1/E2',
+      n: 'el proceso principal vuelve a rechazar el .xls (deja de trabajar sobre la copia)',
+      quieto: 'E1/E3',
       aplicar: function (f) {
         f.main = mutar(f.main,
-          "    if (extPlan !== '.xlsx') {",
+          "    if (extPlan === '.xls') {",
           "    if (false) {");
       }
     },

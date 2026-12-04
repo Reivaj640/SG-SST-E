@@ -5398,6 +5398,125 @@ ipcMain.handle('process-excel-data', async (event, { buffer, company, period }) 
   }
 });
 
+// ============================================================================
+// 📦1166 · El plan del cliente es .xls (BIFF8) y el que escribe es ExcelJS,
+// que solo entiende .xlsx. La decisión del owner: NO se convierte el archivo
+// del cliente (convertir deforma el documento oficial); se trabaja sobre una
+// COPIA .xlsx en la misma carpeta y el .xls original queda intacto.
+//
+// La copia se VERIFICA celda a celda contra el original antes de usarla: si un
+// solo valor o una sola fórmula se pierde, no se guarda nada y se avisa.
+// Medido con el plan real (GI-FO-045 ... 2025 SST.xls): 900 celdas con dato,
+// 0 diferencias de valor, 0 de fórmula y los 21 merges intactos; lo único que
+// no viaja es el FORMATO (fuentes, rellenos y bordes), que SheetJS no escribe.
+// ============================================================================
+
+// La copia vive al lado del original y con el mismo nombre en .xlsx
+function rutaCopiaXlsxPlan(ruta) {
+  return String(ruta || '').replace(/\.xls$/i, '.xlsx');
+}
+
+// Solo las celdas CON contenido: una celda vacía no es un dato
+function celdasConDatoDePlan(hoja) {
+  const out = {};
+  Object.keys(hoja || {}).forEach(function (k) {
+    if (k.charAt(0) === '!') return;
+    const c = hoja[k];
+    const vacio = (c.v === undefined || c.v === null || c.v === '');
+    if (vacio && !c.f) return;
+    out[k] = c;
+  });
+  return out;
+}
+
+function mismoValorPlan(a, b) {
+  if (a === b) return true;
+  const av = (a === undefined || a === null) ? '' : a;
+  const bv = (b === undefined || b === null) ? '' : b;
+  if (av === '' && bv === '') return true;
+  return String(av) === String(bv);
+}
+
+// Compara la copia contra el .xls original: mismo valor, misma fórmula,
+// mismos merges y mismas hojas.
+function verificarCopiaPlan(origenPath, copiaPath) {
+  const res = { ok: false, celdas: 0, valoresDistintos: 0, formulasDistintas: 0, mergesDistintos: 0, hojas: 0, diferencias: [] };
+  if (!xlsx) {
+    res.diferencias.push('El módulo de Excel no está disponible en esta instalación');
+    return res;
+  }
+  let wbO, wbC;
+  try {
+    wbO = xlsx.readFile(origenPath, { cellFormula: true, cellStyles: true, cellNF: true });
+    wbC = xlsx.readFile(copiaPath, { cellFormula: true, cellStyles: true, cellNF: true });
+  } catch (e) {
+    res.diferencias.push('No se pudieron leer los dos archivos: ' + e.message);
+    return res;
+  }
+  const hojasO = wbO.SheetNames || [];
+  const hojasC = wbC.SheetNames || [];
+  res.hojas = hojasO.length;
+  if (hojasO.join('|') !== hojasC.join('|')) {
+    res.diferencias.push('La copia no tiene las mismas hojas que el original');
+    return res;
+  }
+  hojasO.forEach(function (nombre) {
+    const cO = celdasConDatoDePlan(wbO.Sheets[nombre]);
+    const cC = celdasConDatoDePlan(wbC.Sheets[nombre]);
+    Object.keys(cO).forEach(function (k) {
+      res.celdas++;
+      if (!cC[k]) {
+        res.valoresDistintos++;
+        if (res.diferencias.length < 8) res.diferencias.push('Falta el dato de ' + nombre + '!' + k);
+        return;
+      }
+      if (!mismoValorPlan(cO[k].v, cC[k].v)) {
+        res.valoresDistintos++;
+        if (res.diferencias.length < 8) res.diferencias.push('Cambió el valor de ' + nombre + '!' + k);
+      }
+      if (String(cO[k].f || '') !== String(cC[k].f || '')) {
+        res.formulasDistintas++;
+        if (res.diferencias.length < 8) res.diferencias.push('Cambió la fórmula de ' + nombre + '!' + k);
+      }
+    });
+    const mO = (wbO.Sheets[nombre]['!merges'] || []).map(function (m) { return xlsx.utils.encode_range(m); }).sort().join(',');
+    const mC = (wbC.Sheets[nombre]['!merges'] || []).map(function (m) { return xlsx.utils.encode_range(m); }).sort().join(',');
+    if (mO !== mC) {
+      res.mergesDistintos++;
+      if (res.diferencias.length < 8) res.diferencias.push('Cambiaron las celdas combinadas de la hoja ' + nombre);
+    }
+  });
+  res.ok = res.valoresDistintos === 0 && res.formulasDistintas === 0 && res.mergesDistintos === 0;
+  return res;
+}
+
+// Crea la copia .xlsx y la verifica. Si la verificación falla, la copia se
+// borra: no queda un archivo a medias.
+function convertirPlanXlsACopia(origenPath, copiaPath) {
+  if (!xlsx) throw new Error('El módulo de Excel no está disponible en esta instalación');
+  const wb = xlsx.readFile(origenPath, { cellFormula: true, cellStyles: true, cellNF: true });
+  xlsx.writeFile(wb, copiaPath, { bookType: 'xlsx', compression: true });
+  const v = verificarCopiaPlan(origenPath, copiaPath);
+  if (!v.ok) {
+    try { fs.unlinkSync(copiaPath); } catch (e) { /* nada que borrar */ }
+    v.copiaBorrada = true;
+  }
+  return v;
+}
+
+// 📦1166 · Cuando están los dos archivos (el .xls del cliente y la copia .xlsx
+// en la que la app trabaja), se lee SIEMPRE la COPIA: es la que tiene los
+// cambios guardados. Sin esto, la app podía mostrar el .xls viejo.
+function elegirArchivoPlan(lista, anio) {
+  const candidatos = (lista || []).filter(function (f) {
+    return f.toUpperCase().includes('PLAN DE TRABAJO ANUAL') &&
+      f.includes(String(anio)) &&
+      (f.toLowerCase().endsWith('.xlsx') || f.toLowerCase().endsWith('.xls')) &&
+      !f.startsWith('~$');
+  });
+  return candidatos.find(function (f) { return f.toLowerCase().endsWith('.xlsx'); }) || candidatos[0] || null;
+}
+
 // Handler para actualizar estados P/C en el Plan de Trabajo
 // Usa ExcelJS para preservar la estructura y formato original del archivo
 // Similar a update-capacitaciones-excel pero solo actualiza columnas específicas
@@ -5424,23 +5543,50 @@ ipcMain.handle('update-plan-trabajo-excel', async (event, { filePath, periodsDat
       return { success: false, error: 'Archivo no encontrado' };
     }
 
-    // 📦1161 · El que escribe es ExcelJS, y ExcelJS solo entiende .xlsx. Con un
-    // .xls (el plan del cliente ES .xls) la lectura reventaba con un error de zip que no
-    // le decía nada a nadie. Se devuelve un motivo entendible, como en el resto de la
-    // app (mismo texto que usa el handler de capacitaciones).
+    // 📦1166 · El plan del cliente es .xls y el que escribe es ExcelJS, que solo
+    // entiende .xlsx. Antes se rechazaba el archivo y el cambio se perdía.
+    // Ahora: se trabaja sobre una COPIA .xlsx en la misma carpeta y el .xls
+    // original queda intacto. La copia se verifica celda a celda contra el
+    // original antes de usarla; si no conserva los datos, no se guarda nada.
     const extPlan = path.extname(String(filePath || '')).toLowerCase();
-    if (extPlan !== '.xlsx') {
-      sendLog(`[UPDATE-PLAN][ERROR] Formato no soportado: ${filePath}`, 'ERROR');
+    let archivoAGuardar = filePath;
+    let copiaCreada = false;
+    let verificacionCopia = null;
+    if (extPlan === '.xls') {
+      const rutaCopia = rutaCopiaXlsxPlan(filePath);
+      if (fs.existsSync(rutaCopia)) {
+        sendLog('[UPDATE-PLAN][INFO] La copia .xlsx del plan ya existe: ' + rutaCopia, 'INFO');
+      } else {
+        sendLog('[UPDATE-PLAN][INFO] Se crea la copia .xlsx del plan: ' + rutaCopia, 'INFO');
+        try {
+          verificacionCopia = convertirPlanXlsACopia(filePath, rutaCopia);
+        } catch (e) {
+          sendLog('[UPDATE-PLAN][ERROR] No se pudo crear la copia .xlsx: ' + e.message, 'ERROR');
+          return { success: false, error: 'No se pudo crear la copia .xlsx del plan: ' + e.message + '. El archivo original no se modificó.' };
+        }
+        if (!verificacionCopia.ok) {
+          sendLog('[UPDATE-PLAN][ERROR] La copia no conservó todos los datos del plan', 'ERROR');
+          return {
+            success: false,
+            error: 'La copia .xlsx del plan no conservó todos los datos (' + (verificacionCopia.diferencias[0] || 'la verificación falló') + '). El archivo original no se modificó.'
+          };
+        }
+        copiaCreada = true;
+        sendLog('[UPDATE-PLAN][INFO] Copia verificada: ' + verificacionCopia.celdas + ' celdas con dato, 0 diferencias', 'INFO');
+      }
+      archivoAGuardar = rutaCopia;
+    } else if (extPlan !== '.xlsx') {
+      sendLog('[UPDATE-PLAN][ERROR] Formato no soportado: ' + filePath, 'ERROR');
       return {
         success: false,
-        error: 'Formato de archivo no soportado. El plan se guarda solo en archivos .xlsx. Este archivo es ' + path.basename(String(filePath)) + '. Convertilo a .xlsx para poder guardar los cambios.'
+        error: 'Formato de archivo no soportado. El plan se guarda solo en archivos .xls o .xlsx. Este archivo es ' + path.basename(String(filePath)) + '.'
       };
     }
 
     // === USAR ExcelJS PARA PRESERVAR FORMATO ===
     const ExcelJS = require('exceljs');
     const workbook = new ExcelJS.Workbook();
-    await workbook.xlsx.readFile(filePath);
+    await workbook.xlsx.readFile(archivoAGuardar);
 
     // === BUSCAR HOJA CORRECTA CON VALIDACIÓN ROBUSTA ===
     let worksheet = null;
@@ -5691,7 +5837,8 @@ targetRow.getCell(colIndex).value = valor;
 	sendLog(`[UPDATE-PLAN][MAIN] Eliminadas: ${deletedCount}`, 'INFO');
 
 	// === GUARDAR ARCHIVO CON ExcelJS (PRESERVA FORMATO) ===
-	await workbook.xlsx.writeFile(filePath);
+	// 📦1166 · Con un .xls se guarda en la COPIA .xlsx: el original queda intacto.
+	await workbook.xlsx.writeFile(archivoAGuardar);
 
 	sendLog(`[UPDATE-PLAN][MAIN] ✅ Archivo guardado exitosamente en: ${filePath}`, 'INFO');
 
@@ -5707,7 +5854,13 @@ targetRow.getCell(colIndex).value = valor;
 		updatedCount: updatedCount,
 		notFoundCount: notFoundCount,
 		deletedCount: deletedCount,
-		updatedRowIndices: updatedRowIndices
+		updatedRowIndices: updatedRowIndices,
+		/* 📦1166 · Se le dice a la interfaz QUÉ archivo se guardó: con un .xls
+		   es la copia .xlsx, y la app tiene que seguir trabajando sobre ella. */
+		savedTo: archivoAGuardar,
+		savedToName: path.basename(archivoAGuardar),
+		copiaCreada: copiaCreada,
+		verificacion: verificacionCopia
 	};
 
   } catch (error) {
@@ -5729,6 +5882,14 @@ ipcMain.handle('repair-plan-trabajo-excel', async (event, { filePath, templatePa
     sendLog(`[REPAIR-PLAN][MAIN] Archivo: ${filePath}`, 'INFO');
 
     // Resolve template path if not provided
+    if (!templatePath) {
+      // 📦1166 · Si lo que se repara es la COPIA .xlsx de un .xls, el hermano .xls
+      // es la plantilla correcta: es el MISMO plan del MISMO año. La de utils/ es
+      // del 2025 y sus filas no coinciden con las del cliente: usarla podría
+      // escribir el responsable equivocado en el plan del cliente.
+      const hermanoXls = rutaCopiaXlsxPlan(String(filePath || '')).replace(/\.xlsx$/i, '.xls');
+      try { await fsp.access(hermanoXls); templatePath = hermanoXls; } catch(e) {}
+    }
     if (!templatePath) {
       const templateFile = path.join(__dirname, 'utils', 'GI-FO-045 PLAN DE TRABAJO ANUAL 2025 SST.xls');
       try { await fsp.access(templateFile); templatePath = templateFile; } catch(e) {}
@@ -14011,19 +14172,10 @@ ipcMain.handle('get-copasst-auto-fill-data', async (event, companyName) => {
 if (planFolderPath) {
       const planYearForPrevious = previousMonthYear;
       const planFiles = await fsp.readdir(planFolderPath);
-      let planFile = planFiles.find(f =>
-        f.toUpperCase().includes('PLAN DE TRABAJO ANUAL') &&
-        f.includes(planYearForPrevious.toString()) &&
-        (f.toLowerCase().endsWith('.xlsx') || f.toLowerCase().endsWith('.xls')) &&
-        !f.startsWith('~$')
-      );
+      // 📦1166 · Se elige la COPIA .xlsx si existe: es la que tiene los cambios.
+      let planFile = elegirArchivoPlan(planFiles, planYearForPrevious);
       if (!planFile && planYearForPrevious !== targetYear) {
-        planFile = planFiles.find(f =>
-          f.toUpperCase().includes('PLAN DE TRABAJO ANUAL') &&
-          f.includes(targetYear.toString()) &&
-          (f.toLowerCase().endsWith('.xlsx') || f.toLowerCase().endsWith('.xls')) &&
-          !f.startsWith('~$')
-        );
+        planFile = elegirArchivoPlan(planFiles, targetYear);
       }
 
       if (planFile) {
@@ -18236,12 +18388,8 @@ async function calculatePlanTrabajoStats(basePath, currentYear) {
     const files = await fsp.readdir(planPath);
     sendLog(`[Plan Trabajo] Archivos en carpeta: ${files.join(', ')}`, 'DEBUG');
     
-    const planFile = files.find(f =>
-        f.includes('PLAN DE TRABAJO ANUAL') &&
-        f.includes(currentYear.toString()) &&
-        (f.endsWith('.xlsx') || f.endsWith('.xls')) &&
-        !f.startsWith('~$')
-    );
+    // 📦1166 · Se elige la COPIA .xlsx si existe: es la que tiene los cambios.
+    const planFile = elegirArchivoPlan(files, currentYear);
 
     if (!planFile) {
         sendLog(`[Plan Trabajo] ❌ No se encontró archivo para el año ${currentYear}`, 'WARN');

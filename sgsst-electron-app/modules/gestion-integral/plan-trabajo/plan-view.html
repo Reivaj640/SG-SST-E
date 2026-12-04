@@ -1029,7 +1029,14 @@ async function detectarPeriodos(){
       var ext = item.name.substring(item.name.lastIndexOf('.')).toLowerCase();
       if (exts.indexOf(ext) !== -1 && item.name.indexOf('~$') !== 0){
         var m = item.name.match(/20\d{2}/);
-        if (m) REAL.availableFilesMap[m[0]] = item.name;
+        /* 📦1166 · Si están los dos (el .xls del cliente y la copia .xlsx en la
+           que la app trabaja), se apunta a la COPIA: es la que tiene los cambios
+           guardados. Si se apuntara al .xls, el usuario vería el plan viejo. */
+        var anio = m[0];
+        var actual = REAL.availableFilesMap[anio];
+        var esCopia = /\.xlsx$/i.test(item.name);
+        var actualEsCopia = actual && /\.xlsx$/i.test(actual);
+        if (!actual || (esCopia && !actualEsCopia)) REAL.availableFilesMap[anio] = item.name;
       }
     });
   }
@@ -1240,6 +1247,14 @@ async function saveToExcel(){
       });
     }
     if (result.success){
+      /* 📦1166 · Si el plan del cliente es .xls, la app guardó en una COPIA
+         .xlsx (el .xls no se toca). A partir de ahora la app trabaja sobre la
+         copia: hay que apuntar a ella y releerla, no el .xls viejo. */
+      if (result.savedToName && REAL.availableFilesMap[year] !== result.savedToName){
+        REAL.availableFilesMap[year] = result.savedToName;
+        console.log('[PLAN] El plan se guarda ahora en: ' + result.savedToName);
+        toast('El plan se guardó en la copia ' + result.savedToName + '. El archivo .xls original no se modificó.', 'info');
+      }
       var fileName = REAL.availableFilesMap[year];
       if (fileName){
         try {
