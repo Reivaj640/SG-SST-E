@@ -11706,8 +11706,7 @@ sesion y la grilla de chips (7 archivos, +1129 / −106). **Sin push**: el push 
 
 **Verificación.** Test propio nuevo `main/test-remisiones-ficha-1165.js`: **30/30 checks + 9 mordidas** — el **componente real** montado en un DOM real (jsdom), alimentado con los **datos reales** del PDF del owner y con la **hoja real**: se mira lo que queda armado, no lo que dice el código. Las 9 mordidas deshacen una por una las 9 causas (el nombre vuelve a minúsculas, las recomendaciones vuelven a ser un bloque de texto, desaparece "Otros datos", el registro vuelve a ser una lista de cajas, la razón social vuelve a pasar por `humanizar()`, desaparece el bloque de texto largo, el concepto literal deja de mostrarse, el sello del `index.html` vuelve al viejo y una regla del CSS se queda sin su alcance). El test del módulo (`main/test-remisiones-v2.js`): **77/77**. Barrido CJK/EOL: **0** (`enviar-remision-v2.js` y su CSS en LF, el test en LF). Revisión visual real (jsdom + componente real + hoja real + datos reales, servida por http y abierta en el navegador): la portada, los indicadores y los bloques se ven como el resto de la app, y el **modo oscuro** también. Batería global: **208 tests, 204 verdes** (los mismos 4 con fallos de siempre: `test-cache-bust-anexos-1083.js` [0/0], real y preexistente, y 3 falsos rojos del runner que cuentan las mordidas como checks rojos).
 
-**El commit.** Va en **un solo commit** con el código y estos 4 documentos. **Sin push**: el push lo pide el owner.
-**El commit.** Va en **un solo commit** con el código y estos 4 documentos. **Sin push**: el push lo pide el owner.
+**El commit.** `26214510`, con el código y estos 4 documentos. **Push**: sí, a `origin/Dev-Port` y a `origin/Dev` (el owner lo pidió: "procede con el comitt y push").
 
 ## 📦1166 · Gestión Integral: el plan .xls del cliente se trabaja sobre una copia .xlsx verificada
 
@@ -11727,4 +11726,24 @@ sesion y la grilla de chips (7 archivos, +1129 / −106). **Sin push**: el push 
 
 **Verificación.** Test propio nuevo `main/test-plan-xls-copia-1166.js`: **35/35 checks + 8 mordidas** — el `main.js` **real** ejecutado en una caja de arena (los helpers y el handler, con el `xlsx` y el `exceljs` de verdad) contra el **.xls real** copiado a una carpeta de trabajo: la copia se crea, la verificación cuenta las 900 celdas, el `.xls` queda **intacto byte a byte** (sha256 antes y después), la marca del usuario queda en la copia y **no** en el original, el segundo guardado reutiliza la copia y la interfaz real (su `saveToExcel`, en otra caja de arena) sigue sobre la copia. La verificación se prueba **en contra**: con una copia a la que se le rompe un valor y una fórmula, tiene que **detectarlo** y decir qué le falta; y una conversión que no conserva los datos tiene que **borrar** la copia. Los otros tests del plan: **23/23 mordidas** y **31/31**. Barrido CJK/EOL: **0**. Batería global: **209 tests, 205 verdes** (los mismos 4 con fallos de siempre: `test-cache-bust-anexos-1083.js` [0/0], real y preexistente, y 3 falsos rojos del runner que cuentan las mordidas como checks rojos).
 
-**El commit.** Va en **un solo commit** con el código y estos 4 documentos. **Sin push**: el push lo pide el owner.
+***El commit.** `37629e15`, con el código y estos 4 documentos. **Push**: sí, a `origin/Dev-Port` y a `origin/Dev` (el owner lo pidió: "realiza el comit y push"); el remoto, medido con `git ls-remote`, queda en `37629e15` en las dos ramas.
+
+## 🔻 Estado al cierre de la jornada del 4-dic-2026 (17:36)
+
+**Lo que se hizo hoy, con su evidencia:**
+
+| Hecho | Evidencia |
+|---|---|
+| **📦1165 · La ficha visual del 3.1.6 (Nueva Remisión)** | Commit `26214510`, pusheado a `origin/Dev-Port` y a `origin/Dev`. Test propio `main/test-remisiones-ficha-1165.js`: **30/30 checks + 9 mordidas**, con el componente real montado en un DOM real y los datos reales del PDF. Batería de esa ronda: **208 tests, 204 verdes** |
+| **📦1166 · El plan `.xls` del cliente se trabaja sobre una copia `.xlsx` verificada** | Commit `37629e15`, pusheado a `origin/Dev-Port` y a `origin/Dev` (medido con `git ls-remote`: las dos ramas en `37629e15`). El `.xls` original queda **intacto** (sha256 antes y después); la copia se verifica celda a celda: **900 celdas con dato, 251 fórmulas, 21 merges, 0 diferencias**. Test propio `main/test-plan-xls-copia-1166.js`: **35/35 checks + 8 mordidas**; el de la 📦1161 actualizado a la regla nueva: **25/25 + 11 mordidas**. Batería global: **209 tests, 205 verdes** |
+| **Los 4 documentos de la jornada** | `Historial.md`, `PROMPT.md` (trampas **322, 323 y 324**), `sgsst-electron-app/BITACORA.md` y `sgsst-electron-app/CONTEXT.md`, actualizados dentro de los commits. Barrido de CJK/cirílico/hangul: **0** en los 10 archivos tocados, y el EOL de cada uno quedó como estaba (los tres de cierre siguen MIXTOS) |
+
+**Lo que quedó abierto (son decisiones del owner, no tareas técnicas):**
+
+1. **El formato del plan.** La copia `.xlsx` conserva los **datos**, no el **formato** (fuentes, rellenos, bordes). Si el cliente lo imprime y lo firma con su formato, hay que decidir entre convertir con el **Excel instalado (COM)** —fidelidad visual completa, pero exige Excel en el PC del cliente y puede colgarse con diálogos— o imprimir desde el `.xls`. Si no lo necesita, la 📦1166 queda cerrada como está.
+2. **Contratación → 📦1167.** Desplegables propios y calendario propio. Es el siguiente por defecto.
+3. **Release.** La v0.1.254 quedó cerrada; falta decidir la siguiente versión/build.
+
+**Dónde retomar.** Leyendo `PROMPT.md` y después esta sección y `sgsst-electron-app/CONTEXT.md` §1166. Lo primero es resolver una de las dos decisiones del punto 1 o del 2; todo lo demás está verificado y commiteado. Al momento de escribir esta nota el **árbol estaba limpio** y `Dev-Port` sincronizada con `origin/Dev-Port` y con `origin/Dev`.
+
+**El commit de esta nota.** Va **solo**, con los documentos de cierre. **Sin push**: el push lo pide el owner.
