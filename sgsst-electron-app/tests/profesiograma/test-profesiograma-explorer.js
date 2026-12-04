@@ -160,13 +160,16 @@ async function testExplorerFlow() {
     fail++;
   }
 
-  // Test 7: Card "Perfiles de Cargo" en el home
-  console.log('\n▶ Test 7: Card "Perfiles de Cargo" en el home');
-  if (viewer3Html.includes('data-action="open-explorer"')) {
-    console.log('  ✅ OK — card en home');
+  // Test 7: El explorer se entra por su TAB (la portada "Inicio" se quitó en 📦1162)
+  console.log('\n▶ Test 7: El explorer se entra por su tab (no por una card del home)');
+  if (viewer3Html.includes('data-view="explorer"') &&
+      !viewer3Html.includes('data-action="open-explorer"') &&
+      viewer3Js.includes("$$('.tab').forEach(t => t.onclick = () => switchView(t.dataset.view))") &&
+      viewer3Js.includes("name === 'explorer' && !state.explorerLoaded")) {
+    console.log('  ✅ OK — entrada por el tab (la portada se quitó)');
     pass++;
   } else {
-    console.log('  ❌ FAIL — no se encontró la card');
+    console.log('  ❌ FAIL — la entrada al explorer por tab no está cableada');
     fail++;
   }
 

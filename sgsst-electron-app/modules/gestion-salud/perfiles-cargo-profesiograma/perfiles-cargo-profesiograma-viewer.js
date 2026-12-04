@@ -17,8 +17,7 @@
 
     // ━━━ ESTADO ━━━
     const state = {
-        view: 'home',
-        kpis: null,
+        view: 'matriz',
         matriz: { cargos: [], tiposExamen: [] },
         tiposExamen: [],
         pruebas: [],
@@ -81,7 +80,7 @@
         if (tabEl) tabEl.classList.add('active');
 
         const labels = {
-            home: 'Inicio', matriz: 'Matriz de Exámenes', pruebas: 'Descripción de Pruebas',
+            matriz: 'Matriz de Exámenes', pruebas: 'Descripción de Pruebas',
             recomendaciones: 'Recomendaciones', vacunacion: 'Vacunación', alturas: 'Trabajo en Alturas',
             explorer: 'Perfiles de Cargo'
         };
@@ -96,52 +95,27 @@
         else if (name === 'explorer' && !state.explorerLoaded) loadExplorer();
     }
 
-    // ━━━ KPIs (HOME) ━━━
+    // ━━━ KPIs (badges de las pestañas) ━━━
+    // 📦1162 · La portada "Inicio" ya no está: estos números viven en los
+    // badges de las pestañas (cargos / tipos de examen / vacunas).
     async function loadKpis() {
         const api = API();
         if (!api) {
             console.warn('[PROFESIOGRAMA-3.1.3] API no disponible (electronAPI.profesiograma no encontrado en window/parent/top)');
-            // Renderizar KPIs en 0 para que al menos se vea algo
-            state.kpis = { totalCargos: 0, totalGrupos: 0, totalTiposExamen: 0, totalVacunas: 0, examenesIngreso: 0, vacunacionesRequeridas: 0 };
-            renderKpis();
             return;
         }
         try {
             const res = await api.kpis();
             if (res && res.success) {
-                state.kpis = res.data;
-                renderKpis();
                 $('badge-cargos').textContent = fmtNumber(res.data.totalCargos);
                 $('badge-pruebas').textContent = fmtNumber(res.data.totalTiposExamen);
                 $('badge-vacunas').textContent = fmtNumber(res.data.totalVacunas);
             } else {
                 console.warn('[PROFESIOGRAMA-3.1.3] KPI response sin success:', res);
-                state.kpis = { totalCargos: 0, totalGrupos: 0, totalTiposExamen: 0, totalVacunas: 0, examenesIngreso: 0, vacunacionesRequeridas: 0 };
-                renderKpis();
             }
         } catch (e) {
             console.error('[PROFESIOGRAMA-3.1.3] Error cargando KPIs:', e);
         }
-    }
-
-    function renderKpis() {
-        if (!state.kpis) return;
-        const k = state.kpis;
-        const items = [
-            { icon: 'users', color: 'var(--primary)', label: 'Cargos', value: k.totalCargos },
-            { icon: 'building', color: 'var(--success)', label: 'Grupos Ocupacionales', value: k.totalGrupos },
-            { icon: 'clipboard-list', color: 'var(--text-muted)', label: 'Tipos de Examen', value: k.totalTiposExamen },
-            { icon: 'syringe', color: 'var(--warning)', label: 'Vacunas', value: k.totalVacunas },
-            { icon: 'stethoscope', color: 'var(--success)', label: 'Exámenes Ingreso', value: k.examenesIngreso, sub: 'activos' },
-            { icon: 'shield-alt', color: 'var(--primary)', label: 'Vacunaciones', value: k.vacunacionesRequeridas, sub: 'requeridas' },
-        ];
-        $('kpi-strip').innerHTML = items.map(i => `
-            <div class="kpi">
-                <div class="kpi-head"><i class="fas fa-${i.icon}" style="color:${i.color}"></i> ${i.label}</div>
-                <div class="kpi-value">${fmtNumber(i.value)}</div>
-                ${i.sub ? `<div class="kpi-sub">${i.sub}</div>` : ''}
-            </div>
-        `).join('');
     }
 
     // ━━━ MATRIZ ━━━
@@ -1490,7 +1464,7 @@
                 state.matriz = { cargos: [], tiposExamen: [] };
                 state.pruebas = []; state.recomendaciones = []; state.vacunas = []; state.alturas = [];
                 loadKpis();
-                if (state.view !== 'home') switchView('home');
+                if (state.view !== 'matriz') switchView('matriz');
             } else {
                 toast('Error al importar: ' + ((res && res.error && res.error.message) || 'desconocido'), 'error');
             }
@@ -1503,17 +1477,6 @@
     function wireEvents() {
         // Tabs
         $$('.tab').forEach(t => t.onclick = () => switchView(t.dataset.view));
-        // Module cards (home)
-        $$('.module-card').forEach(c => {
-            c.onclick = () => {
-                if (c.dataset.action === 'open-explorer') {
-                    switchView('explorer');
-                } else if (c.dataset.viewLink) {
-                    switchView(c.dataset.viewLink);
-                }
-            };
-        });
-        $('hero-cta-matriz').onclick = () => switchView('matriz');
         // Back button
         $('btn-back').onclick = () => {
             if (parent && parent !== window) {
@@ -1628,6 +1591,8 @@
         const hasTop = !!(window.top && window.top.electronAPI && window.top.electronAPI.profesiograma);
         console.log('[PROFESIOGRAMA-3.1.3] electronAPI.profesiograma: own=' + hasOwn + ' parent=' + hasParent + ' top=' + hasTop);
         loadKpis();
+        // 📦1162 · Sin la portada, el modulo abre directo en la Matriz.
+        switchView('matriz');
         console.log('[PROFESIOGRAMA-3.1.3] Viewer inicializado');
     }
 

@@ -79,10 +79,11 @@ check('Tabs: hover solo cambia el color (sin fondo)',
 check('Tabs: contenedor con flex-wrap (no overflow-x, lección del chip cortado)',
   /\.tabs-bar \{[^}]*flex-wrap: wrap;/.test(css.replace(/\n/g, ' ')) &&
   !/\.tabs-bar \{[^}]*overflow-x: auto;/.test(css.replace(/\n/g, ' ')));
-check('Tabs: las 7 tabs conservan data-view y usan SVG inline (sin FA)',
-  ['home', 'matriz', 'pruebas', 'recomendaciones', 'vacunacion', 'alturas', 'explorer']
+check('Tabs: las 6 tabs (sin "Inicio") conservan data-view y usan SVG inline (sin FA)',
+  ['matriz', 'pruebas', 'recomendaciones', 'vacunacion', 'alturas', 'explorer']
     .every(v => html.includes('data-view="' + v + '"')) &&
-  (html.match(/<button class="tab[^"]*"[^>]*>\s*<svg/g) || []).length === 7);
+  !html.includes('data-view="home"') &&
+  (html.match(/<button class="tab[^"]*"[^>]*>\s*<svg/g) || []).length === 6);
 check('Tabs: los 3 badges se conservan (badge-cargos/badge-pruebas/badge-vacunas)',
   html.includes('id="badge-cargos"') && html.includes('id="badge-pruebas"') && html.includes('id="badge-vacunas"'));
 
@@ -132,10 +133,10 @@ check('JS: sintaxis válida',
   (function () { try { new Function(js); return true; } catch (e) { return false; } })());
 
 // ══════════════ H. CACHE-BUST Y HTML ══════════════
-check('Cache-bust: el script del viewer lleva ?v=PCP-20260918-premium',
-  html.includes('perfiles-cargo-profesiograma-viewer.js?v=PCP-20260918-premium'));
-check('Cache-bust: index.html carga el componente con ?v=PCP-20260918-premium',
-  /perfiles-cargo-profesiograma-component\.js\?v=PCP-20260918-premium/.test(indexHtml));
+check('Cache-bust: el script del viewer lleva ?v=PCP-20261204-v2-sin-inicio',
+  html.includes('perfiles-cargo-profesiograma-viewer.js?v=PCP-20261204-v2-sin-inicio'));
+check('Cache-bust: index.html carga el componente con ?v=PCP-20261204-v2-sin-inicio',
+  /perfiles-cargo-profesiograma-component\.js\?v=PCP-20261204-v2-sin-inicio/.test(indexHtml));
 check('Fuentes: Manrope se carga LOCAL (sin CDN: la app trabaja sin internet)',
   html.includes('assets/css/google-fonts.css') &&
   !html.includes('fonts.googleapis.com') &&

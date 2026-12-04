@@ -38,19 +38,30 @@
   /* Marcador global del nodo raíz inyectado (lo usan $, $$ y el ESC) */
   var marcadoRaiz = null;
   var backCb = null;
-  /* Capas mudadas al <body> (overlays y avisos) y vigía de navegación:
+  /* Capas del módulo (overlays y avisos) y vigía de navegación:
      renderer.js destruye el componente SOLO cuando el siguiente se monta
      por createComponentSafely; los submódulos montados directo (p.ej.
      2.11.1 Gestión del Cambio) NO llaman destroy, y las capas quedaban
      flotando sobre la pantalla siguiente (bug del modal "Nuevo Asociado"
      encima de otro submódulo). El vigía limpia solo cuando el contenedor
-     sale del documento, por el camino que sea. */
-  var _nodosEnBody = [];
+     sale del documento, por el camino que sea.
+     📦1163 · Las capas ya NO se mudan al <body>: se quedan dentro de
+     .evs-scope. Mudándolas y poniéndoles 'evs-scope' a SÍ MISMAS, el
+     overlay dejaba de aplicársela su propia regla (.evs-scope
+     .evs-overlay es un selector de descendiente) y perdía
+     position:fixed, el fondo oscuro y el centrado: el modal se dibujaba
+     al final del <body>, fuera de la ventana. El scope tiene que ser un
+     ANCESTRO del elemento, nunca el mismo elemento. */
+  var _capas = [];
   var _obsHost = null;
+  /* 📦1163 · Los errores del formulario de asociado solo se revelan
+     cuando el usuario intenta guardar: antes se pintaban siempre y un
+     formulario nuevo vacío salía en rojo antes de escribir nada. */
+  var _asocErroresVisibles = false;
   function _limpiarCapas() {
     if (_obsHost) { try { _obsHost.disconnect(); } catch (e) {} _obsHost = null; }
-    _nodosEnBody.forEach(function (n) { if (n.parentNode) n.parentNode.removeChild(n); });
-    _nodosEnBody = [];
+    _capas.forEach(function (n) { if (n.parentNode) n.parentNode.removeChild(n); });
+    _capas = [];
   }
 
   /* ══════════════ Lógica pura + catálogos (del prototipo) ══════════════ */
@@ -328,16 +339,18 @@ function kpis(asociados, evaluaciones, ncs, ahora){
     marcadoRaiz.innerHTML = MARKUP_RAW;
     host.appendChild(marcadoRaiz);
 
-    /* Overlays y avisos: position:fixed → se mudan al body (dentro de un
-       contenedor con transform se comportan como absolute). Se registran
+    /* Overlays y avisos: se quedan DENTRO de .evs-scope. 📦1163 · antes se
+       mudaban al <body> poniéndoles 'evs-scope' encima: al ser el scope
+       el mismo elemento, la regla .evs-scope .evs-overlay dejaba de
+       aplicarle y el modal salía sin fondo, sin centrar y fuera de la
+       ventana (abajo a la izquierda, tapando el pie). Se registran igual
        para poder retirarlos en destroy()/al navegar fuera. */
-    _nodosEnBody = Array.prototype.slice.call(
+    _capas = Array.prototype.slice.call(
       marcadoRaiz.querySelectorAll('.evs-overlay, .evs-toasts')
     );
-    _nodosEnBody.forEach(function (n) { n.classList.add('evs-scope'); document.body.appendChild(n); });
 
     /* Vigía: si el contenedor sale del documento (navegación a otro
-       submódulo por CUALQUIER camino), se retiran las capas del body.
+       submódulo por CUALQUIER camino), se retiran las capas.
        Cubre los montajes directos de renderer.js que no llaman destroy. */
     if (typeof MutationObserver !== 'undefined') {
       _obsHost = new MutationObserver(function () {
@@ -734,25 +747,41 @@ function abrirModalAsoc(editId){
     $('#evs-f-asoc-tipo').value = 'Proveedor';
     $('#evs-f-asoc-objeto').value = '';
   }
+  /* 📦1163 · Un formulario nuevo abre LIMPIO: los errores ("El nombre es
+     obligatorio") se revelan cuando el usuario intenta guardar. */
+  _asocErroresVisibles = false;
   validarFormAsoc();
   openOverlay('modal-asoc');
   PV_LOG('REG', 'MODAL_ASOC', 'OK', esEdicion ? 'editar=' + editId : 'nuevo');
 }
-function validarFormAsoc(){
+function validarFormAsoc(revelar){
   var okN = $('#evs-f-asoc-nombre').value.trim().length > 0;
   var okI = $('#evs-f-asoc-nit').value.trim().length > 0;
-  $('#evs-ff-asoc-nombre').classList.toggle('evs-is-bad', !okN);
-  $('#evs-ff-asoc-nit').classList.toggle('evs-is-bad', !okI);
-  $('#evs-f-asoc-nombre').classList.toggle('evs-is-err', !okN);
-  $('#evs-f-asoc-nit').classList.toggle('evs-is-err', !okI);
-  $('#evs-btn-guardar-asoc').disabled = !(okN && okI);
+  /* 📦1163 · Los errores se pintan solo si ya se han revelado (al pulsar
+     Guardar): antes se pintaban siempre y un formulario nuevo vacío
+     salía en rojo antes de que el usuario escribiera nada. */
+  if (revelar === true) _asocErroresVisibles = true;
+  var marcar = _asocErroresVisibles ? !okN : false;
+  $('#evs-ff-asoc-nombre').classList.toggle('evs-is-bad', marcar);
+  $('#evs-ff-asoc-nit').classList.toggle('evs-is-bad', marcar);
+  $('#evs-f-asoc-nombre').classList.toggle('evs-is-err', marcar);
+  $('#evs-f-asoc-nit').classList.toggle('evs-is-err', marcar);
+  /* El botón nunca se apaga: lo que explica qué falta es el aviso al
+     pulsar Guardar (un botón apagado sin explicación no dice nada). */
+  $('#evs-btn-guardar-asoc').disabled = false;
 }
 function guardarAsoc(){
   var nombre = $('#evs-f-asoc-nombre').value.trim();
   var nit = $('#evs-f-asoc-nit').value.trim();
   var tipo = $('#evs-f-asoc-tipo').value;
   var objeto = $('#evs-f-asoc-objeto').value.trim();
-  if (!nombre || !nit) return;
+  if (!nombre || !nit){
+    /* 📦1163 · Antes se cerraba en silencio: el usuario pulsaba Guardar y
+       no pasaba nada. Ahora se marca lo que falta y se dice cuál. */
+    validarFormAsoc(true);
+    toast('Completa el nombre (o razón social) y el NIT del asociado.', 'err');
+    return;
+  }
   if (state.editAsocId){
     var a = asocPorId(state.editAsocId);
     a.nombre = nombre; a.nit = nit; a.tipo = tipo; a.objeto = objeto;
@@ -782,7 +811,12 @@ function openOverlay(id){
   if (f) f.focus();
 }
 function closeOverlay(id){
-  $('#' + id).classList.add('evs-is-hidden');
+  /* 📦1163 · Los botones del markup usan data-close="modal-asoc" (sin el
+     prefijo del módulo): sin normalizar, getElementById devolvía null y
+     el botón "Cancelar" moría con un TypeError (el modal no se cerraba). */
+  if (id.indexOf('evs-') !== 0) id = 'evs-' + id;
+  var el = $('#' + id);
+  if (el) el.classList.add('evs-is-hidden');
 }
 function anyOverlayOpen(){
   return $$('.evs-overlay').filter(function(o){ return !o.classList.contains('evs-is-hidden'); }).length > 0;
@@ -1246,8 +1280,10 @@ $('#evs-tb-registro').addEventListener('click', function(ev){
   var btn = ev.target.closest('[data-edit-asoc]');
   if (btn) abrirModalAsoc(btn.getAttribute('data-edit-asoc'));
 });
-$('#evs-f-asoc-nombre').addEventListener('input', validarFormAsoc);
-$('#evs-f-asoc-nit').addEventListener('input', validarFormAsoc);
+/* 📦1163 · Con envoltorio: si se pasa el listener directo, el evento
+   llegaría como primer argumento y "revelar" sería el evento (no true). */
+$('#evs-f-asoc-nombre').addEventListener('input', function(){ validarFormAsoc(); });
+$('#evs-f-asoc-nit').addEventListener('input', function(){ validarFormAsoc(); });
 $('#evs-btn-guardar-asoc').addEventListener('click', guardarAsoc);
 
 /* Evaluación */

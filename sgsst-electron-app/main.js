@@ -5424,6 +5424,19 @@ ipcMain.handle('update-plan-trabajo-excel', async (event, { filePath, periodsDat
       return { success: false, error: 'Archivo no encontrado' };
     }
 
+    // 📦1161 · El que escribe es ExcelJS, y ExcelJS solo entiende .xlsx. Con un
+    // .xls (el plan del cliente ES .xls) la lectura reventaba con un error de zip que no
+    // le decía nada a nadie. Se devuelve un motivo entendible, como en el resto de la
+    // app (mismo texto que usa el handler de capacitaciones).
+    const extPlan = path.extname(String(filePath || '')).toLowerCase();
+    if (extPlan !== '.xlsx') {
+      sendLog(`[UPDATE-PLAN][ERROR] Formato no soportado: ${filePath}`, 'ERROR');
+      return {
+        success: false,
+        error: 'Formato de archivo no soportado. El plan se guarda solo en archivos .xlsx. Este archivo es ' + path.basename(String(filePath)) + '. Convertilo a .xlsx para poder guardar los cambios.'
+      };
+    }
+
     // === USAR ExcelJS PARA PRESERVAR FORMATO ===
     const ExcelJS = require('exceljs');
     const workbook = new ExcelJS.Workbook();

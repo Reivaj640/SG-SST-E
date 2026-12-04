@@ -7661,6 +7661,22 @@ function createModuleCard(title, description, onClick) {
     return card;
   }
 
+/**
+ * 📦1161 · Resuelve una ruta relativa de un HTML contra la URL del ARCHIVO del
+ * que vino, y no contra el documento donde se inyecta. Sin esto, una vista
+ * inyectada en el documento principal pedia /C:/assets/css/x.css y salia
+ * ERR_FILE_NOT_FOUND en la consola. El HTML que se abre en su propia ventana
+ * (window.open) NO pasa por aqui: ahi la ruta relativa ya es correcta.
+ */
+function resolverUrlContraArchivo(ruta, urlArchivo) {
+  if (!ruta) return ruta;
+  try {
+    return new URL(ruta, urlArchivo).href;
+  } catch (e) {
+    return ruta;
+  }
+}
+
   /**
    * Carga una vista de módulo HTML en el área de contenido principal
    * @param {string} viewPath - Ruta del archivo HTML a cargar
@@ -7702,9 +7718,14 @@ if (mainContainerView) mainContainerView.classList.remove('vanta-fullscreen');
         if (!response.ok) {
           throw new Error('Error al cargar el archivo: ' + response.statusText);
         }
-        return response.text();
+        // 📦1161 · Se guarda la URL del ARCHIVO: las rutas relativas del HTML
+        // se resuelven contra ella (y no contra el documento principal, donde
+        // ../../../assets/... terminaba en /C:/assets/... con ERR_FILE_NOT_FOUND).
+        return response.text().then(txt => ({ txt: txt, url: response.url }));
       })
-      .then(html => {
+      .then(carga => {
+        const html = carga.txt;
+        const urlArchivo = carga.url;
         console.log('[RENDERER] Vista cargada exitosamente:', viewPath);
         
         // Limpiar el contenido
@@ -7720,7 +7741,10 @@ if (mainContainerView) mainContainerView.classList.remove('vanta-fullscreen');
           if (style.tagName === 'LINK') {
             const newLink = document.createElement('link');
             newLink.rel = style.rel;
-            newLink.href = style.href;
+            // 📦1161 · El atributo CRUDO, resuelto contra la URL del archivo:
+            // style.href ya venia resuelto contra el documento principal y pedia
+            // /C:/assets/css/x.css (ERR_FILE_NOT_FOUND en la consola).
+            newLink.href = resolverUrlContraArchivo(style.getAttribute('href'), urlArchivo);
             document.head.appendChild(newLink);
           } else {
             const newStyle = document.createElement('style');
@@ -7751,7 +7775,8 @@ if (mainContainerView) mainContainerView.classList.remove('vanta-fullscreen');
         scripts.forEach(oldScript => {
           if (oldScript.src) {
             const newScript = document.createElement('script');
-            newScript.src = oldScript.src;
+            // 📦1161 · Igual que las hojas: el src crudo, resuelto contra el archivo.
+            newScript.src = resolverUrlContraArchivo(oldScript.getAttribute('src'), urlArchivo);
             document.head.appendChild(newScript);
           } else if (oldScript.textContent) {
             const newScript = document.createElement('script');

@@ -1056,12 +1056,18 @@ async function cargarAnio(year){
   if (fileName){
     var fp = await callParentAPI('get-file-path', { directory: REAL.submodulePath, fileName: fileName });
     if (!fp.success) throw new Error('No se encontr\u00f3 el archivo del plan ' + year);
-    try {
-      var repair = await callParentAPI('repair-plan-trabajo-excel', { filePath: fp.path });
-      if (repair.success && (repair.unmergedCount > 0 || repair.restoredCount > 0)){
-        console.log('[PLAN] Auto-repair: ' + repair.unmergedCount + ' merges, ' + repair.restoredCount + ' valores restaurados');
-      }
-    } catch(e){ console.warn('[PLAN] Auto-repair omitido:', e.message); }
+    /* 📦1161 · La reparación solo aplica a los .xlsx (deshace los merges B:C que
+       dejó un guardado anterior). Con un .xls el proceso principal no lo puede leer y
+       devolvía 'No se encontró hoja en el archivo': un aviso que asustaba sin
+       motivo, porque el archivo se acababa de leer bien. */
+    if (/\.xlsx$/i.test(fileName)){
+      try {
+        var repair = await callParentAPI('repair-plan-trabajo-excel', { filePath: fp.path });
+        if (repair.success && (repair.unmergedCount > 0 || repair.restoredCount > 0)){
+          console.log('[PLAN] Auto-repair: ' + repair.unmergedCount + ' merges, ' + repair.restoredCount + ' valores restaurados');
+        }
+      } catch(e){ console.warn('[PLAN] Auto-repair omitido:', e.message); }
+    }
     var result = await callParentAPI('read-excel-file', { filePath: fp.path });
     if (!result.success) throw new Error('No se pudo leer el archivo del plan ' + year);
     var processed = await processExcelBuffer(result.data, year);
@@ -1217,8 +1223,13 @@ async function saveToExcel(){
   }
   REAL.isSaving = true;
   try {
+    /* 📦1161 · El archivo se llama como se llama REALMENTE en la carpeta.
+       Antes el nombre se armaba a mano con '.xlsx', pero el plan del cliente es
+       '.xls': ese archivo nunca existió y el guardado moría con
+       'Archivo no encontrado'. Ahora se usa el nombre que la app ya leyó. */
+    var archivoPlan = REAL.availableFilesMap[year] || ('GI-FO-045 PLAN DE TRABAJO ANUAL ' + year + ' SST.xlsx');
     var result = await callParentAPI('update-plan-trabajo-excel', {
-      filePath: REAL.submodulePath + '/GI-FO-045 PLAN DE TRABAJO ANUAL ' + year + ' SST.xlsx',
+      filePath: REAL.submodulePath + '/' + archivoPlan,
       periodsData: REAL.periodsData,
       period: year
     });
@@ -1256,6 +1267,13 @@ async function saveToExcel(){
       }
     }
     return result;
+  } catch (err) {
+    /* 📦1161 · Un fallo al guardar NO puede quedar como promesa sin manejar:
+       salía como 'Uncaught (in promise)' en la consola y el usuario no se enteraba
+       de nada. Acá el fallo vuelve como resultado y el que llama le avisa. */
+    var motivo = (err && err.message) ? err.message : 'error desconocido al guardar';
+    console.warn('[PLAN] No se pudo guardar el plan:', motivo);
+    return { success: false, error: motivo };
   } finally {
     REAL.isSaving = false;
   }
@@ -1267,7 +1285,12 @@ async function persistEstadoMes(act, mesNum, next){
   if (!act._ref.months || act._ref.months.length !== 12) act._ref.months = new Array(12).fill('');
   act._ref.months[mesNum - 1] = next || '';
   var result = await saveToExcel();
-  if (!result || !result.success) toast('Error al guardar los cambios. Intente nuevamente.', 'warn');
+  if (!result || !result.success){
+    /* 📦1161 · El motivo va en el aviso: 'Error al guardar' sin decir
+       por qué no se pudo dejó al usuario sin saber qué hacer. */
+    var motivo = (result && result.error) ? result.error : 'intente nuevamente';
+    toast('No se pudo guardar el cambio en el Excel: ' + motivo, 'warn');
+  }
 }
 
 function persistResponsable(act, value){

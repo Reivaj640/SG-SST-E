@@ -86,7 +86,7 @@ check('Módulo: expone render()',
   /EvaluacionSeleccionComponent\.prototype\.render/.test(js));
 check('Módulo: destroy() retira del <body> las capas mudadas (bug del modal flotante)',
   /prototype\.destroy = function \(\)/.test(js) &&
-  /_nodosEnBody\.forEach\(function \(n\) \{ if \(n\.parentNode\) n\.parentNode\.removeChild\(n\); \}\)/.test(js));
+  /_capas\.forEach\(function \(n\) \{ if \(n\.parentNode\) n\.parentNode\.removeChild\(n\); \}\)/.test(js));
 check('Módulo: vigía de navegación — si el contenedor sale del documento, se limpian las capas',
   /new MutationObserver/.test(js) && /if \(!host\.isConnected\) _limpiarCapas\(\)/.test(js));
 check('Módulo: un render repetido no duplica capas en el body',
@@ -107,8 +107,12 @@ check('Módulo: inyecta su propio marcado en el contenedor',
   /marcadoRaiz\.innerHTML = MARKUP_RAW/.test(js) && /host\.appendChild\(marcadoRaiz\)/.test(js));
 check('Módulo: raíz con alcance .evs-scope (el CSS es exclusivo del módulo)',
   /marcadoRaiz\.className = 'evs-scope'/.test(js));
-check('Módulo: mueve overlays y avisos al <body> (son position:fixed)',
-  /document\.body\.appendChild\(n\)/.test(js));
+check('Módulo: overlays y avisos SE QUEDAN dentro de .evs-scope (📦1163)',
+  !/document\.body\.appendChild\(n\)/.test(js) &&
+  /marcadoRaiz\.querySelectorAll\('\.evs-overlay, \.evs-toasts'\)/.test(js) &&
+  !/classList\.add\('evs-scope'\); document\.body/.test(js));
+check('Módulo: el scope es un ANCESTOR de las capas (nunca el mismo nodo)',
+  !/n\.classList\.add\('evs-scope'\)/.test(js));
 check('Módulo: helpers $ y $$ definidos UNA vez cada uno',
   (js.match(/var \$ = function/g) || []).length === 1 &&
   (js.match(/var \$\$ = function/g) || []).length === 1);

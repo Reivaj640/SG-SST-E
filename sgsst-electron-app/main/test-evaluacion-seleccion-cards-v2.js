@@ -630,9 +630,9 @@ async function correr(files) {
 
     // ── 7 · Los 2 sellos del shell suben ───────────────────────────────────
     ok('7) el CSS del modulo lleva el sello nuevo',
-        /evaluacion-seleccion-v2\.css\?v=EVS-20261128-v3-cards/.test(files.shell));
+        /evaluacion-seleccion-v2\.css\?v=EVS-20261204-v4-modal/.test(files.shell));
     ok('7) el JS del modulo lleva el sello nuevo',
-        /evaluacion-seleccion-v2\.js\?v=EVS-20261128-v3-cards/.test(files.shell));
+        /evaluacion-seleccion-v2\.js\?v=EVS-20261204-v4-modal/.test(files.shell));
     ok('7) no queda el sello viejo',
         files.shell.indexOf('EVS-20260918-tabs-underline') < 0 && files.shell.indexOf('EVS-20260918-volver-callback') < 0);
 
@@ -688,9 +688,9 @@ async function correr(files) {
         ['la curva se estira',
             f => { f.js = f.js.split('class="evs-kpi__spark__svg"').join('preserveAspectRatio="none" class="evs-kpi__spark__svg"'); }],
         ['el sello del CSS no sube',
-            f => { f.shell = f.shell.split('evaluacion-seleccion-v2.css?v=EVS-20261128-v3-cards').join('evaluacion-seleccion-v2.css?v=EVS-20260918-tabs-underline'); }],
+            f => { f.shell = f.shell.split('evaluacion-seleccion-v2.css?v=EVS-20261204-v4-modal').join('evaluacion-seleccion-v2.css?v=EVS-20260918-tabs-underline'); }],
         ['el sello del JS no sube',
-            f => { f.shell = f.shell.split('evaluacion-seleccion-v2.js?v=EVS-20261128-v3-cards').join('evaluacion-seleccion-v2.js?v=EVS-20260918-volver-callback'); }],
+            f => { f.shell = f.shell.split('evaluacion-seleccion-v2.js?v=EVS-20261204-v4-modal').join('evaluacion-seleccion-v2.js?v=EVS-20260918-volver-callback'); }],
         ['queda una regla del diseno viejo',
             f => { f.css = f.css.split('.evs-scope .evs-kpi-strip .evs-kpi__label{').join('.evs-scope .evs-kpi-lbl{'); }]
     ];
