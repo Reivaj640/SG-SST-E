@@ -47,10 +47,148 @@
     whatsapp: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.5 14.4c-.3-.2-1.7-.9-2-1-.3-.1-.5-.2-.7.1-.2.3-.7 1-.9 1.1-.2.2-.3.2-.6.1-.3-.2-1.2-.5-2.3-1.4-.9-.8-1.4-1.7-1.6-2-.2-.3 0-.5.1-.6.1-.1.3-.3.4-.5.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5-.1-.1-.7-1.6-.9-2.2-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.1.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.7-.7 2-1.4.2-.7.2-1.2.2-1.4-.1-.1-.3-.2-.6-.3z"/><path d="M12 2a10 10 0 0 0-8.6 15L2 22l5.2-1.4A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3.1.8.8-3-.2-.3A8.2 8.2 0 1 1 12 20.2z"/></svg>',
     rotate: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>',
     eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>',
-    x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>'
+    x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+    /* 📦1165 — iconos de la ficha del trabajador */
+    user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
+    clipboard: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg>',
+    activity: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>',
+    listChecks: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>'
   };
 
   var PASOS = ['Cargar PDF', 'Generar informe oficial', 'Enviar a la EPS'];
+
+  /* ══════════════════════════════════════════════════════════════════════
+   * 📦1165 — LA FICHA DEL TRABAJADOR
+   * ══════════════════════════════════════════════════════════════════════
+   * Antes los datos del PDF salían como un volcado plano: veinte cajas con
+   * el rótulo en MAYÚSCULAS y el valor debajo, y los textos largos
+   * (recomendaciones, exámenes) apretados en media columna, en negrita y
+   * en mayúsculas: ilegibles. Ahora es una ficha — portada con el
+   * trabajador, tres indicadores y bloques con lo que el PDF dice.
+   *
+   * REGLA: todo campo que llega se muestra. Lo que no está en los bloques
+   * va a "Otros datos": un dato que no se ve es un dato que se perdió.
+   */
+
+  /* Bloques: título, icono, bajada y los campos (clave del extractor → rótulo) */
+  var GRUPOS = [
+    { id: 'ident', titulo: 'Identificación', icono: 'user', hint: 'Datos personales del trabajador', campos: [
+      ['Fecha Nac', 'Fecha de nacimiento'],
+      ['Edad', 'Edad'],
+      ['Sexo', 'Sexo'],
+      ['Estado civil', 'Estado civil']
+    ]},
+    { id: 'concepto', titulo: 'Concepto médico', icono: 'clipboard', hint: 'Restricciones y condiciones', destacado: 'Concepto Medico', campos: [
+      ['Restricciones Laborales', 'Restricciones laborales'],
+      ['Incluir SVE', 'Incluir SVE'],
+      ['Concepto Altura', 'Trabajo en altura'],
+      ['Concepto de trabajo en espacios confinados', 'Espacios confinados'],
+      ['Concepto Manipulación Alimento', 'Manipulación de alimentos'],
+      ['Motivo de Restricción', 'Motivo de la restricción']
+    ]}
+  ];
+
+  /* Los tres indicadores de arriba */
+  var KPIS = [
+    { clave: 'Evaluación Ocupacional', label: 'Tipo de evaluación' },
+    { clave: 'Cargo', label: 'Cargo' },
+    /* La razón social es un nombre legal: se muestra como la escribió la
+       empresa, no pasada a minúsculas. */
+    { clave: 'Afiliación', label: 'Empresa', crudo: true }
+  ];
+
+  /* Los textos largos: van como bloque con su texto, no como caja de la mitad */
+  var TEXTOS = [
+    { clave: 'Exámenes realizados', titulo: 'Exámenes realizados', icono: 'activity', hint: 'Lo que se evaluó' },
+    { clave: 'Recomendaciones Laborales', titulo: 'Recomendaciones laborales', icono: 'listChecks', hint: 'Indicaciones para el trabajador' }
+  ];
+
+  /* Texto limpio (sin inventar nada: si no hay valor, cadena vacía) */
+  function txt(v) { return v === null || v === undefined ? '' : String(v).trim(); }
+
+  /* El extractor deja los valores en MAYÚSCULAS (así vienen del PDF). Para
+     MOSTRARLOS se les da forma de frase; las siglas (EPS, ARL, SVE, SG-SST…)
+     se respetan tal cual y lo que lleva números no se toca. El dato que se
+     guarda y el del informe Word NO cambian: esto es solo presentación. */
+  var SIGLAS = ['EPS', 'ARL', 'SVE', 'SG-SST', 'COPASST', 'SST', 'NIT', 'CC', 'TI', 'CE',
+                'PE', 'PGR', 'EPP', 'EPC', 'PVE', 'NR', 'RRHH', 'SSO', 'MP', 'TPC'];
+  function humanizar(v) {
+    var s = txt(v);
+    if (!s) return '';
+    var out = s.split(/(\s+)/).map(function (p) {
+      if (!p.trim()) return p;
+      if (/\d/.test(p)) return p;                                  /* con números: no se toca */
+      /* La palabra va aparte de su puntuación: "(SG-SST)." es la sigla SG-SST
+         con paréntesis y punto, no una palabra cualquiera. */
+      var m = /^([^\p{L}\p{N}]*)(.*?)([^\p{L}\p{N}]*)$/u.exec(p);
+      if (!m || !m[2]) return p;
+      var pre = m[1], core = m[2], suf = m[3];
+      if (SIGLAS.indexOf(core.toUpperCase()) !== -1) return pre + core.toUpperCase() + suf;
+      if (/^[A-Z][A-Z]*(\.[A-Z]+)+\.?$/.test(core)) return p;      /* S.A.S. y compañía */
+      return pre + core.toLowerCase() + suf;
+    }).join('');
+    return out.charAt(0).toUpperCase() + out.slice(1);
+  }
+
+  /* Un nombre propio no se pasa a minúsculas: se capitalizan sus palabras.
+     ("DUQUE OROZCO HANS RAQUEL" → "Duque Orozco Hans Raquel"). */
+  function nombrePropio(v) {
+    var s = txt(v);
+    if (!s) return '';
+    return s.toLowerCase().replace(/(^|[\s-])([a-záéíóúñ])/g, function (m, p, c) {
+      return p + c.toUpperCase();
+    });
+  }
+
+  /* Rótulos de los campos sueltos ("fecha_procesamiento" → "Procesado el") */
+  var ETIQUETAS = { 'fecha_procesamiento': 'Procesado el' };
+  function etiquetaCampo(k) {
+    if (ETIQUETAS[k]) return ETIQUETAS[k];
+    return humanizar(String(k).replace(/_/g, ' '));
+  }
+
+  /* El concepto de la IPS a un estado con color. El texto literal se muestra
+     aparte: esto es solo el resumen que se lee de un vistazo. */
+  function estadoConcepto(v) {
+    var s = txt(v).toLowerCase();
+    if (!s || s === 'ninguno') return { txt: 'Sin concepto', clase: 'kair-status-pill--warn' };
+    if (s.indexOf('no apto') !== -1) return { txt: 'No apto', clase: 'kair-status-pill--danger' };
+    if (s.indexOf('aplaz') !== -1) return { txt: 'Aplazado', clase: 'kair-status-pill--warn' };
+    if (s.indexOf('sin restriccion') !== -1) return { txt: 'Sin restricciones', clase: 'kair-status-pill--ok' };
+    if (s.indexOf('recomend') !== -1) return { txt: 'Apto con recomendaciones', clase: 'kair-status-pill--warn' };
+    if (s.indexOf('restriccion') !== -1) return { txt: 'Con restricciones', clase: 'kair-status-pill--warn' };
+    if (s.indexOf('apto') !== -1) return { txt: 'Apto', clase: 'kair-status-pill--ok' };
+    return { txt: humanizar(v), clase: 'kair-status-pill--ok' };
+  }
+
+  /* Las recomendaciones llegan separadas por " * ": se muestran como lista y
+     no como un bloque de texto. Además, el PDF a veces mete dos
+     recomendaciones en una sola (separadas solo por un punto), así que cada
+     trozo se parte otra vez por punto-seguido-de-mayúscula. */
+  function vinetas(v) {
+    var s = txt(v);
+    if (!s) return [];
+    var partes = s.indexOf('*') === -1 ? [s] : s.split(/\s*\*\s*/);
+    var out = [];
+    partes.forEach(function (p) {
+      p = p.trim();
+      if (!p) return;
+      p.split(/(?<=\.)\s+(?=[A-ZÁÉÍÓÚÑ])/).forEach(function (q) {
+        var x = humanizar(q).replace(/[,;.]+$/, '').trim();
+        if (x) out.push(x + '.');
+      });
+    });
+    return out;
+  }
+
+  /* Ayuditas de DOM (el dato NUNCA entra por innerHTML) */
+  function div(clase) { var d = document.createElement('div'); d.className = clase; return d; }
+  function txtEl(tag, clase, texto) {
+    var e = document.createElement(tag);
+    if (clase) e.className = clase;
+    e.textContent = texto;
+    return e;
+  }
 
   /* Marcado embebido */
   var MARCADO = [
@@ -87,10 +225,11 @@
     /* ── Paso 2: datos + generar informe ── */
     '    <div class="remenv-card remenv-hidden" id="remenv-card-datos">',
     '      <div class="remenv-card__head">' + IC.filePdf + '<h2 class="remenv-card__title">Datos extraídos del PDF</h2>',
+    '        <span class="remenv-card__hint" id="remenv-datos-count"></span>',
     '        <button type="button" class="remenv-btn remenv-btn--ghost remenv-btn--sm" id="remenv-cambiar">' + IC.rotate + ' Cambiar archivo</button>',
     '      </div>',
     '      <div class="remenv-card__body">',
-    '        <div class="remenv-grid" id="remenv-datos"></div>',
+    '        <div class="remenv-datos" id="remenv-datos"></div>',
     '        <div class="remenv-generate">',
     '          <button type="button" class="remenv-btn remenv-btn--primary remenv-btn--lg" id="remenv-generar">' + IC.fileWord + ' Generar Informe Oficial</button>',
     '          <div class="remenv-progress remenv-hidden" id="remenv-gen-progress">' + IC.spinner + '<span>Generando el documento oficial y actualizando el control…</span></div>',
@@ -438,24 +577,141 @@
       this.#toast('PDF procesado', 'Revisa los datos y genera el informe oficial.', 'success');
     }
 
+    /* 📦1165 — La ficha del trabajador (lo que el PDF dice, presentado
+       como en el resto de la app). */
     #renderDatos() {
-      var grid = this.$('#remenv-datos');
-      if (!grid) return;
+      var cont = this.$('#remenv-datos');
+      if (!cont) return;
       var d = this.extractedData || {};
-      var claves = Object.keys(d).filter(function (k) { return d[k] !== '' && d[k] != null; });
-      if (!claves.length) {
-        grid.innerHTML = '<div class="remenv-grid__empty">No se reconocieron campos en el PDF.</div>';
+      var v = function (k) { return txt(d[k]); };
+      var conDatos = Object.keys(d).filter(function (k) { return d[k] !== '' && d[k] != null; });
+
+      var contador = this.$('#remenv-datos-count');
+      if (contador) contador.textContent = conDatos.length ? conDatos.length + ' campos leídos del PDF' : '';
+
+      if (!conDatos.length) {
+        cont.innerHTML = '<div class="remenv-vacio">No se reconocieron campos en el PDF.</div>';
         return;
       }
-      grid.innerHTML = claves.map(function (k) {
-        return '<div class="remenv-grid__item"><span class="remenv-grid__label"></span><span class="remenv-grid__value"></span></div>';
-      }).join('');
-      var items = grid.querySelectorAll('.remenv-grid__item');
-      claves.forEach(function (k, i) {
-        if (!items[i]) return;
-        items[i].querySelector('.remenv-grid__label').textContent = k;
-        items[i].querySelector('.remenv-grid__value').textContent = String(d[k]);
+      cont.innerHTML = '';
+
+      /* ── 1 · Portada: quién es el trabajador y qué dice la IPS ── */
+      var sub = [v('No. Identificación') ? 'CC ' + v('No. Identificación') : '',
+                 v('Edad') ? v('Edad') + ' años' : '',
+                 v('Sexo') ? humanizar(v('Sexo')) : '',
+                 v('Estado civil') ? humanizar(v('Estado civil')) : ''].filter(Boolean).join(' · ');
+      var estado = estadoConcepto(v('Concepto Medico'));
+
+      var ficha = div('remenv-ficha');
+      var main = div('remenv-ficha__main');
+      main.appendChild(txtEl('span', 'remenv-ficha__eyebrow', 'Concepto médico ocupacional'));
+      main.appendChild(txtEl('h3', 'remenv-ficha__name', nombrePropio(v('Nombre Completo')) || 'Nombre no identificado'));
+      main.appendChild(txtEl('p', 'remenv-ficha__sub', sub));
+      var pill = txtEl('span', 'kair-status-pill remenv-ficha__pill ' + estado.clase, estado.txt);
+      main.appendChild(pill);
+      ficha.appendChild(main);
+      var score = div('remenv-ficha__score');
+      score.appendChild(txtEl('b', '', humanizar(v('Fecha de Atención')) || '—'));
+      score.appendChild(txtEl('span', '', 'Fecha de atención'));
+      ficha.appendChild(score);
+      cont.appendChild(ficha);
+
+      /* ── 2 · Indicadores: lo que se consulta de un vistazo ── */
+      var kpis = div('remenv-kpis');
+      KPIS.forEach(function (k) {
+        var val = v(k.clave);
+        if (!val) return;
+        var c = div('remenv-kpi');
+        c.appendChild(txtEl('span', 'remenv-kpi__head', k.label));
+        c.appendChild(txtEl('span', 'remenv-kpi__value', k.crudo ? String(val) : humanizar(val)));
+        kpis.appendChild(c);
       });
+      if (kpis.children.length) cont.appendChild(kpis);
+
+      /* ── 3 · Bloques: los campos del PDF, agrupados por lo que son ── */
+      var usados = {};
+      usados['Nombre Completo'] = 1; usados['No. Identificación'] = 1; usados['Fecha de Atención'] = 1;
+      usados['Concepto Medico'] = 1;
+      KPIS.forEach(function (k) { usados[k.clave] = 1; });
+      GRUPOS.forEach(function (g) { g.campos.forEach(function (c) { usados[c[0]] = 1; }); });
+      TEXTOS.forEach(function (t2) { usados[t2.clave] = 1; });
+
+      var bloque = function (titulo, icono, hint, panel) {
+        var b = div('remenv-bloque');
+        var head = div('remenv-bloque__head');
+        var ic = div('remenv-bloque__icon');
+        ic.innerHTML = IC[icono] || IC.info;
+        head.appendChild(ic);
+        var tx = div('remenv-bloque__text');
+        tx.appendChild(txtEl('span', 'remenv-bloque__title', titulo));
+        tx.appendChild(txtEl('span', 'remenv-bloque__hint', hint));
+        head.appendChild(tx);
+        b.appendChild(head);
+        b.appendChild(panel);
+        return b;
+      };
+
+      var panelDe = function (pares) {
+        var p = div('remenv-bloque__panel');
+        pares.forEach(function (par) {
+          var fila = div('remenv-fila');
+          fila.appendChild(txtEl('span', 'remenv-fila__label', par[0]));
+          fila.appendChild(txtEl('span', 'remenv-fila__value', par[1]));
+          p.appendChild(fila);
+        });
+        return p;
+      };
+
+      GRUPOS.forEach(function (g) {
+        var pares = [];
+        g.campos.forEach(function (c) {
+          var val = v(c[0]);
+          if (!val || val.toUpperCase() === 'NINGUNO') return;
+          pares.push([c[1], humanizar(val)]);
+        });
+        /* El texto LITERAL del concepto: el chip de la portada es el resumen
+           (verde, ambar o rojo), esto es lo que dijo la IPS, palabra por
+           palabra. Sin esto el dato se perdia en la pantalla. */
+        var literal = g.destacado ? v(g.destacado) : '';
+        if (literal.toUpperCase() === 'NINGUNO') literal = '';
+        if (!pares.length && !literal) return;
+        var panel = panelDe(pares);
+        if (literal) {
+          var cita = div('remenv-concepto');
+          cita.appendChild(txtEl('span', 'remenv-concepto__label', 'Concepto de la IPS'));
+          cita.appendChild(txtEl('p', 'remenv-concepto__texto', humanizar(literal)));
+          panel.insertBefore(cita, panel.firstChild);
+        }
+        cont.appendChild(bloque(g.titulo, g.icono, g.hint, panel));
+      });
+
+      /* ── 4 · Los textos largos, como texto y no como caja ── */
+      TEXTOS.forEach(function (t2) {
+        var val = v(t2.clave);
+        if (!val || val.toUpperCase() === 'NINGUNO') return;
+        var panel = div('remenv-bloque__panel');
+        if (t2.clave === 'Recomendaciones Laborales') {
+          var lista = document.createElement('ul');
+          lista.className = 'remenv-lista';
+          vinetas(val).forEach(function (x) {
+            lista.appendChild(txtEl('li', 'remenv-lista__item', x));
+          });
+          panel.appendChild(lista);
+        } else {
+          panel.appendChild(txtEl('p', 'remenv-texto', humanizar(val)));
+        }
+        cont.appendChild(bloque(t2.titulo, t2.icono, t2.hint, panel));
+      });
+
+      /* ── 5 · Otros datos: lo que el extractor traiga y no esté arriba ── */
+      var otros = Object.keys(d).filter(function (k) {
+        return !usados[k] && d[k] !== '' && d[k] != null;
+      });
+      if (otros.length) {
+        var pares = [];
+        otros.forEach(function (k) { pares.push([etiquetaCampo(k), humanizar(d[k])]); });
+        cont.appendChild(bloque('Otros datos del PDF', 'info', 'Campos adicionales del extractor', panelDe(pares)));
+      }
     }
 
     async #generarInforme() {
@@ -634,16 +890,33 @@
     }
 
     /* ── Registro de actividad ── */
+    /* 📦1165 — antes cada entrada era una caja con borde de color; ahora es
+       una línea de tiempo: punto de color, mensaje y la hora a la derecha. */
     #log(msg, tipo) {
       var body = this.$('#remenv-log');
       if (!body) return;
       var empty = body.querySelector('.remenv-log__empty');
       if (empty) empty.remove();
+      tipo = tipo || 'info';
       var hora = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
       var item = document.createElement('div');
-      item.className = 'remenv-log__item remenv-log__item--' + (tipo || 'info');
-      item.innerHTML = '<div style="flex:1;min-width:0"><b></b><small>' + hora + '</small></div>';
-      item.querySelector('b').textContent = msg;
+      item.className = 'remenv-log__item remenv-log__item--' + tipo;
+      var punto = document.createElement('span');
+      punto.className = 'remenv-log__dot';
+      var cuerpo = document.createElement('div');
+      cuerpo.className = 'remenv-log__text';
+      var texto = document.createElement('b');
+      texto.textContent = msg;
+      var etiqueta = document.createElement('small');
+      etiqueta.textContent = { info: 'Información', success: 'Listo', warning: 'Atención', error: 'Error' }[tipo] || 'Información';
+      cuerpo.appendChild(texto);
+      cuerpo.appendChild(etiqueta);
+      var reloj = document.createElement('time');
+      reloj.className = 'remenv-log__time';
+      reloj.textContent = hora;
+      item.appendChild(punto);
+      item.appendChild(cuerpo);
+      item.appendChild(reloj);
       body.insertBefore(item, body.firstChild);
       if (this.logMessage) this.logMessage(msg, tipo);
     }

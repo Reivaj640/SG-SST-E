@@ -13,6 +13,8 @@
   --remenv-bg: #fbfcfb;
   --remenv-card: #ffffff;
   --remenv-line: #e8ebee;
+  /* Separador de las filas: mas claro que el borde del panel. */
+  --remenv-line-soft: #f0f2f5;
   --remenv-ink: #14213d;
   --remenv-muted: #748096;
   --remenv-faint: #aab1bd;
@@ -33,6 +35,13 @@
   --remenv-font-display: 'Manrope', 'DM Sans', sans-serif;
   --remenv-t: 180ms ease-out;
   --remenv-shadow: 0 2px 7px rgba(37, 56, 82, .08);
+  /* 📦1165 — la portada de la ficha es la única superficie oscura de la
+     pantalla, así que tiene su propio token (en modo oscuro el azul-ink se
+     aclara y dejaría el texto blanco ilegible sobre él). */
+  --remenv-hero-bg: #172c4c;
+  --remenv-hero-ink: #ffffff;
+  --remenv-hero-muted: #a8b8ce;
+  --remenv-text-2: #4d5b75;
 }
 
 .remenv-scope {
@@ -133,6 +142,7 @@
 }
 .remenv-scope .remenv-card__head svg { width: 16px; height: 16px; color: var(--remenv-blue); }
 .remenv-scope .remenv-card__title { margin: 0; font-family: var(--remenv-font-display); font-size: 15px; font-weight: 800; flex: 1; }
+.remenv-scope .remenv-card__hint { font-size: 11.5px; color: var(--remenv-muted); flex: 0 0 auto; }
 .remenv-scope .remenv-card__body { padding: 18px; }
 
 /* ── Zona de carga ── */
@@ -190,23 +200,122 @@
 .remenv-scope .remenv-btn--lg { padding: 11px 20px; font-size: 14px; }
 .remenv-scope .remenv-btn--lg svg { width: 17px; height: 17px; }
 
-/* ── Paso 2: grilla de datos extraídos ── */
-.remenv-scope .remenv-grid {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px; margin-bottom: 16px;
+/* ── Paso 2: la ficha del trabajador (📦1165) ──────────────────────────
+   Antes: veinte cajas planas con el rótulo en MAYÚSCULAS y el valor debajo,
+   y los textos largos apretados en media columna. Ahora: portada con el
+   trabajador, tres indicadores y bloques con lo que el PDF dice. */
+
+.remenv-scope .remenv-datos { display: flex; flex-direction: column; gap: 14px; margin-bottom: 16px; }
+
+/* Portada */
+.remenv-scope .remenv-ficha {
+  position: relative; overflow: hidden;
+  display: flex; align-items: flex-end; gap: 18px;
+  padding: 18px 20px; border-radius: var(--remenv-radius);
+  background: var(--remenv-hero-bg); color: var(--remenv-hero-ink);
 }
-.remenv-scope .remenv-grid__item {
-  display: flex; flex-direction: column; gap: 3px; min-width: 0;
-  padding: 10px 12px; border-radius: var(--remenv-radius-sm);
-  background: var(--remenv-bg); border: 1px solid var(--remenv-line);
-  border-left: 3px solid var(--remenv-blue);
+.remenv-scope .remenv-ficha::after {
+  content: ''; position: absolute; width: 190px; height: 190px; border-radius: 50%;
+  background: rgba(27, 184, 136, .30); right: -76px; top: -108px; pointer-events: none;
 }
-.remenv-scope .remenv-grid__label {
-  font-size: 10.5px; font-weight: 800; letter-spacing: .04em;
+.remenv-scope .remenv-ficha__main { position: relative; z-index: 1; flex: 1 1 auto; min-width: 0; }
+.remenv-scope .remenv-ficha__eyebrow {
+  font-size: 10px; font-weight: 700; letter-spacing: .09em;
+  text-transform: uppercase; color: var(--remenv-hero-muted);
+}
+.remenv-scope .remenv-ficha__name {
+  margin: 7px 0 3px; font-family: var(--remenv-font-display);
+  font-size: 20px; font-weight: 800; letter-spacing: -.02em; color: var(--remenv-hero-ink);
+}
+.remenv-scope .remenv-ficha__sub { margin: 0 0 10px; font-size: 12.5px; color: var(--remenv-hero-muted); }
+.remenv-scope .remenv-ficha__pill { position: relative; z-index: 1; }
+.remenv-scope .remenv-ficha__score { position: relative; z-index: 1; flex: 0 0 auto; text-align: right; }
+.remenv-scope .remenv-ficha__score b {
+  display: block; font-family: var(--remenv-font-display);
+  font-size: 21px; font-weight: 800; letter-spacing: -.01em; color: var(--remenv-hero-ink);
+}
+.remenv-scope .remenv-ficha__score span { display: block; font-size: 10.5px; color: var(--remenv-hero-muted); margin-top: 2px; }
+
+/* Indicadores */
+.remenv-scope .remenv-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.remenv-scope .remenv-kpi {
+  display: flex; flex-direction: column; gap: 7px; min-width: 0;
+  padding: 13px 15px; border-radius: var(--remenv-radius-sm);
+  background: var(--remenv-card); border: 1px solid var(--remenv-line);
+  box-shadow: var(--remenv-shadow);
+}
+.remenv-scope .remenv-kpi__head {
+  font-size: 9.5px; font-weight: 700; letter-spacing: .07em;
   text-transform: uppercase; color: var(--remenv-faint);
 }
-.remenv-scope .remenv-grid__value { font-size: 13px; font-weight: 600; word-break: break-word; }
-.remenv-scope .remenv-grid__empty { grid-column: 1 / -1; text-align: center; color: var(--remenv-muted); padding: 20px; }
+.remenv-scope .remenv-kpi__value {
+  font-family: var(--remenv-font-display); font-size: 15px; font-weight: 800;
+  color: var(--remenv-ink); line-height: 1.25; word-break: break-word;
+}
+
+/* Bloques */
+.remenv-scope .remenv-bloque { display: flex; flex-direction: column; gap: 9px; }
+.remenv-scope .remenv-bloque__head { display: flex; align-items: center; gap: 10px; }
+.remenv-scope .remenv-bloque__icon {
+  width: 32px; height: 32px; border-radius: 11px; flex: 0 0 auto;
+  display: grid; place-items: center;
+  background: var(--remenv-blue-soft); color: var(--remenv-blue);
+}
+.remenv-scope .remenv-bloque__icon svg { width: 17px; height: 17px; }
+.remenv-scope .remenv-bloque__text { min-width: 0; }
+.remenv-scope .remenv-bloque__title {
+  display: block; font-family: var(--remenv-font-display);
+  font-size: 13.5px; font-weight: 800; color: var(--remenv-ink);
+}
+.remenv-scope .remenv-bloque__hint { display: block; font-size: 11.5px; color: var(--remenv-muted); margin-top: 1px; }
+.remenv-scope .remenv-bloque__panel {
+  border: 1px solid var(--remenv-line); border-radius: var(--remenv-radius-sm);
+  background: var(--remenv-card); overflow: hidden;
+}
+
+/* Filas: rótulo a la izquierda, valor a la derecha */
+.remenv-scope .remenv-fila {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
+  padding: 10px 16px; border-bottom: 1px solid var(--remenv-line-soft);
+}
+.remenv-scope .remenv-fila:last-child { border-bottom: none; }
+.remenv-scope .remenv-fila__label { font-size: 12px; color: var(--remenv-muted); flex: 0 0 auto; }
+.remenv-scope .remenv-fila__value {
+  font-size: 12.5px; font-weight: 700; color: var(--remenv-ink);
+  text-align: right; word-break: break-word; min-width: 0;
+}
+
+/* El concepto literal de la IPS: la conclusion del medico, destacada */
+.remenv-scope .remenv-concepto { padding: 13px 16px; background: var(--remenv-blue-soft); }
+.remenv-scope .remenv-concepto:not(:last-child) { border-bottom: 1px solid var(--remenv-line-soft); }
+.remenv-scope .remenv-concepto__label {
+  display: block; font-size: 9.5px; font-weight: 700; letter-spacing: .07em;
+  text-transform: uppercase; color: var(--remenv-blue); margin-bottom: 4px;
+}
+.remenv-scope .remenv-concepto__texto {
+  margin: 0; font-family: var(--remenv-font-display);
+  font-size: 14px; font-weight: 800; line-height: 1.4; color: var(--remenv-ink);
+  word-break: break-word;
+}
+
+/* Texto largo y lista de recomendaciones */
+.remenv-scope .remenv-texto {
+  margin: 0; padding: 13px 16px; font-size: 12.5px; line-height: 1.65;
+  color: var(--remenv-text-2); word-break: break-word;
+}
+.remenv-scope .remenv-lista {
+  margin: 0; padding: 12px 16px; list-style: none;
+  display: flex; flex-direction: column; gap: 9px;
+}
+.remenv-scope .remenv-lista__item {
+  position: relative; padding-left: 20px; font-size: 12.5px; line-height: 1.6;
+  color: var(--remenv-text-2); word-break: break-word;
+}
+.remenv-scope .remenv-lista__item::before {
+  content: ''; position: absolute; left: 2px; top: 6px;
+  width: 7px; height: 7px; border-radius: 50%; background: var(--remenv-green);
+}
+.remenv-scope .remenv-vacio { text-align: center; color: var(--remenv-muted); padding: 26px 10px; font-size: 12.5px; }
 
 /* ── Paso 2: generar informe ── */
 .remenv-scope .remenv-generate { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
@@ -278,24 +387,41 @@
 .remenv-scope .remenv-send__status.is-ok { background: var(--remenv-green-soft); color: var(--remenv-green); }
 .remenv-scope .remenv-send__status.is-error { background: var(--remenv-red-soft); color: var(--remenv-red); }
 
-/* ── Registro de actividad ── */
+/* ── Registro de actividad: línea de tiempo (📦1165) ──────────────────
+   Antes cada entrada era una caja con borde de color. Ahora: punto de color
+   en una línea vertical, el mensaje y la hora a la derecha. */
 .remenv-scope .remenv-log { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .remenv-scope .remenv-log__body {
   flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable;
-  padding: 12px 18px; display: flex; flex-direction: column; gap: 8px;
+  padding: 10px 18px 16px; display: flex; flex-direction: column;
 }
 .remenv-scope .remenv-log__item {
-  display: flex; gap: 10px; align-items: flex-start;
-  padding: 9px 12px; border-radius: var(--remenv-radius-sm);
-  background: var(--remenv-bg); border-left: 3px solid var(--remenv-line);
-  font-size: 12.5px; line-height: 1.5;
+  display: flex; align-items: flex-start; gap: 11px;
+  padding: 9px 0 10px; position: relative;
 }
-.remenv-scope .remenv-log__item b { font-weight: 700; }
-.remenv-scope .remenv-log__item small { display: block; color: var(--remenv-faint); font-size: 11px; margin-top: 2px; }
-.remenv-scope .remenv-log__item--info { border-left-color: var(--remenv-blue); }
-.remenv-scope .remenv-log__item--success { border-left-color: var(--remenv-green); background: var(--remenv-green-soft); }
-.remenv-scope .remenv-log__item--warning { border-left-color: var(--remenv-amber); background: var(--remenv-amber-soft); }
-.remenv-scope .remenv-log__item--error { border-left-color: var(--remenv-red); background: var(--remenv-red-soft); }
+.remenv-scope .remenv-log__item::before {
+  content: ''; position: absolute; left: 4px; top: 20px; bottom: -2px;
+  width: 1px; background: var(--remenv-line);
+}
+.remenv-scope .remenv-log__item:last-child::before { display: none; }
+.remenv-scope .remenv-log__dot {
+  width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; margin-top: 5px;
+  background: var(--remenv-blue); box-shadow: 0 0 0 3px var(--remenv-card);
+  position: relative; z-index: 1;
+}
+.remenv-scope .remenv-log__text { flex: 1 1 auto; min-width: 0; }
+.remenv-scope .remenv-log__text b { display: block; font-size: 12.5px; font-weight: 600; color: var(--remenv-ink); line-height: 1.45; }
+.remenv-scope .remenv-log__text small {
+  display: block; font-size: 10px; font-weight: 700; letter-spacing: .06em;
+  text-transform: uppercase; color: var(--remenv-faint); margin-top: 3px;
+}
+.remenv-scope .remenv-log__time {
+  flex: 0 0 auto; font-size: 11px; color: var(--remenv-faint);
+  font-variant-numeric: tabular-nums; padding-top: 1px;
+}
+.remenv-scope .remenv-log__item--success .remenv-log__dot { background: var(--remenv-green); }
+.remenv-scope .remenv-log__item--warning .remenv-log__dot { background: var(--remenv-amber); }
+.remenv-scope .remenv-log__item--error .remenv-log__dot { background: var(--remenv-red); }
 .remenv-scope .remenv-log__empty { text-align: center; color: var(--remenv-faint); padding: 26px 10px; font-size: 12.5px; }
 .remenv-scope .remenv-log__empty svg { width: 26px; height: 26px; display: block; margin: 0 auto 8px; opacity: .5; }
 
@@ -345,6 +471,7 @@
   --remenv-bg: #0f172a;
   --remenv-card: #1a2334;
   --remenv-line: #2f3d55;
+  --remenv-line-soft: #26344b;
   --remenv-ink: #e8edf5;
   --remenv-muted: #a9b4c6;
   --remenv-faint: #748096;
@@ -360,6 +487,10 @@
   --remenv-violet: #a98bf0;
   --remenv-violet-soft: rgba(169, 139, 240, .16);
   --remenv-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .4);
+  --remenv-hero-bg: #101d33;
+  --remenv-hero-ink: #e8edf5;
+  --remenv-hero-muted: #93a3bb;
+  --remenv-text-2: #b8c2d4;
 }
 
 /* ── Responsive: modo ventana / estrecho ── */
@@ -369,7 +500,9 @@
   .remenv-scope .remenv-log { min-height: 220px; }
   .remenv-scope .remenv-track__label { display: none; }
   .remenv-scope .remenv-header__sub { display: none; }
-  .remenv-scope .remenv-grid { grid-template-columns: 1fr; }
+  .remenv-scope .remenv-kpis { grid-template-columns: 1fr; }
+  .remenv-scope .remenv-ficha { flex-direction: column; align-items: flex-start; gap: 12px; }
+  .remenv-scope .remenv-ficha__score { text-align: left; }
   .remenv-scope .remenv-send { grid-template-columns: 1fr; }
   .remenv-scope .remenv-preview__meta { grid-template-columns: 1fr; }
 }
