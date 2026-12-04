@@ -389,9 +389,155 @@ function _normalizarTipo(t) {
   return '';
 }
 
+/* ══════════════ Lectura del certificado (📦1159) ══════════════
+   El formato que emiten las IPS cambió: el rótulo de la fecha ya no lleva dos
+   puntos ni el valor en la misma línea, el tipo de evaluación pasó a casillas,
+   el nombre y la cédula quedaron en la misma línea y el concepto cambió de
+   rótulo. Estas funciones leen los DOS formatos y, cuando algo no se puede
+   leer, lo dejan VACÍO y lo reportan en `faltantes`: un dato inventado se
+   guardaría sin que nada lo frene. */
+
+/** Sin acentos, para comparar rótulos que las IPS escriben con o sin tilde. */
+function _sinAcentos(s) {
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+/* Las 7 casillas de "TIPO DE EVALUACIÓN REALIZADA", en el orden del PDF, con el
+   valor del catálogo de la base. */
+var _CASILLAS_TIPO = [
+  { frase: 'Ingreso', db: 'Preingreso' },
+  { frase: 'Periódica programada', db: 'Periódico' },
+  { frase: 'Cambio de ocupación', db: 'Cambio de Ocupación' },
+  { frase: 'Retorno laboral', db: 'Retorno al Trabajo' },
+  { frase: 'Post incapacidad', db: 'Post-Incapacidad' },
+  { frase: 'Egreso', db: 'Retiro' },
+  { frase: 'Seguimiento', db: 'Seguimiento' }
+];
+
 /**
- * Extrae los campos del formato "CONCEPTO OCUPACIONAL" que emiten las IPS
- * (probado con Comfamiliar Atlántico). Tolerante: devuelve solo lo que encuentre.
+ * Lee la casilla marcada de una línea de casillas.
+ * Devuelve null si la línea no trae ninguna opción conocida, '' si trae
+ * opciones pero la marca es ambigua (ninguna o más de una) y el valor del
+ * catálogo cuando hay exactamente una marcada. NUNCA adivina.
+ */
+function _casillaMarcada(linea) {
+  var plano = _sinAcentos(linea).toUpperCase();
+  var halladas = [];
+  for (var i = 0; i < _CASILLAS_TIPO.length; i++) {
+    var frase = _sinAcentos(_CASILLAS_TIPO[i].frase).toUpperCase();
+    var idx = plano.indexOf(frase);
+    if (idx >= 0) halladas.push({ db: _CASILLAS_TIPO[i].db, ini: idx, fin: idx + frase.length });
+  }
+  if (!halladas.length) return null;
+  halladas.sort(function (a, b) { return a.ini - b.ini; });
+  var marcadas = [];
+  var desde = 0;
+  for (var j = 0; j < halladas.length; j++) {
+    if (/[X✓✔☑☒✗✘]/.test(plano.slice(desde, halladas[j].ini))) marcadas.push(halladas[j].db);
+    desde = halladas[j].fin;
+  }
+  return marcadas.length === 1 ? marcadas[0] : '';
+}
+
+/** Tipo de evaluación leído de las casillas que siguen al rótulo. */
+function _tipoDesdeCasillas(t) {
+  var m = /TIPO\s+DE\s+EVALUACI[OÓ]N\s+REALIZADA/i.exec(t);
+  if (!m) return '';
+  var lineas = t.slice(m.index + m[0].length).split('\n');
+  for (var i = 0; i < lineas.length && i < 6; i++) {
+    var r = _casillaMarcada(lineas[i]);
+    if (r !== null) return r; /* la primera línea con opciones decide, aunque sea ambigua */
+  }
+  return '';
+}
+
+/**
+ * Fecha de atención: el rótulo puede venir con o sin dos puntos y el valor puede
+ * estar en la misma línea o algunas líneas más abajo. La ventana se corta en
+ * "1. DATOS DEL PACIENTE" y en "FECHA DE NAC" para no confundirla con la fecha
+ * de nacimiento, y nunca se mira el documento entero.
+ */
+function _fechaDesdeRotulo(t) {
+  var m = /FECHA\s+DE\s+ATENCI[OÓ]N\s*:?/i.exec(t);
+  if (!m) return '';
+  var resto = t.slice(m.index + m[0].length);
+  var corte = resto.search(/\d+\.\s*DATOS\s+DEL\s+PACIENTE|FECHA\s+DE\s+NAC/i);
+  if (corte >= 0) resto = resto.slice(0, corte);
+  if (resto.length > 400) resto = resto.slice(0, 400);
+  var f = /(\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{4})/.exec(resto);
+  return f ? _fechaAISO(f[1]) : '';
+}
+
+/**
+ * Recomendaciones laborales: el rótulo puede venir con o sin dos puntos. El
+ * bloque termina en "MANEJO EPS" o en el concepto; si el PDF no trae ninguno de
+ * esos cortes, el tope de las firmas y el de 20 líneas evitan que se trague el
+ * resto del documento.
+ */
+function _recomendacionesDesdeRotulo(t) {
+  var m = /RECOMENDACIONES\s+LABORALES\s*:?[ \t]*/i.exec(t);
+  if (!m) return '';
+  var bloque = t.slice(m.index + m[0].length);
+  var corte = bloque.search(/\n\s*MANEJO\s+EPS|\n\s*\d+\.\s*CONCEPTO|\n\s*CONCEPTO\s+M[EÉ]DICO/i);
+  if (corte >= 0) bloque = bloque.slice(0, corte);
+  var firma = bloque.search(/\n\s*(FIRMA|P[ÁA]GINA\s+\d|LICENCIA|RECIB[IÍ]\s+COPIA)/i);
+  if (firma >= 0) bloque = bloque.slice(0, firma);
+  var lineas = bloque.split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+  if (lineas.length > 20) lineas = lineas.slice(0, 20);
+  return lineas.join('\n');
+}
+
+/**
+ * Texto del concepto: el rótulo largo ("CONCEPTO MÉDICO OCUPACIONAL", con o sin
+ * numeral y con o sin dos puntos) o el corto ("Concepto Médico:"). El valor
+ * puede venir en la misma línea o en la siguiente.
+ */
+function _textoConcepto(t) {
+  var m = /\d+\.\s*CONCEPTO\s+M[EÉ]DICO\s+OCUPACIONAL\s*:?[ \t]*([^\n]*)/i.exec(t);
+  if (m) {
+    var v = (m[1] || '').trim();
+    if (v) return v;
+    var sig = t.slice(m.index + m[0].length).split('\n');
+    for (var i = 0; i < sig.length && i < 4; i++) {
+      var l = sig[i].trim();
+      if (!l) continue;
+      var m2 = /^Concepto\s+M[eé]dico\s*:\s*(.+)$/i.exec(l);
+      return m2 ? m2[1].trim() : '';
+    }
+  }
+  var m3 = /Concepto\s+M[eé]dico\s*:\s*([^\n]+)/i.exec(t);
+  if (m3) return m3[1].trim();
+  var m4 = /CONCEPTO\s+M[EÉ]DICO\s+OCUPACIONAL\s*:\s*([^\n]+)/i.exec(t);
+  if (m4) return m4[1].trim();
+  return '';
+}
+
+/**
+ * Texto del concepto → valor del catálogo. El orden importa: "SIN RESTRICCIONES"
+ * es APTO (así lo describe el propio catálogo de la vista) y se revisa ANTES
+ * que "RESTRICCIONES"; "NO APTO" se revisa antes que "APTO".
+ */
+function _conceptoDb(texto) {
+  var c = _sinAcentos(texto).toUpperCase();
+  if (!c) return '';
+  if (c.indexOf('NO APTO') !== -1) return 'NO APTO';
+  if (c.indexOf('APLAZADO') !== -1) return 'APLAZADO';
+  if (c.indexOf('SIN RESTRICCION') !== -1) return 'APTO';
+  if (c.indexOf('RECOMENDACION') !== -1 || c.indexOf('RESTRICCION') !== -1) return 'APTO CON RECOMENDACIONES';
+  if (c.indexOf('APTO') !== -1) return 'APTO';
+  return '';
+}
+
+/* Los 8 campos que devuelve el extractor, en el orden del formulario. */
+var _CAMPOS_CERTIFICADO = [
+  'trabajador', 'cedula', 'cargo', 'tipo', 'ips', 'fechaExamen', 'conceptoDb', 'recomendaciones'
+];
+
+/**
+ * Extrae los campos del formato "CONCEPTO OCUPACIONAL" que emiten las IPS.
+ * Lee el formato viejo (probado con Comfamiliar Atlántico) y el formato nuevo
+ * (📦1159). Tolerante: devuelve solo lo que encuentre y agrega `faltantes` con
+ * lo que no pudo leer, para que la vista lo diga en vez de callarlo.
  * El texto llega de RemisionUtils.extractTextFromPDF (misma utilidad que usa el
  * submódulo de restricciones médicas).
  */
@@ -401,23 +547,35 @@ function extraerDatosCertificado(text) {
   var m;
 
   if ((m = /DOCUMENTO\s*:\s*([A-Za-z]{1,3})[\s.]*([\d.,]+)/i.exec(t))) d.cedula = m[2].replace(/[.,]/g, '');
-  if ((m = /PACIENTE\s*:\s*([^\n]+)/i.exec(t))) d.trabajador = m[1].trim();
+  /* 📦1159 — el nombre: no codicioso, corta en "DOCUMENTO:" o en el fin de línea
+     (el formato nuevo trae nombre y cédula en la misma línea). Red de
+     seguridad: si lo capturado trae "DOCUMENTO" o una corrida de dígitos, es un
+     nombre contaminado y se descarta: se guardaría sin que nada lo frene. */
+  if ((m = /PACIENTE\s*:\s*([^\n]+?)\s*(?:DOCUMENTO\s*:|\n|$)/i.exec(t))) {
+    var nom = m[1].trim();
+    if (!/DOCUMENTO/i.test(nom) && !/\d{3,}/.test(nom)) d.trabajador = nom;
+  }
   if ((m = /Cargo\s*:\s*([^\n]+?)(?:\s+Fecha de atenci[oó]n|\n|$)/i.exec(t))) d.cargo = m[1].trim();
   if ((m = /Evaluaci[oó]n Ocupacional\s*:\s*([^\n]+?)(?:\s+Fecha de atenci[oó]n|\n|$)/i.exec(t))) d.tipo = _normalizarTipo(m[1]);
-  if ((m = /Fecha de atenci[oó]n\s*:\s*(\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{4})/i.exec(t))) d.fechaExamen = _fechaAISO(m[1]);
-  if ((m = /RECOMENDACIONES LABORALES\s*:\s*([\s\S]*?)(?:\n\s*MANEJO EPS|\n\s*CONCEPTO MEDICO|$)/i.exec(t))) {
-    d.recomendaciones = m[1].split('\n').map(function (l) { return l.trim(); }).filter(Boolean).join('\n');
-  }
-  if ((m = /CONCEPTO MEDICO OCUPACIONAL\s*:\s*([^\n]+)/i.exec(t))) {
-    var c = m[1].toUpperCase();
-    if (c.indexOf('NO APTO') !== -1) d.conceptoDb = 'NO APTO';
-    else if (c.indexOf('APLAZADO') !== -1) d.conceptoDb = 'APLAZADO';
-    else if (c.indexOf('RECOMENDACIONES') !== -1 || c.indexOf('RESTRICCIONES') !== -1) d.conceptoDb = 'APTO CON RECOMENDACIONES';
-    else if (c.indexOf('APTO') !== -1) d.conceptoDb = 'APTO';
-  }
-  /* IPS: primera línea con texto del documento (encabezado del formato). */
+  if (!d.tipo) d.tipo = _tipoDesdeCasillas(t);
+  d.fechaExamen = _fechaDesdeRotulo(t);
+  d.recomendaciones = _recomendacionesDesdeRotulo(t);
+  d.conceptoDb = _conceptoDb(_textoConcepto(t));
+  /* IPS: la primera línea con texto que no sea un rótulo del formato. El guard
+     viejo solo descartaba la que dijera "concepto"; con el formato nuevo la
+     primera línea puede ser "ORDEN Nº" y se guardaría como IPS. */
   var lineas = t.split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
-  if (lineas.length && !/concepto/i.test(lineas[0])) d.ips = lineas[0];
+  for (var i = 0; i < lineas.length && i < 8; i++) {
+    var l = lineas[i];
+    if (/concepto/i.test(l)) continue;
+    if (/^(ORDEN|NIT|FECHA\s+DE|DIRECCI[OÓ]N|EMAIL|TEL[EÉ]FONO|P[ÁA]GINA|C[OÓ]DIGO)/i.test(l)) continue;
+    if (!/[A-Za-zÁÉÍÓÚÑáéíóúñ]/.test(l)) continue; /* sin letras: un número de orden, no una IPS */
+    d.ips = l;
+    break;
+  }
+
+  /* 📦1159 — lo que no se pudo leer, para que la vista lo diga en vez de callarlo. */
+  d.faltantes = _CAMPOS_CERTIFICADO.filter(function (k) { return !d[k]; });
 
   return d;
 }

@@ -243,17 +243,65 @@
   }
 
   /* ══════════════ TOASTS ══════════════ */
+  /* 📦1159 — el toast usaba las clases `emo-toast`/`emo-toast--ok`, pero la hoja
+     define `emo-kair-toast`/`emo-kair-toast--ok`: nunca coincidieron, y por eso
+     el mensaje salía como texto suelto, sin fondo ni sombra. El icono es el que
+     la hoja ya estilaba por tipo (`...--ok svg`, `...--warn svg`, etc.). */
+  var ICONO_TOAST = {
+    ok: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+    err: '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/>',
+    warn: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/>',
+    info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>'
+  };
   function toast(msg, kind) {
     var box = $('#toasts');
     if (!box) return;
+    var k = kind || 'info';
     var el = document.createElement('div');
-    el.className = 'emo-toast emo-toast--' + (kind || 'info');
-    el.textContent = msg;
+    el.className = 'emo-kair-toast emo-kair-toast--' + k;
+    el.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+      (ICONO_TOAST[k] || ICONO_TOAST.info) + '</svg><span></span>';
+    el.querySelector('span').textContent = msg; /* el texto va por textContent: nunca HTML del mensaje */
     box.appendChild(el);
     setTimeout(function () {
-      el.classList.add('emo-out');
+      el.classList.add('emo-is-leaving');
       setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 220);
     }, 3600);
+  }
+
+  /* 📦1159 — el resultado de adjuntar y el de leer el PDF se muestran DENTRO del
+     modal, en una caja junto al botón de adjuntar. Antes eran toasts flotantes
+     que caían por fuera de la tarjeta y encima del pie (con los botones).
+     `filas` es una lista de [negrita, resto]; el tono es info | warn | err. */
+  function pintarLectura(slot, filas, tono) {
+    var box = document.querySelector('.emo-kair-lectura');
+    var row = $(slot);
+    if (!box || !row) return;
+    while (row.firstChild) row.removeChild(row.firstChild);
+    for (var i = 0; i < filas.length; i++) {
+      var div = document.createElement('div');
+      if (filas[i][0]) {
+        var b = document.createElement('b');
+        b.textContent = filas[i][0];
+        div.appendChild(b);
+      }
+      div.appendChild(document.createTextNode(filas[i][1]));
+      row.appendChild(div);
+    }
+    if (tono === 'err') box.className = 'emo-kair-lectura emo-kair-lectura--err';
+    else if (tono === 'warn' && box.className.indexOf('--err') === -1) box.className = 'emo-kair-lectura emo-kair-lectura--warn';
+    else if (!tono) box.className = box.className.replace(/ emo-kair-lectura--(warn|err)/, '');
+    box.hidden = false;
+  }
+  function limpiarLectura() {
+    var box = document.querySelector('.emo-kair-lectura');
+    var a = document.querySelector('.emo-kair-lectura__row--adj');
+    var d = document.querySelector('.emo-kair-lectura__row--datos');
+    if (!box) return;
+    if (a) while (a.firstChild) a.removeChild(a.firstChild);
+    if (d) while (d.firstChild) d.removeChild(d.firstChild);
+    box.className = 'emo-kair-lectura';
+    box.hidden = true;
   }
 
   /* ══════════════ RESUMEN / KPIs ══════════════ */
@@ -860,6 +908,7 @@
     S.modo = modo || 'nueva';
     S.editandoId = id || null;
     S.archivoFormulario = '';
+    limpiarLectura();
     var base = id ? certificadoPorId(id) : null;
 
     var titulos = {
@@ -1083,13 +1132,13 @@
       if (!res) return;
       if (res.success === false) {
         if (res.error && res.error.code === 'CANCELADO') return; // el usuario cerró el diálogo
-        toast('No se pudo adjuntar: ' + ((res.error && res.error.message) || 'error desconocido'), 'err');
+        pintarLectura('.emo-kair-lectura__row--adj', [['', 'No se pudo adjuntar: ' + ((res.error && res.error.message) || 'error desconocido')]], 'err');
         klog('FORM', 'ADJUNTAR', 'ERR', (res.error && res.error.code) || 'unknown');
         return;
       }
       S.archivoFormulario = res.path;
       if (ruta) ruta.textContent = res.fileName || String(res.path).split(/[\\/]/).pop();
-      toast('Certificado guardado en la carpeta ' + anio + ': ' + (res.fileName || ''), 'ok');
+      pintarLectura('.emo-kair-lectura__row--adj', [['Certificado guardado en la carpeta ' + anio + ': ', res.fileName || '']], null);
       klog('FORM', 'ADJUNTAR', 'OK', res.path);
       /* 📦768 — leer el PDF adjuntado y pre-llenar lo que falte del formulario */
       await rellenarDesdePdf(res.path);
@@ -1102,6 +1151,12 @@
   /* 📦768 — el puente extrae los datos del certificado (misma lectura de PDF que
      usa restricciones médicas) y acá se pre-llenan SOLO los campos vacíos: lo que
      el usuario ya haya escrito no se toca. */
+  /* 📦1159 — cómo se nombran en el aviso los campos que el extractor no pudo leer. */
+  var ETIQUETA_CAMPO = {
+    trabajador: 'nombre', cedula: 'cédula', cargo: 'cargo', ips: 'IPS',
+    tipo: 'tipo de evaluación', fechaExamen: 'fecha', conceptoDb: 'concepto',
+    recomendaciones: 'recomendaciones'
+  };
   async function rellenarDesdePdf(pdfPath) {
     var a = api();
     if (!a || !a.evaluacionesMedicas || typeof a.evaluacionesMedicas.extraer !== 'function') return;
@@ -1109,7 +1164,7 @@
       var res = await a.evaluacionesMedicas.extraer({ pdfPath: pdfPath });
       if (!res || res.success !== true || !res.data) {
         if (res && res.error && res.error.code === 'FORMATO_NO_RECONOCIDO') {
-          toast(res.error.message, 'info');
+          pintarLectura('.emo-kair-lectura__row--datos', [['', res.error.message]], 'warn');
         }
         return;
       }
@@ -1151,8 +1206,14 @@
         actualizarVencimiento();
         actualizarInterpretacion();
         validarFormulario();
-        toast('Datos leídos del PDF: ' + (d.trabajador || d.cedula || 'certificado') + ' · ' + llenados.join(', '), 'ok');
-        klog('FORM', 'EXTRAER', 'OK', llenados.join(','));
+        /* 📦1159 — el aviso dice qué se leyó Y qué quedó sin leer. Antes decía
+           "Datos leídos del PDF" en verde aunque el extractor no hubiera
+           podido leer el tipo, la fecha o el concepto. */
+        var faltan = (d.faltantes || []).map(function (k) { return ETIQUETA_CAMPO[k] || k; });
+        var filas = [['Leí del PDF: ', llenados.join(', ')]];
+        if (faltan.length) filas.push(['Falta revisar: ', faltan.join(', ')]);
+        pintarLectura('.emo-kair-lectura__row--datos', filas, faltan.length ? 'warn' : null);
+        klog('FORM', 'EXTRAER', 'OK', llenados.join(',') + '|faltan=' + faltan.join(','));
       }
     } catch (e) {
       klog('FORM', 'EXTRAER', 'ERR', e.message);
@@ -1970,6 +2031,12 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
             Adjuntar certificado escaneado
           </button>
+          <!-- 📦1159 · el aviso del adjunctado y el de la lectura del PDF van AQUÍ,
+               dentro del modal: antes flotaban fuera de la tarjeta. -->
+          <div class="emo-kair-lectura" hidden>
+            <div class="emo-kair-lectura__row emo-kair-lectura__row--adj"></div>
+            <div class="emo-kair-lectura__row emo-kair-lectura__row--datos"></div>
+          </div>
         </div>
 
         

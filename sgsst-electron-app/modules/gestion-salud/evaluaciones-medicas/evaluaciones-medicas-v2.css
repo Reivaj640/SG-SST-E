@@ -638,6 +638,9 @@ html{-webkit-text-size-adjust:100%}
 }
 .emo-scope .emo-kair-field label b{color:var(--kair-red)}
 .emo-scope .emo-kair-field textarea.emo-kair-input{min-height:84px;resize:vertical}
+/* 📦1159 · las recomendaciones ocupan el alto que sobra en la columna del concepto:
+   con 84 px el texto de la IPS quedaba en 3 líneas cortadas y se leía a medias. */
+.emo-scope #rm-recomendaciones{min-height:220px}
 .emo-scope .emo-kair-field__row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .emo-scope .emo-kair-field__hint{font-size:11.5px;color:var(--kair-text-3);margin-top:5px}
 .emo-scope .emo-kair-field__error{
@@ -762,6 +765,18 @@ html{-webkit-text-size-adjust:100%}
 .emo-scope .emo-kair-histrow__t{font-weight:600;line-height:1.3}
 .emo-scope .emo-kair-histrow__s{display:block;font-size:11.5px;color:var(--kair-text-3);margin-top:1px}
 .emo-scope .emo-kair-histrow small{color:var(--kair-text-3);flex-shrink:0}
+
+/* ---------- Aviso de lectura del certificado (📦1159) ---------- */
+.emo-scope .emo-kair-lectura{
+  margin-top:12px;padding:10px 13px;border-radius:var(--kair-r-xs);
+  background:var(--kair-blue-soft);border:1px solid var(--kair-border);
+  font-size:12.5px;color:var(--kair-text-2);line-height:1.45;
+}
+.emo-scope .emo-kair-lectura[hidden]{display:none}
+.emo-scope .emo-kair-lectura b{color:var(--kair-text)}
+.emo-scope .emo-kair-lectura__row + .emo-kair-lectura__row{margin-top:5px}
+.emo-scope .emo-kair-lectura--warn{background:var(--kair-amber-soft)}
+.emo-scope .emo-kair-lectura--err{background:var(--kair-red-soft)}
 
 /* ---------- Toasts ---------- */
 .emo-scope .emo-kair-toasts{
