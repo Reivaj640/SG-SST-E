@@ -20,6 +20,15 @@
 // que vive en la pestaña Contratación): es `sel_aspirantes`, que modela la
 // hoja "PROCESO DE SELECCION" tal como la describe el cap. 4.
 
+
+// 📦1157 · Los nombres de los meses del calendario propio y los dos SVG del
+// desplegable (chevron e icono de fecha): los mismos de ausentismo,
+// capacitaciones e inducciones.
+var SELG_MESES_F = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+var SELG_CHEVRON = '<svg class="selg-dd__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>';
+var SELG_ICO_CAL = '<svg class="selg-dd__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>';
+
 class SeleccionComponent {
 
   constructor(container, companyName, moduleName, submoduleName, onBack) {
@@ -63,6 +72,8 @@ class SeleccionComponent {
     if (!this._html) this._html = await this._fetchHtml();
     this.container.innerHTML = this._html;
 
+    // 📦1157 · Los desplegables propios se enganchan después de pintar el HTML.
+    this._initSelgPickers(this.container);
     this._wireToolbar();
     this._wireTeclado();
 
@@ -75,7 +86,7 @@ class SeleccionComponent {
 
   async _fetchHtml() {
     try {
-      var r = await fetch('modules/gestion-humana/seleccion/index.html');
+      var r = await fetch('modules/gestion-humana/seleccion/index.html?v=GH-20261203-dd1157');
       if (r.ok) return await r.text();
     } catch (e) { console.warn('[Seleccion] fetch HTML falló, usando fallback inline:', e.message); }
     // Fallback inline: los MISMOS contenedores que el archivo HTML declara
@@ -89,9 +100,27 @@ class SeleccionComponent {
         '</div>' +
         '<label class="selg-search"><input type="search" id="selg-buscar" aria-label="Buscar en el seguimiento" />' +
           '<button type="button" class="selg-search__x" id="selg-buscar-x" aria-label="Limpiar la búsqueda" hidden>&times;</button></label>' +
-        '<select id="selg-periodo" class="selg-select" aria-label="Filtrar por período"></select>' +
-        '<select id="selg-cargo" class="selg-select" aria-label="Filtrar por cargo"></select>' +
-        '<select id="selg-estado" class="selg-select" aria-label="Filtrar por estado"></select>' +
+        '<div class="selg-dd selg-dd--filtro" data-selg-dd="selg-periodo">' +
+          '<button type="button" class="selg-dd__toggle" aria-haspopup="listbox" aria-expanded="false" aria-label="Filtrar por período">' +
+            '<span class="selg-dd__value">Todos los periodos</span>' + SELG_CHEVRON +
+          '</button>' +
+          '<div class="selg-dd__menu" hidden></div>' +
+        '</div>' +
+        '<select id="selg-periodo" class="selg-dd__native" aria-label="Filtrar por período"></select>' +
+        '<div class="selg-dd selg-dd--filtro" data-selg-dd="selg-cargo">' +
+          '<button type="button" class="selg-dd__toggle" aria-haspopup="listbox" aria-expanded="false" aria-label="Filtrar por cargo">' +
+            '<span class="selg-dd__value">Todos los cargos</span>' + SELG_CHEVRON +
+          '</button>' +
+          '<div class="selg-dd__menu" hidden></div>' +
+        '</div>' +
+        '<select id="selg-cargo" class="selg-dd__native" aria-label="Filtrar por cargo"></select>' +
+        '<div class="selg-dd selg-dd--filtro" data-selg-dd="selg-estado">' +
+          '<button type="button" class="selg-dd__toggle" aria-haspopup="listbox" aria-expanded="false" aria-label="Filtrar por estado">' +
+            '<span class="selg-dd__value">Todos</span>' + SELG_CHEVRON +
+          '</button>' +
+          '<div class="selg-dd__menu" hidden></div>' +
+        '</div>' +
+        '<select id="selg-estado" class="selg-dd__native" aria-label="Filtrar por estado"><option value="">Todos</option><option value="en_proceso">En proceso</option><option value="contratados">Contratados</option></select>' +
         '<button type="button" class="selg-btn selg-btn--ghost" id="selg-bajas" aria-pressed="false">Dados de baja (0)</button>' +
         '<button type="button" class="selg-btn selg-btn--ghost" id="selg-exportar">Exportar</button>' +
         '<button type="button" class="selg-btn selg-btn--ghost" id="selg-importar">Importar CSV</button>' +
@@ -294,6 +323,8 @@ class SeleccionComponent {
       this.filtros.estado = this.filtros.estado === 'contratados' ? '' : 'contratados';
       var sel = this.container.querySelector('#selg-estado');
       if (sel) sel.value = this.filtros.estado;
+      // 📦1157 · El valor cambió por fuera del desplegable: el botón lo muestra.
+      this._syncSelgPickers();
       this._avisarFiltro(this.filtros.estado ? 'Mostrando solo los contratados.' : 'Filtro de estado quitado.');
     } else {
       return;
@@ -350,6 +381,10 @@ class SeleccionComponent {
             self._escHtml(c) + '</option>';
         }).join('');
     }
+    // 📦1157 · Las opciones se repintaron por código: el botón tiene que
+    // mostrar lo que quedó seleccionado (si no, el botón y el filtro dicen
+    // dos cosas distintas).
+    this._syncSelgPickers();
   }
 
   // La lista que ve el usuario: dataset + filtros de la vista.
@@ -1077,19 +1112,20 @@ class SeleccionComponent {
           '<p class="ct-modal__sub">' + this._escHtml(a.nombre || '') + '</p>' +
         '</div><button class="ct-modal__close" type="button" aria-label="Cerrar">×</button></div>' +
         '<div class="ct-modal__body">' +
-          '<label class="selg-field"><span>Etapa</span><select id="selg-av-etapa">' +
-            etapas.map(function (e) {
-              return '<option value="' + e + '"' + (e === a.etapaActual ? ' selected' : '') + '>' +
-                self._escHtml(self._etiquetaEtapa(e)) + '</option>';
-            }).join('') +
-          '</select></label>' +
-          '<label class="selg-field"><span>Estado</span><select id="selg-av-estado">' +
-            estados.map(function (e) {
-              return '<option value="' + e + '"' + (e === 'realizado' ? ' selected' : '') + '>' + e + '</option>';
-            }).join('') +
-          '</select></label>' +
-          '<label class="selg-field"><span>Fecha del hecho</span>' +
-            '<input type="date" id="selg-av-fecha" value="' + this._hoyIso() + '" /></label>' +
+          this._campoLista('selg-av-etapa', 'Etapa', 'Etapa',
+            '<select id="selg-av-etapa" class="selg-dd__native">' +
+              etapas.map(function (e) {
+                return '<option value="' + e + '"' + (e === a.etapaActual ? ' selected' : '') + '>' +
+                  self._escHtml(self._etiquetaEtapa(e)) + '</option>';
+              }).join('') +
+            '</select>') +
+          this._campoLista('selg-av-estado', 'Estado', 'Estado',
+            '<select id="selg-av-estado" class="selg-dd__native">' +
+              estados.map(function (e) {
+                return '<option value="' + e + '"' + (e === 'realizado' ? ' selected' : '') + '>' + e + '</option>';
+              }).join('') +
+            '</select>') +
+          this._campoFecha('selg-av-fecha', 'Fecha del hecho', 'Seleccione...', this._hoyIso()) +
           '<label class="selg-field"><span>Resultado (opcional)</span>' +
             '<input type="text" id="selg-av-resultado" maxlength="80" placeholder="REALIZADO, CONTRATADO o el puntaje" /></label>' +
           '<label class="selg-field"><span>Nota (opcional)</span>' +
@@ -1113,6 +1149,8 @@ class SeleccionComponent {
     backdrop.querySelector('[data-action="close"]').onclick = pedirCierre;
     backdrop.onclick = function (e) { if (e.target === backdrop) pedirCierre(); };
 
+    // 📦1157 · El modal recién montado trae sus desplegables propios.
+    self._initSelgPickers(backdrop);
     var aviso = backdrop.querySelector('#selg-aviso');
     var boton = backdrop.querySelector('[data-action="save"]');
     boton.onclick = function () {
@@ -1221,8 +1259,7 @@ class SeleccionComponent {
           '<datalist id="selg-cargos">' + this._cargos().map(function (c) {
             return '<option value="' + self._escHtml(c) + '"></option>';
           }).join('') + '</datalist>' +
-          '<label class="selg-field"><span>Fecha de inicio</span>' +
-            '<input type="date" id="selg-nu-fecha" value="' + this._hoyIso() + '" /></label>' +
+          this._campoFecha('selg-nu-fecha', 'Fecha de inicio', 'Seleccione...', this._hoyIso()) +
           '<p class="selg-aviso" id="selg-nu-errores" hidden></p>' +
         '</div>' +
         '<div class="ct-modal__foot">' +
@@ -1241,6 +1278,8 @@ class SeleccionComponent {
     backdrop.querySelector('[data-action="close"]').onclick = pedirCierre;
     backdrop.onclick = function (e) { if (e.target === backdrop) pedirCierre(); };
 
+    // 📦1157 · El modal recién montado trae sus desplegables propios.
+    self._initSelgPickers(backdrop);
     var boton = backdrop.querySelector('[data-action="save"]');
     var cajaErrores = backdrop.querySelector('#selg-nu-errores');
     var campos = ['nombre', 'cedula', 'celular', 'correo', 'cargo', 'fechaInicio'];
@@ -1565,8 +1604,7 @@ class SeleccionComponent {
         '<p class="ct-modal__sub">' + this._escHtml(a.nombre || '') + '</p></div>' +
         '<button class="ct-modal__close" type="button" aria-label="Cerrar">×</button></div>' +
         '<div class="ct-modal__body">' +
-          '<label class="selg-field"><span>Fecha</span>' +
-            '<input type="date" id="selg-pc-fecha" value="' + this._escHtml(a.proximoContacto || '') + '" /></label>' +
+          this._campoFecha('selg-pc-fecha', 'Fecha', 'Seleccione...', a.proximoContacto || '') +
         '</div>' +
         '<div class="ct-modal__foot">' +
           '<button class="ct-btn ct-btn--ghost" type="button" data-action="close">Cancelar</button>' +
@@ -1582,6 +1620,8 @@ class SeleccionComponent {
     backdrop.querySelector('.ct-modal__close').onclick = pedirCierre;
     backdrop.querySelector('[data-action="close"]').onclick = pedirCierre;
     backdrop.onclick = function (e) { if (e.target === backdrop) pedirCierre(); };
+    // 📦1157 · El modal recién montado trae sus desplegables propios.
+    self._initSelgPickers(backdrop);
     backdrop.querySelector('[data-action="save"]').onclick = async function () {
       var fecha = backdrop.querySelector('#selg-pc-fecha').value;
       var r = await window.electronAPI.selSetProximoContacto({ id: id, fecha: fecha || null });
@@ -1660,7 +1700,7 @@ class SeleccionComponent {
           '<label class="selg-field"><span>Celular</span><input type="text" id="selg-ed-celular" maxlength="10" value="' + this._escHtml(a.celular || '') + '" /></label>' +
           '<label class="selg-field"><span>Correo</span><input type="email" id="selg-ed-correo" value="' + this._escHtml(a.correo || '') + '" /></label>' +
           '<label class="selg-field"><span>Cargo</span><input type="text" id="selg-ed-cargo" maxlength="80" value="' + this._escHtml(a.cargo || '') + '" /></label>' +
-          '<label class="selg-field"><span>Fecha de inicio</span><input type="date" id="selg-ed-fecha" value="' + this._escHtml(a.fechaInicio || '') + '" /></label>' +
+          this._campoFecha('selg-ed-fecha', 'Fecha de inicio', 'Seleccione...', a.fechaInicio || '') +
           '<p class="selg-aviso" id="selg-ed-errores" hidden></p>' +
         '</div>' +
         '<div class="ct-modal__foot">' +
@@ -1677,6 +1717,8 @@ class SeleccionComponent {
     backdrop.querySelector('.ct-modal__close').onclick = pedirCierre;
     backdrop.querySelector('[data-action="close"]').onclick = pedirCierre;
     backdrop.onclick = function (e) { if (e.target === backdrop) pedirCierre(); };
+    // 📦1157 · El modal recién montado trae sus desplegables propios.
+    self._initSelgPickers(backdrop);
     backdrop.querySelector('[data-action="save"]').onclick = async function () {
       var datos = {
         id: a.id,
@@ -1739,11 +1781,11 @@ class SeleccionComponent {
         '<button class="ct-modal__close" type="button" aria-label="Cerrar">×</button></div>' +
         '<div class="ct-modal__body">' +
           '<p class="selg-aviso selg-aviso--info">El aspirante sale del listado, pero su historial se conserva. Podés restaurarlo desde "Dados de baja".</p>' +
-          '<label class="selg-field"><span>Motivo de la baja</span>' +
-            '<select id="selg-baja-motivo"><option value="">Selecciona un motivo</option>' +
+          this._campoLista('selg-baja-motivo', 'Motivo de la baja', 'Selecciona un motivo',
+            '<select id="selg-baja-motivo" class="selg-dd__native"><option value="">Selecciona un motivo</option>' +
             motivos.map(function (m) {
               return '<option value="' + self._escHtml(m) + '">' + self._escHtml(m) + '</option>';
-            }).join('') + '</select></label>' +
+            }).join('') + '</select>') +
           '<label class="selg-field"><span>Detalle (obligatorio si el motivo es Otro)</span>' +
             '<textarea id="selg-baja-detalle" maxlength="280" rows="3" placeholder="Qué pasó, en una línea"></textarea></label>' +
           '<p class="selg-baja__autor">' + (autor
@@ -1767,6 +1809,8 @@ class SeleccionComponent {
     backdrop.querySelector('[data-action="close"]').onclick = pedirCierre;
     backdrop.onclick = function (e) { if (e.target === backdrop) pedirCierre(); };
 
+    // 📦1157 · El modal recién montado trae sus desplegables propios.
+    self._initSelgPickers(backdrop);
     var selMotivo = backdrop.querySelector('#selg-baja-motivo');
     var txtDetalle = backdrop.querySelector('#selg-baja-detalle');
     var boton = backdrop.querySelector('[data-action="save"]');
@@ -2025,6 +2069,9 @@ class SeleccionComponent {
     var self = this;
     this._onKey = function (e) {
       if (e.key !== 'Escape') return;
+      // 📦1157 · Con un desplegable abierto, Esc cierra el menú y NO sigue: si
+      // no, además de cerrar el menú abriría la pregunta de cerrar el modal.
+      if (self._cerrarTodosSelg()) return;
       // 📦1154 · Con una pregunta abierta, Esc es "seguir editando".
       var pregunta = document.getElementById('selg-confirm-backdrop');
       if (pregunta) {
@@ -2046,8 +2093,441 @@ class SeleccionComponent {
     document.addEventListener('keydown', this._onKey);
   }
 
+  /* ================= DESPLEGABLES PROPIOS (📦1157 · selg-dd) =================
+     El <select> y el <input type="date"> nativos quedan OCULTOS y siguen
+     siendo la fuente de verdad: los filtros, la validación y el guardado leen
+     los mismos IDs. El desplegable es una VISTA encima, no un reemplazo.
+     Mismo patrón que ausentismo, capacitaciones e inducciones. */
+
+  // ── El marcado ─────────────────────────────────────────────────────────
+
+  /** Un campo de LISTA de un modal: rótulo + desplegable propio + el <select>
+   *  nativo oculto con sus mismas opciones. */
+  _campoLista(id, rotulo, inicial, nativoHtml) {
+    return this._campoDesplegable(id, rotulo, inicial, nativoHtml, false);
+  }
+
+  /** Un campo de FECHA de un modal: rótulo + calendario propio + el
+   *  <input type="date"> nativo oculto. */
+  _campoFecha(id, rotulo, inicial, valor) {
+    return this._campoDesplegable(id, rotulo, inicial,
+      '<input type="date" id="' + id + '" class="selg-dd__native" value="' +
+        this._escHtml(valor || '') + '" />', true);
+  }
+
+  _campoDesplegable(id, rotulo, inicial, nativoHtml, esFecha) {
+    return '<div class="selg-field">' +
+      '<label class="selg-field__rot" for="' + id + '">' + rotulo + '</label>' +
+      '<div class="selg-dd ' + (esFecha ? 'selg-dd--fecha' : 'selg-dd--lista') + '" data-selg-dd="' + id + '">' +
+        '<button type="button" class="selg-dd__toggle" aria-haspopup="' + (esFecha ? 'dialog' : 'listbox') + '" aria-expanded="false">' +
+          (esFecha ? SELG_ICO_CAL : '') +
+          '<span class="selg-dd__value">' + inicial + '</span>' + SELG_CHEVRON +
+        '</button>' +
+        '<div class="selg-dd__menu" hidden></div>' +
+      '</div>' +
+      nativoHtml +
+    '</div>';
+  }
+
+  // ── La grilla del mes ───────────────────────────────────────────────────
+
+  /** La grilla del mes en 42 celdas (6 semanas), con la semana en lunes: la
+   *  que ya usan el resto de los desplegables de la app. Pura: sin this y sin
+   *  DOM. */
+  _buildMonthGridSelg(year, month) {
+    var DIAS_MES = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    var bisiesto = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+    var diasDelMes = (month === 1 && bisiesto) ? 29 : DIAS_MES[month];
+    var aIso = function (f) {
+      var mm = String(f.getMonth() + 1).padStart(2, '0');
+      var dd = String(f.getDate()).padStart(2, '0');
+      return f.getFullYear() + '-' + mm + '-' + dd;
+    };
+    var offset = (new Date(year, month, 1).getDay() + 6) % 7;
+    var celdas = [];
+    var i;
+    for (i = offset; i >= 1; i--) {
+      var f = new Date(year, month, 1 - i);
+      celdas.push({ iso: aIso(f), day: f.getDate(), inMonth: false });
+    }
+    for (var d = 1; d <= diasDelMes; d++) {
+      celdas.push({ iso: aIso(new Date(year, month, d)), day: d, inMonth: true });
+    }
+    var siguiente = 1;
+    while (celdas.length < 42) {
+      celdas.push({ iso: aIso(new Date(year, month + 1, siguiente)), day: siguiente, inMonth: false });
+      siguiente++;
+    }
+    return celdas;
+  }
+
+  // ── El enganche ─────────────────────────────────────────────────────────
+
+  /** Engancha los desplegables propios que haya dentro de `raiz` (la vista o
+   *  un modal recién montado) y deja puestos los listeners de documento.
+   *  Los listeners se REEMPLAZAN en cada llamada: la vista se vuelve a montar
+   *  en cada visita y los modales se crean uno por uno. */
+  _initSelgPickers(raiz) {
+    var self = this;
+    var cont = raiz || document;
+    var dds = cont.querySelectorAll('.selg-dd');
+    if (!dds.length) return;
+
+    if (this._selgDocClick) {
+      document.removeEventListener('click', this._selgDocClick);
+      document.removeEventListener('scroll', this._selgDocScroll, true);
+    }
+    this._selgDocClick = function (ev) {
+      // Un clic DENTRO de un desplegable nunca lo cierra. Se revisa el camino
+      // completo del evento (composedPath) y no solo el destino: al repintar
+      // el menú (innerHTML) el botón pulsado queda DESCONECTADO del documento.
+      var dentro = (ev.composedPath ? ev.composedPath() : []).some(function (n) {
+        return n && n.classList && n.classList.contains('selg-dd');
+      }) || (ev.target && ev.target.closest && !!ev.target.closest('.selg-dd'));
+      if (!dentro) self._cerrarTodosSelg();
+    };
+    document.addEventListener('click', this._selgDocClick);
+    // El scroll cierra los menús: uno que se suelta del scroller (fixed) se
+    // quedaría pegado a un punto que ya no existe.
+    this._selgDocScroll = function () { self._cerrarTodosSelg(); };
+    document.addEventListener('scroll', this._selgDocScroll, true);
+    // Esc NO se escucha acá: lo maneja _wireTeclado (un solo dueño), que
+    // cierra primero el desplegable abierto y no sigue.
+
+    dds.forEach(function (dd) { self._engancharSelg(dd); });
+  }
+
+  /** Engancha UN desplegable: el menú (delegado, sobrevive a los repintados),
+   *  el botón y el rótulo del campo. */
+  _engancharSelg(dd) {
+    var self = this;
+    var native = document.getElementById(dd.getAttribute('data-selg-dd'));
+    var toggle = dd.querySelector('.selg-dd__toggle');
+    var menu = dd.querySelector('.selg-dd__menu');
+    if (!native || !toggle || !menu) return;
+    var esFecha = native.type === 'date';
+    var esLista = native.tagName === 'SELECT';
+
+    if (esFecha) {
+      // Calendario: un solo listener delegado en el menú (sobrevive a los
+      // repintados de _pintarCalendarioSelg, que usa innerHTML).
+      menu.addEventListener('click', function (ev) {
+        // Un clic dentro del calendario JAMÁS debe cerrar el menú.
+        ev.stopPropagation();
+        var acc = ev.target.closest ? ev.target.closest('[data-selg-accion]') : null;
+        if (!acc) return;
+        var tipo = acc.getAttribute('data-selg-accion');
+        if (tipo === 'mes') {
+          var delta = parseInt(acc.getAttribute('data-selg-delta'), 10) || 0;
+          var vista = (dd.getAttribute('data-selg-view') || '').split('-');
+          var base = new Date(parseInt(vista[0], 10), parseInt(vista[1], 10) + delta, 1);
+          dd.setAttribute('data-selg-view', base.getFullYear() + '-' + base.getMonth());
+          self._pintarCalendarioSelg(dd);
+        } else if (tipo === 'dia') {
+          var iso = acc.getAttribute('data-iso') || '';
+          native.value = iso;
+          // La vista queda en el mes del día elegido: al reabrir el
+          // calendario se ve el mes donde está la fecha.
+          var p = iso.split('-');
+          if (p.length === 3) dd.setAttribute('data-selg-view', p[0] + '-' + (parseInt(p[1], 10) - 1));
+          native.dispatchEvent(new Event('change', { bubbles: true }));
+          self._actualizarLabelSelg(dd);
+          self._cerrarSelg(dd);
+        } else if (tipo === 'hoy') {
+          var h = new Date();
+          native.value = h.getFullYear() + '-' +
+            String(h.getMonth() + 1).padStart(2, '0') + '-' +
+            String(h.getDate()).padStart(2, '0');
+          dd.setAttribute('data-selg-view', h.getFullYear() + '-' + h.getMonth());
+          native.dispatchEvent(new Event('change', { bubbles: true }));
+          self._actualizarLabelSelg(dd);
+          self._cerrarSelg(dd);
+        } else if (tipo === 'limpiar') {
+          native.value = '';
+          dd.removeAttribute('data-selg-view');
+          native.dispatchEvent(new Event('change', { bubbles: true }));
+          self._actualizarLabelSelg(dd);
+          self._cerrarSelg(dd);
+        }
+      });
+    } else if (esLista) {
+      // Una lista de opciones. Se leen del propio <select>, que queda oculto y
+      // es la fuente de verdad: así el desplegable no puede quedar
+      // desactualizado con el campo.
+      menu.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var acc = ev.target.closest ? ev.target.closest('[data-selg-accion="opcion"]') : null;
+        if (!acc) return;
+        native.value = acc.getAttribute('data-value') || '';
+        native.dispatchEvent(new Event('change', { bubbles: true }));
+        self._actualizarLabelSelg(dd);
+        self._cerrarSelg(dd);
+      });
+    }
+
+    toggle.addEventListener('click', function () {
+      if (toggle.disabled) return;
+      var abierto = !menu.hidden;
+      self._cerrarTodosSelg();
+      if (!abierto) self._abrirSelg(dd);
+    });
+
+    // El rótulo del campo también abre el desplegable
+    var campo = dd.closest('.selg-field');
+    var rotulo = campo ? campo.querySelector('label[for="' + native.id + '"]') : null;
+    if (rotulo) {
+      rotulo.addEventListener('click', function (ev) {
+        if (toggle.disabled) return;
+        // El label[for] activaría el nativo oculto
+        ev.preventDefault();
+        // Sin esto el clic burbujea a documento y el listener de "clic fuera"
+        // cierra el menú que acaba de abrirse
+        ev.stopPropagation();
+        var abierto = !menu.hidden;
+        self._cerrarTodosSelg();
+        if (!abierto) self._abrirSelg(dd);
+      });
+    }
+
+    self._actualizarLabelSelg(dd);
+  }
+
+  // ── Abrir, cerrar y posicionar ──────────────────────────────────────────
+
+  /** El scroller que puede recortar el menú: el cuerpo del modal o el primer
+   *  ancestro con overflow-y de scroll. `.selg-wrap` NO es un scroller (el
+   *  scroll es de `.main-canvas`), así que no se puede fijar por clase. */
+  _scrollerSelg(dd) {
+    var enModal = dd.closest('.ct-modal__body');
+    if (enModal) return enModal;
+    var n = dd.parentElement;
+    while (n && n !== document.body) {
+      var oy = '';
+      try { oy = window.getComputedStyle(n).overflowY; } catch (e) { oy = ''; }
+      if (oy === 'auto' || oy === 'scroll' || oy === 'overlay') return n;
+      n = n.parentElement;
+    }
+    return null;
+  }
+
+  _abrirSelg(dd) {
+    var menu = dd.querySelector('.selg-dd__menu');
+    var toggle = dd.querySelector('.selg-dd__toggle');
+    if (!menu || !toggle || !menu.hidden) return;
+    if (dd.classList.contains('selg-dd--fecha')) this._pintarCalendarioSelg(dd);
+    else this._pintarOpcionesSelg(dd);
+    this._actualizarLabelSelg(dd);
+    // El menú se reposiciona desde cero en cada apertura: si la vez anterior
+    // quedó suelto (fixed), vuelve al flujo normal.
+    this._resetMenuPosSelg(menu);
+    menu.hidden = false;
+    dd.classList.add('selg-dd--open');
+    toggle.setAttribute('aria-expanded', 'true');
+
+    // El toolbar y el modal tienen scroll: si el menú no cabe hacia abajo se
+    // abre hacia arriba; y si se pasa del borde derecho se ancla a la derecha.
+    var tRect = toggle.getBoundingClientRect();
+    var mAlto = menu.offsetHeight;
+    var mAncho = menu.offsetWidth;
+    var scroller = this._scrollerSelg(dd);
+    var sRect = scroller ? scroller.getBoundingClientRect() : null;
+    var limiteAbajo = Math.min(sRect ? sRect.bottom : window.innerHeight, window.innerHeight);
+    var limiteArriba = Math.max(sRect ? sRect.top : 0, 0);
+    var cabeAbajo = (limiteAbajo - tRect.bottom) >= (mAlto + 8);
+    var cabeArriba = (tRect.top - limiteArriba) >= (mAlto + 8);
+    if (cabeAbajo) {
+      menu.classList.remove('selg-dd__menu--up');
+    } else if (cabeArriba) {
+      menu.classList.add('selg-dd__menu--up');
+    } else {
+      // No cabe ni ABAJO ni ARRIBA dentro de su scroller (el cuerpo del modal
+      // tiene overflow-y:auto y el calendario mide 306 px). Un menú absolute
+      // se recorta y se pierden los botones de abajo. Se suelta del scroller
+      // (position:fixed) y se mide contra la VENTANA, que es donde está el
+      // espacio de verdad.
+      menu.classList.remove('selg-dd__menu--up');
+      menu.style.position = 'fixed';
+      var vh = window.innerHeight;
+      var top;
+      if (vh - tRect.bottom - 8 >= mAlto) top = tRect.bottom + 6;
+      else if (tRect.top - 8 >= mAlto) top = tRect.top - mAlto - 6;
+      else top = Math.max(8, Math.round((vh - mAlto) / 2));
+      menu.style.top = top + 'px';
+      var izq = tRect.left;
+      if (izq + mAncho > window.innerWidth - 8) izq = window.innerWidth - mAncho - 8;
+      if (izq < 8) izq = 8;
+      menu.style.left = izq + 'px';
+    }
+
+    if (menu.style.position !== 'fixed') {
+      menu.style.left = '';
+      menu.style.right = '';
+      var limiteDerecha = Math.min(sRect ? sRect.right : window.innerWidth, window.innerWidth);
+      if (tRect.left + mAncho > limiteDerecha - 8) {
+        menu.style.left = 'auto';
+        menu.style.right = '0';
+      }
+    }
+  }
+
+  /** Devuelve el menú a su posición normal (dentro de su scroller) y limpia
+   *  los estilos inline de posición. */
+  _resetMenuPosSelg(menu) {
+    if (!menu) return;
+    menu.style.position = '';
+    menu.style.top = '';
+    menu.style.bottom = '';
+    menu.style.left = '';
+    menu.style.right = '';
+    menu.classList.remove('selg-dd__menu--up');
+  }
+
+  _cerrarSelg(dd) {
+    var menu = dd.querySelector('.selg-dd__menu');
+    var toggle = dd.querySelector('.selg-dd__toggle');
+    if (menu) { menu.hidden = true; this._resetMenuPosSelg(menu); }
+    dd.classList.remove('selg-dd--open');
+    if (toggle) toggle.setAttribute('aria-expanded', 'false');
+  }
+
+  /** Cierra TODOS: los del modal y los de los filtros. Devuelve cuántos
+   *  menús estaban abiertos (0 si no había ninguno). */
+  _cerrarTodosSelg() {
+    var abiertos = 0;
+    var self = this;
+    document.querySelectorAll('.selg-dd').forEach(function (dd) {
+      var menu = dd.querySelector('.selg-dd__menu');
+      if (menu && !menu.hidden) abiertos++;
+      self._cerrarSelg(dd);
+    });
+    return abiertos;
+  }
+
+  // ── Lo que se ve ────────────────────────────────────────────────────────
+
+  /** Escribe en el botón lo que vale el campo oculto (o "Seleccione..." si
+   *  está vacío) y marca en el menú la opción elegida. */
+  _actualizarLabelSelg(dd) {
+    var native = document.getElementById(dd.getAttribute('data-selg-dd'));
+    var valor = dd.querySelector('.selg-dd__value');
+    if (!native || !valor) return;
+    var texto = '';
+    var hayOpciones = true;
+    if (native.type === 'date') {
+      var p = (native.value || '').split('-');
+      if (p.length === 3) texto = p[2] + '/' + p[1] + '/' + p[0];
+    } else if (native.tagName === 'SELECT') {
+      // Se muestra el TEXTO de la opción ("Todos los cargos"), no el valor
+      // interno: el valor es lo que se guarda, el texto es lo que se lee.
+      hayOpciones = !!(native.options && native.options.length);
+      var op = hayOpciones ? native.options[native.selectedIndex] : null;
+      texto = op ? op.text : (native.value || '');
+    } else if (native.value) {
+      texto = native.value;
+    }
+    // Un <select> que todavía no tiene opciones (los filtros se pueblan por
+    // código) conserva el texto inicial del botón.
+    if (texto) valor.textContent = texto;
+    else if (hayOpciones) valor.textContent = 'Seleccione...';
+    dd.querySelectorAll('.selg-dd__option').forEach(function (op) {
+      var activa = op.getAttribute('data-value') === (native.value || '');
+      op.classList.toggle('selg-dd__option--active', activa);
+    });
+  }
+
+  /** Re-sincroniza las etiquetas de los desplegables. Se llama cuando un
+   *  valor cambia FUERA del desplegable (las opciones de los filtros se
+   *  pueblan por código, el clic de una card cambia el estado, el modal se
+   *  abre con un valor): sin esto el botón mostraría una cosa y el filtro
+   *  filtraría por otra. */
+  _syncSelgPickers() {
+    var self = this;
+    document.querySelectorAll('.selg-dd').forEach(function (dd) { self._actualizarLabelSelg(dd); });
+  }
+
+  /** Pinta el calendario del menú de la fecha: mes en curso, navegación con
+   *  chevrons, día de hoy marcado y el día elegido en azul. */
+  _pintarCalendarioSelg(dd) {
+    var native = document.getElementById(dd.getAttribute('data-selg-dd'));
+    var menu = dd.querySelector('.selg-dd__menu');
+    if (!native || !menu) return;
+    var hoy = new Date();
+    var vista = (dd.getAttribute('data-selg-view') || '').split('-');
+    var y = parseInt(vista[0], 10);
+    var m = parseInt(vista[1], 10);
+    if (isNaN(y) || isNaN(m)) {
+      if (native.value) {
+        var p = native.value.split('-');
+        y = parseInt(p[0], 10);
+        m = parseInt(p[1], 10) - 1;
+      } else {
+        y = hoy.getFullYear();
+        m = hoy.getMonth();
+      }
+      dd.setAttribute('data-selg-view', y + '-' + m);
+    }
+    var isoHoy = hoy.getFullYear() + '-' +
+      String(hoy.getMonth() + 1).padStart(2, '0') + '-' +
+      String(hoy.getDate()).padStart(2, '0');
+    var celdas = this._buildMonthGridSelg(y, m);
+    var dias = '';
+    celdas.forEach(function (c) {
+      var clases = ['selg-cal__day'];
+      if (!c.inMonth) clases.push('selg-cal__day--out');
+      if (c.iso === native.value) clases.push('selg-cal__day--sel');
+      if (c.iso === isoHoy) clases.push('selg-cal__day--today');
+      dias += '<button type="button" class="' + clases.join(' ') +
+        '" data-selg-accion="dia" data-iso="' + c.iso + '">' + c.day + '</button>';
+    });
+    menu.innerHTML =
+      '<div class="selg-cal__head">' +
+        '<button type="button" class="selg-cal__nav" data-selg-accion="mes" data-selg-delta="-1" aria-label="Mes anterior">&#8249;</button>' +
+        '<span class="selg-cal__label">' + SELG_MESES_F[m] + ' ' + y + '</span>' +
+        '<button type="button" class="selg-cal__nav" data-selg-accion="mes" data-selg-delta="1" aria-label="Mes siguiente">&#8250;</button>' +
+      '</div>' +
+      '<div class="selg-cal__week"><span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span></div>' +
+      '<div class="selg-cal__grid">' + dias + '</div>' +
+      '<div class="selg-cal__foot">' +
+        '<button type="button" class="selg-cal__btn" data-selg-accion="limpiar">Limpiar</button>' +
+        '<button type="button" class="selg-cal__btn" data-selg-accion="hoy">Hoy</button>' +
+      '</div>';
+  }
+
+  /** Pinta la lista de opciones. Se LEEN del <select> nativo (que queda oculto
+   *  y es la fuente de verdad): el desplegable no escribe su propia lista, así
+   *  que no puede quedar desactualizado con el campo. Si el valor que ya tiene
+   *  el campo no está en la lista, se agrega igual: el usuario tiene que poder
+   *  ver lo que hay y corregirlo. */
+  _pintarOpcionesSelg(dd) {
+    var self = this;
+    var native = document.getElementById(dd.getAttribute('data-selg-dd'));
+    var menu = dd.querySelector('.selg-dd__menu');
+    if (!menu || !native || !native.options) return;
+    var html = '';
+    var hayActual = false;
+    Array.from(native.options).forEach(function (op) {
+      if (op.value === native.value) hayActual = true;
+      html += '<button type="button" class="selg-dd__option"' +
+        ' data-selg-accion="opcion" data-value="' + self._escHtml(op.value) + '">' +
+        self._escHtml(op.text) + '</button>';
+    });
+    if (native.value && !hayActual) {
+      html = '<button type="button" class="selg-dd__option"' +
+        ' data-selg-accion="opcion" data-value="' + self._escHtml(native.value) + '">' +
+        self._escHtml(native.value) + '</button>' + html;
+    }
+    menu.innerHTML = html;
+  }
+
   destroy() {
     if (this._onKey) document.removeEventListener('keydown', this._onKey);
+    // 📦1157 · Los listeners de documento de los desplegables también se van.
+    if (this._selgDocClick) {
+      document.removeEventListener('click', this._selgDocClick);
+      document.removeEventListener('scroll', this._selgDocScroll, true);
+      this._selgDocClick = null;
+      this._selgDocScroll = null;
+    }
     this._cerrarMenu();
     // 📦1155 · el expediente vive en document.body: se retira al desmontar la vista
     var panel = document.getElementById('selg-exp');

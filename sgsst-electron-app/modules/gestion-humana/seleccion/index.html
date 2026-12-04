@@ -36,13 +36,33 @@
       <button type="button" class="selg-search__x" id="selg-buscar-x" aria-label="Limpiar la búsqueda" hidden>&times;</button>
     </label>
 
-    <select id="selg-periodo" class="selg-select" aria-label="Filtrar por período"></select>
-    <select id="selg-cargo" class="selg-select" aria-label="Filtrar por cargo"></select>
-    <select id="selg-estado" class="selg-select" aria-label="Filtrar por estado">
-      <option value="">Todos</option>
-      <option value="en_proceso">En proceso</option>
-      <option value="contratados">Contratados</option>
-    </select>
+    <!-- 📦1157 · Desplegables propios: el <select> nativo queda OCULTO y es la
+         fuente de verdad (los filtros leen su value); el botón con menú es lo
+         que se ve. El menú se arma leyendo las opciones del propio nativo. -->
+    <div class="selg-dd selg-dd--filtro" data-selg-dd="selg-periodo">
+      <button type="button" class="selg-dd__toggle" aria-haspopup="listbox" aria-expanded="false" aria-label="Filtrar por período">
+        <span class="selg-dd__value">Todos los periodos</span>
+        <svg class="selg-dd__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+      <div class="selg-dd__menu" hidden></div>
+    </div>
+    <select id="selg-periodo" class="selg-dd__native" aria-label="Filtrar por período"></select>
+    <div class="selg-dd selg-dd--filtro" data-selg-dd="selg-cargo">
+      <button type="button" class="selg-dd__toggle" aria-haspopup="listbox" aria-expanded="false" aria-label="Filtrar por cargo">
+        <span class="selg-dd__value">Todos los cargos</span>
+        <svg class="selg-dd__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+      <div class="selg-dd__menu" hidden></div>
+    </div>
+    <select id="selg-cargo" class="selg-dd__native" aria-label="Filtrar por cargo"></select>
+    <div class="selg-dd selg-dd--filtro" data-selg-dd="selg-estado">
+      <button type="button" class="selg-dd__toggle" aria-haspopup="listbox" aria-expanded="false" aria-label="Filtrar por estado">
+        <span class="selg-dd__value">Todos</span>
+        <svg class="selg-dd__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+      <div class="selg-dd__menu" hidden></div>
+    </div>
+    <select id="selg-estado" class="selg-dd__native" aria-label="Filtrar por estado"><option value="">Todos</option><option value="en_proceso">En proceso</option><option value="contratados">Contratados</option></select>
 
     <button type="button" class="selg-btn selg-btn--ghost" id="selg-bajas" aria-pressed="false">Dados de baja (0)</button>
     <button type="button" class="selg-btn selg-btn--ghost" id="selg-exportar">Exportar</button>

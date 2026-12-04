@@ -10,6 +10,7 @@
 //   · La vista (tabla, tablero, expediente, filtros) en jsdom.
 //   · El expediente y los modales por encima del header de la app (📦1155).
 //   · Las 4 cards del KPI strip pintadas con el renderer compartido (📦1156).
+//   · Los desplegables propios del toolbar y de los modales, con calendario propio (📦1157).
 //
 // Las MORDIDAS son mutaciones del código que tienen que hacer caer el test:
 // si una mordida no muerde, el test no está probando lo que dice.
@@ -32,6 +33,7 @@ const RUTA_VISTA = path.join(__dirname, '..', 'modules', 'gestion-humana', 'sele
 const RUTA_HTML = path.join(__dirname, '..', 'modules', 'gestion-humana', 'seleccion', 'index.html');
 const RUTA_CSS = path.join(__dirname, '..', 'modules', 'gestion-humana', 'seleccion', 'index.css');
 const RUTA_HELPER = path.join(__dirname, '..', 'modules', 'gestion-humana', 'shared', 'kpi-cards.js');
+const RUTA_APP_INDEX = path.join(__dirname, '..', 'index.html');
 
 // ═══════════════════════════════════════════════════════════════════
 // EL FIXTURE CANÓNICO (cap. 2.4 y Apéndice A)
@@ -882,6 +884,253 @@ async function correr(A) {
   chk(/margin:\s*auto/.test(bloqueCss('.selg-modal')),
     '📦1155 · el dialogo del modal se centra con margin auto');
 
+
+  // ── 📦1157 · los desplegables propios y el calendario propio ───────────
+  const ddDe = function (id) { return win.document.querySelector('.selg-dd[data-selg-dd="' + id + '"]'); };
+  const nativoDe = function (id) { return win.document.getElementById(id); };
+  const textoDe = function (id) {
+    const d = ddDe(id);
+    return d ? d.querySelector('.selg-dd__value').textContent : '';
+  };
+  const menuDe = function (id) {
+    const d = ddDe(id);
+    return d ? d.querySelector('.selg-dd__menu') : null;
+  };
+  const textoEsperado = function (id) {
+    const n = nativoDe(id);
+    if (!n || !n.options || !n.options.length) return '';
+    const op = n.options[n.selectedIndex];
+    return op ? op.text : '';
+  };
+  const esperar = function (ms) { return new Promise(function (r) { setTimeout(r, ms || 20); }); };
+  const cerrarModal = function () {
+    ['selg-backdrop', 'selg-confirm-backdrop'].forEach(function (id) {
+      const b = win.document.getElementById(id);
+      if (b && b.parentNode) b.parentNode.removeChild(b);
+    });
+  };
+
+  // 1 · el marcado de los tres filtros del toolbar
+  ['selg-periodo', 'selg-cargo', 'selg-estado'].forEach(function (id) {
+    chk(!!ddDe(id), '📦1157 · el filtro ' + id + ' tiene su desplegable propio');
+    chk(!!nativoDe(id), '📦1157 · el filtro ' + id + ' conserva su <select> nativo');
+    chk(!!nativoDe(id) && nativoDe(id).classList.contains('selg-dd__native'),
+      '📦1157 · el nativo de ' + id + ' es la fuente de verdad oculta');
+    chk(textoDe(id) === textoEsperado(id),
+      '📦1157 · el botón de ' + id + ' muestra el texto de la opción elegida', textoDe(id));
+  });
+
+  // 2 · abrir el filtro de cargo: el menú se arma leyendo el nativo
+  const ddCargo = ddDe('selg-cargo');
+  const nCargo = nativoDe('selg-cargo');
+  ddCargo.querySelector('.selg-dd__toggle').click();
+  const menuCargo = menuDe('selg-cargo');
+  chk(menuCargo.hidden === false, '📦1157 · el clic en el botón abre el menú');
+  chk(ddCargo.classList.contains('selg-dd--open'), '📦1157 · el desplegable abierto se marca');
+  chk(menuCargo.querySelectorAll('.selg-dd__option').length === nCargo.options.length,
+    '📦1157 · el menú trae exactamente las opciones del <select> nativo',
+    menuCargo.querySelectorAll('.selg-dd__option').length + ' vs ' + nCargo.options.length);
+  chk(!!menuCargo.querySelector('.selg-dd__option--active'), '📦1157 · el menú marca la opción elegida');
+
+  // 3 · un clic DENTRO del menú no lo cierra
+  menuCargo.click();
+  chk(menuCargo.hidden === false, '📦1157 · un clic dentro del menú no lo cierra');
+
+  // 4 · elegir una opción: escribe en el nativo, dispara change y cierra
+  const opcsCargo = Array.prototype.slice.call(menuCargo.querySelectorAll('.selg-dd__option'));
+  const opcCargo = opcsCargo.filter(function (o) {
+    return o.getAttribute('data-value') && o.getAttribute('data-value') !== nCargo.value;
+  })[0] || opcsCargo[opcsCargo.length - 1];
+  const valorCargo = opcCargo.getAttribute('data-value');
+  const filasDdAntes = win.document.querySelectorAll('#selg-tbody tr[data-id]').length;
+  opcCargo.click();
+  chk(nCargo.value === valorCargo, '📦1157 · elegir una opción escribe en el <select> nativo', nCargo.value);
+  chk(menuCargo.hidden === true, '📦1157 · al elegir, el menú se cierra');
+  chk(textoDe('selg-cargo') === textoEsperado('selg-cargo'), '📦1157 · el botón pasa a mostrar la opción elegida');
+  chk(comp.filtros.cargo === valorCargo, '📦1157 · el filtro se aplicó (el change del nativo sigue mandando)');
+  const filasDdDespues = win.document.querySelectorAll('#selg-tbody tr[data-id]').length;
+  chk(filasDdDespues <= filasDdAntes, '📦1157 · la tabla se filtró', filasDdAntes + ' → ' + filasDdDespues);
+  chk(!!valorCargo, '📦1157 · el fixture trae al menos un cargo para filtrar', 'valor=' + valorCargo);
+
+  // 5 · un clic FUERA cierra el menú
+  ddCargo.querySelector('.selg-dd__toggle').click();
+  chk(menuCargo.hidden === false, '📦1157 · el menú se puede volver a abrir');
+  win.document.body.click();
+  chk(menuCargo.hidden === true, '📦1157 · un clic fuera cierra el menú');
+
+  // 6 · el rótulo del campo también abre el desplegable
+  comp._modalNuevo();
+  await esperar();
+  const ddNu = ddDe('selg-nu-fecha');
+  chk(!!ddNu, '📦1157 · el modal de alta trae el calendario propio');
+  chk(!!nativoDe('selg-nu-fecha') && nativoDe('selg-nu-fecha').type === 'date',
+    '📦1157 · la fecha de alta conserva su <input type="date"> nativo');
+  const rotuloNu = win.document.querySelector('label[for="selg-nu-fecha"]');
+  chk(!!rotuloNu, '📦1157 · el campo de fecha tiene su rótulo');
+  rotuloNu.click();
+  const menuNu = menuDe('selg-nu-fecha');
+  chk(menuNu.hidden === false, '📦1157 · el rótulo abre el calendario');
+
+  // 7 · el calendario: 42 celdas, navegación de mes, elegir día, Limpiar y Hoy
+  chk(menuNu.querySelectorAll('.selg-cal__day').length === 42, '📦1157 · el calendario pinta 42 celdas',
+    menuNu.querySelectorAll('.selg-cal__day').length);
+  chk(menuNu.querySelectorAll('.selg-cal__week span').length === 7, '📦1157 · el calendario trae la semana L M X J V S D');
+  chk(!!menuNu.querySelector('.selg-cal__head') && !!menuNu.querySelector('.selg-cal__foot'),
+    '📦1157 · el calendario trae su encabezado y su pie');
+  const etiquetaMes = function () { return menuNu.querySelector('.selg-cal__label').textContent; };
+  const mesAntes = etiquetaMes();
+  menuNu.querySelector('[data-selg-accion="mes"][data-selg-delta="1"]').click();
+  const mesDespues = etiquetaMes();
+  chk(mesDespues !== mesAntes, '📦1157 · el chevron pasa al mes siguiente', mesAntes + ' → ' + mesDespues);
+  menuNu.querySelector('[data-selg-accion="mes"][data-selg-delta="-1"]').click();
+  chk(etiquetaMes() === mesAntes, '📦1157 · el chevron vuelve al mes anterior');
+  const nNu = nativoDe('selg-nu-fecha');
+  const diaBtn = menuNu.querySelector('.selg-cal__day:not(.selg-cal__day--out)');
+  const isoDia = diaBtn.getAttribute('data-iso');
+  diaBtn.click();
+  chk(nNu.value === isoDia, '📦1157 · elegir un día escribe la fecha en el campo nativo', nNu.value);
+  chk(menuNu.hidden === true, '📦1157 · al elegir el día el calendario se cierra');
+  const partesDia = isoDia.split('-');
+  chk(textoDe('selg-nu-fecha') === partesDia[2] + '/' + partesDia[1] + '/' + partesDia[0],
+    '📦1157 · el botón muestra la fecha en dd/mm/aaaa', textoDe('selg-nu-fecha'));
+  ddNu.querySelector('.selg-dd__toggle').click();
+  menuNu.querySelector('[data-selg-accion="limpiar"]').click();
+  chk(nNu.value === '', '📦1157 · "Limpiar" vacía el campo nativo');
+  chk(textoDe('selg-nu-fecha') === 'Seleccione...', '📦1157 · sin fecha el botón dice "Seleccione..."', textoDe('selg-nu-fecha'));
+  ddNu.querySelector('.selg-dd__toggle').click();
+  menuNu.querySelector('[data-selg-accion="hoy"]').click();
+  const hoyJs = new Date();
+  const isoHoy = hoyJs.getFullYear() + '-' + String(hoyJs.getMonth() + 1).padStart(2, '0') + '-' +
+    String(hoyJs.getDate()).padStart(2, '0');
+  chk(nNu.value === isoHoy, '📦1157 · "Hoy" pone la fecha de hoy', nNu.value);
+  chk(menuNu.hidden === true, '📦1157 · "Hoy" cierra el calendario');
+  cerrarModal();
+
+  // 8 · la grilla del mes es pura y arranca en lunes
+  const grilla = comp._buildMonthGridSelg(2024, 1);
+  chk(grilla.length === 42, '📦1157 · la grilla del mes tiene 42 celdas', grilla.length);
+  chk(grilla.filter(function (c) { return c.inMonth; }).length === 29,
+    '📦1157 · febrero de 2024 trae sus 29 días');
+  chk(new Date(grilla[0].iso + 'T00:00:00').getDay() === 1,
+    '📦1157 · la primera celda cae en lunes', grilla[0].iso);
+
+  // 9 · los campos de lista de los modales
+  const idAsp = comp.aspirantes[0].id;
+  comp._modalAvance(idAsp);
+  await esperar();
+  ['selg-av-etapa', 'selg-av-estado', 'selg-av-fecha'].forEach(function (id) {
+    chk(!!ddDe(id), '📦1157 · el modal de avance trae el desplegable de ' + id);
+    chk(!!nativoDe(id), '📦1157 · el campo ' + id + ' conserva su nativo');
+  });
+  chk(textoDe('selg-av-etapa') === textoEsperado('selg-av-etapa'),
+    '📦1157 · el botón de la etapa muestra la etapa actual', textoDe('selg-av-etapa'));
+  ddDe('selg-av-etapa').querySelector('.selg-dd__toggle').click();
+  const menuEtapa = menuDe('selg-av-etapa');
+  chk(menuEtapa.querySelectorAll('.selg-dd__option').length === nativoDe('selg-av-etapa').options.length,
+    '📦1157 · el menú de la etapa se arma con las opciones del nativo');
+  const opcEtapa = menuEtapa.querySelectorAll('.selg-dd__option')[1];
+  opcEtapa.click();
+  chk(nativoDe('selg-av-etapa').value === opcEtapa.getAttribute('data-value'),
+    '📦1157 · elegir la etapa escribe en el nativo', nativoDe('selg-av-etapa').value);
+  cerrarModal();
+
+  comp._modalBaja(comp.aspirantes[0]);
+  await esperar();
+  chk(!!ddDe('selg-baja-motivo'), '📦1157 · el modal de baja trae el desplegable del motivo');
+  const botonBaja = win.document.querySelector('#selg-backdrop [data-action="save"]');
+  chk(botonBaja.disabled === true, '📦1157 · sin motivo el botón de baja sigue deshabilitado');
+  ddDe('selg-baja-motivo').querySelector('.selg-dd__toggle').click();
+  const menuMot = menuDe('selg-baja-motivo');
+  const opcsMot = Array.prototype.slice.call(menuMot.querySelectorAll('.selg-dd__option'));
+  const opcMot = opcsMot.filter(function (o) { return o.getAttribute('data-value'); })[0];
+  chk(!!opcMot, '📦1157 · el menú del motivo trae los motivos del nativo');
+  if (opcMot) {
+    opcMot.click();
+    chk(nativoDe('selg-baja-motivo').value === opcMot.getAttribute('data-value'),
+      '📦1157 · elegir el motivo escribe en el nativo');
+    chk(textoDe('selg-baja-motivo') === textoEsperado('selg-baja-motivo'),
+      '📦1157 · el botón del motivo muestra el motivo elegido');
+    chk(botonBaja.disabled === false || opcMot.getAttribute('data-value') === 'Otro',
+      '📦1157 · con motivo el botón de baja se habilita (salvo que pida detalle)');
+  }
+  cerrarModal();
+
+  comp._modalEditar(comp.aspirantes[0]);
+  await esperar();
+  chk(!!ddDe('selg-ed-fecha'), '📦1157 · el modal de editar trae el calendario de la fecha de inicio');
+  const fechaEdEsperada = (function () {
+    const p = (nativoDe('selg-ed-fecha').value || '').split('-');
+    return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : 'Seleccione...';
+  })();
+  chk(textoDe('selg-ed-fecha') === fechaEdEsperada,
+    '📦1157 · el botón muestra la fecha de inicio del aspirante', textoDe('selg-ed-fecha'));
+  cerrarModal();
+
+  await comp._cambiarProximoContacto(idAsp);
+  await esperar();
+  chk(!!ddDe('selg-pc-fecha'), '📦1157 · el modal de próximo contacto trae su calendario');
+  cerrarModal();
+
+  // 10 · Esc con un desplegable abierto cierra el menú y NO abre la pregunta
+  comp._modalNuevo();
+  await esperar();
+  ddDe('selg-nu-fecha').querySelector('.selg-dd__toggle').click();
+  chk(menuDe('selg-nu-fecha').hidden === false, '📦1157 · el calendario está abierto para la prueba de Esc');
+  win.document.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await esperar();
+  chk(menuDe('selg-nu-fecha').hidden === true, '📦1157 · Esc cierra el desplegable abierto');
+  chk(!win.document.getElementById('selg-confirm-backdrop'),
+    '📦1157 · Esc con un desplegable abierto NO abre la pregunta de cerrar el modal');
+  cerrarModal();
+
+  // 11 · las opciones se repueblan por código: el botón se resincroniza
+  const nPer = nativoDe('selg-periodo');
+  const textoPerAntes = textoDe('selg-periodo');
+  const periodoOriginal = comp.periodo;
+  comp.periodo = (nPer.value === '') ? (comp.periodos[0] || '2026-11') : '';
+  comp._renderOpcionesFiltros();
+  const textoPerDespues = textoDe('selg-periodo');
+  chk(textoPerDespues === textoEsperado('selg-periodo'),
+    '📦1157 · tras repoblar las opciones el botón muestra la opción elegida', textoPerDespues);
+  chk(textoPerDespues !== textoPerAntes,
+    '📦1157 · el texto del botón cambió con el valor (la comprobación no es vacía)',
+    textoPerAntes + ' → ' + textoPerDespues);
+  comp.periodo = periodoOriginal;
+  comp._renderOpcionesFiltros();
+
+  // 12 · el clic de la card "Contratados" cambia el estado por fuera
+  comp._kpiClic('contratados');
+  chk(textoDe('selg-estado') === textoEsperado('selg-estado'),
+    '📦1157 · el clic de la card resincroniza el botón de estado', textoDe('selg-estado'));
+  chk(textoDe('selg-estado') === 'Contratados', '📦1157 · el botón de estado pasa a "Contratados"');
+  comp._kpiClic('contratados');
+  chk(textoDe('selg-estado') === 'Todos', '📦1157 · al quitar el filtro el botón vuelve a "Todos"');
+
+  // 13 · el CSS: el nativo oculto, el menú oculto y la anatomía vieja borrada
+  chk(css.indexOf('.selg-dd__native { display: none !important; }') >= 0,
+    '📦1157 · el CSS oculta el nativo (es la fuente de verdad, no lo que se ve)');
+  chk(css.indexOf('.selg-dd__menu[hidden] { display: none; }') >= 0,
+    '📦1157 · el atributo hidden le gana al display:flex del menú');
+  chk(css.indexOf('.selg-select') < 0, '📦1157 · el CSS ya no declara la anatomía del <select> viejo');
+  chk(css.indexOf('.selg-dd--filtro .selg-dd__toggle') >= 0,
+    '📦1157 · los filtros del toolbar son compactos como el select que reemplazan');
+  chk(css.indexOf('.selg-dd--fecha .selg-dd__menu') >= 0, '📦1157 · el calendario tiene su propio ancho');
+  chk(css.indexOf('.selg-cal__day--sel') >= 0, '📦1157 · el día elegido se pinta en azul');
+
+  // 14 · los sellos ?v= de la vista
+  const appIndex = A.index || '';
+  chk(appIndex.indexOf('modules/gestion-humana/seleccion/index.css?v=GH-20261203-dd1157') >= 0,
+    '📦1157 · el sello del CSS de la vista se subió en el index.html de la app');
+  chk(appIndex.indexOf('modules/gestion-humana/seleccion/index.js?v=GH-20261203-dd1157') >= 0,
+    '📦1157 · el sello del JS de la vista se subió en el index.html de la app');
+  chk(A.sel.indexOf('seleccion/index.html?v=GH-20261203-dd1157') >= 0,
+    '📦1157 · el HTML de la vista también se pide con su sello');
+
+  // 15 · destroy() suelta los listeners de documento
+  comp.destroy();
+  chk(comp._selgDocClick === null && comp._selgDocScroll === null,
+    '📦1157 · destroy() suelta los listeners de documento de los desplegables');
+
   dom.window.close();
 
   return {
@@ -1140,6 +1389,75 @@ const MORDIDAS = [
     muta: function (A) {
       A.css = A.css + '\n.selg-kpi { padding: 13px 16px; }\n.selg-kpi__v { font-size: 24px; }\n';
     }
+  },
+  {
+    nombre: '📦1157 · el menú deja de leer las opciones del <select> nativo',
+    muta: function (A) {
+      A.sel = mutar(A.sel,
+        "      html += '<button type=\"button\" class=\"selg-dd__option\"' +",
+        "      html += '<button type=\"button\" class=\"selg-dd__option\" data-selg-accion=\"opcion\" data-value=\"__fijo__\">FIJO</button>';\n" +
+        "      html += '<button type=\"button\" class=\"selg-dd__option\"' +");
+    }
+  },
+  {
+    nombre: '📦1157 · el botón no se resincroniza cuando las opciones se repueblan',
+    muta: function (A) {
+      A.sel = mutar(A.sel, "    this._syncSelgPickers();\n  }\n", "  }\n");
+    }
+  },
+  {
+    nombre: '📦1157 · el clic en el rótulo cierra el menú que acaba de abrir',
+    muta: function (A) {
+      A.sel = mutar(A.sel,
+        "        ev.stopPropagation();\n        var abierto = !menu.hidden;",
+        "        var abierto = !menu.hidden;");
+    }
+  },
+  {
+    nombre: '📦1157 · Esc con un desplegable abierto sigue de largo',
+    muta: function (A) {
+      A.sel = mutar(A.sel, "      if (self._cerrarTodosSelg()) return;", "      /* mordida */");
+    }
+  },
+  {
+    nombre: '📦1157 · la grilla del mes pierde sus 42 celdas',
+    muta: function (A) {
+      A.sel = mutar(A.sel, "    while (celdas.length < 42) {", "    while (celdas.length < 35) {");
+    }
+  },
+  {
+    nombre: '📦1157 · elegir un día no escribe la fecha en el campo',
+    muta: function (A) {
+      A.sel = mutar(A.sel, "          native.value = iso;", "          /* mordida */");
+    }
+  },
+  {
+    nombre: '📦1157 · el nativo deja de estar oculto',
+    muta: function (A) {
+      A.css = mutar(A.css, ".selg-dd__native { display: none !important; }", ".selg-dd__native { opacity: .5; }");
+    }
+  },
+  {
+    nombre: '📦1157 · el CSS vuelve a declarar la anatomía del <select> viejo',
+    muta: function (A) {
+      A.css = A.css + '\n.selg-select { height: 38px; }\n';
+    }
+  },
+  {
+    nombre: '📦1157 · el sello ?v= de la vista no se sube',
+    muta: function (A) {
+      A.index = mutar(A.index,
+        'modules/gestion-humana/seleccion/index.css?v=GH-20261203-dd1157',
+        'modules/gestion-humana/seleccion/index.css?v=GH-20261203-cards1156');
+    }
+  },
+  {
+    nombre: '📦1157 · destroy() no suelta los listeners de documento',
+    muta: function (A) {
+      A.sel = mutar(A.sel,
+        "      this._selgDocClick = null;\n      this._selgDocScroll = null;",
+        "      /* mordida */");
+    }
   }
 ];
 
@@ -1157,6 +1475,7 @@ const MORDIDAS = [
     html: fs.readFileSync(RUTA_HTML, 'utf8'),
     css: fs.readFileSync(RUTA_CSS, 'utf8'),
     helper: fs.readFileSync(RUTA_HELPER, 'utf8'),
+    index: fs.readFileSync(RUTA_APP_INDEX, 'utf8'),
     bridge: fs.readFileSync(RUTA_BRIDGE, 'utf8'),
     bridgePath: RUTA_BRIDGE
   };

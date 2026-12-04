@@ -118,20 +118,179 @@
 }
 .selg-search__x:hover { background: var(--kair-soft); color: var(--kair-text); }
 
-.selg-select {
+/* ═══════════════════════════════════════════════════════════════════════
+   📦1157 — Desplegables propios de SELECCION: los tres filtros del toolbar
+   (período, cargo y estado) y los campos de los modales (etapa, estado y
+   fecha del avance; fecha de inicio del alta y de la edición; fecha del
+   próximo contacto; motivo de la baja).
+   Mismo lenguaje visual que ausentismo, capacitaciones e inducciones:
+   botón con borde, chevron que gira, menú PROPIO (no el del sistema
+   operativo) y calendario propio. El <select> y el <input type="date">
+   nativos quedan OCULTOS como fuente de verdad: los filtros, la validación
+   y el guardado siguen leyendo los mismos IDs.
+   Los modales viven en <body>, fuera de .selg-wrap: por eso las reglas van
+   por prefijo (selg-dd) y no por contenedor. Solo tokens --kair-* de la
+   isla 1, así que el modo oscuro vira solo.
+   ═══════════════════════════════════════════════════════════════════════ */
+.selg-dd {
+  --selg-pop: 0 16px 40px rgba(20, 33, 61, .16);
+  position: relative;
+  display: block;
+  width: 100%;
+}
+/* El nativo queda oculto: es la fuente de verdad, no lo que se ve */
+.selg-dd__native { display: none !important; }
+.selg-dd__toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 10px;
+  background: var(--kair-card);
+  border: 1px solid var(--kair-line);
+  border-radius: var(--kair-radius-control);
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--kair-text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--kair-t), box-shadow var(--kair-t);
+}
+.selg-dd__toggle:hover:not(:disabled) { border-color: var(--kair-blue); }
+.selg-dd__toggle:focus-visible { outline: none; border-color: var(--kair-blue); box-shadow: 0 0 0 3px var(--kair-blue-soft); }
+.selg-dd--open .selg-dd__toggle { border-color: var(--kair-blue); box-shadow: 0 0 0 3px var(--kair-blue-soft); }
+.selg-dd__toggle:disabled { opacity: .5; cursor: not-allowed; }
+.selg-dd__value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.selg-dd__icon { width: 15px; height: 15px; flex-shrink: 0; color: var(--kair-text-3); }
+.selg-dd__chevron { width: 14px; height: 14px; flex-shrink: 0; color: var(--kair-text-3); transition: transform var(--kair-t); }
+.selg-dd--open .selg-dd__chevron { transform: rotate(180deg); }
+.selg-dd__menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 60;
+  min-width: 100%;
+  max-width: 280px;
+  padding: 6px;
+  background: var(--kair-card);
+  border: 1px solid var(--kair-line);
+  border-radius: 12px;
+  box-shadow: var(--selg-pop);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+/* El toolbar y el modal tienen scroll: si el menú no cabe hacia abajo, se abre hacia arriba */
+.selg-dd__menu--up { top: auto; bottom: calc(100% + 6px); }
+/* El atributo hidden le gana al display:flex del menú */
+.selg-dd__menu[hidden] { display: none; }
+.selg-dd__option {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--kair-text);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--kair-t), color var(--kair-t);
+}
+.selg-dd__option:hover { background: var(--kair-blue-soft); }
+.selg-dd__option--active { background: var(--kair-blue-soft); color: var(--kair-blue-text); font-weight: 700; }
+
+/* Los filtros del toolbar: son compactos, como el <select> que reemplazan */
+.selg-dd--filtro { width: auto; }
+.selg-dd--filtro .selg-dd__toggle {
+  width: auto;
   height: 38px;
   max-width: 220px;
   padding: 0 10px;
-  background: var(--kair-card);
-  border: 1px solid var(--kair-line);
   border-radius: 11px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--kair-text-2);
+}
+.selg-dd--filtro .selg-dd__menu {
+  /* El menu se ajusta al texto mas largo (hasta 280px): con el ancho del
+     boton, un cargo largo se partia en dos lineas. */
+  width: max-content;
+  min-width: max(100%, 168px);
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+/* El rótulo del campo también abre el desplegable (el nativo está oculto) */
+.selg-field > label { cursor: pointer; }
+
+/* Calendario propio de las fechas */
+.selg-dd--fecha .selg-dd__menu { width: 272px; min-width: 272px; max-width: 272px; padding: 8px; }
+.selg-cal__head { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 2px 4px 6px; }
+.selg-cal__label { font-size: 13px; font-weight: 700; color: var(--kair-text); }
+.selg-cal__nav {
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: transparent;
+  border-radius: 8px;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--kair-text-3);
+  cursor: pointer;
+}
+.selg-cal__nav:hover { background: var(--kair-blue-soft); }
+.selg-cal__week, .selg-cal__grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.selg-cal__week span {
+  padding-bottom: 2px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--kair-text-3);
+  text-align: center;
+  text-transform: uppercase;
+}
+.selg-cal__day {
+  height: 30px;
+  border: none;
+  background: transparent;
+  border-radius: 8px;
   font-family: inherit;
   font-size: 12.5px;
+  color: var(--kair-text);
+  cursor: pointer;
+}
+.selg-cal__day:hover { background: var(--kair-blue-soft); }
+.selg-cal__day--out { opacity: .45; }
+.selg-cal__day--today { box-shadow: inset 0 0 0 1px var(--kair-blue); color: var(--kair-blue); font-weight: 700; }
+.selg-cal__day--sel { background: var(--kair-blue); color: #fff; font-weight: 700; }
+.selg-cal__day--sel:hover { background: var(--kair-blue); }
+.selg-cal__foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--kair-line);
+}
+.selg-cal__btn {
+  flex: 1;
+  padding: 5px 8px;
+  border: 1px solid var(--kair-line);
+  background: transparent;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 12px;
   font-weight: 600;
   color: var(--kair-text-2);
   cursor: pointer;
 }
-.selg-select:focus-visible { outline: 2px solid var(--kair-blue); outline-offset: 2px; }
+.selg-cal__btn:hover { background: var(--kair-blue-soft); }
 
 .selg-btn {
   display: inline-flex;
@@ -694,7 +853,7 @@
 .selg-modal--ancho { max-width: 860px; }
 .selg-modal--sm { max-width: 420px; }
 .selg-field { display: block; margin-bottom: 12px; }
-.selg-field > span {
+.selg-field > span, .selg-field > label {
   display: block;
   margin-bottom: 4px;
   font-size: 11px;
@@ -766,7 +925,8 @@
 @media (max-width: 639px) {
   .selg-toolbar { gap: 8px; }
   .selg-search { flex-basis: 100%; order: -1; }
-  .selg-select { flex: 1 1 44%; max-width: none; }
+  .selg-dd--filtro { flex: 1 1 44%; }
+  .selg-dd--filtro .selg-dd__toggle { width: 100%; max-width: none; }
   .selg-btn { flex: 1 1 auto; justify-content: center; }
   .selg-foot { gap: 8px; }
   .selg-foot__leyenda { margin-left: 0; }
