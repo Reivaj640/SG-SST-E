@@ -913,7 +913,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
     // 📦768 — Lee el PDF adjuntado (reutiliza la extracción de restricciones
     // médicas) y devuelve nombre, cédula, cargo, tipo, IPS, fecha, concepto y
     // recomendaciones para pre-llenar el formulario.
-    extraer: (params) => ipcRenderer.invoke('evaluaciones-medicas:extraer-certificado', params)
+    extraer: (params) => ipcRenderer.invoke('evaluaciones-medicas:extraer-certificado', params),
+    // 📦1160 · ¿El certificado es de la empresa activa? Se contrasta con la
+    // base de personal y con lo que dice el PDF. No guarda nada.
+    verificarEmpresa: (params) => ipcRenderer.invoke('evaluaciones-medicas:verificar-empresa', params)
   },
   // 📦537 — Sync multipc. Sincroniza datos de una empresa entre varias PCs
   // usando una carpeta compartida (Google Drive por ahora, TrueNAS después).

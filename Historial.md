@@ -11559,3 +11559,65 @@ sesion y la grilla de chips (7 archivos, +1129 / −106). **Sin push**: el push 
 **La cola para la próxima jornada.** (1) **El push** de los commits de la 📦1153 y de la 📦1155. (2) **El mismo arreglo del modal** (el clic por fuera que descarta lo escrito) en los otros módulos. (3) Revisar si el backdrop de Contratación también queda bajo el header.
 
 **El commit.** Va en **un solo commit** con los 6 archivos de código y estos 4 documentos; su hash se mira en `git log`. **Sin push**: el push lo pide el owner.
+
+## 📦1156 · Gestión Humana: las cards de Selección con la estructura de las del dashboard
+
+**Lo que pasó.** Las 4 tarjetas de indicadores de la vista de Selección tenían su propia anatomía (`.selg-kpi`, con su hover y su badge propios) y no se veían como las del dashboard.
+
+**Lo que se hizo.** Pasaron a la misma estructura de **card dentro de card** que ya usaba el dashboard: la externa con el tono suave y el pie, la interna clara con rótulo, valor + chip, bajada y curva. Se borró la clase `.selg-kpi` y con ella su hover y su badge.
+
+**Verificación.** El test de las cards v2 se re-apuntó a la anatomía nueva (164 líneas cambiadas) y el test propio de la vista de seguimiento de Selección recibió 80 líneas nuevas. Batería global verde.
+
+**El commit.** `752ea7ce` — 📦1156 # fix(gestion-humana): las cards de seleccion con la estructura de las del dashboard (6 archivos, +298 / −148). Ya está en `origin/Dev-Port` y en `origin/Dev`.
+
+## 📦1157 · Gestión Humana: los filtros y las fechas de Selección son desplegables propios
+
+**Lo que se hizo.** (1) Los desplegables propios (`.selg-dd`: toggle + menú) reemplazaron a los `<select>` nativos de los filtros de la vista de Selección. (2) Los campos de fecha abren un calendario propio. (3) El patrón es **emergente**: la opción aparece solo cuando es relevante, no como una sección permanente que ocupa espacio.
+
+**La UX que quedó validada.** Los valores por defecto de los desplegables (Caja, ARL) pasaron de una sección grande arriba a una opción "★ Default" **dentro** del desplegable, que se despliega en línea al elegir "— sin asignar —". El owner aprobó la versión emergente.
+
+**Verificación.** El test propio de la vista de seguimiento de Selección recibió 319 líneas nuevas y el de las cards v2 se adaptó al sello nuevo. Batería global verde.
+
+**El commit.** `ec8e7dca` — 📦1157 # feat(gestion-humana): los filtros y los campos de fecha de seleccion ya son desplegables propios con calendario (6 archivos, +1026 / −43). Push `8a1174d9..ec8e7dca` a `origin/Dev-Port`.
+
+## 📦1158 · Release v0.1.254
+
+**Lo que pidió el owner.** La release: subir la versión a 0.1.254 y publicarla.
+
+**Lo que se hizo.** El bump en los 4 archivos de §5.2 (`package.json`, `CHANGELOG.md`, `README.md`, `release-notes.md`), el commit `5c840cef` y el push a `origin/Dev-Port` con el fast-forward de `origin/Dev` (`864e6520..5c840cef`). El release se publicó con 4 assets: el `.exe` de 417 MB (sha256 `cce597d3…`), el `latest.yml` de 377 B y el source zip/tar.gz.
+
+**Lo que quedó sin cerrar (sin autorización).** (1) El tag `v0.1.254` apunta a `864e6520`, que es el commit **anterior** al del bump (`5c840cef`): hay que moverlo. (2) El `K-AIR-Setup-0.1.254.exe.blockmap` existe en `sgsst-electron-app/dist` pero **no se subió** al release.
+
+**El commit.** `5c840cef` — 📦1158 # chore(electron-app): la version sube a 0.1.254 para la release que ya trae la division de Gestion Humana, los desplegables propios y las tarjetas dentro de una card (4 archivos, +135 / −34). Ya está en `origin/Dev-Port` y en `origin/Dev`.
+
+## 📦1159 · Evaluación de la Salud: el certificado de aptitud del PDF se lee completo
+
+**Lo que pidió el owner.** Actualizar la app para leer el certificado de aptitud que entrega la IPS (Comfamiliar), que se estaba subiendo con 5 de sus 8 campos mal leídos.
+
+**El diagnóstico (medido con el PDF real, no supuesto).** El formato nuevo de la IPS cambió: el rótulo de la fecha ya no lleva dos puntos y el valor está varias líneas más abajo; el tipo de evaluación pasó a **CASILLAS**; el nombre y la cédula quedaron en la misma línea; y el concepto cambió de rótulo. De los 8 campos, 3 salían bien, 4 salían vacíos y 1 salía **contaminado** (el nombre se tragaba el `DOCUMENTO: CC …`).
+
+**Lo que se hizo.** (1) El extractor lee los DOS formatos (el viejo, de Comfamiliar Atlántico, y el nuevo) y, cuando algo no se puede leer, lo deja **vacío** y lo reporta en `faltantes`: un dato inventado se guardaría sin que nada lo frene. (2) El tipo se lee de la casilla marcada y, si hay 0 o más de una, queda vacío (**nunca adivina**). (3) La fecha se lee con rótulo opcional y con la ventana acotada para no confundirla con la de nacimiento. (4) El concepto distingue APTO / APLAZADO / SIN RESTRICCIONES (→ APTO) / NO APTO / RESTRICCIONES, y el orden importa. (5) El aviso **dejó de ser un toast flotante**: ahora aparece dentro del modal, en una caja al lado del botón de adjuntar, y nombra lo que se leyó y lo que quedó sin leer. (6) La caja de recomendaciones pasó de 84 a 220 px de alto.
+
+**Verificación.** Test propio nuevo `main/test-evaluaciones-medicas-certificado-1159.js`: **59/59 checks + 13 mordidas**, con la vista **montada en un DOM real** (jsdom). Los otros tests del módulo: 114/114 y 96/96. Batería global: 199 verdes y los mismos 4 "con fallos" de siempre (3 falsos rojos del runner + 1 real preexistente en `test-cache-bust-anexos-1083.js`). Barrido CJK/EOL: 0. El **PDF real** del owner, pasado por el handler real: 8/8 campos, nombre limpio y `faltantes` vacío. Maqueta visual (el DOM real + la hoja real) revisada en el navegador.
+
+**El commit.** `c32e1ecf` — 📦1159 # feat(gestion-salud): el certificado de aptitud medica del PDF ya se lee completo y avisa dentro del modal los campos que faltaron (7 archivos, +1098 / −29). **Sin push**: el push lo pide el owner.
+
+## 📦1160 · Evaluación de la Salud: el certificado de otra empresa no se guarda en esta
+
+**Lo que pidió el owner (4-dic-2026).** "Que pasa si el trabajador es de otra empresa, una diferente a la que está activa? debemos hacer algo! para indicar que no pertenece a la empresa en la que estamos trabajando".
+
+**Lo que había (el hallazgo).** El lector del certificado **ignoraba** la sección "2. DATOS DEL EMPLEADOR" del PDF, y la tabla `evaluaciones_medicas_certificados` guardaba `empresa_id` = **la empresa activa**: un certificado de un trabajador de otra empresa quedaba archivado **como si fuera de esta**, sin aviso y sin rastro. El caso ya estaba resuelto en otro módulo (ausentismo, 📦1099/📦1100: el modal "⚠️ Empresa Diferente").
+
+**Las 3 decisiones del owner.** (1) Ante un certificado de otra empresa, la app **avisa y bloquea el guardado**. (2) La empresa del trabajador **se guarda** en el registro (columna nueva `empresa_trabajador`). (3) Primero la 1159 y después esta.
+
+**Lo que se hizo.** (1) El extractor lee ahora `empleador` y `empresaUsuaria` del PDF (el NIT **no** se copia: la app no guarda NIT de las empresas). (2) El puente resuelve de qué empresa es el trabajador contra **dos fuentes**: la base de personal (`base_personal`, que ya tiene `empresa_id` **y** `empresa_usuaria` — la fuente de verdad) y el PDF. Si la cédula está en la base de la empresa activa, o el trabajador está en misión con ella, **no se bloquea**; si está en la base de otra empresa, **se bloquea**. (3) El nombre de la empresa se compara **por tokens** (sin tildes, sin NIT, sin S.A.S. y sin las palabras que no distinguen a una empresa de otra). (4) El aviso va **dentro del modal** y el botón "Guardar y Archivar" queda **apagado**; el puente además **rechaza** el guardado con `EMPRESA_DISTINTA`, así que el bloqueo no depende solo de la vista. (5) El detalle del certificado muestra "Empresa del Trabajador".
+
+**El bug que encontró el test.** La primera versión daba "EMPRESA DEMO" y "OTRA EMPRESA" como **la misma empresa**: las dos tienen el token "EMPRESA". Lo cazó el check B2 del test propio y se corrigió con la lista de palabras vacías (EMPRESA, SERVICIOS, GRUPO, SOCIEDAD…).
+
+**Verificación.** Test propio nuevo `main/test-evaluaciones-medicas-empresa-1160.js`: **46/46 checks + 8 mordidas** (6 del puente + 2 de la vista), con la vista montada en un DOM real. Los otros tests del módulo: 114/114, 59/59 y 96/96. Batería global: **203 tests, 199 verdes**; los 4 "con fallos" son los mismos de siempre (3 falsos rojos del runner + 1 real preexistente que solo lee `renderer.js` y `config-viewer.html`). Barrido CJK/EOL: 0 (10 archivos, todos LF). El **PDF real** del owner por el handler real: 10 campos leídos, `faltantes` vacío y "ASEPLUS CARIBE S.A.S" (sin el NIT); con la empresa activa ASEPLUS no bloquea y con cualquier otra sí. Maqueta visual: el aviso rojo dentro del modal y el botón apagado (comprobado contra un botón de referencia).
+
+**Lo que NO se hizo.** (1) **3.1.6 (remisiones)**: su guard mira solo "No. Identificación" y "Fecha de Atención"; arreglarlo a medias haría pasar el guard y generaría documentos con `NINGUNO`. Se arregla completo, en su propia ronda. (2) No se agregó un campo de empresa al formulario: el dato se muestra en la caja de lectura y se guarda solo. (3) El push no está autorizado.
+
+**La cola para la próxima jornada.** (1) El **push** de la 1159 y de la 1160. (2) Los dos cabos del release v0.1.254 (mover el tag `v0.1.254` al commit del bump y subir el `.blockmap`). (3) **Contratación (📦1161)** con desplegables propios y calendario propio. (4) Decidir si 3.1.6 (remisiones) se arregla en su propia ronda, y si hay certificados de Comfamiliar con **otra** casilla marcada (Periódica, Egreso) para validar el lector de casillas más allá del único ejemplo.
+
+**El commit.** Va en **un solo commit** con los 10 archivos de código y estos 5 documentos; su hash se mira en `git log`. **Sin push**: el push lo pide el owner.

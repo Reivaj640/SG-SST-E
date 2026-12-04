@@ -113,7 +113,7 @@ const { registerEvaluacionActionPlansHandlers, SCHEMA_SQL: EVAL_ACTION_PLANS_SCH
 const { registerProfesiogramaHandlers, SCHEMA_SQL: PROFESIOGRAMA_SCHEMA_SQL } = require('./main/profesiograma-bridge');
 // 📦762 — Certificados de aptitud del submódulo 3.1.4 Evaluaciones Médicas
 // Ocupacionales. Antes no se guardaba nada (era solo un explorador de carpetas).
-const { registerEvaluacionesMedicasHandlers, SCHEMA_SQL: EMO_CERT_SCHEMA_SQL } = require('./main/evaluaciones-medicas-bridge');
+const { registerEvaluacionesMedicasHandlers, SCHEMA_SQL: EMO_CERT_SCHEMA_SQL, MIGRATIONS_SQL: EMO_CERT_MIGRATIONS_SQL } = require('./main/evaluaciones-medicas-bridge');
 // 📦985 (2026-10-28) — Resolver los archivos de una carpeta de la estructura.
 // El mapeo (📦866) quitó `files[]` del config, pero los handlers de ausentismo
 // lo seguían leyendo: toda empresa re-mapeada quedaba sin registros de
@@ -841,6 +841,14 @@ function initDbOnce() {
     } catch (emoErr) {
       console.error('[DB] 📦762 · Error creando tabla evaluaciones_medicas_certificados:', emoErr.message);
     }
+
+    // 📦1160 · La columna `empresa_trabajador` se agregó después de que existieran
+    // bases ya creadas: `CREATE TABLE IF NOT EXISTS` no le agrega columnas a una
+    // tabla que ya existe. Cada migración es idempotente (si la columna ya
+    // existe, SQLite lanza "duplicate column name" y se ignora).
+    EMO_CERT_MIGRATIONS_SQL.forEach(function (sql) {
+      try { db.exec(sql); } catch (migErr) { /* ya aplicada */ }
+    });
 
     // 📦 Bandeja Integrada — Schema de emails (5 tablas: connections, threads,
     // messages, labels, attachments). Persiste el inbox de Gmail localmente

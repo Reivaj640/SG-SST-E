@@ -73,7 +73,13 @@
     pagina: 1, porPagina: 8,
     modo: 'nueva', editandoId: null, cedulaDetalle: null,
     certificados: [], documentos: [],
-    archivoFormulario: ''
+    archivoFormulario: '',
+    /* 📦1160 — de qué empresa es el trabajador (lo responde el puente) y lo
+       que decía el PDF, para contrastar aunque la cédula se escriba a mano. */
+    empresaVeredicto: null,
+    faltanCampos: false,
+    pdfEmpleador: '',
+    pdfEmpresaUsuaria: ''
   };
 
   var containerRef = null;   // contenedor que pasa renderer.js
@@ -192,7 +198,8 @@
       archivo: row.archivo || '',
       certificadoOrigen: row.certificadoOrigen || '',
       creadoEn: row.creadoEn || '',
-      actualizadoEn: row.actualizadoEn || ''
+      actualizadoEn: row.actualizadoEn || '',
+      empresaTrabajador: row.empresaTrabajador || ''
     };
   }
   function haciaBackend(cert) {
@@ -210,7 +217,10 @@
       concepto: c ? c.db : String(cert.conceptoDb || 'APTO'),
       recomendaciones: cert.recomendaciones || '',
       archivo: cert.archivo || '',
-      certificadoOrigen: cert.certificadoOrigen || ''
+      certificadoOrigen: cert.certificadoOrigen || '',
+      /* 📦1160 — lo que el PDF dice de la empresa (el puente lo contrasta). */
+      empleador: cert.empleador || '',
+      empresaUsuaria: cert.empresaUsuaria || ''
     };
   }
 
@@ -275,8 +285,38 @@
      `filas` es una lista de [negrita, resto]; el tono es info | warn | err. */
   function pintarLectura(slot, filas, tono) {
     var box = document.querySelector('.emo-kair-lectura');
+    if (!_pintarFilas(slot, filas)) return;
+    if (tono === 'warn') S.faltanCampos = true;
+    else if (!tono) S.faltanCampos = false;
+    aplicarTonoLectura();
+    box.hidden = false;
+  }
+  function limpiarLectura() {
+    var box = document.querySelector('.emo-kair-lectura');
+    var a = document.querySelector('.emo-kair-lectura__row--adj');
+    var d = document.querySelector('.emo-kair-lectura__row--datos');
+    var e = document.querySelector('.emo-kair-lectura__row--empresa');
+    if (!box) return;
+    if (a) while (a.firstChild) a.removeChild(a.firstChild);
+    if (d) while (d.firstChild) d.removeChild(d.firstChild);
+    if (e) while (e.firstChild) e.removeChild(e.firstChild);
+    S.faltanCampos = false;
+    S.empresaVeredicto = null;
+    S.pdfEmpleador = '';
+    S.pdfEmpresaUsuaria = '';
+    box.className = 'emo-kair-lectura';
+    box.hidden = true;
+  }
+
+  /* 📦1160 — ¿el certificado es de la empresa que está activa? El puente lo
+     responde con dos fuentes: la base de personal (la fuente de verdad) y el
+     PDF. Con la respuesta, el modal avisa DENTRO de la caja de lectura y el
+     botón de guardar se bloquea cuando el trabajador es de otra empresa. */
+
+  /** Escribe las filas de un aviso dentro de una fila de la caja. */
+  function _pintarFilas(slot, filas) {
     var row = $(slot);
-    if (!box || !row) return;
+    if (!row) return false;
     while (row.firstChild) row.removeChild(row.firstChild);
     for (var i = 0; i < filas.length; i++) {
       var div = document.createElement('div');
@@ -288,21 +328,74 @@
       div.appendChild(document.createTextNode(filas[i][1]));
       row.appendChild(div);
     }
-    if (tono === 'err') box.className = 'emo-kair-lectura emo-kair-lectura--err';
-    else if (tono === 'warn' && box.className.indexOf('--err') === -1) box.className = 'emo-kair-lectura emo-kair-lectura--warn';
-    else if (!tono) box.className = box.className.replace(/ emo-kair-lectura--(warn|err)/, '');
-    box.hidden = false;
+    return true;
   }
-  function limpiarLectura() {
+
+  /** El tono de la caja sale del estado, no de cada aviso: el error de empresa
+     pisa al aviso de "faltan datos" y nunca al revés. */
+  function aplicarTonoLectura() {
     var box = document.querySelector('.emo-kair-lectura');
-    var a = document.querySelector('.emo-kair-lectura__row--adj');
-    var d = document.querySelector('.emo-kair-lectura__row--datos');
     if (!box) return;
-    if (a) while (a.firstChild) a.removeChild(a.firstChild);
-    if (d) while (d.firstChild) d.removeChild(d.firstChild);
-    box.className = 'emo-kair-lectura';
-    box.hidden = true;
+    var t = '';
+    if (S.empresaVeredicto && S.empresaVeredicto.estado === 'otra_empresa') t = 'err';
+    else if ((S.empresaVeredicto && S.empresaVeredicto.estado === 'no_registrado') || S.faltanCampos) t = 'warn';
+    box.className = t ? ('emo-kair-lectura emo-kair-lectura--' + t) : 'emo-kair-lectura';
   }
+
+  /** Pinta el veredicto de empresa en su propia fila de la caja. */
+  function pintarVeredictoEmpresa(v) {
+    var box = document.querySelector('.emo-kair-lectura');
+    if (!box) return;
+    if (!v || !v.estado || v.estado === 'sin_dato') {
+      _pintarFilas('.emo-kair-lectura__row--empresa', []);
+      aplicarTonoLectura();
+      return;
+    }
+    var filas = [];
+    if (v.estado === 'otra_empresa') {
+      filas.push(['No se puede guardar aquí: ', v.mensaje || 'El trabajador no pertenece a esta empresa.']);
+      filas.push(['Cambia a la empresa ', String(v.empresaTrabajador || '').toUpperCase() + ' o corrige el certificado.']);
+    } else if (v.estado === 'no_registrado') {
+      filas.push(['', v.mensaje || 'Esta cédula no aparece en la base de personal.']);
+    } else if (v.estado === 'ok') {
+      filas.push(['Empresa del trabajador: ', v.empresaTrabajador || v.empresaActiva]);
+      if (v.nota) filas.push(['', v.nota]);
+    }
+    _pintarFilas('.emo-kair-lectura__row--empresa', filas);
+    aplicarTonoLectura();
+    if (filas.length) box.hidden = false;
+  }
+
+  /** Pregunta al puente de qué empresa es el trabajador. */
+  async function verificarEmpresa(extra) {
+    var a = api();
+    if (!a || !a.evaluacionesMedicas || typeof a.evaluacionesMedicas.verificarEmpresa !== 'function') return;
+    var cedula = (($('#rm-cedula') || {}).value || '').replace(/[.\s-]/g, '');
+    var empleador = (extra && extra.empleador) || S.pdfEmpleador || '';
+    var usuaria = (extra && extra.empresaUsuaria) || S.pdfEmpresaUsuaria || '';
+    if (!cedula && !empleador && !usuaria) {
+      S.empresaVeredicto = null;
+      pintarVeredictoEmpresa(null);
+      validarFormulario();
+      return;
+    }
+    try {
+      var res = await a.evaluacionesMedicas.verificarEmpresa({
+        empresaId: empresaId,
+        cedula: cedula,
+        empleador: empleador,
+        empresaUsuaria: usuaria
+      });
+      if (!res || res.success !== true || !res.data) return;
+      S.empresaVeredicto = res.data;
+      pintarVeredictoEmpresa(res.data);
+      validarFormulario();
+      klog('FORM', 'EMPRESA', 'OK', res.data.estado);
+    } catch (e) {
+      klog('FORM', 'EMPRESA', 'ERR', e.message);
+    }
+  }
+
 
   /* ══════════════ RESUMEN / KPIs ══════════════ */
   function resumen() {
@@ -858,6 +951,15 @@
     set('#d-area', escapeHtml(c.area || '—'));
     set('#d-tipo', escapeHtml(c.tipo));
     set('#d-ips', escapeHtml(c.ips || '—'));
+    /* 📦1160 — de qué empresa es el trabajador (lo guarda el puente). Se
+       identifica por clase, no por id: el contrato de los 107 ids del
+       módulo no se toca. */
+    var empT = document.querySelector('[data-emp-trabajador]');
+    if (empT) {
+      empT.textContent = c.empresaTrabajador || '—';
+      var filaEmp = empT.parentElement;
+      if (filaEmp) filaEmp.style.display = c.empresaTrabajador ? '' : 'none';
+    }
     set('#d-fecha', escapeHtml(fechaLarga(c.fechaExamen)));
     set('#d-fecha2', escapeHtml(fechaLarga(c.fechaExamen)));
     set('#d-vence', c.vencimiento ? escapeHtml(fechaLarga(c.vencimiento)) : 'No aplica');
@@ -1049,13 +1151,22 @@
     if (v('#rm-vence') && v('#rm-fecha') && v('#rm-vence') < v('#rm-fecha')) faltas.push('orden de fechas');
 
     var btn = $('#rm-guardar');
-    if (btn) btn.disabled = faltas.length > 0;
+    /* 📦1160 — si el trabajador es de otra empresa, el certificado NO se
+       guarda en esta: el botón queda bloqueado. */
+    var bloqueadoEmpresa = !!(S.empresaVeredicto && S.empresaVeredicto.estado === 'otra_empresa');
+    if (btn) btn.disabled = faltas.length > 0 || bloqueadoEmpresa;
     var req = $('#rm-vence-req');
     if (req) req.style.display = tipoVence(tipo) ? '' : 'none';
     return faltas;
   }
 
   async function guardarFormulario() {
+    /* 📦1160 — el certificado de otra empresa no se guarda: el botón
+       deshabilitado no es la única barrera. */
+    if (S.empresaVeredicto && S.empresaVeredicto.estado === 'otra_empresa') {
+      pintarVeredictoEmpresa(S.empresaVeredicto);
+      return;
+    }
     var faltas = validarFormulario();
     if (faltas.length) { toast('Faltan datos: ' + faltas.join(', '), 'err'); return; }
     var btn = $('#rm-guardar');
@@ -1073,7 +1184,11 @@
       vencimiento: tipoVence(tipo) ? (($('#rm-vence') || {}).value || '') : '',
       concepto: conceptoElegido(),
       recomendaciones: (($('#rm-recomendaciones') || {}).value || '').trim(),
-      archivo: S.archivoFormulario || ''
+      archivo: S.archivoFormulario || '',
+      /* 📦1160 — el PDF dice a qué empresa pertenece el trabajador: el
+         puente lo contrasta con la base de personal y decide. */
+      empleador: S.pdfEmpleador || '',
+      empresaUsuaria: S.pdfEmpresaUsuaria || ''
     };
 
     try {
@@ -1169,6 +1284,10 @@
         return;
       }
       var d = res.data;
+      /* 📦1160 — lo que el PDF dice de la empresa: se guarda para contrastar
+         la cédula con la base de personal. */
+      S.pdfEmpleador = d.empleador || '';
+      S.pdfEmpresaUsuaria = d.empresaUsuaria || '';
       var llenados = [];
       var siVacio = function (sel, valor, etiqueta) {
         var n = $(sel);
@@ -1212,8 +1331,11 @@
         var faltan = (d.faltantes || []).map(function (k) { return ETIQUETA_CAMPO[k] || k; });
         var filas = [['Leí del PDF: ', llenados.join(', ')]];
         if (faltan.length) filas.push(['Falta revisar: ', faltan.join(', ')]);
+        S.faltanCampos = faltan.length > 0;
         pintarLectura('.emo-kair-lectura__row--datos', filas, faltan.length ? 'warn' : null);
         klog('FORM', 'EXTRAER', 'OK', llenados.join(',') + '|faltan=' + faltan.join(','));
+        /* 📦1160 — el certificado puede ser de otra empresa: se pregunta. */
+        await verificarEmpresa();
       }
     } catch (e) {
       klog('FORM', 'EXTRAER', 'ERR', e.message);
@@ -1785,6 +1907,8 @@
             <div class="emo-kair-inforow"><span class="emo-kair-inforow__k">Área</span><span class="emo-kair-inforow__v" id="d-area">—</span></div>
             <div class="emo-kair-inforow"><span class="emo-kair-inforow__k">Tipo de Evaluación</span><span class="emo-kair-inforow__v" id="d-tipo">—</span></div>
             <div class="emo-kair-inforow"><span class="emo-kair-inforow__k">IPS que Emite</span><span class="emo-kair-inforow__v" id="d-ips">—</span></div>
+            <!-- 📦1160 · de qué empresa es el trabajador (la fila se oculta si no hay dato) -->
+            <div class="emo-kair-inforow" data-emp-fila><span class="emo-kair-inforow__k">Empresa del Trabajador</span><span class="emo-kair-inforow__v" data-emp-trabajador>—</span></div>
             <div class="emo-kair-inforow"><span class="emo-kair-inforow__k">Fecha del Examen</span><span class="emo-kair-inforow__v" id="d-fecha2">—</span></div>
             <div class="emo-kair-inforow"><span class="emo-kair-inforow__k">Vencimiento</span><span class="emo-kair-inforow__v" id="d-vence">—</span></div>
           </div>
@@ -2036,6 +2160,8 @@
           <div class="emo-kair-lectura" hidden>
             <div class="emo-kair-lectura__row emo-kair-lectura__row--adj"></div>
             <div class="emo-kair-lectura__row emo-kair-lectura__row--datos"></div>
+            <!-- 📦1160 · el veredicto de "de qué empresa es el trabajador" -->
+            <div class="emo-kair-lectura__row emo-kair-lectura__row--empresa"></div>
           </div>
         </div>
 
@@ -2248,6 +2374,14 @@
         on(sel, 'input', validarFormulario);
         on(sel, 'change', validarFormulario);
       });
+
+    /* 📦1160 — al escribir la cédula se pregunta de qué empresa es el
+       trabajador. Con retardo, para no preguntar en cada tecla. */
+    var timerEmpresa = null;
+    on('#rm-cedula', 'input', function () {
+      if (timerEmpresa) clearTimeout(timerEmpresa);
+      timerEmpresa = setTimeout(function () { verificarEmpresa(); }, 500);
+    });
 
     /* Opciones de los selectores */
     var selTipo = $('#rm-tipo'); if (selTipo) selTipo.innerHTML = opcionesTipo('');

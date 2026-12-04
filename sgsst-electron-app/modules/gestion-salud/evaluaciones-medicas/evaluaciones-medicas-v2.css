@@ -777,6 +777,9 @@ html{-webkit-text-size-adjust:100%}
 .emo-scope .emo-kair-lectura__row + .emo-kair-lectura__row{margin-top:5px}
 .emo-scope .emo-kair-lectura--warn{background:var(--kair-amber-soft)}
 .emo-scope .emo-kair-lectura--err{background:var(--kair-red-soft)}
+/* 📦1160 · La fila del veredicto de empresa es un bloque aparte:
+   si está vacía no deja una línea de nada. */
+.emo-scope .emo-kair-lectura__row--empresa:not(:empty){margin-top:8px;padding-top:7px;border-top:1px solid var(--kair-border)}
 
 /* ---------- Toasts ---------- */
 .emo-scope .emo-kair-toasts{

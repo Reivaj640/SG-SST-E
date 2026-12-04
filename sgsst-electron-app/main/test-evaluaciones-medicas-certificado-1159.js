@@ -36,7 +36,7 @@ const F_INDEX = path.join(ROOT, 'index.html');
 const F_CSS = path.join(ROOT, 'modules', 'gestion-salud', 'evaluaciones-medicas', 'evaluaciones-medicas-v2.css');
 const F_CARDS = path.join(ROOT, 'main', 'test-evaluaciones-medicas-cards-v2.js');
 
-const SELLO = 'EMO-20261204-v11-lectura-pdf-ui';
+const SELLO = 'EMO-20261204-v12-empresa-trabajador';
 
 const srcReal = fs.readFileSync(F_BRIDGE, 'utf8');
 const v2 = fs.readFileSync(F_V2, 'utf8');

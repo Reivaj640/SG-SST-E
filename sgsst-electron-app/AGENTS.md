@@ -860,6 +860,29 @@ async renderMainArea(container) {
     ventana a 1800/1366/1024 y comparar `getBoundingClientRect()` del contenedor contra
     `window.innerWidth`, mirando `maxWidth`, `marginLeft/Right` y `paddingLeft` calculados, más
     `document.documentElement.scrollWidth` para descartar desborde horizontal.
+- **📦1160 — EMO (3.1.4): un certificado de OTRA empresa no se guarda en esta.**
+  - **El problema que había:** el extractor ignoraba la sección "2. DATOS DEL EMPLEADOR" del PDF y el
+    registro se guardaba con `empresa_id` = la empresa **activa**: un certificado de un trabajador de
+    otra empresa quedaba archivado **como si fuera de esta**, sin aviso y sin rastro.
+  - **El extractor ahora lee 10 campos:** los 8 de siempre más `empleador` ("2. DATOS DEL EMPLEADOR")
+    y `empresaUsuaria` ("Empresa usuaria (en misión)"). **El NIT no se copia a ningún campo**: la app
+    no guarda NIT de las empresas (`companies` solo tiene `company_key` y `display_name`).
+  - **El puente resuelve de qué empresa es el trabajador**, contra DOS fuentes: la base de personal
+    (`base_personal`, con `empresa_id` **y** `empresa_usuaria` — la fuente de verdad) y el PDF. Si la
+    cédula está en la base de la empresa activa, o el trabajador está **en misión** con ella, no se
+    bloquea; si está en la base de **otra** empresa, se bloquea. El nombre se compara **por tokens**
+    (sin tildes, sin NIT, sin sufijos societarios y sin las palabras que no distinguen una empresa de
+    otra: "ASEL" no es "ASEPLUS").
+  - **El bloqueo está en el puente, no solo en la vista:** `_handlerGuardar` rechaza con
+    `EMPRESA_DISTINTA`. La vista además apaga el botón "Guardar y Archivar" y pinta el aviso **dentro
+    del modal** (`.emo-kair-lectura__row--empresa`), en tono rojo.
+  - **Cada certificado guarda la empresa del trabajador:** columna nueva `empresa_trabajador` en
+    `evaluaciones_medicas_certificados`, con su `MIGRATIONS_SQL` idempotente (aplicada por `main.js`
+    al abrir la base) y una migración defensiva dentro del propio bridge. El detalle del certificado
+    muestra "Empresa del Trabajador".
+  - **Cache-bump:** `EMO-20261204-v12-empresa-trabajador`. Test propio nuevo
+    `main/test-evaluaciones-medicas-empresa-1160.js`: **46 checks + 8 mordidas** (6 del puente, 2 de la
+    vista), con la vista montada en un DOM real.
 - **📦810 — GESTIÓN HUMANA: saneamiento pre-migración (P0/P1/P2 de la auditoría).** Antes de la
   migración premium vista por vista se limpiaron los 5 hallazgos críticos. **SIN rediseño visual**:
   misma cara en claro, misma estructura; solo deja de romper al resto y ya tiene modo oscuro.

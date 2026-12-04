@@ -80,7 +80,8 @@ const SCHEMA_SQL = `
     archivo             TEXT,
     certificado_origen  TEXT,
     creado_en           TEXT NOT NULL,
-    actualizado_en      TEXT NOT NULL
+    actualizado_en      TEXT NOT NULL,
+    empresa_trabajador  TEXT
   );
   CREATE INDEX IF NOT EXISTS idx_emo_cert_empresa
     ON evaluaciones_medicas_certificados(empresa_id);
@@ -89,6 +90,14 @@ const SCHEMA_SQL = `
   CREATE INDEX IF NOT EXISTS idx_emo_cert_vencimiento
     ON evaluaciones_medicas_certificados(empresa_id, vencimiento);
 `;
+
+/* 📦1160 — La columna `empresa_trabajador` se agregó DESPUÉS de que existieran
+   bases ya creadas: `CREATE TABLE IF NOT EXISTS` no le agrega columnas a una tabla
+   que ya existe, así que la migración va aparte. Es idempotente: si la columna
+   ya existe, SQLite lanza "duplicate column name" y se ignora. */
+const MIGRATIONS_SQL = [
+  'ALTER TABLE evaluaciones_medicas_certificados ADD COLUMN empresa_trabajador TEXT'
+];
 
 // ---------- Helpers internos ----------
 
@@ -141,7 +150,8 @@ function _aVista(row) {
     archivo: row.archivo || '',
     certificadoOrigen: row.certificado_origen || '',
     creadoEn: row.creado_en,
-    actualizadoEn: row.actualizado_en
+    actualizadoEn: row.actualizado_en,
+    empresaTrabajador: row.empresa_trabajador || ''
   };
 }
 
@@ -191,7 +201,11 @@ function _validar(datos) {
       concepto: concepto,
       recomendaciones: recomendaciones,
       archivo: _texto(datos.archivo),
-      certificadoOrigen: _texto(datos.certificadoOrigen)
+      certificadoOrigen: _texto(datos.certificadoOrigen),
+      /* 📦1160 — lo que decía el PDF sobre la empresa. NO se guarda tal cual:
+         la empresa del trabajador la decide el resolutor (base de personal). */
+      empleador: _texto(datos.empleador),
+      empresaUsuaria: _texto(datos.empresaUsuaria)
     }
   };
 }
@@ -224,9 +238,21 @@ function _handlerGuardar(empresaId, datos) {
   if (!v.ok) return v.error;
   var d = v.datos;
 
+  /* 📦1160 — el certificado tiene que ser de la empresa activa. Si el
+     trabajador es de otra empresa, el registro se archivaría mintiendo: por
+     eso el guardado se bloquea y se dice en cuál empresa está. */
+  var veredicto = _resolverEmpresa({ cedula: d.cedula, empleador: d.empleador, empresaUsuaria: d.empresaUsuaria }, empresaId);
+  if (veredicto.estado === 'otra_empresa') {
+    return _error('EMPRESA_DISTINTA', veredicto.mensaje);
+  }
+  var empresaTrabajador = veredicto.empresaTrabajador || '';
+
   try {
     var db = _getDb();
     if (!db) return _error('NO_DB', 'Base de datos no disponible');
+
+    /* La columna se agrega acá si la base es de antes de la 📦1160 (migración idempotente). */
+    try { db.exec('ALTER TABLE evaluaciones_medicas_certificados ADD COLUMN empresa_trabajador TEXT'); } catch (e) { /* ya existe */ }
 
     var id = _texto(datos.id) || _uuid();
     var ahora = new Date().toISOString();
@@ -237,18 +263,19 @@ function _handlerGuardar(empresaId, datos) {
     if (existente) {
       db.prepare(
         'UPDATE evaluaciones_medicas_certificados SET trabajador=?, cedula=?, cargo=?, area=?, tipo=?, ips=?, ' +
-        'fecha_examen=?, vencimiento=?, concepto=?, recomendaciones=?, archivo=?, certificado_origen=?, actualizado_en=? ' +
+        'fecha_examen=?, vencimiento=?, concepto=?, recomendaciones=?, archivo=?, certificado_origen=?, ' +
+        'empresa_trabajador=?, actualizado_en=? ' +
         'WHERE id=? AND empresa_id=?'
       ).run(d.trabajador, d.cedula, d.cargo, d.area, d.tipo, d.ips, d.fechaExamen, d.vencimiento,
-        d.concepto, d.recomendaciones, d.archivo, d.certificadoOrigen, ahora, id, empresaId);
+        d.concepto, d.recomendaciones, d.archivo, d.certificadoOrigen, empresaTrabajador, ahora, id, empresaId);
     } else {
       db.prepare(
         'INSERT INTO evaluaciones_medicas_certificados ' +
         '(id, empresa_id, trabajador, cedula, cargo, area, tipo, ips, fecha_examen, vencimiento, concepto, ' +
-        ' recomendaciones, archivo, certificado_origen, creado_en, actualizado_en) ' +
-        'VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
+        ' recomendaciones, archivo, certificado_origen, empresa_trabajador, creado_en, actualizado_en) ' +
+        'VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
       ).run(id, empresaId, d.trabajador, d.cedula, d.cargo, d.area, d.tipo, d.ips, d.fechaExamen,
-        d.vencimiento, d.concepto, d.recomendaciones, d.archivo, d.certificadoOrigen, ahora, ahora);
+        d.vencimiento, d.concepto, d.recomendaciones, d.archivo, d.certificadoOrigen, empresaTrabajador, ahora, ahora);
     }
 
     var fila = db.prepare('SELECT * FROM evaluaciones_medicas_certificados WHERE id = ?').get(id);
@@ -543,7 +570,7 @@ var _CAMPOS_CERTIFICADO = [
  */
 function extraerDatosCertificado(text) {
   var t = String(text || '').replace(/\r/g, '');
-  var d = { trabajador: '', cedula: '', cargo: '', tipo: '', ips: '', fechaExamen: '', conceptoDb: '', recomendaciones: '' };
+  var d = { trabajador: '', cedula: '', cargo: '', tipo: '', ips: '', fechaExamen: '', conceptoDb: '', recomendaciones: '', empleador: '', empresaUsuaria: '' };
   var m;
 
   if ((m = /DOCUMENTO\s*:\s*([A-Za-z]{1,3})[\s.]*([\d.,]+)/i.exec(t))) d.cedula = m[2].replace(/[.,]/g, '');
@@ -561,6 +588,12 @@ function extraerDatosCertificado(text) {
   d.fechaExamen = _fechaDesdeRotulo(t);
   d.recomendaciones = _recomendacionesDesdeRotulo(t);
   d.conceptoDb = _conceptoDb(_textoConcepto(t));
+  /* 📦1160 — a qué empresa pertenece el trabajador. El PDF lo dice en
+     "2. DATOS DEL EMPLEADOR": "Empleador: <razón social> NIT: <número>". No
+     todas las IPS lo ponen, y el NIT no se copia (la app no guarda NIT de las
+     empresas): solo el nombre. */
+  d.empleador = _empresaDesdeRotulo(t, /^\s*Empleador\s*:\s*(.+)$/im);
+  d.empresaUsuaria = _empresaDesdeRotulo(t, /^\s*Empresa\s+usuaria\s*(?:\(\s*en\s*mis[ií]on\s*\)\s*)?:\s*(.+)$/im);
   /* IPS: la primera línea con texto que no sea un rótulo del formato. El guard
      viejo solo descartaba la que dijera "concepto"; con el formato nuevo la
      primera línea puede ser "ORDEN Nº" y se guardaría como IPS. */
@@ -578,6 +611,237 @@ function extraerDatosCertificado(text) {
   d.faltantes = _CAMPOS_CERTIFICADO.filter(function (k) { return !d[k]; });
 
   return d;
+}
+
+/* ══════════════ Empresa del trabajador (📦1160) ══════════════
+   Un certificado de aptitud puede ser de una persona que NO trabaja en la
+   empresa que está activa. Antes el módulo guardaba ese certificado como si
+   fuera de esta empresa: el registro mentía y el reporte no lo decía. Ahora
+   el certificado se contrasta con DOS fuentes — la base de personal (la fuente
+   de verdad) y el propio PDF — y si el trabajador es de otra empresa, el
+   guardado se bloquea y se dice en cuál empresa está. */
+
+var _SUFIJOS_EMPRESA = ['SAS', 'SA', 'SRL', 'SRLA', 'LTDA', 'CIA', 'LIMITADA', 'EIRL', 'SL', 'SC'];
+/* Las palabras que NO distinguen a una empresa de otra: "EMPRESA DEMO" y
+   "OTRA EMPRESA" son distintas, y si "EMPRESA" contara, la comparacion las
+   tomaria por la misma. */
+var _PALABRAS_VACIAS = ['DE', 'DEL', 'LA', 'EL', 'LOS', 'LAS', 'Y', 'E', 'EN', 'PARA',
+  'COMPANIA', 'GRUPO', 'EMPRESA', 'SERVICIO', 'SERVICIOS', 'SOCIEDAD',
+  'COOPERATIVA', 'INDIVIDUAL'];
+
+/**
+ * Nombre de empresa normalizado: sin tildes, sin NIT, sin puntos y sin las
+ * palabras que no distinguen a una empresa de otra (S.A.S., "de", "y"...).
+ */
+function _nombreEmpresa(nombre) {
+  var s = _sinAcentos(String(nombre || '')).toUpperCase();
+  s = s.replace(/\bNIT\b\.?\s*:?\s*[0-9][0-9\-]*/g, ' ');
+  s = s.replace(/[^A-Z0-9 ]+/g, ' ');
+  s = s.replace(/\s+/g, ' ').trim();
+  return s;
+}
+
+/** Los tokens que de verdad distinguen a una empresa (los de 3+ letras). */
+function _tokensEmpresa(nombre) {
+  var s = _nombreEmpresa(nombre);
+  if (!s) return [];
+  var out = [];
+  s.split(' ').forEach(function (t) {
+    if (!t) return;
+    if (_SUFIJOS_EMPRESA.indexOf(t) >= 0) return;
+    if (_PALABRAS_VACIAS.indexOf(t) >= 0) return;
+    if (t.length < 3) return;
+    out.push(t);
+  });
+  return out;
+}
+
+/**
+ * ¿Son la misma empresa? "ASEPLUS" y "ASEPLUS CARIBE S.A.S." sí; "ASEL" y
+ * "ASEPLUS" no. Se comparan tokens de 4+ letras: un token corto coincidente
+ * no prueba nada (p. ej. "EST" en "TEMPOACTIVA EST SAS").
+ */
+function _mismoEmpresa(a, b) {
+  var ta = _tokensEmpresa(a);
+  var tb = _tokensEmpresa(b);
+  if (!ta.length || !tb.length) return false;
+  for (var i = 0; i < ta.length; i++) {
+    if (ta[i].length < 4) continue;
+    for (var j = 0; j < tb.length; j++) {
+      if (tb[j].length < 4) continue;
+      if (ta[i] === tb[j]) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Busca al trabajador en la base de personal de TODAS las empresas por su
+ * cédula. Devuelve null si la tabla no existe (instalaciones viejas): en ese
+ * caso el único dato disponible es el del PDF.
+ */
+function _buscarEnBasePersonal(cedula) {
+  var ced = _normalizarCedula(cedula);
+  if (!ced || !_getDb) return null;
+  var db = null;
+  try { db = _getDb(); } catch (e) { return null; }
+  if (!db) return null;
+  var filas = [];
+  try {
+    /* `p.*` y no una lista de columnas: si a la base le falta una columna
+       (empresa_usuaria, por ejemplo), la consulta igual funciona. */
+    filas = db.prepare(
+      "SELECT p.* FROM base_personal p " +
+      "WHERE REPLACE(REPLACE(REPLACE(IFNULL(p.cedula,''),'.',''),' ',''),'-','') = ?"
+    ).all(ced);
+  } catch (e) {
+    console.warn('[' + MOD + '] No se pudo consultar base_personal:', e.message);
+    return null;
+  }
+  var nombres = {};
+  try {
+    var cs = db.prepare('SELECT company_key, display_name FROM companies').all();
+    cs.forEach(function (c) { nombres[String(c.company_key || '')] = String(c.display_name || c.company_key || ''); });
+  } catch (e) { /* sin tabla companies: se usa la propia key */ }
+  return filas.map(function (f) {
+    var nombre = ((f.nombres || '') + ' ' + (f.apellidos || '')).trim() || String(f.nombre || '');
+    return {
+      empresaId: String(f.empresa_id || ''),
+      empresa: nombres[String(f.empresa_id || '')] || String(f.empresa_id || ''),
+      empresaUsuaria: String(f.empresa_usuaria || ''),
+      nombre: nombre,
+      cargo: String(f.cargo || '')
+    };
+  });
+}
+
+/**
+ * Sin el punto final: los nombres de empresa lo traen ("OTRA EMPRESA S.A.S.")
+ * y al armar el mensaje se pondrian dos puntos seguidos.
+ */
+function _sinPuntoFinal(s) {
+  return String(s || '').trim().replace(/\.+$/, '');
+}
+
+/**
+ * Resuelve de qué empresa es el trabajador y dice si el certificado se puede
+ * guardar en la empresa activa.
+ *
+ * Reglas (en este orden):
+ *  1. Si el PDF dice "Empresa usuaria (en misión)" y esa es la empresa activa,
+ *     el trabajador está de misión con nosotros: NO se bloquea.
+ *  2. Si la cédula está en la base de personal de la empresa activa —o el
+ *     trabajador está en misión con esa empresa como usuaria— es de los
+ *     nuestros: NO se bloquea.
+ *  3. Si la cédula está en la base de OTRAS empresas: es de otra empresa y el
+ *     guardado se BLOQUEA.
+ *  4. Si no hay dato en la base (cédula nueva o base vieja), manda el PDF: si
+ *     el "Empleador" no es la empresa activa, también se bloquea.
+ *  5. Si no hay ningún dato: no se puede concluir nada y NO se bloquea.
+ */
+function _resolverEmpresa(datos, empresaActiva) {
+  var activa = _texto(empresaActiva);
+  var res = {
+    estado: 'sin_dato',
+    empresaActiva: activa,
+    empresaTrabajador: '',
+    empresas: [],
+    mensaje: '',
+    nota: ''
+  };
+  if (!activa) return res;
+
+  var cedula = _texto(datos && datos.cedula);
+  var empleador = _texto(datos && datos.empleador);
+  var usuaria = _texto(datos && datos.empresaUsuaria);
+
+  /* 1 · misión en la empresa activa */
+  if (usuaria && _mismoEmpresa(usuaria, activa)) {
+    res.estado = 'ok';
+    res.empresaTrabajador = activa;
+    res.nota = 'El certificado dice que el trabajador está en misión en ' + usuaria + '.';
+    return res;
+  }
+
+  var base = _buscarEnBasePersonal(cedula);
+  var nuestras = [];
+  var otras = [];
+  if (base && base.length) {
+    res.empresas = base.map(function (b) { return b.empresa; });
+    base.forEach(function (b) {
+      var propia = _mismoEmpresa(b.empresaId, activa) || _mismoEmpresa(b.empresa, activa);
+      var enMision = b.empresaUsuaria && _mismoEmpresa(b.empresaUsuaria, activa);
+      if (propia || enMision) nuestras.push(b); else otras.push(b);
+    });
+  }
+
+  if (nuestras.length) {
+    res.estado = 'ok';
+    res.empresaTrabajador = activa;
+    var enMision = nuestras[0].empresaUsuaria && _mismoEmpresa(nuestras[0].empresaUsuaria, activa);
+    if (enMision) res.nota = 'Está registrado como trabajador en misión de ' + activa + '.';
+    return res;
+  }
+
+  if (otras.length) {
+    var donde = otras.map(function (b) { return b.empresa || b.empresaId; }).join(', ');
+    res.estado = 'otra_empresa';
+    res.empresaTrabajador = donde;
+    res.mensaje = 'Este trabajador no pertenece a ' + _sinPuntoFinal(activa) + ': está registrado en ' + _sinPuntoFinal(donde) + '.';
+    return res;
+  }
+
+  /* 4 · sin dato en la base: manda el PDF */
+  if (empleador) {
+    if (_mismoEmpresa(empleador, activa)) {
+      res.estado = 'ok';
+      res.empresaTrabajador = activa;
+      return res;
+    }
+    res.estado = 'otra_empresa';
+    res.empresaTrabajador = empleador;
+    res.mensaje = 'El certificado es de ' + _sinPuntoFinal(empleador) + ', no de ' + _sinPuntoFinal(activa) + '.';
+    return res;
+  }
+
+  /* 5 · no hay con qué comparar */
+  if (cedula && base) {
+    res.estado = 'no_registrado';
+    res.mensaje = 'Esta cédula no aparece en la base de personal de ninguna empresa (puede ser un contratista nuevo).';
+  }
+  return res;
+}
+
+/**
+ * 📦1160 — ¿este certificado es de la empresa activa? Responde sin guardar
+ * nada: la vista lo pregunta al leer el PDF y al escribir la cédula.
+ */
+function _handlerVerificarEmpresa(payload) {
+  var p = payload || {};
+  var empresaActiva = _texto(p.empresaId);
+  if (!empresaActiva) return _error('VALIDATION', 'empresaId requerido');
+  var res = _resolverEmpresa({
+    cedula: p.cedula,
+    empleador: p.empleador,
+    empresaUsuaria: p.empresaUsuaria
+  }, empresaActiva);
+  return { success: true, data: res };
+}
+
+/**
+ * Nombre de empresa que sigue a un rótulo del PDF. Se quita el NIT (la app no
+ * guarda NIT de las empresas) y lo que queda de los dos puntos.
+ */
+function _empresaDesdeRotulo(t, re) {
+  var m = re.exec(t);
+  if (!m) return '';
+  var v = String(m[1] || '')
+    .replace(/\bNIT\b\.?\s*:?\s*[0-9][0-9\-]*/gi, ' ')
+    .replace(/\bNIT\b/gi, ' ')
+    .replace(/[:|;,]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return v;
 }
 
 async function _handlerExtraer(pdfPath) {
@@ -630,20 +894,31 @@ function registerEvaluacionesMedicasHandlers(app, deps) {
     return _handlerExtraer(p.pdfPath);
   });
 
-  console.log('[' + MOD + '] Handlers registrados: evaluaciones-medicas:listar/guardar/eliminar/adjuntar-certificado/extraer-certificado');
+  /* 📦1160 — dice de qué empresa es el certificado, sin guardar nada. */
+  ipcMain.handle('evaluaciones-medicas:verificar-empresa', async function (event, payload) {
+    var p = payload || {};
+    return _handlerVerificarEmpresa(p);
+  });
+
+  console.log('[' + MOD + '] Handlers registrados: evaluaciones-medicas:listar/guardar/eliminar/adjuntar-certificado/extraer-certificado/verificar-empresa');
 }
 
 module.exports = {
   registerEvaluacionesMedicasHandlers: registerEvaluacionesMedicasHandlers,
   SCHEMA_SQL: SCHEMA_SQL,
+  MIGRATIONS_SQL: MIGRATIONS_SQL,
   _handlerListar: _handlerListar,
   _handlerGuardar: _handlerGuardar,
   _handlerEliminar: _handlerEliminar,
   _handlerAdjuntar: _handlerAdjuntar,
   _handlerExtraer: _handlerExtraer,
+  _handlerVerificarEmpresa: _handlerVerificarEmpresa,
   _resolverSubcarpeta: _resolverSubcarpeta,
   extraerDatosCertificado: extraerDatosCertificado,
   _validar: _validar,
+  _resolverEmpresa: _resolverEmpresa,
+  _mismoEmpresa: _mismoEmpresa,
+  _buscarEnBasePersonal: _buscarEnBasePersonal,
   TIPOS_VALIDOS: TIPOS_VALIDOS,
   CONCEPTOS_VALIDOS: CONCEPTOS_VALIDOS
 };

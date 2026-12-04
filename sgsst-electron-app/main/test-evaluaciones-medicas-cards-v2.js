@@ -47,7 +47,7 @@ const ORIGINAL = {
     shell: fs.readFileSync(path.join(RAIZ, 'index.html'), 'utf8')
 };
 
-const SELLO = 'EMO-20261204-v11-lectura-pdf-ui';
+const SELLO = 'EMO-20261204-v12-empresa-trabajador';
 
 // -- Los catálogos (los del módulo, para recalcular lo esperado) --------------
 const TIPOS = ['Preingreso', 'Periódico', 'Cambio de Ocupación', 'Post-Incapacidad',
@@ -863,9 +863,9 @@ async function correr(js, css, shell) {
 
     /* ══════════ 8 · LOS SELLOS DEL SHELL ══════════ */
     check('Shell: la hoja del módulo sube su sello (' + SELLO + ')',
-        /evaluaciones-medicas-v2\.css\?v=EMO-20261204-v11-lectura-pdf-ui/.test(shell));
+        /evaluaciones-medicas-v2\.css\?v=EMO-20261204-v12-empresa-trabajador/.test(shell));
     check('Shell: el componente sube su sello (' + SELLO + ')',
-        /evaluaciones-medicas-v2\.js\?v=EMO-20261204-v11-lectura-pdf-ui/.test(shell));
+        /evaluaciones-medicas-v2\.js\?v=EMO-20261204-v12-empresa-trabajador/.test(shell));
     check('Shell: el componente se carga DESPUÉS del -logic.js (el orden decide el global)',
         shell.indexOf('evaluaciones-medicas-logic.js') < shell.indexOf('evaluaciones-medicas-v2.js'));
 
