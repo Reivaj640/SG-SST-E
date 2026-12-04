@@ -21168,10 +21168,14 @@ ipcMain.handle('process-remision-pdf', async (event, pdfPath) => {
     const isValid = remisionUtils.validateCriticalData(extractedData);
     
     if (!isValid) {
-      sendLog(`[REMISION-PDF] Validación de datos críticos falló`, 'WARN');
+      /* 📦1164 — el error era el mismo para cualquier PDF: el owner no
+         sabía si faltaba la cédula o la fecha de atención. Ahora dice
+         qué campo no se pudo leer. */
+      const faltan = remisionUtils.camposCriticosFaltantes(extractedData);
+      sendLog(`[REMISION-PDF] Validación de datos críticos falló: ${faltan.join(', ')}`, 'WARN');
       return {
         success: false,
-        error: 'Los datos extraídos no son válidos. Verifique el PDF.',
+        error: `Los datos extraídos no son válidos${faltan.length ? ': falta ' + faltan.join(' y ') : ''}. Verifique el PDF.`,
         data: extractedData
       };
     }

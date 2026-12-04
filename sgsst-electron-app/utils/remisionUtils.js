@@ -53,6 +53,9 @@ class RemisionUtils {
       case 'formato_1':  data = this._extractFormato1(cleanText);  break;
       case 'formato_2':  data = this._extractFormato2(cleanText);  break;
       case 'vemedic':    data = this._extractFormatoVemedic(cleanText); break;
+      case 'formato_concepto_ocupacional':
+        data = this._extractFormatoConceptoOcupacional(cleanText);
+        break;
       default:           data = this._extractFormatoGenerico(cleanText);
     }
 
@@ -64,12 +67,24 @@ class RemisionUtils {
   }
 
   /**
+   * Campos críticos que NO se pudieron leer.
+   * 📦1164 — el error que veía el owner ("Los datos extraídos no son válidos")
+   * era el mismo para cualquier PDF: no decía si faltaba la cédula o la
+   * fecha de atención. Con el PDF de Comfamiliar faltaba la fecha, y el
+   * mensaje no ayudaba a saber qué había que revisar.
+   * @returns {string[]}
+   */
+  camposCriticosFaltantes(data) {
+    const required = ['No. Identificación', 'Fecha de Atención'];
+    return required.filter(f => !data[f] || data[f] === 'NO_DISPONIBLE');
+  }
+
+  /**
    * Valida que los campos críticos estén presentes.
    * @returns {boolean}
    */
   validateCriticalData(data) {
-    const required = ['No. Identificación', 'Fecha de Atención'];
-    const missing  = required.filter(f => !data[f] || data[f] === 'NO_DISPONIBLE');
+    const missing = this.camposCriticosFaltantes(data);
     if (missing.length > 0) {
       console.warn('[RemisionUtils] Campos requeridos ausentes:', missing);
     }
@@ -103,6 +118,13 @@ class RemisionUtils {
   _detectFormat(text) {
     const upper = text.toUpperCase();
     if (text.includes('www.biofile.com.co'))                                          return 'vemedic';
+    /* 📦1164 — "CONCEPTO MÉDICO OCUPACIONAL" con "ORDEN Nº": el formato de las
+       IPS que emiten el concepto médico por orden (Comfamiliar Atlántico entre
+       ellas). Se mira ANTES que los otros dos porque este PDF también trae
+       "PACIENTE:" y "DOCUMENTO: CC", y lo tomaba el extractor equivocado. */
+    if (/CONCEPTO\s+M[EÉ]DICO\s+OCUPACIONAL/i.test(text) && /ORDEN\s*N[º°]/i.test(text)) {
+      return 'formato_concepto_ocupacional';
+    }
     if (upper.includes('DOCUMENTO : CC') && upper.includes('PACIENTE:'))              return 'formato_1';
     if (upper.includes('NOMBRE COMPLETO:') && upper.includes('TIPO DE EVALUACION'))  return 'formato_2';
     return 'formato_generico';
@@ -409,6 +431,212 @@ class RemisionUtils {
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
+  // FORMATO CONCEPTO OCUPACIONAL — "CONCEPTO MÉDICO OCUPACIONAL" (📦1164)
+  // ═══════════════════════════════════════════════════════════════════════════
+  //
+  // El PDF viene en una tabla de dos columnas: el rótulo y el valor caen en
+  // renglones distintos. "FECHA DE ATENCIÓN" está en un renglón y "24/11/2026"
+  // dos renglones más abajo; "TIPO DE EVALUACIÓN REALIZADA" en uno y las
+  // casillas en el siguiente. Los extractores anteriores buscan "rótulo: valor"
+  // PEGADOS, así que la fecha quedaba vacía y el módulo rechazaba el PDF
+  // entero ("Los datos extraídos no son válidos"). Aquí el valor se busca con
+  // una ventana: el renglón del rótulo y los siguientes.
+
+  _extractFormatoConceptoOcupacional(text) {
+    const data = {};
+
+    // ── Paciente: el nombre y la cédula vienen en el MISMO renglón ──
+    const mPac = text.match(/PACIENTE\s*:?\s*([^\n]*)/i);
+    if (mPac) {
+      const nombre = mPac[1]
+        .split(/DOCUMENTO\b/i)[0]
+        .replace(/\b(CC|TI|CE)\b.*$/i, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (nombre) data['Nombre Completo'] = nombre.toUpperCase();
+    }
+
+    // ── Documento ──
+    const mDoc = text.match(/DOCUMENTO\s*:?\s*(?:CC|TI|CE)?\s*([\d.\-]{6,})/i);
+    if (mDoc) data['No. Identificación'] = mDoc[1].replace(/\D/g, '');
+
+    // ── Fecha de nacimiento ──
+    const mNac = text.match(/FECHA\s*DE\s*NAC\s*:?\s*([\d/\-.]+)/i);
+    if (mNac) data['Fecha Nac'] = this._formatDate(mNac[1].trim());
+
+    // ── Edad ──
+    const mEdad = text.match(/EDAD\s*:?\s*(\d+)/i);
+    if (mEdad) data['Edad'] = mEdad[1].trim();
+
+    // ── Sexo ──
+    const mSexo = text.match(/(?:GENERO|G[EÉ]NERO|SEXO)\s*:?\s*([A-Za-zÁÉÍÓÚÑáéíóúñ]+)/i);
+    if (mSexo) data['Sexo'] = this._capitalizeFirst(mSexo[1].trim());
+
+    // ── Estado civil (corta en el rótulo que sigue: "ESTADO CIVIL: SOLTERO ETNIA: ...") ──
+    const mEc = text.match(/ESTADO\s*CIVIL\s*:?\s*(.*?)(?=\s+[A-ZÁÉÍÓÚÑ]{3,}\s*:|\n|$)/i);
+    if (mEc) data['Estado civil'] = this._capitalizeFirst(mEc[1].trim());
+
+    // ── Empleador: es la afiliación (la empresa donde trabaja) ──
+    /* Los dos puntos son obligatorios: el PDF trae el encabezado
+       "2. DATOS DEL EMPLEADOR" y, sin exigirlos, la afiliación salía con el
+       encabezado en vez de con la razón social. */
+    const mEmp = text.match(/Empleador\s*:\s*([^\n]+?)(?=\s+NIT\s*:|$)/im);
+    if (mEmp) data['Afiliación'] = mEmp[1].replace(/\s+/g, ' ').trim().toUpperCase();
+
+    // ── Tipo de evaluación: viene en casillas, no en un texto ──
+    const tipo = this._tipoEvaluacionCasillas(text);
+    if (tipo) data['Evaluación Ocupacional'] = tipo;
+
+    // ── Fecha de atención: el valor puede estar varios renglones abajo ──
+    const fecha = this._fechaTrasRotulo(
+      text,
+      /FECHA\s+DE\s+ATENCI[ÓO]N\s*:?/i,
+      /\d+\.\s*DATOS\s+DEL\s+PACIENTE|FECHA\s+DE\s+NAC/i
+    );
+    if (fecha) data['Fecha de Atención'] = this._formatDate(fecha);
+
+    // ── Cargo ──
+    const mCargo = text.match(/Cargo\s*:?\s*([^\n]*?)(?=\s+[A-ZÁÉÍÓÚÑ]{3,}\s*:|$)/im);
+    if (mCargo) data['Cargo'] = mCargo[1].replace(/\s+/g, ' ').trim().toUpperCase();
+
+    // ── Exámenes realizados (bloque entre "3. EXÁMENES" y "4. RECOMENDACIONES") ──
+    const examenes = this._bloqueEntre(
+      text,
+      /EX[ÁA]MENES\s+REALIZADOS/i,
+      /\d+\.\s*RECOMENDACIONES\s+LABORALES/i
+    );
+    if (examenes) data['Exámenes realizados'] = examenes.replace(/\s+/g, ' ').trim().toUpperCase();
+
+    // ── Recomendaciones laborales ──
+    const recos = this._bloqueEntre(
+      text,
+      /RECOMENDACIONES\s+LABORALES/i,
+      /MANEJO\s+EPS\/ARL|\n\s*INCLUIR\s+SVE|CONCEPTO\s+M[EÉ]DICO/i
+    );
+    if (recos) data['Recomendaciones Laborales'] = recos.replace(/\s+/g, ' ').trim().toUpperCase();
+
+    // ── Incluir SVE (el valor está en el renglón siguiente) ──
+    const sve = this._valorTrasRotulo(text, /INCLUIR\s+SVE\s*:?/i, {
+      corte: /\n\s*\d+\.\s*CONCEPTO|CONCEPTO\s+M[EÉ]DICO\s+OCUPACIONAL/i,
+      maxLineas: 3
+    });
+    if (sve) data['Incluir SVE'] = sve.toUpperCase();
+
+    // ── Concepto médico (el rótulo lleva tilde: "Concepto Médico") ──
+    const concepto = this._valorTrasRotulo(text, /Concepto\s+M[eé]dico\s*:/i, {
+      corte: /\n\s*(?:FIRMA|VIRGINIA|Licencia|Recib[ií])/i,
+      maxLineas: 2
+    });
+    if (concepto) data['Concepto Medico'] = concepto.toUpperCase();
+
+    return data;
+  }
+
+  /**
+   * Tipo de evaluación leído de las casillas que siguen al rótulo
+   * "TIPO DE EVALUACIÓN REALIZADA". Solo se devuelve si hay UNA casilla
+   * marcada: con cero o con dos se deja vacío (no se adivina).
+   */
+  _tipoEvaluacionCasillas(text) {
+    const m = text.match(/TIPO\s+DE\s+EVALUACI[ÓO]N\s+REALIZADA/i);
+    if (!m) return '';
+    const ventana = text.slice(m.index + m[0].length, m.index + m[0].length + 400);
+    const opciones = [
+      { frase: 'Ingreso',              valor: 'INGRESO' },
+      { frase: 'Periódica programada', valor: 'PERIÓDICA PROGRAMADA' },
+      { frase: 'Cambio de ocupación',  valor: 'CAMBIO DE OCUPACIÓN' },
+      { frase: 'Retorno laboral',      valor: 'RETORNO LABORAL' },
+      { frase: 'Post incapacidad',     valor: 'POST INCAPACIDAD' },
+      { frase: 'Egreso',               valor: 'EGRESO' },
+      { frase: 'Seguimiento',          valor: 'SEGUIMIENTO' }
+    ];
+    const plano = this._sinAcentos(ventana).toUpperCase();
+    const halladas = [];
+    for (const op of opciones) {
+      const frase = this._sinAcentos(op.frase).toUpperCase();
+      const idx = plano.indexOf(frase);
+      if (idx >= 0) halladas.push({ valor: op.valor, ini: idx, fin: idx + frase.length });
+    }
+    if (!halladas.length) return '';
+    halladas.sort((a, b) => a.ini - b.ini);
+    const marcadas = [];
+    let desde = 0;
+    for (const h of halladas) {
+      if (/[X✓✔☑]/.test(plano.slice(desde, h.ini))) marcadas.push(h.valor);
+      desde = h.fin;
+    }
+    return marcadas.length === 1 ? marcadas[0] : '';
+  }
+
+  /**
+   * Valor de un rótulo: el valor puede estar en el mismo renglón o en alguno
+   * de los siguientes (las IPS que arman el certificado en tabla de dos
+   * columnas separan el rótulo del valor).
+   * @param {string} text - Texto completo
+   * @param {RegExp} reRotulo - Rótulo buscado
+   * @param {Object} [opciones] - { corte: RegExp, maxLineas: number }
+   * @returns {string}
+   */
+  _valorTrasRotulo(text, reRotulo, opciones) {
+    const opts = opciones || {};
+    const maxLineas = opts.maxLineas || 4;
+    const m = text.match(reRotulo);
+    if (!m) return '';
+    let resto = text.slice(m.index + m[0].length);
+    if (opts.corte) {
+      const c = resto.search(opts.corte);
+      if (c >= 0) resto = resto.slice(0, c);
+    }
+    const lineas = resto.split('\n');
+    for (let i = 0; i < Math.min(lineas.length, maxLineas + 1); i++) {
+      const l = lineas[i].trim();
+      if (!l) continue;
+      if (opts.filtro && !opts.filtro(l)) continue;
+      return l;
+    }
+    return '';
+  }
+
+  /**
+   * Fecha que sigue a un rótulo, aunque el valor no esté pegado a él.
+   * La ventana se corta en el rótulo siguiente (para no confundir la fecha de
+   * atención con la de nacimiento) y nunca mira el documento entero.
+   * @returns {string} La fecha tal como viene (dd/mm/aaaa) o ''
+   */
+  _fechaTrasRotulo(text, reRotulo, reCorte) {
+    const m = text.match(reRotulo);
+    if (!m) return '';
+    let resto = text.slice(m.index + m[0].length);
+    if (reCorte) {
+      const c = resto.search(reCorte);
+      if (c >= 0) resto = resto.slice(0, c);
+    }
+    if (resto.length > 400) resto = resto.slice(0, 400);
+    const f = resto.match(/(\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{4})/) ||
+              resto.match(/(\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2})/);
+    return f ? f[1] : '';
+  }
+
+  /**
+   * Bloque de texto entre dos rótulos (por ejemplo, los exámenes que van
+   * entre "3. EXÁMENES REALIZADOS" y "4. RECOMENDACIONES LABORALES").
+   * @returns {string}
+   */
+  _bloqueEntre(text, reIni, reFin) {
+    const ini = text.search(reIni);
+    if (ini < 0) return '';
+    let resto = text.slice(ini);
+    const fin = resto.search(reFin);
+    if (fin >= 0) resto = resto.slice(0, fin);
+    return resto.replace(reIni, '').trim();
+  }
+
+  /** Sin acentos, para comparar rótulos que las IPS escriben con o sin tilde. */
+  _sinAcentos(s) {
+    return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════════
   // FORMATO GENÉRICO — fallback universal
   // ═══════════════════════════════════════════════════════════════════════════
 
@@ -443,11 +671,20 @@ class RemisionUtils {
         proc: m => this._capitalizeFirst(m[1].trim())
       },
       'Afiliación': {
-        patterns: [/(?:Afiliaci[óo]n|Empresa)[:\s]*(.*?)(?:\n|$)/i],
+        /* 📦1164 — "Empresa usuaria (en misión)" es la empresa donde está en
+           misión, NO el empleador. Sin este corte la afiliación salía con
+           "USUARIA (EN MISIÓN): NIT:" y el nombre del empleador se perdía. */
+        patterns: [
+          /(?:Afiliaci[óo]n|Empleador|Empresa(?!\s+usuaria))\s*:\s*([^\n]+?)(?=\s+NIT\s*:|$)/im,
+          /(?:Afiliaci[óo]n|Empresa(?!\s+usuaria))\s*([^\n]+?)(?=\n|$)/i
+        ],
         proc: m => m[1].trim().toUpperCase()
       },
       'Estado civil': {
-        patterns: [/Estado\s*civil[:\s]*(.*?)(?:\n|$)/i],
+        /* 📦1164 — el renglón trae más rótulos después ("ESTADO CIVIL: SOLTERO
+           ETNIA: Mestizo"): sin cortar ahí, el estado civil se comía el
+           resto del renglón. */
+        patterns: [/Estado\s*civil[:\s]*(.*?)(?=\s+[A-ZÁÉÍÓÚÑ]{3,}\s*:|\n|$)/i],
         proc: m => this._capitalizeFirst(m[1].trim())
       },
       'Evaluación Ocupacional': {
@@ -459,7 +696,10 @@ class RemisionUtils {
         proc: m => this._formatDate(m[1].trim())
       },
       'Cargo': {
-        patterns: [/Cargo[:\s]*([^:\n]+?)(?=\s*Fecha\s*de|$)/i],
+        /* 📦1164 — la "m" hace que el final de línea sea el fin del renglón:
+           sin ella el cargo nunca se leía (el PDF pone "Cargo: MESERO" al
+           final de un renglón con otros datos). */
+        patterns: [/Cargo[:\s]*([^:\n]+?)(?=\s*Fecha\s*de|$)/im],
         proc: m => m[1].trim().toUpperCase()
       },
       'Exámenes realizados': {
@@ -471,7 +711,9 @@ class RemisionUtils {
         proc: m => m[1].trim().toUpperCase() || 'NINGUNO'
       },
       'Incluir SVE': {
-        patterns: [/Incluir\s*SVE[:\s]*([^\n:]+?)(?=\s*(?:RESTRICCIONES|Concepto|$))/i],
+        /* 📦1164 — con la "m" el final de renglón cuenta: el valor de "INCLUIR
+           SVE" viene en el renglón siguiente. */
+        patterns: [/Incluir\s*SVE[:\s]*([^\n:]+?)(?=\s*(?:RESTRICCIONES|Concepto|$))/im],
         proc: m => !m[1].trim().startsWith('RESTRICCIONES') ? m[1].trim().toUpperCase() : 'NINGUNO'
       },
       'Restricciones Laborales': {
@@ -479,7 +721,11 @@ class RemisionUtils {
         proc: m => m[1].trim().toUpperCase() || 'NINGUNO'
       },
       'Concepto Medico': {
-        patterns: [/Concepto\s*Medico[:\s]*((?!LEVANTAMIENTO)[^:\n]+)/i],
+        /* 📦1164 — el rótulo va con tilde ("Concepto Médico") y el encabezado
+           del documento se llama "CONCEPTO MÉDICO OCUPACIONAL": sin el acento
+           se perdía el concepto, y con el acento se tomaba el encabezado
+           como si fuera el concepto. */
+        patterns: [/Concepto\s+M[eé]dico\s*(?::\s*|\s+)(?!OCUPACIONAL\b)((?!LEVANTAMIENTO)[^:\n]+)/i],
         proc: m => m[1].trim().toUpperCase() || 'NINGUNO'
       },
       'Concepto Manipulación Alimento': {
@@ -517,6 +763,22 @@ class RemisionUtils {
     // Nombre: post-check "SEXO:" residual
     if (data['Nombre Completo'] && data['Nombre Completo'].includes('SEXO:')) {
       data['Nombre Completo'] = data['Nombre Completo'].split('SEXO:')[0].trim();
+    }
+
+    /* 📦1164 — dos rótulos cuyo valor no viene pegado a ellos: la fecha de
+       atención y el tipo de evaluación. Si el patrón de arriba no los leyó,
+       se buscan con ventana (rótulo → renglones siguientes). */
+    if (!data['Fecha de Atención']) {
+      const fecha = this._fechaTrasRotulo(
+        text,
+        /Fecha\s*(?:de)?\s*atenci[óo]n\s*:?/i,
+        /Fecha\s*de\s*Nac/i
+      );
+      if (fecha) data['Fecha de Atención'] = this._formatDate(fecha);
+    }
+    if (!data['Evaluación Ocupacional']) {
+      const tipo = this._tipoEvaluacionCasillas(text);
+      if (tipo) data['Evaluación Ocupacional'] = tipo;
     }
 
     return data;
