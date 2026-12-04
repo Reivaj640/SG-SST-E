@@ -10,6 +10,93 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0/).
 
+## [0.1.254] - 2026-12-04
+
+> 🔴 **Esta versión recoge 67 commits** (del 17-nov al 4-dic-2026, del `📦1085` al `📦1157`).
+> La 0.1.253 salió el 17 de noviembre. Desde entonces la app recibió la **división de Gestión
+> Humana en dos módulos** (Selección y Contratación), la tanda de **desplegables y calendarios
+> propios** en seis módulos, las **tarjetas de indicadores** rehechas en diecisiete módulos, el
+> **menú de dos niveles** y la lectura del **3.3.6 de ausentismo desde la base**. El detalle
+> paquete por paquete está en [`Historial.md`](../Historial.md).
+
+### 📦1157 · Los filtros y las fechas de Selección ya son desplegables propios
+
+Los tres filtros de la lista (periodo, cargo y estado) y los siete campos de los cinco modales
+de Selección dejan los controles del navegador y pasan a los desplegables y al calendario
+propios que ya usan ausentismo, capacitaciones e inducciones. Por debajo los campos siguen
+siendo los mismos: los datos no cambian, cambia cómo se ven y cómo se eligen.
+
+### 📦1155-1156 · El expediente por encima del header, y las cards de Selección
+
+El expediente del trabajador y sus modales ya no quedan por debajo del header ni descentrados,
+y las cuatro tarjetas de Selección usan la misma estructura de las del dashboard.
+
+### 📦1151-1153 · Contratación: documentos, seguimiento ST-09 y baja con motivo
+
+La pestaña de documentos de contratación, el seguimiento de procesos de selección según ST-09
+y la baja lógica con motivo, con un modal que ya no se cierra solo.
+
+### 📦1135-1146 · Gestión Humana se divide en dos módulos
+
+El módulo queda partido en **Selección** y **Contratación**: andamiaje, vistas, dashboard y
+costura entre los dos. Las siete pantallas del módulo y el dashboard de selección muestran sus
+cards con la curva de 12 meses. La sección de Afiliaciones salió del módulo y sus certificados
+quedan en la ficha del trabajador, que ahora muestra un panel a la vez.
+
+### 📦1149 · La pantalla de empresas
+
+La pantalla de empresas muestra la tarjeta de la última sesión y una grilla de chips para
+encontrar la empresa de un vistazo.
+
+### 📦1113-1132 · Las tarjetas de indicadores quedan dentro de una card
+
+En diecisiete módulos las tarjetas de indicadores dejan de ser una tira suelta y quedan dentro
+de una card: recursos, inducciones, presupuesto, panel, capacitaciones, objetivos, gestión
+integral, evaluación inicial, verificación, plan de trabajo, archivo y retención, evaluación de
+proveedores, evaluación de selección, gestión del cambio, gestión de salud, evaluaciones
+médicas y gestión humana.
+
+### 📦1104-1108 · Desplegables y calendario propios en cuatro módulos
+
+COPASST y Comité de Convivencia (la fecha y las dos horas del generador de actas),
+capacitaciones (la fecha, la hora y el tipo del modal Editar, y los cuatro filtros de la lista)
+e inducciones (los seis campos de inducción y reinducción).
+
+### 📦1101 · El formulario de registro de ausentismo
+
+Los cinco campos pasan a desplegables propios con calendario, sin romper los contratos de
+datos, y el calendario ya no se cierra al cambiar de mes.
+
+### 📦1095-1096 · El 3.3.6 de ausentismo mide sobre la base
+
+Las vistas del 3.3.6 piden las filas a SQLite y caen al Excel cuando la empresa no tiene filas
+en la base, el histórico duplicado se deduplica en el importador y Editar escribe en la base.
+
+### 📦1099-1100 · La cédula se busca en las demás empresas
+
+El formulario de registro y la búsqueda global buscan la cédula también en las otras
+empresas y en la base de Gestión Humana, y la app dice en cuál está la persona.
+
+### 📦1109 · El menú tiene dos niveles
+
+Primero las secciones y después sus módulos.
+
+### 📦1110 · Los datos del documento se corrigen antes de exportar o mandar a firma
+
+### Correcciones sueltas
+
+`📦1085` los seis `.bat` del repo volvieron a CRLF, porque `cmd.exe` los desarma con LF. `📦1089`
+el botón Eliminar ya no deja la configuración local zombi de una empresa que el servidor no
+tiene. `📦1090` la pestaña de firma electrónica ya no muestra personas de prueba. `📦1091` el
+export de presupuesto avisa dónde quedó el archivo y sale con el formato oficial GI-FO-043.
+`📦1093` el velo del modal de inducciones ya no deja desplazar el fondo. `📦1094` el selector de
+presupuesto ya no agarra el xlsx genérico cuando hay dos archivos por año. `📦1097` la columna
+INGRESO ya no muestra 0 tras importar el Excel legacy. `📦1098` el botón Acciones junta Importar,
+Exportar y Borrar base de personal, y borrar pide confirmación. `📦1102` las tarjetas de
+presupuesto del módulo de recursos ya tienen la misma organización, con su barra de avance.
+`📦1103` el home de ausentismo tiene cinco tarjetas de indicador y su tipografía crece con el
+ancho de la ventana.
+
 ## [0.1.253] - 2026-11-16
 
 > 🔴 **Esta versión recoge diecinueve días de trabajo** (del 28-oct al 16-nov-2026). La 0.1.252

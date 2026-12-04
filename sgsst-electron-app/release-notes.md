@@ -1,48 +1,62 @@
-# K+AIR v0.1.253
+# K+AIR v0.1.254
 
 > Esto es para el **usuario final**. Para trabajar sobre la aplicación, ver
 > [`PROMPT.md`](../PROMPT.md) y [`Historial.md`](../Historial.md).
 
-## Los anexos de cada empresa, y su contrafirma, en un solo lugar
+## El menú ahora tiene dos niveles
 
-Dentro de **Configuración**, en la ficha de cada empresa, hay ahora un panel con los dos anexos:
-el **Anexo de Encargo** y el **Anexo de Nube**. Ahí se ve en qué punto está cada uno, y ahí se
-hacen las dos cosas que el operador tenía que hacer por otros lados:
+El menú de la izquierda muestra primero las **secciones** y, dentro de cada una, sus
+**módulos**. Antes todo venía en una sola lista.
 
-1. **Abrir la suscripción** y mandar el enlace a la Empresa.
-2. **Verificar a quien firmó** por la Empresa (solo en el Anexo de Encargo: el Anexo de Nube lo
-   coteja el servicio solo).
-3. **Pedir el código de contrafirma** y **contrafirmar**.
+## Las tarjetas de indicadores ahora están dentro de una card
 
-Hasta ahora, la contrafirma del Anexo de Encargo se hacía desde la app, pero la del **Anexo de
-Nube** —la que deja el instrumento realmente ejecutado— no: las rutas existían en el servidor,
-pero en la aplicación no había ningún camino, y había que ejecutarla a mano, por consola, con un
-paso a paso escrito. Eso era una fuente de errores y de actos sin rastro claro.
+En diecisiete módulos —recursos, inducciones, presupuesto, panel, capacitaciones, objetivos,
+gestión integral, evaluación inicial, verificación, plan de trabajo, archivo y retención,
+evaluación de proveedores, evaluación de selección, gestión del cambio, gestión de salud,
+evaluaciones médicas y gestión humana— las tarjetas de indicadores dejaron de ser una tira
+suelta y quedaron dentro de una card, como las del Inicio.
 
-Ahora **los dos anexos se hacen igual, desde el mismo lugar**. El código de la contrafirma sigue
-salendo al buzón de protección de datos de K+AIR —nunca al de la Empresa— y el motivo del acto
-sigue siendo obligatorio: es lo que queda escrito en el expediente de por qué se contrafirmó.
+## Los filtros y las fechas se ven igual en toda la app
 
-## El panel de anexos ya no desaparece
+Los filtros y los campos de fecha de **ausentismo**, **COPASST**, **Comité de Convivencia**,
+**capacitaciones**, **inducciones** y **Selección** ya no usan la lista gris del navegador ni el
+calendario del navegador: usan los desplegables y el calendario propios de K+AIR, con el mismo
+estilo en todos los módulos. Los datos no cambian; cambia cómo se eligen.
 
-Un defecto molesto: el panel de los anexos **a veces no aparecía**, aunque todo estuviera bien.
-La causa era el *cache-bust* (el `?v=`) de la vista: la hoja y el iframe se habían quedado con el
-token viejo, así que el navegador pedía una versión anterior del documento. El síntoma era "no
-hay nada", y el problema estaba en un archivo que nadie había tocado.
+## Gestión Humana ahora son dos módulos
 
-Los tres tokens van ahora al compás, y hay una comprobación automática que lo verifica en cada
-corrida de las pruebas.
+Lo que antes era un solo módulo se dividió en **Selección** y **Contratación**. En Selección
+están los filtros de periodo, cargo y estado, el seguimiento de procesos según **ST-09**, la
+pestaña de documentos de contratación y la **baja lógica con motivo** (el formulario ya no se
+cierra solo). Las pantallas del módulo muestran sus tarjetas con la curva de 12 meses.
 
-## La tanda de la firma electrónica
+## El 3.3.6 de ausentismo lee de la base
 
-Esta versión también recoge lo que se hizo en el servicio de firma durante estas semanas: se
-firmaron y contrafirmaron el **Anexo de Nube v1.4** y el **Anexo de Encargo 2026-11-12** (con sus
-actas), se regeneró el manifiesto de preparación legal y se actualizaron los documentos públicos
-para que digan lo que ahora es cierto. Ese trabajo no cambia lo que se ve en pantalla: cambia lo
-que el sistema puede demostrar. El detalle está en [`Historial.md`](../Historial.md).
+Las vistas del 3.3.6 piden los registros a la base de datos y solo caen al Excel cuando la
+empresa no tiene registros en ella. El histórico duplicado se deduplica al importar y
+**Editar** escribe en la base. Además, al buscar una cédula la app la busca también en las
+demás empresas y dice en cuál está la persona.
+
+## La pantalla de empresas
+
+La pantalla de empresas muestra la tarjeta de la última sesión y una grilla de chips para
+encontrar la empresa de un vistazo.
+
+## Correcciones
+
+- El expediente del trabajador y sus modales ya no quedan por debajo del header ni descentrados.
+- El velo del modal de inducciones ya no deja desplazar el fondo.
+- El export de presupuesto avisa dónde quedó el archivo y sale con el formato oficial GI-FO-043.
+- El selector de presupuesto ya no agarra el archivo genérico cuando hay dos por año.
+- La columna INGRESO ya no muestra 0 tras importar el Excel legacy.
+- El botón Eliminar ya no deja la configuración local de una empresa que el servidor ya no tiene.
+- La pestaña de firma electrónica ya no muestra personas de prueba.
 
 ## Si usabas la app instalada
 
-Esta versión es una instalación nueva. Si tienes la anterior, **actualiza con el instalador**
-(`K-AIR-Setup-0.1.253.exe`): la anterior era de finales de octubre y no tenía el panel de los
-anexos ni ninguna parte del trabajo de firma electrónica.
+Actualiza con el instalador (`K-AIR-Setup-0.1.254.exe`): la anterior es del 17 de noviembre y
+no trae nada de esta versión.
+
+Al actualizar te va a **volver a pedir la autorización de datos**. Es un defecto conocido: la
+pantalla de consentimiento se vuelve a mostrar cada vez que cambia el número de versión,
+aunque el texto legal no haya cambiado.
