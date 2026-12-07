@@ -6,7 +6,7 @@
     <title>FURAT - Gestión de Reportes de Accidentes</title>
   <link rel="stylesheet" href="../../../assets/css/google-fonts.css">
     <link rel="stylesheet" href="../../../assets/css/font-awesome.min.css">
-    <link rel="stylesheet" href="reportes-accidentes-view.css?v=FURAT-20260918-premium-fix2">
+    <link rel="stylesheet" href="reportes-accidentes-view.css?v=FURAT-20261207-v3-compacta">
 </head>
 <body>
     <div class="furat-app">
@@ -55,47 +55,80 @@
             </nav>
         </header>
 
-        <!-- 📦658 — KPI Strip oficial (Sistema Visual v1.0) -->
-        <div class="kpi-strip" role="region" aria-label="Indicadores de reportes de accidentes">
-            <div class="kpi-strip__item">
-                <div class="kpi-strip__icon kpi-strip__icon--primary">
-                    <i class="fas fa-file-medical" aria-hidden="true"></i>
+        <!-- 📦1169 — CARDS v2 (card dentro de card). El mismo patrón del 3.1.4
+             (evaluaciones-medicas) y de la Selección: la EXTERNA con el tono
+             suave y el pie, la INTERNA (clara) con rótulo, valor + chip, bajada
+             y curva. Reemplazan la tira vieja (📦658, "KPI Strip oficial v1.0"),
+             que era una fila de 4 mini-KPI sin contexto.
+             EL DATO NO CAMBIA: los 4 valores son los mismos de siempre (los
+             archivos y las carpetas). Lo que llega es la forma, el chip (que dice
+             cuántos reportes tienen ficha), la bajada, la curva de 12 meses y el
+             pie que lleva al dato. -->
+        <div class="furat-kpi-cards" role="list" aria-label="Indicadores de reportes de accidentes">
+            <!-- 1 · Total FURAT: los archivos del módulo -->
+            <article class="furat-kair-kpi furat-kair-kpi--v2" role="listitem" data-kpi="total">
+                <div class="furat-kair-kpi__inner">
+                    <span class="furat-kair-kpi__label">Total FURAT</span>
+                    <div class="furat-kair-kpi__top">
+                        <span class="furat-kair-kpi__value" id="statTotal">—</span>
+                        <span class="furat-kair-kpi__chip furat-kair-kpi__chip--blue" id="chipTotal">—</span>
+                    </div>
+                    <p class="furat-kair-kpi__sub" id="subTotal">Archivos en el módulo</p>
+                    <div class="furat-kair-kpi__spark" id="sparkTotal"></div>
                 </div>
-                <div class="kpi-strip__content">
-                    <span class="kpi-strip__label">Total FURAT</span>
-                    <span class="kpi-strip__value" id="statTotal">—</span>
+                <button type="button" class="furat-kair-kpi__foot" data-kpi-foot="total">
+                    <span data-kpi-foot-text="total">Ver la biblioteca</span>
+                    <span class="furat-kair-kpi__foot__arrow" aria-hidden="true">&rarr;</span>
+                </button>
+            </article>
+            <!-- 2 · Accidentes del año: el que lleva la curva de 12 meses -->
+            <article class="furat-kair-kpi furat-kair-kpi--v2" role="listitem" data-kpi="anio">
+                <div class="furat-kair-kpi__inner">
+                    <span class="furat-kair-kpi__label">Accidentes del año</span>
+                    <div class="furat-kair-kpi__top">
+                        <span class="furat-kair-kpi__value" id="statCurrentYear">—</span>
+                        <span class="furat-kair-kpi__chip furat-kair-kpi__chip--green" id="chipYear">—</span>
+                    </div>
+                    <p class="furat-kair-kpi__sub" id="subYear">Este año</p>
+                    <div class="furat-kair-kpi__spark" id="sparkYear"></div>
                 </div>
-            </div>
-            <div class="kpi-strip__divider" aria-hidden="true"></div>
-            <div class="kpi-strip__item">
-                <div class="kpi-strip__icon kpi-strip__icon--info">
-                    <i class="fas fa-calendar-alt" aria-hidden="true"></i>
+                <button type="button" class="furat-kair-kpi__foot" data-kpi-foot="anio">
+                    <span data-kpi-foot-text="anio">Ver la distribución por año</span>
+                    <span class="furat-kair-kpi__foot__arrow" aria-hidden="true">&rarr;</span>
+                </button>
+            </article>
+            <!-- 3 · Accidentes del mes -->
+            <article class="furat-kair-kpi furat-kair-kpi--v2" role="listitem" data-kpi="mes">
+                <div class="furat-kair-kpi__inner">
+                    <span class="furat-kair-kpi__label">Accidentes del mes</span>
+                    <div class="furat-kair-kpi__top">
+                        <span class="furat-kair-kpi__value" id="statCurrentMonth">—</span>
+                        <span class="furat-kair-kpi__chip furat-kair-kpi__chip--blue" id="chipMonth">—</span>
+                    </div>
+                    <p class="furat-kair-kpi__sub" id="subMonth">Este mes</p>
+                    <div class="furat-kair-kpi__spark" id="sparkMonth"></div>
                 </div>
-                <div class="kpi-strip__content">
-                    <span class="kpi-strip__label" id="statYearLabel">Este Año</span>
-                    <span class="kpi-strip__value" id="statCurrentYear">—</span>
+                <button type="button" class="furat-kair-kpi__foot" data-kpi-foot="mes">
+                    <span data-kpi-foot-text="mes">Ver la tendencia</span>
+                    <span class="furat-kair-kpi__foot__arrow" aria-hidden="true">&rarr;</span>
+                </button>
+            </article>
+            <!-- 4 · Carpetas (períodos archivados) -->
+            <article class="furat-kair-kpi furat-kair-kpi--v2" role="listitem" data-kpi="carpetas">
+                <div class="furat-kair-kpi__inner">
+                    <span class="furat-kair-kpi__label">Carpetas</span>
+                    <div class="furat-kair-kpi__top">
+                        <span class="furat-kair-kpi__value" id="statFolders">—</span>
+                        <span class="furat-kair-kpi__chip furat-kair-kpi__chip--slate" id="chipFolders">—</span>
+                    </div>
+                    <p class="furat-kair-kpi__sub" id="subFolders">Períodos archivados</p>
+                    <div class="furat-kair-kpi__spark" id="sparkFolders"></div>
                 </div>
-            </div>
-            <div class="kpi-strip__divider" aria-hidden="true"></div>
-            <div class="kpi-strip__item">
-                <div class="kpi-strip__icon kpi-strip__icon--warning">
-                    <i class="fas fa-calendar-day" aria-hidden="true"></i>
-                </div>
-                <div class="kpi-strip__content">
-                    <span class="kpi-strip__label" id="statMonthLabel">Este Mes</span>
-                    <span class="kpi-strip__value" id="statCurrentMonth">—</span>
-                </div>
-            </div>
-            <div class="kpi-strip__divider" aria-hidden="true"></div>
-            <div class="kpi-strip__item">
-                <div class="kpi-strip__icon kpi-strip__icon--success">
-                    <i class="fas fa-folder" aria-hidden="true"></i>
-                </div>
-                <div class="kpi-strip__content">
-                    <span class="kpi-strip__label">Carpetas</span>
-                    <span class="kpi-strip__value" id="statFolders">—</span>
-                </div>
-            </div>
+                <button type="button" class="furat-kair-kpi__foot" data-kpi-foot="carpetas">
+                    <span data-kpi-foot-text="carpetas">Ver las carpetas</span>
+                    <span class="furat-kair-kpi__foot__arrow" aria-hidden="true">&rarr;</span>
+                </button>
+            </article>
         </div>
 
         <!-- MAIN -->
@@ -646,7 +679,7 @@
     <!-- 📦676 — Sistema de notificaciones moderno unificado (KAIRToast).
          Se autoinstancia en window.KAIRToast. Mismo sistema que el resto de la app. -->
     <script src="../../../assets/js/kair-toast.js?v=TOAST-20260930-realm-fix"></script>
-    <script src="reportes-accidentes-viewer.js?v=FURAT-20260918-premium-fix2"></script>
+    <script src="reportes-accidentes-viewer.js?v=FURAT-20261207-v3-compacta"></script>
     <!-- 📦608-fix15 — File-viewer bundle (IIFE web-full) + helper genérico -->
     <script src="../../../renderer/file-viewer-assets/flyfish-file-viewer-web-full.iife.js"></script>
     <script src="../../../shared/file-viewer.js"></script>

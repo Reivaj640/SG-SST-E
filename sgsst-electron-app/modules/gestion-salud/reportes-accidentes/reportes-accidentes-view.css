@@ -987,89 +987,149 @@ body {
     border-bottom-color: var(--furat-primary);
 }
 
-/* ─── KPI Strip oficial ─── */
-.kpi-strip {
-    display: flex;
-    align-items: stretch;
-    background: var(--furat-bg-card);
-    border: 1px solid var(--furat-border);
-    border-radius: 10px;
-    box-shadow: var(--furat-shadow-sm);
-    padding: 1rem 1.25rem;
-    /* 📦773 — Alinear con el header y el contenido (antes iba a todo el ancho,
-       desalineado con el resto que está inset ~23px) */
+
+
+/* ─── 📦1169 · CARDS v2 (card dentro de card) ───
+   El mismo patrón del 3.1.4 (evaluaciones-medicas) y de la Selección: la
+   EXTERNA con el tono suave y el pie, la INTERNA (clara) con rótulo, valor
+   + chip, bajada y curva de 12 meses.
+   Todo sale de los tokens de ESTE módulo: el modo oscuro ya está completo,
+   así que los tokens se invierten solos (no hay que escribir un solo hex
+   para el tema oscuro). ─── */
+.furat-kpi-cards {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    /* 📦1169 · El mismo margen lateral que el header (📦773): las cards
+       se alinean con el contenido de abajo y no quedan pegadas al
+       borde del iframe. flex-shrink:0 las mantiene fijas arriba, como
+       la tira vieja (no se encogen si la pantalla esta baja). */
     margin: 0 clamp(16px, 1.8vw, 28px) 16px;
-    flex-shrink: 0; /* no se encoge en la cadena flex */
-    gap: 0;
-    overflow: hidden;
-}
-.kpi-strip__item {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0 0.5rem;
-}
-.kpi-strip__item:first-child { padding-left: 0; }
-.kpi-strip__item:last-child { padding-right: 0; }
-.kpi-strip__divider {
-    width: 1px;
-    align-self: center;
-    height: 40px;
-    background: var(--furat-border);
-    flex-shrink: 0;
-    margin: 0 0.5rem;
-}
-.kpi-strip__icon {
-    width: 40px;
-    height: 40px;
-    border-radius: 10px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1.0625rem;
     flex-shrink: 0;
 }
-.kpi-strip__icon--primary {
-    background: var(--furat-primary-light);
-    color: var(--furat-primary);
-}
-.kpi-strip__icon--info {
-    background: var(--furat-info-light);
-    color: var(--furat-info);
-}
-.kpi-strip__icon--warning {
-    background: var(--furat-warning-light);
-    color: #b8860b;
-}
-.kpi-strip__icon--success {
-    background: var(--furat-success-light);
-    color: var(--furat-success);
-}
-.kpi-strip__content {
+@media (max-width: 1100px) { .furat-kpi-cards { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 620px) { .furat-kpi-cards { grid-template-columns: 1fr; } }
+.furat-kair-kpi {
+    --furat-kpi-gap: 5px;
+    --furat-kpi-pad-x: 12px;
     display: flex;
     flex-direction: column;
-    gap: 0.125rem;
-    min-width: 0;
-}
-.kpi-strip__label {
-    font-size: 0.75rem;
-    text-transform: uppercase;
-    letter-spacing: 0.025em;
-    color: var(--furat-text-secondary);
-    font-weight: 500;
-    line-height: 1.2;
-    white-space: nowrap;
+    align-items: stretch;
+    gap: 0;
+    padding: var(--furat-kpi-gap) var(--furat-kpi-gap) 0;
+    /* 📦1169 · El alto lo manda el CONTENIDO, como en la card compacta de
+       la REFERENCIA (la "Seleccion y Contratacion" de gestion humana,
+       `shared/kpi-cards.css`): sin min-height, con el padding, los
+       tamanos de letra y la curva plana de la referencia. Medido en el
+       navegador: la referencia da 118,05 px a 1280 de iframe y 125,78 px
+       a 1800; este modulo da 117,30 px y 124,95 px (0,8 px menos: su
+       card es 12 px mas angosta por el margen lateral). */
+    background: var(--furat-bg-app);
+    border: 1px solid var(--furat-border);
+    border-radius: var(--furat-radius-md);
     overflow: hidden;
-    text-overflow: ellipsis;
+    width: 100%;
+    text-align: left;
+    box-shadow: var(--furat-shadow);
+    transition: box-shadow var(--furat-transition), transform var(--furat-transition);
 }
-.kpi-strip__value {
-    font-size: 1.75rem;
+.furat-kair-kpi:hover { box-shadow: var(--furat-shadow-md); transform: translateY(-1px); }
+.furat-kair-kpi__inner {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--furat-bg-card);
+    border: 1px solid var(--furat-border);
+    border-radius: calc(var(--furat-radius-md) - 6px);
+    padding: 7px var(--furat-kpi-pad-x) 5px;
+}
+.furat-kair-kpi__label {
+    display: block;
+    font-size: 9.5px;
+    line-height: 1.2;
     font-weight: 700;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+    color: var(--furat-text-secondary);
+}
+.furat-kair-kpi__top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 3px;
+}
+.furat-kair-kpi__value {
+    font-family: var(--furat-font-display);
+    font-size: 20px;
+    font-weight: 800;
+    line-height: 1.15;
     color: var(--furat-text-primary);
-    line-height: 1.1;
     font-variant-numeric: tabular-nums;
+}
+.furat-kair-kpi__chip {
+    margin-left: auto;
+    font: 700 10px/1.1 var(--furat-font);
+    letter-spacing: .2px;
+    padding: 3px 7px;
+    border-radius: 999px;
+    white-space: nowrap;
+    background: var(--furat-blue-soft);
+    color: var(--furat-primary);
+}
+.furat-kair-kpi__chip--green { background: var(--furat-success-light); color: var(--furat-success); }
+.furat-kair-kpi__chip--amber { background: var(--furat-warning-light); color: var(--furat-warning); }
+.furat-kair-kpi__chip--red { background: var(--furat-danger-light); color: var(--furat-danger); }
+.furat-kair-kpi__chip--slate { background: var(--furat-slate-soft); color: var(--furat-text-secondary); }
+.furat-kair-kpi__sub {
+    margin: 2px 0 0;
+    font-size: 10.5px;
+    line-height: 1.25;
+    color: var(--furat-text-secondary);
+}
+.furat-kair-kpi__spark {
+    margin-top: auto;
+    padding-top: 3px;
+    color: var(--furat-primary);
+}
+.furat-kair-kpi__spark--green { color: var(--furat-success); }
+.furat-kair-kpi__spark--amber { color: var(--furat-warning); }
+.furat-kair-kpi__spark--red { color: var(--furat-danger); }
+.furat-kair-kpi__spark--slate { color: var(--furat-text-muted); }
+.furat-kair-kpi__spark__svg { display: block; width: 100%; height: auto; overflow: visible; }
+.furat-kair-kpi__spark__area { fill-opacity: 1; }
+.furat-kair-kpi__spark__line { stroke-linecap: round; stroke-linejoin: round; }
+.furat-kair-kpi__spark__guide { stroke-dasharray: 2 3; }
+.furat-kair-kpi__spark__halo { opacity: .16; }
+.furat-kair-kpi__spark__dot { opacity: 1; }
+.furat-kair-kpi__foot {
+    margin: 0 calc(var(--furat-kpi-gap) * -1);
+    padding: 5px calc(var(--furat-kpi-gap) + var(--furat-kpi-pad-x)) 6px;
+    width: 100%;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: none;
+    border: 0;
+    border-top: 1px solid var(--furat-border);
+    color: var(--furat-text-secondary);
+    font: 700 11px/1.2 var(--furat-font);
+    text-align: left;
+    cursor: pointer;
+    transition: color var(--furat-transition);
+}
+.furat-kair-kpi__foot:hover { color: var(--furat-primary); }
+.furat-kair-kpi__foot:focus-visible { outline: 2px solid var(--furat-primary); outline-offset: -2px; }
+.furat-kair-kpi__foot__arrow { transition: transform var(--furat-transition); }
+.furat-kair-kpi__foot:hover .furat-kair-kpi__foot__arrow { transform: translateX(3px); }
+/* 📦1169 · El destello de la sección a la que llega el pie de una card. */
+.furat-destacado { animation: furat-destacado 1.4s ease-out; }
+@keyframes furat-destacado {
+    0% { box-shadow: 0 0 0 3px var(--furat-primary-light); }
+    100% { box-shadow: 0 0 0 3px transparent; }
 }
 
 /* ─── Hero de bienvenida ─── */
@@ -1315,10 +1375,7 @@ body {
    el bloque [data-theme^="dark"] de arriba los re-colorea. Las reglas viejas
    con hex fijo (k-section-card / header-back-btn / em-tab) se eliminaron. ─── */
 
-[data-theme^="dark"] .kpi-strip { background: var(--furat-bg-card); border-color: var(--furat-border); }
-[data-theme^="dark"] .kpi-strip__divider { background: var(--furat-border); }
-[data-theme^="dark"] .kpi-strip__label { color: var(--furat-text-secondary); }
-[data-theme^="dark"] .kpi-strip__value { color: var(--furat-text-primary); }
+
 
 [data-theme^="dark"] .furat-hero { background: linear-gradient(135deg, rgba(77, 166, 255, 0.1) 0%, var(--furat-bg-card) 100%); border-color: var(--furat-border); border-left-color: var(--furat-primary); }
 [data-theme^="dark"] .furat-hero__title { color: var(--furat-text-primary); }
@@ -1343,14 +1400,10 @@ body {
 
 /* ─── Responsive ─── */
 @media (max-width: 1024px) {
-    .kpi-strip { flex-wrap: wrap; }
-    .kpi-strip__item { min-width: 50%; padding: 0.5rem; }
-    .kpi-strip__divider { display: none; }
     .furat-dashboard__sections { grid-template-columns: 1fr; }
     .furat-dashboard__section--wide { grid-column: auto; }
 }
 @media (max-width: 768px) {
-    .kpi-strip__item { min-width: 100%; }
     .furat-hero { flex-direction: column; align-items: stretch; }
     .furat-hero__actions { width: 100%; }
     .furat-hero__actions .furat-btn { flex: 1; }

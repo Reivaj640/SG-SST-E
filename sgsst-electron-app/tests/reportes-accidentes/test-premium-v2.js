@@ -118,8 +118,10 @@ check('Layout: html/body height 100% + body overflow hidden (el body NO scrollea
 check('Layout: .furat-app height 100% (no min-height 100vh) + overflow hidden',
   /\.furat-app \{[^}]*height: 100%;[^}]*overflow: hidden;/.test(flat) &&
   !/\.furat-app \{[^}]*min-height: 100vh;/.test(flat));
-check('Layout: .kpi-strip flex-shrink:0 y alineado con el header (margin lateral clamp)',
-  /\.kpi-strip \{[^}]*margin: 0 clamp\(16px, 1\.8vw, 28px\) 16px;[^}]*flex-shrink: 0;/.test(flat));
+check('Layout: la tira vieja .kpi-strip ya no esta (📦1169 la cambio por las cards v2)',
+  !/\.kpi-strip[\s{]/.test(flat) && !html.includes('kpi-strip'));
+check('Layout: .furat-kpi-cards flex-shrink:0 y alineado con el header (margin lateral clamp)',
+  /\.furat-kpi-cards \{[^}]*margin: 0 clamp\(16px, 1\.8vw, 28px\) 16px;[^}]*flex-shrink: 0;/.test(flat));
 check('Layout: .furat-header-v2 con flex-shrink:0 (no se encoge)',
   /\.furat-header-v2 \{[^}]*flex-shrink: 0;/.test(flat));
 check('Layout: el iframe llena el alto (flex:1 + height:100% + min-height:0)',
@@ -131,9 +133,30 @@ check('Layout: el contenedor NO scrollea (height 100% + overflow hidden, no auto
   /this\.container\.style\.overflow = 'hidden';/.test(logic) &&
   !/this\.container\.style\.height = 'auto';/.test(logic));
 
+// ══════════════ F1. 📦1169 · El sello se DERIVA, no se fija ══════════════
+// PROMPT.md §5.3 (el token del iframe tambien sube) + trampa 28 (un check
+// que fija el literal `?v=` se rompe en el proximo bumpeo y su mutacion
+// queda vacia sin avisar). El sello se LEE del HTML y lo que se comprueba
+// es que los 4 sitios lleven el MISMO, que no quede ninguno viejo colgado
+// y que no retroceda.
+const SELLO = (html.match(/reportes-accidentes-view\.css\?v=([^"'\s&]+)/) || [, ''])[1];
+const SELLO_MIN = [20261207, 2];   // [AAAAMMDD, vN] · lo que dejo la 1169
+function ordenSello(s) {
+  const m = /^FURAT-(\d{8})(?:-v(\d+))?/.exec(s || '');
+  return m ? [parseInt(m[1], 10), m[2] ? parseInt(m[2], 10) : 0] : null;
+}
+function noRetrocede(s, min) {
+  const a = ordenSello(s);
+  if (!a) return false;
+  return a[0] > min[0] || (a[0] === min[0] && a[1] >= min[1]);
+}
+function tokensSello(txt) {
+  return [...new Set(txt.match(/FURAT-\d{8}-v\d+-[a-z0-9-]+/g) || [])];
+}
+
 // ══════════════ F. COMPONENTE (IFRAME) ══════════════
-check('Componente: el iframe lleva ?v=FURAT-20260930-toast-realm-fix',
-  logic.includes('&v=FURAT-20260930-toast-realm-fix'));
+check('Componente: el iframe lleva el sello vigente del modulo (no un token viejo)',
+  logic.includes('&v=' + SELLO), SELLO);
 check('Componente: un render repetido no duplica el listener (remove antes de add)',
   /if \(this\._messageHandler\) \{\s*\n\s*window\.removeEventListener\('message', this\._messageHandler\);\s*\n\s*\}/.test(logic));
 check('Componente: destroy() remueve el listener',
@@ -154,12 +177,22 @@ check('JS: sintaxis válida de logic.js',
   (function () { try { new Function(logic); return true; } catch (e) { return false; } })());
 
 // ══════════════ H. CACHE-BUST Y HTML ══════════════
-check('Cache-bust: el <link> del CSS lleva ?v=FURAT-20260918-premium-fix2',
-  html.includes('reportes-accidentes-view.css?v=FURAT-20260918-premium-fix2'));
-check('Cache-bust: el <script> del viewer lleva ?v=FURAT-20260918-premium-fix2',
-  html.includes('reportes-accidentes-viewer.js?v=FURAT-20260918-premium-fix2'));
-check('Cache-bust: index.html carga logic.js con ?v=FURAT-20260930-toast-realm-fix',
-  indexHtml.includes('reportes-accidentes-logic.js?v=FURAT-20260930-toast-realm-fix'));
+check('Cache-bust: el sello del modulo tiene el formato FURAT-AAAAMMDD-vN-descripcion',
+  /^FURAT-\d{8}-v\d+-[a-z0-9-]+$/.test(SELLO), SELLO || 'no se encontro');
+check('Cache-bust: los 4 sitios llevan el MISMO sello (el token se mueve con cada cambio)',
+  SELLO !== '' &&
+  html.includes('reportes-accidentes-view.css?v=' + SELLO) &&
+  html.includes('reportes-accidentes-viewer.js?v=' + SELLO) &&
+  logic.includes('&v=' + SELLO) &&
+  indexHtml.includes('reportes-accidentes-logic.js?v=' + SELLO), SELLO);
+check('Cache-bust: no queda NINGUN sello viejo colgado en los 4 sitios',
+  tokensSello(html).length === 1 && tokensSello(html)[0] === SELLO &&
+  tokensSello(logic).length === 1 && tokensSello(logic)[0] === SELLO &&
+  tokensSello(indexHtml).length === 1 && tokensSello(indexHtml)[0] === SELLO,
+  'html: ' + tokensSello(html).join(',') + ' · logic: ' + tokensSello(logic).join(',') +
+  ' · index: ' + tokensSello(indexHtml).join(','));
+check('Cache-bust: el sello no retrocede al minimo que dejo la 1169',
+  noRetrocede(SELLO, SELLO_MIN), SELLO + ' · minimo: ' + SELLO_MIN.join('/'));
 check('Fuentes: Manrope + DM Sans se cargan LOCALES (sin CDN: la app trabaja sin internet)',
   html.includes('assets/css/google-fonts.css') &&
   !html.includes('fonts.googleapis.com') &&

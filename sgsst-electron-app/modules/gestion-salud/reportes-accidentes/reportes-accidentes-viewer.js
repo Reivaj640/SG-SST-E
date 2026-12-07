@@ -94,6 +94,13 @@ function setupEventListeners() {
     // 📦680 — Botón "Agregar período" + modal de crear carpeta
     setupCreateFolderModal();
 
+    // 📦1169 — Pies de las 4 cards del Resumen
+    setupFuratKpiFeet();
+
+    // 📦1169 · No hay listener de resize: con el viewBox FIJO de la
+    // referencia, la curva escala sola con el ancho (es el CSS el que
+    // estira el SVG), asi que no hay nada que repintar.
+
     // 📦679 — Hero del dashboard eliminado. La subida se hace desde la drop
     // zone de la biblioteca, y la exploración desde el tab "Biblioteca" del header.
     // 📦677 — Botón "Subir FURAT" del header eliminado (uploadCta).
@@ -313,6 +320,10 @@ async function loadAnalytics() {
         var result = await callParentAPI('furat-get-analytics', { companyName: params.companyName });
         if (!result || !result.analytics) return;
         var analytics = result.analytics;
+        // 📦1169 · La analytics es la que trae la fecha real del accidente:
+        // de ahi salen el chip y la curva de las cards.
+        furatKpiState.analytics = analytics;
+        renderFuratCards();
         var withMeta = analytics.withMetadata || 0;
         var hint = document.getElementById('analyticsHint');
         if (hint) {
@@ -531,6 +542,15 @@ function showDashboardLoading() {
     document.getElementById('statCurrentYear').textContent = '—';
     document.getElementById('statCurrentMonth').textContent = '—';
     document.getElementById('statFolders').textContent = '—';
+    // 📦1169 · Los chips y las curvas también vuelven a su estado de espera.
+    ['chipTotal', 'chipYear', 'chipMonth', 'chipFolders'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.textContent = '—';
+    });
+    ['sparkTotal', 'sparkYear', 'sparkMonth', 'sparkFolders'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.innerHTML = '';
+    });
     document.getElementById('yearBars').innerHTML = `
         <div class="furat-empty-state">
             <i class="fas fa-chart-bar"></i>
@@ -544,13 +564,181 @@ function showDashboardLoading() {
     // 📦679 — Hero del dashboard eliminado, ya no se actualiza.
 }
 
+// ═══════════════════════════════════════════════════════════════
+// 📦1169 · LAS CARDS v2 (card dentro de card)
+// ═══════════════════════════════════════════════════════════════
+// El VALOR de cada card es el dato de siempre (los archivos y las carpetas).
+// El CHIP y la CURVA salen de la metadata (furat_metadata): es la única
+// fuente con la fecha real del accidente, y el chip lo dice ("N con ficha"),
+// así las dos fuentes no se mezclan sin que se note.
+//
+// La curva es un SVG nativo (design_system 5.8): viewBox fijo (200x34) y el
+// CSS pone width:100% + height:auto, así la curva llena el ancho sin
+// deformarse. SIN DATO NO HAY CURVA: se dibuja la línea de puntos (la base),
+// nunca un 0 inventado (el mismo criterio de las cards de la Selección).
+var furatKpiState = { stats: null, analytics: null };
+var FURAT_KPI_TONES = ['blue', 'green', 'amber', 'red', 'slate'];
+
+function furatSpark(serie, id, alto) {
+    // 📦1169 · La curva es la PLANA de la REFERENCIA (la "Seleccion y
+    // Contratacion" de gestion humana): viewBox fijo de 200x12 y el CSS
+    // con `width:100%` + `height:auto`, asi la curva escala sola con el
+    // ancho y la card no crece (con una curva de 34 px el factor era 0,17
+    // y la card crecia 25 px entre un iframe de 1280 y uno de 1800).
+    var W = 200;
+    var H = alto || 12, PADX = 4;
+    var PADY = Math.max(2, Math.round(H * 0.147));
+    var baseY = H - PADY;
+    var vals = [];
+    for (var i = 0; i < 12; i++) {
+        var v = Number(serie && serie[i]);
+        vals.push(isFinite(v) && v > 0 ? v : 0);
+    }
+    var max = Math.max.apply(null, vals);
+    var uid = 'spk-furat-' + String(id || 'k').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
+    // Sin dato: la línea de puntos, NO un 0 inventado.
+    if (max <= 0) {
+        return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="furat-kair-kpi__spark__svg" aria-hidden="true">' +
+            '<line x1="0" y1="' + baseY + '" x2="' + W + '" y2="' + baseY + '" ' +
+            'stroke="var(--furat-border)" stroke-width="1.5" stroke-dasharray="3 4" />' +
+            '</svg>';
+    }
+
+    var pts = vals.map(function (v, i) {
+        return {
+            x: PADX + (i * (W - PADX * 2)) / 11,
+            y: baseY - (v / max) * (baseY - PADY)
+        };
+    });
+
+    var d = 'M ' + pts[0].x.toFixed(1) + ' ' + pts[0].y.toFixed(1);
+    for (var j = 1; j < pts.length - 1; j++) {
+        var mx = ((pts[j].x + pts[j + 1].x) / 2).toFixed(1);
+        var my = ((pts[j].y + pts[j + 1].y) / 2).toFixed(1);
+        d += ' Q ' + pts[j].x.toFixed(1) + ' ' + pts[j].y.toFixed(1) + ' ' + mx + ' ' + my;
+    }
+    var pen = pts[pts.length - 2];
+    var last = pts[pts.length - 1];
+    d += ' Q ' + pen.x.toFixed(1) + ' ' + pen.y.toFixed(1) + ' ' + last.x.toFixed(1) + ' ' + last.y.toFixed(1);
+
+    var area = d + ' L ' + last.x.toFixed(1) + ' ' + baseY + ' L ' + pts[0].x.toFixed(1) + ' ' + baseY + ' Z';
+    var rHalo = Math.max(3, H * 0.176);
+    var rDot = Math.max(2, H * 0.094);
+
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="furat-kair-kpi__spark__svg" aria-hidden="true">' +
+        '<defs><linearGradient id="' + uid + '" x1="0" y1="0" x2="0" y2="1">' +
+        '<stop offset="0%" stop-color="currentColor" stop-opacity="0.22" />' +
+        '<stop offset="100%" stop-color="currentColor" stop-opacity="0" />' +
+        '</linearGradient></defs>' +
+        '<path class="furat-kair-kpi__spark__area" d="' + area + '" fill="url(#' + uid + ')" />' +
+        '<path class="furat-kair-kpi__spark__line" d="' + d + '" fill="none" stroke="currentColor" stroke-width="2" ' +
+        'stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />' +
+        '<line class="furat-kair-kpi__spark__guide" x1="' + last.x.toFixed(1) + '" y1="0" x2="' + last.x.toFixed(1) + '" y2="' + last.y.toFixed(1) + '" ' +
+        'stroke="currentColor" stroke-width="1" stroke-dasharray="2 3" opacity="0.35" />' +
+        '<circle class="furat-kair-kpi__spark__halo" cx="' + last.x.toFixed(1) + '" cy="' + last.y.toFixed(1) + '" r="' + rHalo.toFixed(1) + '" ' +
+        'fill="currentColor" opacity="0.16" />' +
+        '<circle class="furat-kair-kpi__spark__dot" cx="' + last.x.toFixed(1) + '" cy="' + last.y.toFixed(1) + '" r="' + rDot.toFixed(1) + '" ' +
+        'fill="currentColor" />' +
+        '</svg>';
+}
+
+// Cambia el tono (blue/green/amber/red/slate) de un chip o de una curva.
+function _furatTono(el, clase, tono) {
+    if (!el || !el.classList) return;
+    FURAT_KPI_TONES.forEach(function (t) { el.classList.remove(clase + '--' + t); });
+    el.classList.add(clase + '--' + (tono || 'slate'));
+}
+
+function _furatChip(id, texto, tono) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = texto;
+    _furatTono(el, 'furat-kair-kpi__chip', tono);
+}
+
+function _furatSpark(id, serie, clave, tono) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    _furatTono(el, 'furat-kair-kpi__spark', tono);
+    // La altura de la curva es la de la REFERENCIA (12 px, la plana).
+    el.innerHTML = furatSpark(serie, clave, 12);
+}
+
+// 📦1169 · Las 4 cards del Resumen.
+function renderFuratCards() {
+    var s = furatKpiState.stats || {};
+    var a = furatKpiState.analytics || {};
+    var anio = String(s.currentYearLabel || '');
+    var conFicha = a.withMetadata || 0;
+    var conFichaAnio = (a.byYear && a.byYear[anio]) || 0;
+    var serie = (a.monthlyTrend || []).map(function (m) { return m.count || 0; });
+    // El ULTIMO punto de la serie de 12 meses es el mes en curso.
+    var conFichaMes = serie.length ? (serie[serie.length - 1] || 0) : 0;
+
+    // 1 · Total FURAT (los archivos del módulo)
+    var elTotal = document.getElementById('statTotal');
+    if (elTotal) elTotal.textContent = s.total || '0';
+    _furatChip('chipTotal', conFicha + ' con ficha', conFicha > 0 ? 'blue' : 'slate');
+    _furatSpark('sparkTotal', null, 'total', 'slate');
+
+    // 2 · Accidentes del año (el que lleva la curva de 12 meses)
+    var elAnio = document.getElementById('statCurrentYear');
+    if (elAnio) elAnio.textContent = s.currentYear || '0';
+    _furatChip('chipYear', conFichaAnio + ' con ficha', conFichaAnio > 0 ? 'green' : 'slate');
+    var subAnio = document.getElementById('subYear');
+    if (subAnio) subAnio.textContent = anio || 'Este año';
+    _furatSpark('sparkYear', serie, 'anio', conFichaAnio > 0 ? 'green' : 'slate');
+
+    // 3 · Accidentes del mes
+    var elMes = document.getElementById('statCurrentMonth');
+    if (elMes) elMes.textContent = s.currentMonth || '0';
+    _furatChip('chipMonth', conFichaMes + ' con ficha', conFichaMes > 0 ? 'blue' : 'slate');
+    var subMes = document.getElementById('subMonth');
+    if (subMes) subMes.textContent = (s.currentMonthLabel || 'Este mes') + ' ' + anio;
+    _furatSpark('sparkMonth', null, 'mes', 'slate');
+
+    // 4 · Carpetas (períodos archivados)
+    var elCarpetas = document.getElementById('statFolders');
+    if (elCarpetas) elCarpetas.textContent = s.folders || '0';
+    _furatChip('chipFolders', 'Por año', 'slate');
+    _furatSpark('sparkFolders', null, 'carpetas', 'slate');
+}
+
+// 📦1169 · Los pies de las cards: dos cambian de pestaña (Biblioteca) y dos
+// bajan a la sección que explica ese número (la distribución por año y la
+// tendencia). El "bajar y marcar" es uno solo.
+function setupFuratKpiFeet() {
+    document.querySelectorAll('[data-kpi-foot]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var clave = btn.getAttribute('data-kpi-foot');
+            if (clave === 'total' || clave === 'carpetas') { switchView('library'); return; }
+            if (clave === 'anio') { furatIrA('#yearBars'); return; }
+            if (clave === 'mes') { furatIrA('#chartMonthlyTrend'); }
+        });
+    });
+}
+
+// 📦1169 · Bajar a una sección y marcarla un instante.
+function furatIrA(sel) {
+    if (!sel) return;
+    var el = document.querySelector(sel);
+    if (!el) return;
+    var cont = el.closest ? (el.closest('.furat-card') || el) : el;
+    if (typeof el.scrollIntoView === 'function') {
+        try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+        catch (e) { el.scrollIntoView(); }
+    }
+    if (!cont.classList || !cont.classList.add) return;
+    cont.classList.add('furat-destacado');
+    setTimeout(function () { cont.classList.remove('furat-destacado'); }, 1400);
+}
+
 function renderDashboardStats(stats) {
-    document.getElementById('statTotal').textContent = stats.total || '0';
-    document.getElementById('statCurrentYear').textContent = stats.currentYear || '0';
-    document.getElementById('statYearLabel').textContent = stats.currentYearLabel || 'Este Año';
-    document.getElementById('statCurrentMonth').textContent = stats.currentMonth || '0';
-    document.getElementById('statMonthLabel').textContent = stats.currentMonthLabel || 'Este Mes';
-    document.getElementById('statFolders').textContent = stats.folders || '0';
+    // 📦1169 · Las 4 cards v2 se pintan desde aca. Los VALORES son los mismos
+    // de siempre (los archivos y las carpetas): lo que cambia es la forma.
+    furatKpiState.stats = stats || {};
+    renderFuratCards();
     // 📦679 — Hero del dashboard eliminado, los KPIs resumen igual la info clave.
 }
 
