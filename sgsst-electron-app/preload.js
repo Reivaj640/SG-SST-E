@@ -313,7 +313,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   furatUploadFile: (payload) => ipcRenderer.invoke('furat:upload-file', payload),
   furatListMetadata: (companyName) => ipcRenderer.invoke('furat:list-metadata', companyName),
   // 📦659 — Dashboard analítico (Fase 3)
-  furatGetAnalytics: (companyName) => ipcRenderer.invoke('furat:get-analytics', companyName),
+  furatGetAnalytics: (payload) => ipcRenderer.invoke('furat:get-analytics', payload),
   // 📦680 — Crear nueva carpeta (período) en el filesystem
   furatCreateFolder: (payload) => ipcRenderer.invoke('furat:create-folder', payload),
   // 📦692 — Eliminar carpeta (con todo su contenido) y limpiar metadata
@@ -322,6 +322,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   furatUpsertMetadata: (payload) => ipcRenderer.invoke('furat:upsert-metadata', payload),
   // 📦693 — Obtener metadata de un solo archivo
   furatGetMetadataForFile: (filePath) => ipcRenderer.invoke('furat:get-metadata-for-file', filePath),
+  // 📦1170 — Leer el PDF del FURAT y extraer su metadata (prellena el modal)
+  furatExtractMetadata: (payload) => ipcRenderer.invoke('furat:extract-metadata', payload),
 
   // --- Remisiones ---
   getControlRemisionesData: (companyName) =>

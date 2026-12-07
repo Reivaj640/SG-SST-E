@@ -3308,3 +3308,36 @@ body {
     .furat-folders-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
     .furat-docs-grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
 }
+/* ═══════════════════════════════════════════════════════════════
+   📦1170 — Botón "Extraer datos" (lee los PDF y deja la metadata lista
+   para que el owner la guarde). Mismo aire que el botón "Agregar período",
+   pero con el color del módulo.
+   ═══════════════════════════════════════════════════════════════ */
+.furat-btn--extract {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.375rem 0.75rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--furat-primary);
+    background: var(--furat-primary-light);
+    border: 1px solid var(--furat-border);
+    border-radius: 0.375rem;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    font-family: inherit;
+}
+.furat-btn--extract:hover {
+    background: var(--furat-bg-active);
+    border-color: var(--furat-primary);
+}
+.furat-btn--extract:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+/* 📦1170 — La pista de dónde salieron los datos solo ocupa si hay algo que decir. */
+#editMetadataSourceHint:empty {
+    display: none;
+}

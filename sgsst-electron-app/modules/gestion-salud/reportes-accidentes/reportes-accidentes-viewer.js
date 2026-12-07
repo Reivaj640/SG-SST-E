@@ -20,6 +20,10 @@ let currentFolderPath = '';
 let pathHistory = [];
 let allFolders = [];
 let allFiles = [];
+// 📦1171 — Los FURAT que se escanearon en disco. La lista viaja al main para
+// que lea los PDF y el Análisis tenga datos; se guarda acá para no perderla
+// cuando se refresca solo el Análisis.
+var furatFilePaths = [];
 let filteredFiles = [];
 let currentView = 'dashboard';
 let activeFolder = null;
@@ -212,6 +216,8 @@ function setupEventListeners() {
     // 📦693 — Setup del modal de editar metadata + context menu de PDFs
     setupEditMetadataModal();
     setupDocumentContextMenu();
+    // 📦1170 — Botón "Extraer datos" de la Biblioteca (lee los PDF)
+    setupFuratExtraccion();
 
     // 📦692-fix — Breadcrumb clicks (jerárquico, soporta navegación multi-nivel)
     document.getElementById('breadcrumbInline').addEventListener('click', (e) => {
@@ -237,6 +243,8 @@ function setupEventListeners() {
             var action = actionBtn.getAttribute('data-action');
             if (action === 'download') downloadDocumentFromCard(path);
             else if (action === 'view') selectDocument(path);
+            // 📦1170 — Editar la metadata del reporte (el extractor deja el formulario listo)
+            else if (action === 'metadata') furatEditarMetadataDeFila(path);
         } else {
             selectDocument(path);
         }
@@ -305,8 +313,13 @@ async function loadDashboard() {
         renderYearBars(result.yearDistribution);
         renderRecentReports(result.recentReports);
 
+        // 📦1171 — La lista de FURAT que se acaba de escanear viaja al main:
+        // allá se leen del PDF los que no tienen ficha guardada y así el
+        // Análisis (las 4 gráficas de abajo) tiene datos.
+        furatFilePaths = (result && Array.isArray(result.furatFiles)) ? result.furatFiles : [];
+
         // 📦659 — Cargar analytics (Fase 3). No bloquea el render principal.
-        loadAnalytics();
+        loadAnalytics(furatFilePaths);
     } catch (error) {
         console.error('[FURAT] Error loading dashboard:', error);
         showDashboardError(error.message);
@@ -314,10 +327,16 @@ async function loadDashboard() {
 }
 
 // 📦659 — Fase 3: Carga analytics y dispara los 4 charts
-async function loadAnalytics() {
+async function loadAnalytics(filePaths) {
     try {
         var params = getModuleParams();
-        var result = await callParentAPI('furat-get-analytics', { companyName: params.companyName });
+        // 📦1171 — La lista de FURAT del disco. El main lee del PDF los que no
+        // tienen ficha guardada y arma el Análisis con las DOS fuentes.
+        var lista = (Array.isArray(filePaths) && filePaths.length) ? filePaths : (furatFilePaths || []);
+        var result = await callParentAPI('furat-get-analytics', {
+            companyName: params.companyName,
+            filePaths: lista
+        });
         if (!result || !result.analytics) return;
         var analytics = result.analytics;
         // 📦1169 · La analytics es la que trae la fecha real del accidente:
@@ -325,14 +344,21 @@ async function loadAnalytics() {
         furatKpiState.analytics = analytics;
         renderFuratCards();
         var withMeta = analytics.withMetadata || 0;
+        var fuentes = analytics.sources || { guardadas: 0, leidas: 0 };
+        var guardadas = fuentes.guardadas || 0;
+        var leidas = fuentes.leidas || 0;
         var hint = document.getElementById('analyticsHint');
         if (hint) {
             if (withMeta === 0) {
-                hint.textContent = 'Sin metadata todavía — subí un FURAT nuevo para ver análisis';
-            } else if (withMeta < 3) {
-                hint.textContent = 'Análisis preliminar · basado en ' + withMeta + ' reporte' + (withMeta === 1 ? '' : 's') + ' con metadata';
+                hint.textContent = (guardadas + leidas) > 0
+                    ? 'No se pudo leer el dato de accidente de los FURAT'
+                    : 'Sin datos todavía — subí un FURAT o revisá los que ya tenés';
             } else {
-                hint.textContent = 'Basado en ' + withMeta + ' reporte' + (withMeta === 1 ? '' : 's') + ' con metadata';
+                var base = 'Basado en ' + withMeta + ' reporte' + (withMeta === 1 ? '' : 's');
+                var origen = [];
+                if (guardadas > 0) origen.push(guardadas + ' con ficha guardada');
+                if (leidas > 0) origen.push(leidas + ' leídos del PDF');
+                hint.textContent = origen.length ? base + ' · ' + origen.join(' · ') : base;
             }
         }
         renderMonthlyTrend(analytics.monthlyTrend, withMeta);
@@ -386,7 +412,7 @@ function appendPreliminarRibbonIfMissing(html, withMetadata) {
 function renderMonthlyTrend(monthly, withMetadata) {
     var el = document.getElementById('chartMonthlyTrend');
     if (!el || !monthly || monthly.length === 0) {
-        return renderChartEmpty('chartMonthlyTrend', 'fa-chart-line', 'Sin datos', 'La tendencia se mostrará cuando subas FURATs con metadata.');
+        return renderChartEmpty('chartMonthlyTrend', 'fa-chart-line', 'Sin datos', 'Ningún FURAT tiene fecha de accidente para graficar la tendencia.');
     }
     var maxCount = Math.max.apply(null, monthly.map(function (m) { return m.count; })) || 1;
 
@@ -438,7 +464,7 @@ function renderByType(byType, withMetadata) {
     var el = document.getElementById('chartByType');
     var keys = byType ? Object.keys(byType) : [];
     if (!el || keys.length === 0) {
-        return renderChartEmpty('chartByType', 'fa-exclamation-triangle', 'Sin datos', 'Subí FURATs con tipo de accidente para ver la distribución.');
+        return renderChartEmpty('chartByType', 'fa-exclamation-triangle', 'Sin datos', 'Ningún FURAT tiene un tipo de accidente legible.');
     }
     var TYPE_LABELS = {
         caida: 'Caída', golpe: 'Golpe', atrapamiento: 'Atrapamiento',
@@ -468,7 +494,7 @@ function renderBySeverity(bySeverity, withMetadata) {
     var el = document.getElementById('chartBySeverity');
     var keys = bySeverity ? Object.keys(bySeverity) : [];
     if (!el || keys.length === 0) {
-        return renderChartEmpty('chartBySeverity', 'fa-heartbeat', 'Sin datos', 'La distribución por gravedad se mostrará al subir FURATs con metadata.');
+        return renderChartEmpty('chartBySeverity', 'fa-heartbeat', 'Sin datos', 'Ningún FURAT tiene una gravedad legible.');
     }
     var SEVERITY_LABELS = {
         leve: 'Leve', moderado: 'Moderado', grave: 'Grave', mortal: 'Mortal'
@@ -480,7 +506,7 @@ function renderBySeverity(bySeverity, withMetadata) {
 
     var total = orderedKeys.reduce(function (sum, k) { return sum + bySeverity[k]; }, 0);
     if (total === 0) {
-        return renderChartEmpty('chartBySeverity', 'fa-heartbeat', 'Sin datos', 'La distribución por gravedad se mostrará al subir FURATs con metadata.');
+        return renderChartEmpty('chartBySeverity', 'fa-heartbeat', 'Sin datos', 'Ningún FURAT tiene una gravedad legible.');
     }
     var html = '<div class="furat-chart-severity__stacked">';
     orderedKeys.forEach(function (k) {
@@ -511,7 +537,7 @@ function renderBySeverity(bySeverity, withMetadata) {
 function renderByArea(byArea, withMetadata) {
     var el = document.getElementById('chartByArea');
     if (!el || !byArea || byArea.length === 0) {
-        return renderChartEmpty('chartByArea', 'fa-map-marker-alt', 'Sin datos', 'Las áreas con más accidentes se mostrarán al subir FURATs con metadata.');
+        return renderChartEmpty('chartByArea', 'fa-map-marker-alt', 'Sin datos', 'Ningún FURAT tiene un área legible.');
     }
     var maxCount = byArea[0].count || 1;
     var html = '';
@@ -670,30 +696,33 @@ function renderFuratCards() {
     var s = furatKpiState.stats || {};
     var a = furatKpiState.analytics || {};
     var anio = String(s.currentYearLabel || '');
-    var conFicha = a.withMetadata || 0;
-    var conFichaAnio = (a.byYear && a.byYear[anio]) || 0;
+    // 📦1171 · El chip dice "con datos" (no "con ficha"): el dato puede venir de
+    // la ficha GUARDADA o de lo LEÍDO del PDF. La línea de pista de abajo dice
+    // de dónde salió cada reporte.
+    var conDatos = a.withMetadata || 0;
+    var conDatosAnio = (a.byYear && a.byYear[anio]) || 0;
     var serie = (a.monthlyTrend || []).map(function (m) { return m.count || 0; });
     // El ULTIMO punto de la serie de 12 meses es el mes en curso.
-    var conFichaMes = serie.length ? (serie[serie.length - 1] || 0) : 0;
+    var conDatosMes = serie.length ? (serie[serie.length - 1] || 0) : 0;
 
     // 1 · Total FURAT (los archivos del módulo)
     var elTotal = document.getElementById('statTotal');
     if (elTotal) elTotal.textContent = s.total || '0';
-    _furatChip('chipTotal', conFicha + ' con ficha', conFicha > 0 ? 'blue' : 'slate');
+    _furatChip('chipTotal', conDatos + ' con datos', conDatos > 0 ? 'blue' : 'slate');
     _furatSpark('sparkTotal', null, 'total', 'slate');
 
     // 2 · Accidentes del año (el que lleva la curva de 12 meses)
     var elAnio = document.getElementById('statCurrentYear');
     if (elAnio) elAnio.textContent = s.currentYear || '0';
-    _furatChip('chipYear', conFichaAnio + ' con ficha', conFichaAnio > 0 ? 'green' : 'slate');
+    _furatChip('chipYear', conDatosAnio + ' con datos', conDatosAnio > 0 ? 'green' : 'slate');
     var subAnio = document.getElementById('subYear');
     if (subAnio) subAnio.textContent = anio || 'Este año';
-    _furatSpark('sparkYear', serie, 'anio', conFichaAnio > 0 ? 'green' : 'slate');
+    _furatSpark('sparkYear', serie, 'anio', conDatosAnio > 0 ? 'green' : 'slate');
 
     // 3 · Accidentes del mes
     var elMes = document.getElementById('statCurrentMonth');
     if (elMes) elMes.textContent = s.currentMonth || '0';
-    _furatChip('chipMonth', conFichaMes + ' con ficha', conFichaMes > 0 ? 'blue' : 'slate');
+    _furatChip('chipMonth', conDatosMes + ' con datos', conDatosMes > 0 ? 'blue' : 'slate');
     var subMes = document.getElementById('subMonth');
     if (subMes) subMes.textContent = (s.currentMonthLabel || 'Este mes') + ' ' + anio;
     _furatSpark('sparkMonth', null, 'mes', 'slate');
@@ -1033,9 +1062,14 @@ function renderLibraryFolders() {
     list.innerHTML = subfolders.map(function (folder) {
         var yearMatch = (folder.name || '').match(/\d{4}/);
         var year = yearMatch ? yearMatch[0] : folder.name;
-        // Contar cuántos archivos de esta carpeta tienen metadata
+        // 📦1170 — Contar los archivos de esta carpeta Y de sus SUBCARPETAS: el
+        // conteo de la card ya es recursivo (2018 -> 2018/Enero -> 2 reportes),
+        // asi que el badge decia "Vacía" en una carpeta que tenia 2 reportes.
+        var normCarpeta = function (p) { return (p || '').replace(/\\/g, '/').toLowerCase(); };
+        var fpCarpeta = normCarpeta(folder.path);
         var filesInFolder = allFiles.filter(function (f) {
-            return (f.folderPath || '').replace(/\\/g, '/').toLowerCase() === (folder.path || '').replace(/\\/g, '/').toLowerCase();
+            var fpn = normCarpeta(f.folderPath);
+            return fpn === fpCarpeta || fpn.indexOf(fpCarpeta + '/') === 0;
         });
         var totalInFolder = filesInFolder.length;
         var withMeta = filesInFolder.filter(function (f) {
@@ -1137,6 +1171,7 @@ function renderLibraryDocuments() {
             '<td><div class="furat-table__actions">' +
                 '<button class="furat-table__action-btn" data-action="view" title="Ver reporte"><i class="fas fa-eye"></i></button>' +
                 '<button class="furat-table__action-btn" data-action="download" title="Descargar"><i class="fas fa-download"></i></button>' +
+                '<button class="furat-table__action-btn" data-action="metadata" title="Editar metadata"><i class="fas fa-pen-to-square"></i></button>' +
                 '</div></td>' +
             '</tr>';
     }).join('');
@@ -2024,10 +2059,13 @@ function setupEditMetadataModal() {
     var cancelBtn = document.getElementById('editMetadataModalCancel');
     var submitBtn = document.getElementById('editMetadataModalSubmit');
     var overlay = document.getElementById('editMetadataModalOverlay');
-    if (closeBtn) closeBtn.addEventListener('click', closeEditMetadataModal);
-    if (cancelBtn) cancelBtn.addEventListener('click', closeEditMetadataModal);
-    if (overlay) overlay.addEventListener('click', closeEditMetadataModal);
-    if (submitBtn) submitBtn.addEventListener('click', submitEditMetadata);
+    if (closeBtn) closeBtn.addEventListener('click', furatCancelarExtraccion);
+    if (cancelBtn) cancelBtn.addEventListener('click', furatCancelarExtraccion);
+    if (overlay) overlay.addEventListener('click', furatCancelarExtraccion);
+    if (submitBtn) submitBtn.addEventListener('click', function () { submitEditMetadata(false); });
+    // 📦1170 — "Guardar y siguiente": guarda este y abre el siguiente pendiente
+    var saveNextBtn = document.getElementById('editMetadataModalSaveNext');
+    if (saveNextBtn) saveNextBtn.addEventListener('click', function () { submitEditMetadata(true); });
 }
 
 async function openEditMetadataModal(file) {
@@ -2046,21 +2084,38 @@ async function openEditMetadataModal(file) {
     document.getElementById('editMetadataDescription').value = '';
 
     modal.classList.remove('hidden');
+    actualizarBotonGuardarSiguiente();
+    furatPistaDeOrigen('');
 
-    // Cargar metadata existente (si hay) para pre-llenar el form
+    // 1) La metadata YA GUARDADA manda: es la que el owner aprobó.
+    var hayGuardada = false;
     try {
         var result = await callParentAPI('furat-get-metadata-for-file', file.path);
         if (result && result.metadata) {
-            var m = result.metadata;
-            if (m.accidentDate) document.getElementById('editMetadataAccidentDate').value = m.accidentDate;
-            if (m.severity) document.getElementById('editMetadataSeverity').value = m.severity;
-            if (m.accidentType) document.getElementById('editMetadataAccidentType').value = m.accidentType;
-            if (m.area) document.getElementById('editMetadataArea').value = m.area;
-            if (m.reportedBy) document.getElementById('editMetadataReportedBy').value = m.reportedBy;
-            if (m.description) document.getElementById('editMetadataDescription').value = m.description;
+            hayGuardada = aplicarMetadataAlForm(result.metadata);
         }
     } catch (e) {
         console.warn('[FURAT] No se pudo cargar metadata existente:', e.message);
+    }
+    if (hayGuardada) {
+        furatPistaDeOrigen('Metadata guardada — editá lo que necesites.');
+        return;
+    }
+
+    // 2) 📦1170 — Si NO hay metadata guardada, el EXTRACTOR lee el PDF y deja el
+    // formulario prellenado. El owner igual revisa y guarda: nada se guarda solo.
+    try {
+        var ext = await callParentAPI('furat-extract-metadata', { filePath: file.path });
+        if (ext && ext.success && ext.metadata) {
+            if (aplicarMetadataAlForm(ext.metadata)) {
+                furatPistaDeOrigen('Datos leídos del PDF — revisalos y guardá.');
+                return;
+            }
+        }
+        furatPistaDeOrigen('Este PDF no trae estos datos: completá a mano.');
+    } catch (e2) {
+        console.warn('[FURAT] No se pudo leer el PDF:', e2.message);
+        furatPistaDeOrigen('No se pudo leer el PDF: completá a mano.');
     }
 }
 
@@ -2070,7 +2125,7 @@ function closeEditMetadataModal() {
     editMetadataTarget = null;
 }
 
-async function submitEditMetadata() {
+async function submitEditMetadata(guardarYSeguir) {
     var submitBtn = document.getElementById('editMetadataModalSubmit');
     var target = editMetadataTarget;
     if (!target) return;
@@ -2097,6 +2152,15 @@ async function submitEditMetadata() {
             // Refrescar la tabla de documentos + el dashboard
             loadLibrary();
             if (typeof loadDashboard === 'function') loadDashboard();
+            // 📦1170 — "Guardar y siguiente": el siguiente pendiente de la cola.
+            if (guardarYSeguir) {
+                var siguiente = (furatColaExtraccion || []).shift();
+                if (siguiente) {
+                    openEditMetadataModal(siguiente);
+                } else {
+                    showNotification('Listo — no quedan FURAT sin metadata', 'success');
+                }
+            }
         } else {
             var msg = (result && result.error && result.error.message) || 'Error desconocido';
             showNotification('Error: ' + msg, 'error');
@@ -2109,6 +2173,110 @@ async function submitEditMetadata() {
             submitBtn.innerHTML = '<i class="fas fa-save"></i><span> Guardar metadata</span>';
         }
     }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// 📦1170 — EXTRACCIÓN DE LA METADATA DESDE EL PDF
+// ═══════════════════════════════════════════════════════════════
+// El extractor (utils/furatExtractor.js, en el main process) lee el FURAT y
+// devuelve la metadata que el formulario ya entiende. El owner revisa y
+// guarda: NADA se guarda solo.
+//
+// La cola permite encadenar: "Extraer datos" abre el primer pendiente y
+// "Guardar y siguiente" salta al siguiente.
+
+var furatColaExtraccion = [];
+
+function furatRutaNormalizada(p) {
+    return p ? p.replace(/\\/g, '/').toLowerCase() : '';
+}
+
+// Los PDF de la biblioteca que todavía NO tienen metadata guardada.
+function furatPendientesDeMetadata() {
+    return (allFiles || []).filter(function (f) {
+        if (!/\.pdf$/i.test(f.name || '')) return false;
+        return !libraryMetadata[furatRutaNormalizada(f.path)];
+    });
+}
+
+// El botón "Guardar y siguiente" dice cuántos quedan y se apaga cuando no hay.
+function actualizarBotonGuardarSiguiente() {
+    var btn = document.getElementById('editMetadataModalSaveNext');
+    if (!btn) return;
+    var n = (furatColaExtraccion || []).length;
+    btn.disabled = n === 0;
+    var span = btn.querySelector('span');
+    if (span) span.textContent = n > 0 ? 'Guardar y siguiente (' + n + ')' : 'Guardar y siguiente';
+}
+
+// Pone la metadata en el formulario. Devuelve true si llenó algo.
+// Los selects SOLO aceptan los valores que la UI ya tiene: si el extractor
+// devuelve algo que no está en la lista, el campo se deja vacío (no se
+// inventan opciones).
+function aplicarMetadataAlForm(m) {
+    if (!m) return false;
+    var lleno = false;
+    var set = function (id, valor) {
+        if (!valor) return;
+        var el = document.getElementById(id);
+        if (!el) return;
+        if (el.tagName === 'SELECT') {
+            var existe = false;
+            for (var i = 0; i < el.options.length; i++) {
+                if (el.options[i].value === valor) { existe = true; break; }
+            }
+            if (!existe) return;
+        }
+        el.value = valor;
+        lleno = true;
+    };
+    set('editMetadataAccidentDate', m.accidentDate);
+    set('editMetadataSeverity', m.severity);
+    set('editMetadataAccidentType', m.accidentType);
+    set('editMetadataArea', m.area);
+    set('editMetadataReportedBy', m.reportedBy);
+    set('editMetadataDescription', m.description);
+    return lleno;
+}
+
+// La pista de dónde salieron los datos (para que el owner sepa qué miró).
+function furatPistaDeOrigen(texto) {
+    var el = document.getElementById('editMetadataSourceHint');
+    if (!el) return;
+    el.textContent = texto || '';
+}
+
+// El botón "Extraer datos": arma la cola con los PDF sin metadata y abre el
+// primero con el formulario ya leído.
+function furatIniciarExtraccion() {
+    var pendientes = furatPendientesDeMetadata();
+    if (pendientes.length === 0) {
+        showNotification('Todos los FURAT ya tienen metadata', 'info');
+        return;
+    }
+    furatColaExtraccion = pendientes.slice();
+    openEditMetadataModal(furatColaExtraccion.shift());
+}
+
+// Abrir el modal desde la fila de la tabla.
+function furatEditarMetadataDeFila(path) {
+    var destino = (allFiles || []).filter(function (x) {
+        return furatRutaNormalizada(x.path) === furatRutaNormalizada(path);
+    })[0];
+    if (!destino) return;
+    openEditMetadataModal(destino);
+}
+
+// Cancelar corta la cadena: no queda ningún pendiente abierto.
+function furatCancelarExtraccion() {
+    furatColaExtraccion = [];
+    closeEditMetadataModal();
+    actualizarBotonGuardarSiguiente();
+}
+
+function setupFuratExtraccion() {
+    var btn = document.getElementById('extractFuratBtn');
+    if (btn) btn.addEventListener('click', furatIniciarExtraccion);
 }
 
 // 📦693 — Context menu para PDFs (click derecho en fila de la tabla)

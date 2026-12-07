@@ -13,7 +13,7 @@
  *   B. El CSS: el patrón card-dentro-de-card, los 5 tonos del chip, la curva
  *      que se estira sin deformarse y la alineación con el header.
  *   C. El JS: los 4 valores son LOS DE SIEMPRE (no se inventan datos), el
- *      chip declara su universo ("N con ficha"), la curva sin dato es la
+ *      chip declara su universo ("N con datos"), la curva sin dato es la
  *      línea de puntos (no un 0 disfrazado) y los pies llevan al dato.
  *   D. Lo que NO se tocó: el bridge, la lógica, la base, las 2 pestañas y
  *      los 4 sitios del sello de cache-bust.
@@ -219,15 +219,15 @@ function evaluar(f) {
      fallbacks.length > 0 && fallbacks.every(f => f === "|| '0'"),
      'fallbacks: ' + (fallbacks.join(' ') || 'ninguno'));
 
-  ok('C4 el chip declara su universo: dice cuantos reportes tienen ficha',
-     js.includes("' con ficha'") &&
+  ok('C4 el chip declara su universo: dice cuantos reportes tienen datos (ficha guardada o leido del PDF)',
+     js.includes("' con datos'") &&
      /a\.withMetadata \|\| 0/.test(js) &&
      /a\.byYear && a\.byYear\[anio\]/.test(js));
 
   ok('C4b el chip del mes se calcula DESPUES de la serie (si no, serie.length revienta)',
-     js.indexOf('var conFichaMes') > js.indexOf('var serie') &&
-     js.indexOf('var conFichaMes') > 0,
-     'conFichaMes: ' + js.indexOf('var conFichaMes') + ' · serie: ' + js.indexOf('var serie'));
+     js.indexOf('var conDatosMes') > js.indexOf('var serie') &&
+     js.indexOf('var conDatosMes') > 0,
+     'conDatosMes: ' + js.indexOf('var conDatosMes') + ' · serie: ' + js.indexOf('var serie'));
 
   ok('C5 sin dato la curva es la linea de puntos (no un 0 disfrazado)',
      /if \(max <= 0\) \{[\s\S]{0,400}stroke-dasharray="3 4"/.test(js));
@@ -490,7 +490,7 @@ function evaluar(f) {
       n: 'el chip deja de decir cuantos reportes tienen ficha',
       quieto: 'C4',
       aplicar: function (f) {
-        f.js = mutarTodas(f.js, "' con ficha'", "' en total'", 3);
+        f.js = mutarTodas(f.js, "' con datos'", "' en total'", 3);
       }
     },
     {
@@ -498,10 +498,10 @@ function evaluar(f) {
       quieto: 'C4b',
       aplicar: function (f) {
         f.js = mutar(f.js,
-          '    var conFichaAnio = (a.byYear && a.byYear[anio]) || 0;\n' +
+          '    var conDatosAnio = (a.byYear && a.byYear[anio]) || 0;\n' +
           '    var serie = (a.monthlyTrend || []).map(function (m) { return m.count || 0; });',
-          '    var conFichaAnio = (a.byYear && a.byYear[anio]) || 0;\n' +
-          '    var conFichaMes = serie.length ? (serie[serie.length - 1] || 0) : 0;\n' +
+          '    var conDatosAnio = (a.byYear && a.byYear[anio]) || 0;\n' +
+          '    var conDatosMes = serie.length ? (serie[serie.length - 1] || 0) : 0;\n' +
           '    var serie = (a.monthlyTrend || []).map(function (m) { return m.count || 0; });');
       }
     },

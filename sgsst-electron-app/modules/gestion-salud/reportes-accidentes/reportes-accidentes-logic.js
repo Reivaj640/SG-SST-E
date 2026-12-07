@@ -30,7 +30,7 @@ class ReportesAccidentesComponent {
 
         // Construir la URL con parámetros de la empresa y módulo
         // 📦773 — ?v= cache-bust: sin esto un rediseño no se ve hasta limpiar la caché
-        const viewerUrl = `./modules/gestion-salud/reportes-accidentes/reportes-accidentes-view.html?company=${encodeURIComponent(this.currentCompany)}&module=${encodeURIComponent(this.moduleName)}&submodule=${encodeURIComponent(this.submoduleName)}&v=FURAT-20261207-v3-compacta`;
+        const viewerUrl = `./modules/gestion-salud/reportes-accidentes/reportes-accidentes-view.html?company=${encodeURIComponent(this.currentCompany)}&module=${encodeURIComponent(this.moduleName)}&submodule=${encodeURIComponent(this.submoduleName)}&v=FURAT-20261207-v5-analisis`;
         viewerFrame.src = viewerUrl;
 
         // Limpiar contenedor y agregar iframe
@@ -160,7 +160,14 @@ class ReportesAccidentesComponent {
 
                 // 📦659 — Dashboard analítico (Fase 3)
                 case 'furat-get-analytics':
-                    result = await window.electronAPI.furatGetAnalytics(payload.companyName);
+                    // 📦1171 — Se manda la lista de FURAT que el visor encontró en
+                    // disco: el main lee del PDF los que NO tienen ficha guardada
+                    // y arma el Análisis con las dos fuentes. Leer NO es guardar:
+                    // el owner sigue revisando y guardando desde el modal.
+                    result = await window.electronAPI.furatGetAnalytics({
+                        companyName: payload.companyName,
+                        filePaths: payload.filePaths || []
+                    });
                     break;
 
                 // 📦680 — Crear nueva carpeta (período)
@@ -181,6 +188,11 @@ class ReportesAccidentesComponent {
                 // 📦693 — Obtener metadata de un solo archivo (pre-llenar el modal)
                 case 'furat-get-metadata-for-file':
                     result = await window.electronAPI.furatGetMetadataForFile(payload);
+                    break;
+
+                // 📦1170 — Leer el PDF del FURAT y extraer su metadata (prellena el modal)
+                case 'furat-extract-metadata':
+                    result = await window.electronAPI.furatExtractMetadata(payload);
                     break;
 
                 default:
@@ -224,19 +236,63 @@ class ReportesAccidentesComponent {
 
             const folders = folderResult.folders || [];
             const rootFiles = folderResult.files || [];
-            const allFiles = [...rootFiles];
 
-            // Leer archivos de cada subcarpeta
-            for (const folder of folders) {
+            // 📦1170 — Escaneo RECURSIVO (el mismo criterio que la Biblioteca, fix 📦692).
+            // ANTES: el bucle solo leía UN nivel (la raíz y los archivos sueltos de cada
+            // carpeta de año). Los FURAT viven a DOS niveles — 3.2.1/2018/Enero/Furat X.pdf
+            // — así que el Resumen veía 0 archivos aunque la Biblioteca viera los 28.
+            // AHORA: se desciende en cada subcarpeta (máx 5 niveles) y se recogen los PDF
+            // (el FURAT es PDF; los .xls de caracterización NO son reportes de accidente).
+            // El AÑO y el MES salen de la CARPETA (2018 / Enero), no del nombre del archivo
+            // ("Furat Jorge Cantillo.pdf" no trae fecha).
+            const FURAT_MAX_DEPTH = 5;
+            const allFiles = [];
+            const scanFuratFolder = async (folder, depth, periodo) => {
+                let content;
                 try {
-                    const folderContent = await window.electronAPI.readDirectory(folder.path);
-                    if (folderContent.success) {
-                        allFiles.push(...(folderContent.files || []));
-                    }
+                    content = await window.electronAPI.readDirectory(folder.path);
                 } catch (err) {
                     console.warn(`[FURAT] No se pudo leer carpeta ${folder.name}:`, err);
+                    return;
                 }
+                if (!content || !content.success) return;
+
+                (content.files || []).forEach(f => {
+                    const ext = (f.extension || (f.name || '').split('.').pop() || '').toLowerCase();
+                    if (ext !== 'pdf') return;   // el FURAT es PDF
+                    allFiles.push({
+                        name: f.name,
+                        path: f.path,
+                        modified: f.modified,
+                        year: periodo.year,
+                        month: periodo.month
+                    });
+                });
+
+                if (depth >= FURAT_MAX_DEPTH) return;
+                for (const sub of (content.folders || [])) {
+                    await scanFuratFolder(sub, depth + 1,
+                        this.heredaPeriodo(periodo, this.periodoDeCarpeta(sub.name)));
+                }
+            };
+
+            for (const folder of folders) {
+                await scanFuratFolder(folder, 0, this.periodoDeCarpeta(folder.name));
             }
+
+            // Los PDF sueltos en la raíz del submódulo (sin carpeta de año) también
+            // son FURAT: el año y el mes salen de su nombre o de su ruta.
+            (rootFiles || []).forEach(f => {
+                const ext = (f.extension || (f.name || '').split('.').pop() || '').toLowerCase();
+                if (ext !== 'pdf') return;
+                allFiles.push({
+                    name: f.name,
+                    path: f.path,
+                    modified: f.modified,
+                    year: this.extractYearFromName(f.name, f.path),
+                    month: this.extractMonthFromName(f.name, f.path)
+                });
+            });
 
             // 📦687 — Cargar metadata para enriquecer los "Últimos Reportes" con accident_date
             // (la fecha que muestra es la del accidente, no la de modificación del archivo)
@@ -266,22 +322,29 @@ class ReportesAccidentesComponent {
             const availableYears = new Set();
 
             allFiles.forEach(file => {
-                // Intentar extraer año del nombre o ruta
-                const yearMatch = (file.name || '').match(/(20\d{2})/) || (file.path || '').match(/(20\d{2})/);
-                const year = yearMatch ? parseInt(yearMatch[1]) : null;
+                // 📦1170 — El año y el mes salen de la CARPETA (2018 / Enero) y, si el
+                // reporte ya tiene metadata, de la FECHA REAL del accidente
+                // (accident_date): es la misma fuente que usan la curva y los "Últimos
+                // reportes", así los 4 números del Resumen no se contradicen entre sí.
+                const meta = metadataByPath[(file.path || '').toLowerCase().replace(/\\/g, '/')];
+                let year = file.year;
+                let month = file.month;
+                if (meta && meta.accident_date) {
+                    const parts = String(meta.accident_date).match(/^(\d{4})-(\d{2})/);
+                    if (parts) {
+                        year = parseInt(parts[1], 10);
+                        month = parseInt(parts[2], 10);
+                    }
+                }
+                if (!year) return;
 
-                if (year) {
-                    availableYears.add(year);
-                    yearDistribution[year] = (yearDistribution[year] || 0) + 1;
+                availableYears.add(year);
+                yearDistribution[year] = (yearDistribution[year] || 0) + 1;
 
-                    if (year === currentYear) {
-                        currentYearFiles++;
-                        // Extraer mes del nombre
-                        const monthMatch = (file.name || file.path || '').toLowerCase().match(/(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)/);
-                        const month = monthMatch ? this.monthNameToNumber(monthMatch[1]) : null;
-                        if (month === currentMonth) {
-                            currentMonthFiles++;
-                        }
+                if (year === currentYear) {
+                    currentYearFiles++;
+                    if (month === currentMonth) {
+                        currentMonthFiles++;
                     }
                 }
             });
@@ -327,7 +390,10 @@ class ReportesAccidentesComponent {
                     .sort((a, b) => b - a)
                     .map(year => ({ year, count: yearDistribution[year] })),
                 recentReports,
-                availableYears: Array.from(availableYears).sort((a, b) => b - a)
+                availableYears: Array.from(availableYears).sort((a, b) => b - a),
+                // 📦1171 — Los FURAT encontrados (solo PDF): el visor los manda
+                // al main para leerlos y que el Análisis tenga datos.
+                furatFiles: allFiles.map(f => f.path)
             };
         } catch (error) {
             console.error('[FURAT] Error getting dashboard data:', error);
@@ -366,7 +432,7 @@ class ReportesAccidentesComponent {
             // que desciende en cada subcarpeta, agrega folders con parentPath y
             // cuenta archivos totales (esta carpeta + descendientes).
             const MAX_DEPTH = 5; // seguridad contra loops infinitos
-            const scanFolderRecursive = async (folder, parentPath, depth) => {
+            const scanFolderRecursive = async (folder, parentPath, depth, periodo) => {
                 // Agregar esta carpeta a la lista
                 const folderEntry = {
                     name: folder.name,
@@ -404,20 +470,25 @@ class ReportesAccidentesComponent {
                         icon: this.getIconForExtension(ext),
                         size: f.size ? this.formatFileSize(f.size) : '',
                         date: f.modified ? new Date(f.modified).toLocaleDateString('es-ES') : '',
-                        year: this.extractYearFromName(f.name, f.path),
-                        month: this.extractMonthFromName(f.name, f.path)
+                        year: periodo.year !== null && periodo.year !== undefined
+                            ? periodo.year
+                            : this.extractYearFromName(f.name, f.path),
+                        month: periodo.month !== null && periodo.month !== undefined
+                            ? periodo.month
+                            : this.extractMonthFromName(f.name, folder.name)
                     });
                 });
 
                 // 2) Procesar subcarpetas recursivamente
                 for (const sub of subFolders) {
-                    await scanFolderRecursive(sub, folder.path, depth + 1);
+                    await scanFolderRecursive(sub, folder.path, depth + 1,
+                        this.heredaPeriodo(periodo, this.periodoDeCarpeta(sub.name)));
                 }
             };
 
             // Escanear todas las carpetas raíz (años)
             for (const folder of rootFolders) {
-                await scanFolderRecursive(folder, null, 0);
+                await scanFolderRecursive(folder, null, 0, this.periodoDeCarpeta(folder.name));
             }
 
             // Calcular `count` de cada folder = total de archivos en este folder
@@ -493,21 +564,46 @@ class ReportesAccidentesComponent {
         return icons[ext.toLowerCase()] || 'default';
     }
 
+    // 📦1170 — El AÑO se busca en el nombre Y en la ruta. Antes era `(name || path)`,
+    // o sea que el nombre siempre ganaba: un archivo que no trae año en su nombre
+    // (todos: "Furat Jorge Cantillo.pdf") se quedaba sin año para siempre.
     extractYearFromName(name, path) {
-        const match = (name || path).match(/(20\d{2})/);
+        const match = ((name || '') + ' ' + (path || '')).match(/(20\d{2})/);
         return match ? parseInt(match[1]) : null;
     }
 
+    // 📦1170 — El MES también: primero el nombre y después la ruta, para que
+    // "Enero" se encuentre aunque el archivo se llame "Furat Jorge Cantillo.pdf".
     extractMonthFromName(name, path) {
         const months = {
             'enero': 1, 'febrero': 2, 'marzo': 3, 'abril': 4, 'mayo': 5, 'junio': 6,
             'julio': 7, 'agosto': 8, 'septiembre': 9, 'octubre': 10, 'noviembre': 11, 'diciembre': 12
         };
-        const text = (name || path).toLowerCase();
-        for (const [monthName, monthNum] of Object.entries(months)) {
-            if (text.includes(monthName)) return monthNum;
+        const textos = [(name || '').toLowerCase(), (path || '').toLowerCase()];
+        for (const text of textos) {
+            for (const [monthName, monthNum] of Object.entries(months)) {
+                if (text.includes(monthName)) return monthNum;
+            }
         }
         return null;
+    }
+
+    // 📦1170 — El período de una CARPETA (la que organiza el tiempo: 2018 / Enero).
+    // El nombre del archivo no trae fecha; la carpeta sí.
+    periodoDeCarpeta(nombre) {
+        return {
+            year: this.extractYearFromName(nombre, nombre),
+            month: this.extractMonthFromName(nombre, nombre)
+        };
+    }
+
+    // 📦1170 — El período hereda al padre: la carpeta del mes (Enero) hereda el año de
+    // la carpeta del año (2018), y al revés.
+    heredaPeriodo(padre, hijo) {
+        return {
+            year: padre.year !== null && padre.year !== undefined ? padre.year : hijo.year,
+            month: hijo.month !== null && hijo.month !== undefined ? hijo.month : padre.month
+        };
     }
 
     monthNameToNumber(monthName) {

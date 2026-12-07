@@ -6,7 +6,7 @@
     <title>FURAT - Gestión de Reportes de Accidentes</title>
   <link rel="stylesheet" href="../../../assets/css/google-fonts.css">
     <link rel="stylesheet" href="../../../assets/css/font-awesome.min.css">
-    <link rel="stylesheet" href="reportes-accidentes-view.css?v=FURAT-20261207-v3-compacta">
+    <link rel="stylesheet" href="reportes-accidentes-view.css?v=FURAT-20261207-v5-analisis">
 </head>
 <body>
     <div class="furat-app">
@@ -294,7 +294,13 @@
                                     Reportes
                                     <span class="furat-card__hint" id="docsCount">—</span>
                                 </h3>
-                                <div class="furat-library__subsection-header-actions"></div>
+                                <div class="furat-library__subsection-header-actions">
+                                    <!-- 📦1170 — Leer los PDF y dejar la metadata lista para que el owner la guarde -->
+                                    <button class="furat-btn furat-btn--extract" id="extractFuratBtn" type="button" title="Leer los PDF y dejar la metadata lista para guardar">
+                                        <i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i>
+                                        <span>Extraer datos</span>
+                                    </button>
+                                </div>
                             </div>
                             <!-- 📦666 — Header unificado en UNA SOLA línea: navegación → búsqueda → filtros → info.
                                  Todo en la misma "array" horizontal, sin filas separadas.
@@ -457,6 +463,8 @@
                     <p style="margin: 0 0 0.625rem 0; font-size: 0.8125rem; color: var(--furat-text-secondary);">
                         Archivo: <strong id="editMetadataFileName"></strong>
                     </p>
+                    <!-- 📦1170 — De dónde salieron los datos del formulario -->
+                    <p id="editMetadataSourceHint" style="margin: 0 0 0.625rem 0; font-size: 0.8125rem; color: var(--furat-primary);"></p>
                     <form id="editMetadataForm" class="furat-form" onsubmit="return false;">
                         <div class="furat-form__row" style="display:grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
                             <div class="furat-form__field">
@@ -518,6 +526,11 @@
                 </div>
                 <div class="furat-modal__footer">
                     <button class="furat-btn furat-btn--secondary" id="editMetadataModalCancel" type="button">Cancelar</button>
+                    <!-- 📦1170 — Encadenar: guardar este y abrir el siguiente pendiente -->
+                    <button class="furat-btn furat-btn--secondary" id="editMetadataModalSaveNext" type="button" disabled>
+                        <i class="fas fa-forward" aria-hidden="true"></i>
+                        <span>Guardar y siguiente</span>
+                    </button>
                     <button class="furat-btn furat-btn--primary" id="editMetadataModalSubmit" type="button">
                         <i class="fas fa-save"></i>
                         <span>Guardar metadata</span>
@@ -679,7 +692,7 @@
     <!-- 📦676 — Sistema de notificaciones moderno unificado (KAIRToast).
          Se autoinstancia en window.KAIRToast. Mismo sistema que el resto de la app. -->
     <script src="../../../assets/js/kair-toast.js?v=TOAST-20260930-realm-fix"></script>
-    <script src="reportes-accidentes-viewer.js?v=FURAT-20261207-v3-compacta"></script>
+    <script src="reportes-accidentes-viewer.js?v=FURAT-20261207-v5-analisis"></script>
     <!-- 📦608-fix15 — File-viewer bundle (IIFE web-full) + helper genérico -->
     <script src="../../../renderer/file-viewer-assets/flyfish-file-viewer-web-full.iife.js"></script>
     <script src="../../../shared/file-viewer.js"></script>

@@ -303,118 +303,56 @@ function listFuratMetadata(companyName) {
 }
 
 /**
- * 📦659 — Fase 3: Agregaciones analíticas para el dashboard.
- * Devuelve distribuciones por tipo, gravedad, área, y tendencia mensual.
- * Solo cuenta reportes que tienen metadata completa (accident_date + accident_type).
+ * 📦1171 — El Análisis del 3.2.1 con las DOS fuentes de datos.
+ *
+ * Fuentes, en este orden de prioridad:
+ *   1. la metadata GUARDADA (tabla `furat_metadata`): el owner la revisó y la
+ *      guardó a mano → es la que manda.
+ *   2. la metadata LEÍDA del PDF (utils/furatExtractor.js): la que el owner ya
+ *      tenía en el disco desde antes de la app. Leer un PDF NO guarda nada:
+ *      el owner sigue revisando y guardando desde el modal.
  *
  * @param {string} companyName
- * @returns {Object} {
- *   total: number,                    -- total de FURATs en la empresa
- *   withMetadata: number,             -- cuántos tienen metadata
- *   withoutMetadata: number,          -- cuántos NO tienen metadata (archivos viejos)
- *   byYear: { year: count },          -- distribución por año (basada en accident_date)
- *   byType: { type: count },          -- distribución por tipo
- *   bySeverity: { severity: count },  -- distribución por gravedad
- *   byArea: [{ area, count }],        -- top 10 áreas con más accidentes
- *   monthlyTrend: [{ year, month, count }]  -- tendencia mensual (últimos 12 meses)
- * }
+ * @param {string[]} [filePaths] - los FURAT del módulo (los escanea el visor).
+ *   Sin lista, se usa SOLO la metadata guardada (comportamiento de antes).
+ * @returns {Promise<Object>}
  */
-function getFuratAnalytics(companyName) {
+async function getFuratAnalytics(companyName, filePaths) {
   try {
-    var { getDb } = require('./db-instance');
-    var db = getDb();
-    if (!db) {
-      return { total: 0, withMetadata: 0, withoutMetadata: 0, byYear: {}, byType: {}, bySeverity: {}, byArea: [], monthlyTrend: [] };
+    var analytics = require('../utils/furatAnalytics');
+    var allRows = listFuratMetadata(companyName);
+
+    var lista = Array.isArray(filePaths) ? filePaths.filter(function (p) { return !!p; }) : [];
+
+    // Sin lista de archivos (o lista vacía): SOLO la metadata guardada.
+    if (lista.length === 0) {
+      return analytics.aggregate(analytics.buildRecords(
+        allRows.map(function (r) { return r.file_path; }),
+        allRows,
+        {}
+      ));
     }
 
-    // 1. Contar total de archivos FURAT en la DB (independiente de metadata)
-    // Para el "total" usamos una combinación: archivos en metadata + archivos en filesystem sin metadata.
-    // Como no tenemos un listado global de archivos, usamos solo metadata como referencia.
-    // (Los archivos sin metadata NO se cuentan en "total" — eso es el report "withoutMetadata"
-    // en el dashboard: "X archivos sin metadata, no podemos analizarlos".)
-    // Por simplicidad: total = con metadata + sin metadata (que se calcula contra filesystem).
-    // Para esta implementación: usamos TODOS los registros de metadata, asumiendo que
-    // cada archivo subido tiene metadata. Los archivos viejos del filesystem se
-    // cuentan en otra métrica ("legacyFiles") desde el renderer (ya lo hace via getDocumentFolders).
-    var allRows = db.prepare('SELECT * FROM furat_metadata WHERE company_name = ?').all(companyName);
+    // Con lista: se leen del PDF los que NO tienen ficha guardada.
+    // El extractor se carga acá (no al arranque): solo hace falta cuando hay
+    // FURAT por leer, y asi la app no paga el PDF.js si nadie lo usa.
+    var extractor = require('../utils/furatExtractor').extractFuratMetadata;
+    var leidos = await analytics.extractAll(lista, { extractor: extractor });
+    var registros = analytics.buildRecords(lista, allRows, leidos.map);
+    var resultado = analytics.aggregate(registros);
 
-    // 2. Filtrar solo los que tienen metadata completa
-    var withMeta = allRows.filter(function (r) {
-      return r.accident_date && r.accident_type && r.severity;
-    });
+    console.log('[FURAT][ANALYTICS] ' + companyName + ': ' + resultado.withMetadata + '/' +
+      resultado.total + ' con datos (' + resultado.sources.guardadas + ' guardadas, ' +
+      resultado.sources.leidas + ' leídas del PDF, ' + leidos.stats.desdeCache + ' de cache)');
 
-    // 3. Agregaciones
-    var byYear = {};
-    var byType = {};
-    var bySeverity = {};
-    var byAreaMap = {};
-    var monthlyMap = {}; // key = "YYYY-MM" → count
-
-    withMeta.forEach(function (r) {
-      // Por año (extraído de accident_date)
-      if (r.accident_date) {
-        var yearMatch = String(r.accident_date).match(/^(\d{4})/);
-        if (yearMatch) {
-          var y = yearMatch[1];
-          byYear[y] = (byYear[y] || 0) + 1;
-        }
-        // Por mes (YYYY-MM)
-        var monthKey = String(r.accident_date).substring(0, 7);
-        if (/^\d{4}-\d{2}$/.test(monthKey)) {
-          monthlyMap[monthKey] = (monthlyMap[monthKey] || 0) + 1;
-        }
-      }
-      // Por tipo
-      if (r.accident_type) {
-        var t = r.accident_type;
-        byType[t] = (byType[t] || 0) + 1;
-      }
-      // Por gravedad
-      if (r.severity) {
-        var s = r.severity;
-        bySeverity[s] = (bySeverity[s] || 0) + 1;
-      }
-      // Por área
-      if (r.area && r.area.trim()) {
-        var a = r.area.trim();
-        byAreaMap[a] = (byAreaMap[a] || 0) + 1;
-      }
-    });
-
-    // 4. Top 10 áreas (ordenadas desc)
-    var byArea = Object.keys(byAreaMap)
-      .map(function (area) { return { area: area, count: byAreaMap[area] }; })
-      .sort(function (a, b) { return b.count - a.count; })
-      .slice(0, 10);
-
-    // 5. Tendencia mensual: últimos 12 meses (rellenar ceros para meses sin datos)
-    var monthlyTrend = [];
-    var now = new Date();
-    for (var i = 11; i >= 0; i--) {
-      var d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      var key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
-      var monthNames = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
-      monthlyTrend.push({
-        year: d.getFullYear(),
-        month: d.getMonth() + 1,
-        label: monthNames[d.getMonth()] + ' ' + String(d.getFullYear()).slice(2),
-        key: key,
-        count: monthlyMap[key] || 0
-      });
-    }
-
-    return {
-      total: allRows.length,        // reportes con metadata en DB
-      withMetadata: withMeta.length,
-      byYear: byYear,
-      byType: byType,
-      bySeverity: bySeverity,
-      byArea: byArea,
-      monthlyTrend: monthlyTrend
-    };
+    return resultado;
   } catch (e) {
     console.error('[FURAT] Error en getFuratAnalytics:', e);
-    return { total: 0, withMetadata: 0, byYear: {}, byType: {}, bySeverity: {}, byArea: [], monthlyTrend: [] };
+    return {
+      total: 0, withMetadata: 0, withAnyData: 0,
+      byYear: {}, byType: {}, bySeverity: {}, byArea: [], monthlyTrend: [],
+      sources: { guardadas: 0, leidas: 0 }
+    };
   }
 }
 
@@ -435,8 +373,13 @@ function registerFuratHandlers(appOrIpcMain, deps) {
   ipcMain.handle('furat:list-metadata', async (event, companyName) => {
     return { success: true, metadata: listFuratMetadata(companyName) };
   });
-  ipcMain.handle('furat:get-analytics', async (event, companyName) => {
-    return { success: true, analytics: getFuratAnalytics(companyName) };
+  ipcMain.handle('furat:get-analytics', async (event, payload) => {
+    // 📦1171 — Acepta el nombre de la empresa (como antes) o el objeto con la
+    // empresa y la lista de FURAT que el visor encontró en el disco.
+    var companyName = (typeof payload === 'string') ? payload : (payload && payload.companyName);
+    var filePaths = (payload && typeof payload === 'object') ? payload.filePaths : null;
+    var analytics = await getFuratAnalytics(companyName, filePaths);
+    return { success: true, analytics: analytics };
   });
   // 📦680 — Crear nueva carpeta (período) en el filesystem de la empresa.
   ipcMain.handle('furat:create-folder', async (event, params) => {
@@ -455,7 +398,18 @@ function registerFuratHandlers(appOrIpcMain, deps) {
   ipcMain.handle('furat:get-metadata-for-file', async (event, filePath) => {
     return { success: true, metadata: getFuratMetadataForFile(filePath) };
   });
-  console.log('[K+AIRSST][FURAT][IPC][REGISTER][SUCCESS] handlers=7 (upload-file, list-metadata, get-analytics, create-folder, delete-folder, upsert-metadata, get-metadata-for-file)');
+  // 📦1170 — Leer el PDF del FURAT y extraer su metadata (para pre-llenar el modal).
+  // El shim de PDF se carga LAZOSO: solo hace falta cuando el owner pide leer un
+  // FURAT, y asi el arranque de la app no paga el PDF.js si nadie lo usa.
+  ipcMain.handle('furat:extract-metadata', async (event, params) => {
+    var filePath = (typeof params === 'string') ? params : (params && params.filePath);
+    if (!filePath) {
+      return { success: false, error: { code: 'MISSING_PATH', message: 'Falta la ruta del archivo' } };
+    }
+    var extractor = require('../utils/furatExtractor');
+    return await extractor.extractFuratMetadata(filePath);
+  });
+  console.log('[K+AIRSST][FURAT][IPC][REGISTER][SUCCESS] handlers=8 (upload-file, list-metadata, get-analytics, create-folder, delete-folder, upsert-metadata, get-metadata-for-file, extract-metadata)');
 }
 
 /**
