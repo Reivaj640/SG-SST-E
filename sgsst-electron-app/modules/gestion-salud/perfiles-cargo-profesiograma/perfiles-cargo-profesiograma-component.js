@@ -27,7 +27,7 @@ class PerfilesCargoProfesiogramaComponent {
 
         // Pasar parámetros a la nueva interfaz a través de la URL
         // ?v= cache-bust: bumpear al modificar viewer.html o viewer.js
-        const viewerUrl = `modules/gestion-salud/perfiles-cargo-profesiograma/perfiles-cargo-profesiograma-viewer.html?v=PCP-20261204-v2-sin-inicio&company=${encodeURIComponent(this.companyName)}&module=${encodeURIComponent(this.moduleName)}&submodule=${encodeURIComponent(this.submoduleName)}`;
+        const viewerUrl = `modules/gestion-salud/perfiles-cargo-profesiograma/perfiles-cargo-profesiograma-viewer.html?v=PCP-20261207-v4-columnas&company=${encodeURIComponent(this.companyName)}&module=${encodeURIComponent(this.moduleName)}&submodule=${encodeURIComponent(this.submoduleName)}`;
         iframe.src = viewerUrl;
 
         this.container.appendChild(iframe);

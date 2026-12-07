@@ -15,7 +15,7 @@
  *      etiquetas ya no tiene la portada, no queda renderKpis() ni state.kpis,
  *      y loadKpis() solo llena los badges de las pestañas (cargos / tipos de
  *      examen / vacunas) — que es donde siguen viendo esos números.
- *   C. Los sellos de cache-bust se movieron a PCP-20261204-v2-sin-inicio en los
+ *   C. Los sellos de cache-bust se movieron a PCP-20261207-v4-columnas en los
  *      tres sitios (viewer.html, component.js, index.html) y no queda el viejo.
  *   D. Lo que NO se rompió: las otras 5 vistas, el explorer (que se entra por
  *      su pestaña, no por una tarjeta), el iframe del componente y los 3
@@ -39,8 +39,10 @@ const F_COMP = path.join(DIR, 'perfiles-cargo-profesiograma-component.js');
 const F_INDEX = path.join(ROOT, 'index.html');
 const F_TEST_MOD = path.join(ROOT, 'tests', 'profesiograma', 'test-premium-v2.js');
 
-const TOKEN_VIEJO = 'PCP-20260918-premium';
-const TOKEN_NUEVO = 'PCP-20261204-v2-sin-inicio';
+const TOKEN_VIEJO = 'PCP-20261207-v3-matriz-compacta';
+const TOKEN_NUEVO = 'PCP-20261207-v4-columnas';
+/* Todos los sellos que ya no pueden aparecer en ningun sitio. */
+const TOKENS_VIEJOS = [TOKEN_VIEJO, 'PCP-20261204-v2-sin-inicio', 'PCP-20260918-premium'];
 
 // Las 6 pestañas que quedan al quitar la portada.
 const TABS = ['matriz', 'pruebas', 'recomendaciones', 'vacunacion', 'alturas', 'explorer'];
@@ -162,10 +164,10 @@ function evaluar(f) {
         index.includes('component.js?v=' + TOKEN_NUEVO)
   });
   c.push({
-    name: 'C2 no queda el sello viejo en ningun sitio',
-    ok: !html.includes(TOKEN_VIEJO) &&
-        !comp.includes(TOKEN_VIEJO) &&
-        !index.includes(TOKEN_VIEJO)
+    name: 'C2 no queda NINGUN sello viejo en ningun sitio',
+    ok: TOKENS_VIEJOS.every(function (t) {
+      return !html.includes(t) && !comp.includes(t) && !index.includes(t);
+    })
   });
   c.push({
     name: 'C3 el test del modulo (test-premium-v2.js) espera el sello nuevo',

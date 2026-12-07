@@ -373,6 +373,7 @@
             transition: all 0.15s;
             user-select: none;
             border: 2px solid transparent;
+            margin: 0 auto; /* 📦1167 · el chip queda centrado bajo su letra I/P/R */
         }
         .ipr-cell:hover { background: var(--border); transform: scale(1.1); }
         .ipr-cell.on { background: var(--success); color: white; }
@@ -387,6 +388,20 @@
             border-radius: 50%;
             border: 1px solid white;
         }
+
+        /* 📦1167 · La matriz mete cada chip I/P/R en su propia <td>, asi que el
+           espacio entre ellos NO viene de .ipr-group (esa clase no se usa): viene
+           del padding de la celda (10px 12px). Estas reglas compactan el grupo:
+           12px + 12px -> 2px + 2px. El <th> lleva la misma clase porque las
+           letras I/P/R tienen que seguir centradas sobre su chip. */
+        .data-table td.ipr-td,
+        .data-table th.ipr-th { padding-left: 2px; padding-right: 2px; }
+
+        /* 📦1167 · Las columnas GRUPO y CARGO bajan un punto (0.85rem ->
+           0.8rem): la Descripcion ya esta en 0.75rem y asi las tres quedan del
+           mismo orden de lectura. */
+        .data-table td.col-grupo,
+        .data-table td.col-cargo { font-size: 0.8rem; }
 
         /* Dirty row indicator (cargo con cambios pendientes) */
         tr.dirty-row { background: var(--dirty-bg) !important; }
@@ -859,6 +874,6 @@
     <!-- DIALOG OVERLAY (se inyecta dinámicamente) -->
     <div id="dialog-host"></div>
 
-    <script src="./perfiles-cargo-profesiograma-viewer.js?v=PCP-20261204-v2-sin-inicio"></script>
+    <script src="./perfiles-cargo-profesiograma-viewer.js?v=PCP-20261207-v4-columnas"></script>
 </body>
 </html>

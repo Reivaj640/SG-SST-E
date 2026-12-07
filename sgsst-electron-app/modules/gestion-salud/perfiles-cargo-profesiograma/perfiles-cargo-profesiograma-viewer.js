@@ -185,7 +185,7 @@
         cols.forEach(t => { html += `<th colspan="3" style="text-align:center">${escapeHTML(t.nombre)}</th>`; });
         html += '<th>Acciones</th></tr><tr>';
         html += '<th></th><th></th><th></th>';
-        cols.forEach(() => { html += '<th style="text-align:center; font-size:0.65rem">I</th><th style="text-align:center; font-size:0.65rem">P</th><th style="text-align:center; font-size:0.65rem">R</th>'; });
+        cols.forEach(() => { html += '<th class="ipr-th" style="text-align:center; font-size:0.65rem">I</th><th class="ipr-th" style="text-align:center; font-size:0.65rem">P</th><th class="ipr-th" style="text-align:center; font-size:0.65rem">R</th>'; });
         html += '<th></th></tr></thead><tbody>';
 
         filtered.forEach(c => {
@@ -196,9 +196,9 @@
 
             const isDirty = dirtyCargos.has(c.id);
             html += `<tr${isDirty ? ' class="dirty-row"' : ''}>
-                <td>${escapeHTML((c.grupoOcupacional && c.grupoOcupacional.nombre) || '—')}</td>
-                <td><strong>${escapeHTML(c.nombre)}</strong></td>
-                <td style="max-width:240px; color:var(--text-muted); font-size:0.8rem">${escapeHTML(c.descripcion || '')}</td>`;
+                <td class="col-grupo">${escapeHTML((c.grupoOcupacional && c.grupoOcupacional.nombre) || '—')}</td>
+                <td class="col-cargo"><strong>${escapeHTML(c.nombre)}</strong></td>
+                <td style="max-width:240px; color:var(--text-muted); font-size:0.75rem">${escapeHTML(c.descripcion || '')}</td>`;
             cols.forEach(t => {
                 const e = examByTipo[t.id] || {};
                 const key = c.id + '|' + t.id;
@@ -206,9 +206,9 @@
                 const Iclass = 'ipr-cell ' + (resolveIpr(c.id, t.id, e, 'I') ? 'on ' : '') + (isPending ? 'dirty' : '');
                 const Pclass = 'ipr-cell ' + (resolveIpr(c.id, t.id, e, 'P') ? 'on ' : '') + (isPending ? 'dirty' : '');
                 const Rclass = 'ipr-cell ' + (resolveIpr(c.id, t.id, e, 'R') ? 'on ' : '') + (isPending ? 'dirty' : '');
-                html += `<td><span class="${Iclass.trim()}" data-ipr="I" data-cargo="${escapeHTML(c.id)}" data-tipo="${escapeHTML(t.id)}" title="Ingreso">I</span></td>
-                         <td><span class="${Pclass.trim()}" data-ipr="P" data-cargo="${escapeHTML(c.id)}" data-tipo="${escapeHTML(t.id)}" title="Periódico">P</span></td>
-                         <td><span class="${Rclass.trim()}" data-ipr="R" data-cargo="${escapeHTML(c.id)}" data-tipo="${escapeHTML(t.id)}" title="Retiro">R</span></td>`;
+                html += `<td class="ipr-td"><span class="${Iclass.trim()}" data-ipr="I" data-cargo="${escapeHTML(c.id)}" data-tipo="${escapeHTML(t.id)}" title="Ingreso">I</span></td>
+                         <td class="ipr-td"><span class="${Pclass.trim()}" data-ipr="P" data-cargo="${escapeHTML(c.id)}" data-tipo="${escapeHTML(t.id)}" title="Periódico">P</span></td>
+                         <td class="ipr-td"><span class="${Rclass.trim()}" data-ipr="R" data-cargo="${escapeHTML(c.id)}" data-tipo="${escapeHTML(t.id)}" title="Retiro">R</span></td>`;
             });
             html += `<td>
                 <button class="btn sm" data-action="edit-cargo" data-id="${escapeHTML(c.id)}" title="Editar cargo"><i class="fas fa-edit"></i></button>

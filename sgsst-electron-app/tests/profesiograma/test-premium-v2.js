@@ -133,10 +133,10 @@ check('JS: sintaxis válida',
   (function () { try { new Function(js); return true; } catch (e) { return false; } })());
 
 // ══════════════ H. CACHE-BUST Y HTML ══════════════
-check('Cache-bust: el script del viewer lleva ?v=PCP-20261204-v2-sin-inicio',
-  html.includes('perfiles-cargo-profesiograma-viewer.js?v=PCP-20261204-v2-sin-inicio'));
-check('Cache-bust: index.html carga el componente con ?v=PCP-20261204-v2-sin-inicio',
-  /perfiles-cargo-profesiograma-component\.js\?v=PCP-20261204-v2-sin-inicio/.test(indexHtml));
+check('Cache-bust: el script del viewer lleva ?v=PCP-20261207-v4-columnas',
+  html.includes('perfiles-cargo-profesiograma-viewer.js?v=PCP-20261207-v4-columnas'));
+check('Cache-bust: index.html carga el componente con ?v=PCP-20261207-v4-columnas',
+  /perfiles-cargo-profesiograma-component\.js\?v=PCP-20261207-v4-columnas/.test(indexHtml));
 check('Fuentes: Manrope se carga LOCAL (sin CDN: la app trabaja sin internet)',
   html.includes('assets/css/google-fonts.css') &&
   !html.includes('fonts.googleapis.com') &&
