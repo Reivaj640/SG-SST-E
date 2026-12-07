@@ -79,13 +79,14 @@ check('Tabs: hover solo cambia el color (sin fondo)',
 check('Tabs: contenedor con flex-wrap (no overflow-x, lección del chip cortado)',
   /\.tabs-bar \{[^}]*flex-wrap: wrap;/.test(css.replace(/\n/g, ' ')) &&
   !/\.tabs-bar \{[^}]*overflow-x: auto;/.test(css.replace(/\n/g, ' ')));
-check('Tabs: las 6 tabs (sin "Inicio") conservan data-view y usan SVG inline (sin FA)',
-  ['matriz', 'pruebas', 'recomendaciones', 'vacunacion', 'alturas', 'explorer']
+check('Tabs: 📦1168 · solo quedan las 2 tabs (matriz y explorer), con SVG inline (sin FA)',
+  ['matriz', 'explorer']
     .every(v => html.includes('data-view="' + v + '"')) &&
   !html.includes('data-view="home"') &&
-  (html.match(/<button class="tab[^"]*"[^>]*>\s*<svg/g) || []).length === 6);
-check('Tabs: los 3 badges se conservan (badge-cargos/badge-pruebas/badge-vacunas)',
-  html.includes('id="badge-cargos"') && html.includes('id="badge-pruebas"') && html.includes('id="badge-vacunas"'));
+  !['pruebas', 'recomendaciones', 'vacunacion', 'alturas'].some(v => html.includes('data-view="' + v + '"')) &&
+  (html.match(/<button class="tab[^"]*"[^>]*>\s*<svg/g) || []).length === 2);
+check('Tabs: 📦1168 · queda el badge de cargos y no los de las tabs que se fueron',
+  html.includes('id="badge-cargos"') && !html.includes('id="badge-pruebas"') && !html.includes('id="badge-vacunas"'));
 
 // ══════════════ D. FIX .view Y COLORES ══════════════
 check('Vistas: .view:not(.active) display:none (sin display:none genérico antes del activo)',
@@ -132,11 +133,56 @@ check('JS: los IPC de profesiograma intactos (kpis/matriz/cargosSave)',
 check('JS: sintaxis válida',
   (function () { try { new Function(js); return true; } catch (e) { return false; } })());
 
+/* ── 📦1168 · El sello de cache-bust, sin literales (PROMPT.md, trampa 28) ──
+   Un check que fija el `?v=` literal se rompe en el proximo bumpeo y su
+   mutacion queda vacia sin avisar. El sello se LEE del visor y lo que se
+   comprueba es que los 3 sitios lleven el MISMO, que no quede ninguno viejo
+   colgado, que no retroceda al minimo que dejo este paquete y que ningun test
+   del 3.1.3 lo fije como literal (todos lo derivan). */
+const SELLO_MIN = [20260918, 0];   // [AAAAMMDD, vN] · lo que dejo este paquete
+const SELLO_MUERTO = 'PCP-20261207-v0-sello-muerto';  // no existe: ancla de la mordida
+
+function selloDe(texto) {
+  const m = /perfiles-cargo-profesiograma-[a-z-]+\.(?:js|html)\?v=([^"'&\s]+)/.exec(texto);
+  return m ? m[1] : '';
+}
+function tokensDe(texto) {
+  return [...new Set(texto.match(/PCP-[A-Za-z0-9-]+/g) || [])];
+}
+function ordenDeSello(s) {
+  const m = /^PCP-(\d{8})(?:-v(\d+))?/.exec(s || '');
+  return m ? [parseInt(m[1], 10), m[2] ? parseInt(m[2], 10) : 0] : null;
+}
+function noRetrocede(actual, minimo) {
+  const a = ordenDeSello(actual);
+  if (!a) return false;
+  return a[0] > minimo[0] || (a[0] === minimo[0] && a[1] >= minimo[1]);
+}
+function fijaVigente(texto, sello) {
+  const num = ordenDeSello(sello);
+  if (!num) return false;
+  return tokensDe(texto).some(function (t) {
+    const o = ordenDeSello(t);
+    return o && (o[0] > num[0] || (o[0] === num[0] && o[1] >= num[1]));
+  });
+}
+const sello = selloDe(html);
+
 // ══════════════ H. CACHE-BUST Y HTML ══════════════
-check('Cache-bust: el script del viewer lleva ?v=PCP-20261207-v4-columnas',
-  html.includes('perfiles-cargo-profesiograma-viewer.js?v=PCP-20261207-v4-columnas'));
-check('Cache-bust: index.html carga el componente con ?v=PCP-20261207-v4-columnas',
-  /perfiles-cargo-profesiograma-component\.js\?v=PCP-20261207-v4-columnas/.test(indexHtml));
+check('Cache-bust: el sello del visor tiene el formato PCP-AAAAMMDD-vN-descripcion',
+  /^PCP-\d{8}-v\d+-[a-z0-9-]+$/.test(sello), sello || 'no se encontro');
+check('Cache-bust: los 3 sitios llevan el MISMO sello',
+  sello !== '' &&
+  html.includes('perfiles-cargo-profesiograma-viewer.js?v=' + sello) &&
+  comp.includes('perfiles-cargo-profesiograma-viewer.html?v=' + sello) &&
+  indexHtml.includes('perfiles-cargo-profesiograma-component.js?v=' + sello), sello);
+check('Cache-bust: no queda NINGUN sello viejo colgado en los 3 sitios',
+  tokensDe(html).length === 1 && tokensDe(comp).length === 1 && tokensDe(indexHtml).length === 1 &&
+  tokensDe(html)[0] === tokensDe(comp)[0] && tokensDe(html)[0] === tokensDe(indexHtml)[0],
+  'html: ' + tokensDe(html).join(',') + ' · comp: ' + tokensDe(comp).join(',') +
+  ' · index: ' + tokensDe(indexHtml).join(','));
+check('Cache-bust: el sello no retrocede al minimo de este modulo',
+  noRetrocede(sello, SELLO_MIN), sello + ' · minimo: ' + SELLO_MIN.join('/'));
 check('Fuentes: Manrope se carga LOCAL (sin CDN: la app trabaja sin internet)',
   html.includes('assets/css/google-fonts.css') &&
   !html.includes('fonts.googleapis.com') &&

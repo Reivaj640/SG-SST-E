@@ -4,13 +4,13 @@
 // Ejecuta dentro del iframe. Usa window.electronAPI.profesiograma.* para hablar
 // con el bridge main/profesiograma-bridge.js vía IPC.
 //
-// Vistas:
-//   - home: KPIs + 5 module cards
-//   - matriz: lista de cargos + sus exámenes (Ingreso/Periódico/Retiro)
-//   - pruebas: descripción de cada tipo de prueba
-//   - recomendaciones: por factor de riesgo
-//   - vacunacion: esquema de vacunas
-//   - alturas: requisitos para trabajo en alturas
+// 📦1168 · Vistas: quedan dos.
+//   - matriz: lista de cargos + sus exámenes (Ingreso/Periódico/Retiro), y la
+//     tarjeta de Tipos de Examen (las columnas de la matriz)
+//   - explorer: Perfiles de Cargo (el explorador de archivos del submódulo)
+// La de "home" se fue en la 📦1162; las de pruebas, recomendaciones,
+// vacunacion y alturas se fueron en la 📦1168: el submódulo se queda con
+// la Matriz de Exámenes y Perfiles de Cargo.
 
 (function () {
     'use strict';
@@ -20,10 +20,6 @@
         view: 'matriz',
         matriz: { cargos: [], tiposExamen: [] },
         tiposExamen: [],
-        pruebas: [],
-        recomendaciones: [],
-        vacunas: [],
-        alturas: [],
         search: '',
         profesiogramaId: null,
         pendingExamChanges: new Map(),
@@ -80,24 +76,19 @@
         if (tabEl) tabEl.classList.add('active');
 
         const labels = {
-            matriz: 'Matriz de Exámenes', pruebas: 'Descripción de Pruebas',
-            recomendaciones: 'Recomendaciones', vacunacion: 'Vacunación', alturas: 'Trabajo en Alturas',
+            matriz: 'Matriz de Exámenes',
             explorer: 'Perfiles de Cargo'
         };
         $('bc-current').textContent = labels[name] || name;
 
         // Cargar datos lazily
         if (name === 'matriz' && state.matriz.cargos.length === 0) loadMatriz();
-        else if (name === 'pruebas' && state.pruebas.length === 0 && state.tiposExamen.length === 0) loadPruebas();
-        else if (name === 'recomendaciones' && state.recomendaciones.length === 0) loadRecomendaciones();
-        else if (name === 'vacunacion' && state.vacunas.length === 0) loadVacunacion();
-        else if (name === 'alturas' && state.alturas.length === 0) loadAlturas();
         else if (name === 'explorer' && !state.explorerLoaded) loadExplorer();
     }
 
     // ━━━ KPIs (badges de las pestañas) ━━━
-    // 📦1162 · La portada "Inicio" ya no está: estos números viven en los
-    // badges de las pestañas (cargos / tipos de examen / vacunas).
+    // 📦1162 · La portada "Inicio" ya no está: el número vive en el badge de la
+    // pestaña Matriz. 📦1168 · Las otras pestañas (y sus badges) se fueron.
     async function loadKpis() {
         const api = API();
         if (!api) {
@@ -108,8 +99,6 @@
             const res = await api.kpis();
             if (res && res.success) {
                 $('badge-cargos').textContent = fmtNumber(res.data.totalCargos);
-                $('badge-pruebas').textContent = fmtNumber(res.data.totalTiposExamen);
-                $('badge-vacunas').textContent = fmtNumber(res.data.totalVacunas);
             } else {
                 console.warn('[PROFESIOGRAMA-3.1.3] KPI response sin success:', res);
             }
@@ -131,6 +120,9 @@
                     state.profesiogramaId = state.matriz.cargos[0].profesiograma_id;
                 }
                 renderMatriz();
+                // 📦1168 · Los tipos de examen (las columnas) se administran en la
+                // tarjeta que ahora vive dentro de la Matriz.
+                loadTiposExamen();
             } else {
                 $('matriz-body').innerHTML = '<div class="data-table empty">Sin datos. Importe el archivo GI-FO-047 desde Excel.</div>';
             }
@@ -153,7 +145,10 @@
             (c.grupoOcupacional && c.grupoOcupacional.nombre && c.grupoOcupacional.nombre.toLowerCase().includes(s))
         );
         // Construir header: GRUPO | CARGO | DESCRIPCIÓN | TIPO_EXAMEN_1 (I/P/R) | TIPO_EXAMEN_2 | …
-        const cols = (tiposExamen || []).slice(0, 12); // limitar columnas visibles para no romper
+        // 📦1168 · La Matriz muestra TODOS los tipos de examen: los MISMOS que
+        // administra la tarjeta de abajo. Antes se cortaban a 12 y quedaban 8 columnas
+        // fuera (una con datos: el BPM de manipulacion de alimentos).
+        const cols = tiposExamen || [];
 
         // Helper: resuelve el estado de un I/P/R cell (con cambios pendientes aplicados)
         function resolveIpr(cargoId, tipoId, originalIpr, field) {
@@ -182,7 +177,9 @@
 
         let html = '<div style="overflow-x:auto"><table class="data-table"><thead><tr>';
         html += '<th>Grupo</th><th>Cargo</th><th>Descripción</th>';
-        cols.forEach(t => { html += `<th colspan="3" style="text-align:center">${escapeHTML(t.nombre)}</th>`; });
+        // 📦1168 · El nombre del tipo va dentro de un <span> que el CSS recorta a
+        // 4 renglones; el nombre COMPLETO queda en el title (tooltip).
+        cols.forEach(t => { html += `<th class="col-examen" colspan="3" style="text-align:center"><span class="col-examen-nombre" title="${escapeHTML(t.nombre)}">${escapeHTML(t.nombre)}</span></th>`; });
         html += '<th>Acciones</th></tr><tr>';
         html += '<th></th><th></th><th></th>';
         cols.forEach(() => { html += '<th class="ipr-th" style="text-align:center; font-size:0.65rem">I</th><th class="ipr-th" style="text-align:center; font-size:0.65rem">P</th><th class="ipr-th" style="text-align:center; font-size:0.65rem">R</th>'; });
@@ -328,13 +325,7 @@
         }
     }
 
-    // ━━━ PRUEBAS ━━━
-    async function loadPruebas() {
-        if (!API()) return;
-        // Cargar tanto las pruebas (descripcion) como los tipos de examen
-        await Promise.all([loadTiposExamen(), loadDescripcionPruebas()]);
-    }
-
+    // ━━━ TIPOS DE EXAMEN (columnas de la matriz) ━━━
     async function loadTiposExamen() {
         try {
             const res = await API().tipoExamenList();
@@ -350,23 +341,12 @@
         }
     }
 
-    async function loadDescripcionPruebas() {
-        try {
-            const res = await API().pruebasList();
-            if (res && res.success) {
-                state.pruebas = res.data;
-                renderPruebas();
-            } else {
-                $('pruebas-body').innerHTML = '<div class="data-table empty">Sin pruebas registradas.</div>';
-            }
-        } catch (e) {
-            console.error(e);
-            $('pruebas-body').innerHTML = '<div class="data-table empty">Error al cargar.</div>';
-        }
-    }
-
     function renderTiposExamen() {
         const data = state.tiposExamen || [];
+        // 📦1168 · El contador del botón de la cabecera de la Matriz: dice cuántos
+        // tipos hay (y por lo tanto cuántas columnas tiene la Matriz) sin abrir el panel.
+        const badge = $('badge-tipos-examen');
+        if (badge) badge.textContent = data.length;
         if (data.length === 0) {
             $('tipos-examen-body').innerHTML = '<div class="data-table empty">No hay tipos de examen. Use el botón "Nuevo Tipo de Examen" para agregar el primero.</div>';
             return;
@@ -377,7 +357,12 @@
             'PRUEBAS_COMPLEMENTARIAS': 'Pruebas Complementarias',
             'LABORATORIO': 'Laboratorio'
         };
-        let html = '<table class="data-table"><thead><tr><th style="width:60px">Orden</th><th>Nombre</th><th>Categoría</th><th>Descripción</th><th style="width:140px">Acciones</th></tr></thead><tbody>';
+        // 📦1168 · La columna DESCRIPCIÓN solo se dibuja si algún tipo la tiene:
+        // vacía ocupaba media pantalla y estiraba la tabla (en este cliente los
+        // 20 tipos venían sin descripción).
+        const conDescripcion = data.some(t => t.descripcion && String(t.descripcion).trim());
+        const colDesc = conDescripcion ? '<th>Descripción</th>' : '';
+        let html = '<table class="data-table"><thead><tr><th style="width:60px">Orden</th><th>Nombre</th><th>Categoría</th>' + colDesc + '<th style="width:140px">Acciones</th></tr></thead><tbody>';
         data.forEach(t => {
             const cat = t.categoria || '';
             const catLabel = catLabels[cat] || cat;
@@ -386,7 +371,7 @@
                 <td>${t.orden || '-'}</td>
                 <td><strong>${escapeHTML(t.nombre)}</strong></td>
                 <td><span class="tag ${tagClass}">${escapeHTML(catLabel)}</span></td>
-                <td style="max-width:340px; font-size:0.8rem; color:var(--text-muted)">${escapeHTML(t.descripcion || '')}</td>
+                ${conDescripcion ? `<td style="max-width:340px; font-size:0.8rem; color:var(--text-muted)">${escapeHTML(t.descripcion || '')}</td>` : ''}
                 <td>
                     <button class="btn sm" data-action="edit-tipo-examen" data-id="${escapeHTML(t.id)}" title="Editar"><i class="fas fa-edit"></i></button>
                     <button class="btn sm danger" data-action="del-tipo-examen" data-id="${escapeHTML(t.id)}" data-nombre="${escapeHTML(t.nombre)}" title="Eliminar"><i class="fas fa-trash"></i></button>
@@ -397,154 +382,27 @@
         $('tipos-examen-body').innerHTML = html;
     }
 
-    function renderPruebas() {
-        const data = state.pruebas;
-        if (data.length === 0) {
-            $('pruebas-body').innerHTML = '<div class="data-table empty">No hay pruebas registradas.</div>';
-            return;
+    // 📦1168 · El panel de "Tipos de Examen" (las columnas de la Matriz) se abre
+    // y se cierra con el botón de la cabecera de la Matriz. Arranca CERRADO: la
+    // Matriz es la pantalla de trabajo y su encabezado (los nombres de los tipos)
+    // tiene que estar a la vista. Al abrirlo se baja solo hasta el panel, para
+    // que no haya que buscarlo.
+    function togglePanelTipos(forzar) {
+        const panel = $('tipos-examen-panel');
+        const btn = $('btn-toggle-tipos-examen');
+        if (!panel) return;
+        const abrir = (forzar === undefined) ? !panel.classList.contains('is-open') : !!forzar;
+        panel.classList.toggle('is-open', abrir);
+        if (btn) {
+            btn.setAttribute('aria-expanded', abrir ? 'true' : 'false');
+            btn.classList.toggle('is-active', abrir);
         }
-        let html = '<table class="data-table"><thead><tr><th>Tipo de Examen</th><th>Personal Objetivo</th><th>Ingreso</th><th>Periódico</th><th>Retiro</th><th>Referencia</th><th>Acciones</th></tr></thead><tbody>';
-        data.forEach(p => {
-            html += `<tr>
-                <td><strong>${escapeHTML(p.tipo_examen || '')}</strong></td>
-                <td style="max-width:280px">${escapeHTML(p.personal_objetivo || '')}</td>
-                <td style="font-size:0.78rem">${escapeHTML(p.ingreso || '')}</td>
-                <td style="font-size:0.78rem">${escapeHTML(p.periodico || '')}</td>
-                <td style="font-size:0.78rem">${escapeHTML(p.retiro || '')}</td>
-                <td style="font-size:0.78rem; color:var(--text-muted)">${escapeHTML(p.referencia || '')}</td>
-                <td>
-                    <button class="btn sm" data-action="edit-prueba" data-id="${escapeHTML(p.id)}"><i class="fas fa-edit"></i></button>
-                    <button class="btn sm danger" data-action="del-prueba" data-id="${escapeHTML(p.id)}"><i class="fas fa-trash"></i></button>
-                </td>
-            </tr>`;
-        });
-        html += '</tbody></table>';
-        $('pruebas-body').innerHTML = html;
-    }
-
-    // ━━━ RECOMENDACIONES ━━━
-    async function loadRecomendaciones() {
-        if (!API()) return;
-        try {
-            const res = await API().recomendacionesList();
-            if (res && res.success) {
-                state.recomendaciones = res.data;
-                renderRecomendaciones();
-            } else {
-                $('recomendaciones-body').innerHTML = '<div class="data-table empty">Sin recomendaciones registradas.</div>';
-            }
-        } catch (e) {
-            console.error(e);
-            $('recomendaciones-body').innerHTML = '<div class="data-table empty">Error al cargar.</div>';
+        if (abrir) {
+            setTimeout(function () {
+                if (panel.scrollIntoView) panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }, 140);
         }
-    }
-
-    function renderRecomendaciones() {
-        const data = state.recomendaciones;
-        if (data.length === 0) {
-            $('recomendaciones-body').innerHTML = '<div class="data-table empty">No hay recomendaciones registradas.</div>';
-            return;
-        }
-        let html = '<table class="data-table"><thead><tr><th>Factor de Riesgo</th><th>Definición</th><th>Exámenes</th><th>Pruebas Específicas</th><th>Restricciones</th><th>Acciones</th></tr></thead><tbody>';
-        data.forEach(r => {
-            html += `<tr>
-                <td><strong>${escapeHTML(r.factor_riesgo || '')}</strong></td>
-                <td style="max-width:240px">${escapeHTML(r.definicion || '')}</td>
-                <td style="max-width:200px; font-size:0.8rem">${escapeHTML(r.examenes || '')}</td>
-                <td style="max-width:200px; font-size:0.8rem">${escapeHTML(r.pruebas_especificas || '')}</td>
-                <td style="max-width:200px; font-size:0.8rem">${escapeHTML(r.restricciones || '')}</td>
-                <td>
-                    <button class="btn sm" data-action="edit-recomendacion" data-id="${escapeHTML(r.id)}"><i class="fas fa-edit"></i></button>
-                    <button class="btn sm danger" data-action="del-recomendacion" data-id="${escapeHTML(r.id)}"><i class="fas fa-trash"></i></button>
-                </td>
-            </tr>`;
-        });
-        html += '</tbody></table>';
-        $('recomendaciones-body').innerHTML = html;
-    }
-
-    // ━━━ VACUNACION ━━━
-    async function loadVacunacion() {
-        const api = API();
-        if (!api) return;
-        try {
-            const res = await api.vacunacionList();
-            if (res && res.success) {
-                // El handler retorna {vacunas: [], asignaciones: []} — solo nos importa vacunas
-                state.vacunas = (res.data && res.data.vacunas) || [];
-                renderVacunacion();
-            } else {
-                $('vacunacion-body').innerHTML = '<div class="data-table empty">Sin vacunas registradas.</div>';
-            }
-        } catch (e) {
-            console.error(e);
-            $('vacunacion-body').innerHTML = '<div class="data-table empty">Error al cargar.</div>';
-        }
-    }
-
-    function renderVacunacion() {
-        const data = state.vacunas;
-        if (data.length === 0) {
-            $('vacunacion-body').innerHTML = '<div class="data-table empty">No hay vacunas registradas.</div>';
-            return;
-        }
-        let html = '<table class="data-table"><thead><tr><th>Vacuna</th><th>Recomendación</th><th>Esquema</th><th>Acciones</th></tr></thead><tbody>';
-        data.forEach(v => {
-            html += `<tr>
-                <td><strong>${escapeHTML(v.nombre || '')}</strong></td>
-                <td style="max-width:300px">${escapeHTML(v.recomendacion || '')}</td>
-                <td style="max-width:240px; font-size:0.8rem">${escapeHTML(v.esquema || '')}</td>
-                <td>
-                    <button class="btn sm" data-action="edit-vacuna" data-id="${escapeHTML(v.id)}"><i class="fas fa-edit"></i></button>
-                    <button class="btn sm danger" data-action="del-vacuna" data-id="${escapeHTML(v.id)}"><i class="fas fa-trash"></i></button>
-                </td>
-            </tr>`;
-        });
-        html += '</tbody></table>';
-        $('vacunacion-body').innerHTML = html;
-    }
-
-    // ━━━ ALTURAS ━━━
-    async function loadAlturas() {
-        if (!API()) return;
-        try {
-            const res = await API().alturasList();
-            if (res && res.success) {
-                state.alturas = res.data;
-                renderAlturas();
-            } else {
-                $('alturas-body').innerHTML = '<div class="data-table empty">Sin requisitos registrados.</div>';
-            }
-        } catch (e) {
-            console.error(e);
-            $('alturas-body').innerHTML = '<div class="data-table empty">Error al cargar.</div>';
-        }
-    }
-
-    function renderAlturas() {
-        const data = state.alturas;
-        if (data.length === 0) {
-            $('alturas-body').innerHTML = '<div class="data-table empty">No hay requisitos registrados.</div>';
-            return;
-        }
-        let html = '<table class="data-table"><thead><tr><th>Actividad / Riesgo</th><th>Hallazgos Limitantes</th><th>Paraclínicos</th><th>Observaciones</th><th>Acciones</th></tr></thead><tbody>';
-        data.forEach(a => {
-            html += `<tr>
-                <td><strong>${escapeHTML(a.actividad_riesgo || '')}</strong></td>
-                <td style="max-width:280px; font-size:0.8rem">${escapeHTML(a.hallazgos_limitantes || '')}</td>
-                <td style="max-width:200px; font-size:0.8rem">${escapeHTML(a.paraclinicos || '')}</td>
-                <td style="max-width:200px; font-size:0.8rem">${escapeHTML(a.observaciones || '')}</td>
-                <td>
-                    <button class="btn sm" data-action="edit-altura" data-id="${escapeHTML(a.id)}"><i class="fas fa-edit"></i></button>
-                    <button class="btn sm danger" data-action="del-altura" data-id="${escapeHTML(a.id)}"><i class="fas fa-trash"></i></button>
-                </td>
-            </tr>`;
-        });
-        html += '</tbody></table>';
-        $('alturas-body').innerHTML = html;
-    }
-
-    // ━━━ DIALOG GENÉRICO ━━━
+    }    // ━━━ DIALOG GENÉRICO ━━━
     function showDialog(title, fields, onSubmit) {
         const host = $('dialog-host');
         let body = '<form id="dlg-form">';
@@ -623,10 +481,8 @@
             state.tiposExamen = [];
             // Recargar matriz para que aparezca la nueva columna
             loadMatriz();
-            // Si estamos en la vista de Pruebas, también recargar la lista de tipos
-            if (state.view === 'pruebas') {
-                await loadTiposExamen();
-            }
+            // La lista de tipos (la tarjeta que ahora vive en la Matriz)
+            await loadTiposExamen();
             // Si estamos en la vista Matriz, forzar re-render
             if (state.view === 'matriz') {
                 renderMatriz();
@@ -705,44 +561,6 @@
         ];
     }
 
-    function pruebaToFields(p) {
-        return [
-            { name: 'tipoExamen', label: 'Tipo de examen', required: true, value: p && p.tipo_examen },
-            { name: 'personalObjetivo', label: 'Personal objetivo', type: 'textarea', value: p && p.personal_objetivo },
-            { name: 'ingreso', label: 'Ingreso', type: 'textarea', value: p && p.ingreso },
-            { name: 'periodico', label: 'Periódico', type: 'textarea', value: p && p.periodico },
-            { name: 'retiro', label: 'Retiro', type: 'textarea', value: p && p.retiro },
-            { name: 'referencia', label: 'Referencia', value: p && p.referencia },
-        ];
-    }
-
-    function recomendacionToFields(r) {
-        return [
-            { name: 'factorRiesgo', label: 'Factor de riesgo', required: true, value: r && r.factor_riesgo },
-            { name: 'definicion', label: 'Definición', type: 'textarea', value: r && r.definicion },
-            { name: 'examenes', label: 'Exámenes', type: 'textarea', value: r && r.examenes },
-            { name: 'pruebasEspecificas', label: 'Pruebas específicas', type: 'textarea', value: r && r.pruebas_especificas },
-            { name: 'restricciones', label: 'Restricciones', type: 'textarea', value: r && r.restricciones },
-        ];
-    }
-
-    function vacunaToFields(v) {
-        return [
-            { name: 'nombre', label: 'Nombre de la vacuna', required: true, value: v && v.nombre },
-            { name: 'recomendacion', label: 'Recomendación', type: 'textarea', value: v && v.recomendacion },
-            { name: 'esquema', label: 'Esquema', type: 'textarea', value: v && v.esquema },
-        ];
-    }
-
-    function alturaToFields(a) {
-        return [
-            { name: 'actividadRiesgo', label: 'Actividad / Riesgo', required: true, value: a && a.actividad_riesgo },
-            { name: 'hallazgosLimitantes', label: 'Hallazgos limitantes', type: 'textarea', value: a && a.hallazgos_limitantes },
-            { name: 'paraclinicos', label: 'Paraclínicos', type: 'textarea', value: a && a.paraclinicos },
-            { name: 'observaciones', label: 'Observaciones', type: 'textarea', value: a && a.observaciones },
-        ];
-    }
-
     async function handleCargoSubmit(data, existingId) {
         if (existingId) {
             data.id = existingId;
@@ -765,59 +583,15 @@
         }
     }
 
-    async function handlePruebaSubmit(data, existingId) {
-        if (existingId) data.id = existingId;
-        const res = await API().pruebasSave(data);
-        if (res && res.success) {
-            toast('Prueba guardada', 'success');
-            state.pruebas = []; loadPruebas();
-        } else { throw new Error((res && res.error && res.error.message) || 'No se pudo guardar'); }
-    }
-
-    async function handleRecomendacionSubmit(data, existingId) {
-        if (existingId) data.id = existingId;
-        const res = await API().recomendacionesSave(data);
-        if (res && res.success) {
-            toast('Recomendación guardada', 'success');
-            state.recomendaciones = []; loadRecomendaciones();
-        } else { throw new Error((res && res.error && res.error.message) || 'No se pudo guardar'); }
-    }
-
-    async function handleVacunaSubmit(data, existingId) {
-        if (existingId) data.id = existingId;
-        const res = await API().vacunacionSave(data);
-        if (res && res.success) {
-            toast('Vacuna guardada', 'success');
-            state.vacunas = []; loadVacunacion();
-        } else { throw new Error((res && res.error && res.error.message) || 'No se pudo guardar'); }
-    }
-
-    async function handleAlturaSubmit(data, existingId) {
-        if (existingId) data.id = existingId;
-        const res = await API().alturasSave(data);
-        if (res && res.success) {
-            toast('Requisito guardado', 'success');
-            state.alturas = []; loadAlturas();
-        } else { throw new Error((res && res.error && res.error.message) || 'No se pudo guardar'); }
-    }
-
     async function handleDelete(kind, id) {
         if (!confirm('¿Eliminar este registro?')) return;
         const map = {
             'cargo': () => API().cargosDelete(id),
-            'prueba': () => API().pruebasDelete(id),
-            'recomendacion': () => API().recomendacionesDelete(id),
-            'vacuna': () => API().vacunacionDelete(id),
-            'altura': () => API().alturasDelete(id),
         };
         const res = await map[kind]();
         if (res && res.success) {
             toast('Eliminado', 'success');
             if (kind === 'cargo') { state.matriz = { cargos: [], tiposExamen: [] }; loadMatriz(); }
-            else if (kind === 'prueba') { state.pruebas = []; loadPruebas(); }
-            else if (kind === 'recomendacion') { state.recomendaciones = []; loadRecomendaciones(); }
-            else if (kind === 'vacuna') { state.vacunas = []; loadVacunacion(); }
-            else if (kind === 'altura') { state.alturas = []; loadAlturas(); }
         } else {
             toast('No se pudo eliminar', 'error');
         }
@@ -1462,7 +1236,7 @@
                 const stats = res.data.stats || {};
                 toast('Importación OK: ' + (stats.cargos || 0) + ' cargos, ' + (stats.grupos || 0) + ' grupos, ' + (stats.tiposExamen || 0) + ' tipos examen', 'success');
                 state.matriz = { cargos: [], tiposExamen: [] };
-                state.pruebas = []; state.recomendaciones = []; state.vacunas = []; state.alturas = [];
+                state.tiposExamen = [];
                 loadKpis();
                 if (state.view !== 'matriz') switchView('matriz');
             } else {
@@ -1496,12 +1270,12 @@
         $('btn-new-cargo').onclick = () => showDialog('Nuevo Cargo', cargoToFields(null), d => handleCargoSubmit(d, null));
         const btnNewTipo = $('btn-new-tipo-examen');
         if (btnNewTipo) btnNewTipo.onclick = () => showNewTipoExamenDialog();
-        const btnNewTipoMatriz = $('btn-new-tipo-examen-matriz');
-        if (btnNewTipoMatriz) btnNewTipoMatriz.onclick = () => showNewTipoExamenDialog();
-        $('btn-new-prueba').onclick = () => showDialog('Nueva Prueba', pruebaToFields(null), d => handlePruebaSubmit(d, null));
-        $('btn-new-recomendacion').onclick = () => showDialog('Nueva Recomendación', recomendacionToFields(null), d => handleRecomendacionSubmit(d, null));
-        $('btn-new-vacuna').onclick = () => showDialog('Nueva Vacuna', vacunaToFields(null), d => handleVacunaSubmit(d, null));
-        $('btn-new-altura').onclick = () => showDialog('Nuevo Requisito', alturaToFields(null), d => handleAlturaSubmit(d, null));
+        // 📦1168 · El panel de tipos: se abre con el botón de la cabecera de la
+        // Matriz (que lleva el contador) y se cierra con el mismo o con la X.
+        const btnToggleTipos = $('btn-toggle-tipos-examen');
+        if (btnToggleTipos) btnToggleTipos.onclick = () => togglePanelTipos();
+        const btnCerrarTipos = $('btn-cerrar-tipos-examen');
+        if (btnCerrarTipos) btnCerrarTipos.onclick = () => togglePanelTipos(false);
 
         // Action buttons (delegated)
         document.body.addEventListener('click', async (e) => {
@@ -1524,26 +1298,6 @@
                 if (r && r.success) showDialog('Editar Cargo', cargoToFields(r.data), d => handleCargoSubmit(d, id));
             } else if (action === 'del-cargo') {
                 handleDelete('cargo', id);
-            } else if (action === 'edit-prueba') {
-                const item = state.pruebas.find(p => p.id === id);
-                if (item) showDialog('Editar Prueba', pruebaToFields(item), d => handlePruebaSubmit(d, id));
-            } else if (action === 'del-prueba') {
-                handleDelete('prueba', id);
-            } else if (action === 'edit-recomendacion') {
-                const item = state.recomendaciones.find(p => p.id === id);
-                if (item) showDialog('Editar Recomendación', recomendacionToFields(item), d => handleRecomendacionSubmit(d, id));
-            } else if (action === 'del-recomendacion') {
-                handleDelete('recomendacion', id);
-            } else if (action === 'edit-vacuna') {
-                const item = state.vacunas.find(p => p.id === id);
-                if (item) showDialog('Editar Vacuna', vacunaToFields(item), d => handleVacunaSubmit(d, id));
-            } else if (action === 'del-vacuna') {
-                handleDelete('vacuna', id);
-            } else if (action === 'edit-altura') {
-                const item = state.alturas.find(p => p.id === id);
-                if (item) showDialog('Editar Requisito', alturaToFields(item), d => handleAlturaSubmit(d, id));
-            } else if (action === 'del-altura') {
-                handleDelete('altura', id);
             } else if (action === 'edit-tipo-examen') {
                 const item = state.tiposExamen.find(t => t.id === id);
                 if (item) showDialogWithSelect('Editar Tipo de Examen', tipoExamenToFields(item), d => handleTipoExamenSubmit(d, id));
@@ -1566,10 +1320,6 @@
                 state.matriz = { cargos: [], tiposExamen: [] };
                 state.pendingExamChanges.clear();
                 await loadTiposExamen();
-                // Si estamos en la vista de Pruebas, refrescar la lista
-                if (state.view === 'pruebas') {
-                    renderTiposExamen();
-                }
                 // Si estamos en la vista Matriz, refrescar para que la columna desaparezca
                 if (state.view === 'matriz') {
                     await loadMatriz();

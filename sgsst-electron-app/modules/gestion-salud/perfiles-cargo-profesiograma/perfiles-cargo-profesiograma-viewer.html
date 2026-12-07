@@ -325,10 +325,19 @@
             align-items: center;
             justify-content: space-between;
             gap: 12px;
+            /* 📦1168 · En una ventana angosta las acciones no caben al lado del
+               titulo: antes se salian de la tarjeta, que tiene overflow
+               hidden y las cortaba (desaparecian los botones). Ahora bajan
+               de renglón en vez de salirse. */
+            flex-wrap: wrap;
             border-bottom: 1px solid var(--border);
         }
-        .data-card-title { font-weight: 600; font-size: 0.95rem; }
-        .data-card-actions { display: flex; gap: 8px; }
+        .data-card-title { font-weight: 600; font-size: 0.95rem; min-width: 0; }
+        /* 📦1168 · Las acciones NO se parten entre ellas: si no caben al lado
+           del titulo, baja el grupo entero a un segundo renglón (eso lo hace
+           el flex-wrap de la cabecera). Medido: con wrap aqui, "Nuevo Cargo"
+           caia a un renglón de mas aunque sobrara espacio. */
+        .data-card-actions { display: flex; gap: 8px; justify-content: flex-end; min-width: 0; }
         .data-card-body { padding: 14px 18px; }
 
         .data-table {
@@ -403,6 +412,75 @@
         .data-table td.col-grupo,
         .data-table td.col-cargo { font-size: 0.8rem; }
 
+        /* 📦1167 · Los titulos de los tipos de examen (los mas largos: se
+           parten en dos renglones) bajan un punto, 0.78rem -> 0.72rem. Llevan su
+           propia clase porque la fuente de los encabezados la comparte toda la
+           tabla: bajarla ahi habria achicado tambien las otras columnas. */
+        .data-table th.col-examen {
+            font-size: 0.72rem;
+            /* 📦1168 · Con las 20 columnas de la Matriz, el titulo mas largo
+               (el BPM de manipulacion de alimentos) tiene 130 caracteres: sin tope
+               inflaba la columna y la tabla se iba de la pantalla. El tope parte
+               el texto en varios renglones. */
+            max-width: 150px;
+            overflow-wrap: break-word;
+            /* 📦1168 · Los titulos se pegan a sus letras I/P/R (abajo) en vez de
+               quedar pegados al techo de una fila de 165 px. */
+            vertical-align: bottom;
+        }
+        /* 📦1168 · El nombre del tipo se recorta a 4 renglones: el titulo mas
+           largo (130 caracteres) estiraba la fila del encabezado a 165 px y
+           dejaba un hueco enorme entre los nombres y sus letras I/P/R. El
+           nombre COMPLETO queda en el title (tooltip) y en la lista de Tipos
+           de Examen. */
+        .data-table th.col-examen .col-examen-nombre {
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 4;
+            overflow: hidden;
+            line-height: 1.25;
+        }
+
+        /* 📦1168 · El panel de "Tipos de Examen" (las columnas de la Matriz)
+           ARRANCA CERRADO y se despliega con slide-down (el patrón de la 📦746
+           del base-personal): la Matriz es la pantalla de trabajo y su
+           encabezado tiene que estar a la vista. Lo abre el botón "Tipos de
+           Examen" de la cabecera de la Matriz, que lleva el contador. */
+        .pcp-inline-panel {
+            max-height: 0;
+            overflow: hidden;
+            opacity: 0;
+            margin-top: 0;
+            transition: max-height 0.28s ease, opacity 0.2s ease, margin-top 0.28s ease;
+        }
+        .pcp-inline-panel.is-open {
+            max-height: 1600px;
+            opacity: 1;
+            margin-top: 1rem;
+        }
+        /* El botón que abre el panel se ve presionado mientras está abierto */
+        .data-card-actions .btn.is-active {
+            background: var(--primary);
+            border-color: var(--primary);
+            color: #fff;
+        }
+        /* 📦1168 · El contador del botón de tipos: el .badge de las tabs está
+           scopeado a .tab, así que el del botón necesita su propia regla. */
+        .data-card-actions .btn .badge {
+            display: inline-block;
+            padding: 1px 7px;
+            background: var(--primary-light);
+            color: var(--primary);
+            border-radius: 10px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            line-height: 1.5;
+        }
+        .data-card-actions .btn.is-active .badge {
+            background: rgba(255, 255, 255, 0.24);
+            color: #fff;
+        }
+
         /* Dirty row indicator (cargo con cambios pendientes) */
         tr.dirty-row { background: var(--dirty-bg) !important; }
         tr.dirty-row td:first-child::before {
@@ -439,7 +517,10 @@
             background: var(--bg-card);
             border: 1px solid var(--border);
             border-radius: 6px;
-            min-width: 240px;
+            /* 📦1168 · El buscador cede espacio: se achica hasta 180 px en vez
+               de empujar los botones fuera de la tarjeta. */
+            flex: 0 1 240px;
+            min-width: 180px;
         }
         .search-box i { color: var(--text-muted); }
         .search-box input {
@@ -641,24 +722,6 @@
             Matriz de Exámenes
             <span class="badge" id="badge-cargos">0</span>
         </button>
-        <button class="tab" data-view="pruebas">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.8 3.5h3l1.5 4-2 1.5a12.5 12.5 0 0 0 6.7 6l1.5-2 4 1.5v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 2.8 5.7a2 2 0 0 1 2-2.2"/></svg>
-            Descripción de Pruebas
-            <span class="badge" id="badge-pruebas">0</span>
-        </button>
-        <button class="tab" data-view="recomendaciones">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 4.1 2.9 17a2 2 0 0 0 1.7 3h14.8a2 2 0 0 0 1.7-3L13.7 4.1a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
-            Recomendaciones
-        </button>
-        <button class="tab" data-view="vacunacion">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m18 2 4 4"/><path d="m17 7 3-3"/><path d="M19 9 8.7 19.3a1 1 0 0 1-1.4 0l-2.6-2.6a1 1 0 0 1 0-1.4L15 5z"/><path d="m9 11 4 4"/><path d="m5 19-3 3"/></svg>
-            Vacunación
-            <span class="badge" id="badge-vacunas">0</span>
-        </button>
-        <button class="tab" data-view="alturas">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-3.6 8-10V5.5L12 2 4 5.5V12c0 6.4 8 10 8 10z"/></svg>
-            Trabajo en Alturas
-        </button>
         <button class="tab" data-view="explorer">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></svg>
             Perfiles de Cargo
@@ -678,8 +741,10 @@
                             <i class="fas fa-search"></i>
                             <input type="text" id="search-matriz" placeholder="Buscar cargo o grupo…">
                         </div>
-                        <button class="btn sm" id="btn-new-tipo-examen-matriz" title="Agregar nuevo tipo de examen (aparecerá como nueva columna)">
-                            <i class="fas fa-plus-circle"></i> Tipo de Examen
+                        <button class="btn sm" id="btn-toggle-tipos-examen" aria-expanded="false" aria-controls="tipos-examen-panel"
+                                title="Administrar los tipos de examen (las columnas de la Matriz)">
+                            <i class="fas fa-sliders-h"></i> Tipos de Examen
+                            <span class="badge" id="badge-tipos-examen">0</span>
                         </button>
                         <button class="btn primary sm" id="btn-new-cargo">
                             <i class="fas fa-plus"></i> Nuevo Cargo
@@ -690,95 +755,37 @@
                     <div class="loading"><i class="fas fa-spinner fa-spin"></i> Cargando matriz…</div>
                 </div>
             </div>
-        </div>
 
-        <!-- PRUEBAS -->
-        <div class="view" id="view-pruebas">
-            <!-- Sección: Tipos de Examen (columnas de la matriz) -->
-            <div class="data-card" style="margin-bottom: 1rem;">
-                <div class="data-card-header">
-                    <div class="data-card-title">
-                        <i class="fas fa-th-list" style="color:var(--primary); margin-right:6px"></i>
-                        Tipos de Examen (Columnas de la Matriz)
-                    </div>
-                    <div class="data-card-actions">
-                        <button class="btn primary sm" id="btn-new-tipo-examen" title="Agregar nuevo tipo de examen (aparecerá como nueva columna en la matriz)">
-                            <i class="fas fa-plus-circle"></i> Nuevo Tipo de Examen
-                        </button>
-                    </div>
-                </div>
-                <div class="data-card-body" id="tipos-examen-body">
-                    <div class="loading"><i class="fas fa-spinner fa-spin"></i> Cargando tipos de examen…</div>
-                </div>
-            </div>
+            <!-- 📦1168 · Esta tarjeta vivia en la pestaña "Descripción de Pruebas".
+                 Como esa sección se fue, la tarjeta se mudó adentro de la Matriz: es la
+                 única forma de agregar, editar o borrar una columna (un tipo de examen).
+                 El dato no cambió: los tipos de examen siguen viniendo del mismo bridge.
 
-            <!-- Sección: Descripción de Pruebas Médicas -->
-            <div class="data-card">
-                <div class="data-card-header">
-                    <div class="data-card-title">Descripción de Pruebas Médicas</div>
-                    <div class="data-card-actions">
-                        <button class="btn primary sm" id="btn-new-prueba">
-                            <i class="fas fa-plus"></i> Nueva Prueba
-                        </button>
+                 📦1168 · Y además ARRANCA CERRADA: la Matriz es la pantalla de trabajo y
+                 su encabezado (los nombres de los 20 tipos) tiene que estar a la vista.
+                 Se abre con el botón "Tipos de Examen" de la cabecera de la Matriz y se
+                 despliega con slide-down (el patrón de la 📦746 del base-personal). -->
+            <div class="pcp-inline-panel" id="tipos-examen-panel">
+                <div class="data-card">
+                    <div class="data-card-header">
+                        <div class="data-card-title">
+                            <i class="fas fa-th-list" style="color:var(--primary); margin-right:6px"></i>
+                            Tipos de Examen (Columnas de la Matriz)
+                        </div>
+                        <div class="data-card-actions">
+                            <button class="btn primary sm" id="btn-new-tipo-examen" title="Agregar nuevo tipo de examen (aparecerá como nueva columna en la matriz)">
+                                <i class="fas fa-plus-circle"></i> Nuevo Tipo de Examen
+                            </button>
+                            <button class="btn sm" id="btn-cerrar-tipos-examen" title="Cerrar la lista de tipos de examen">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="data-card-body" id="tipos-examen-body">
+                        <div class="loading"><i class="fas fa-spinner fa-spin"></i> Cargando tipos de examen…</div>
                     </div>
                 </div>
-                <div class="data-card-body" id="pruebas-body">
-                    <div class="loading"><i class="fas fa-spinner fa-spin"></i> Cargando pruebas…</div>
-                </div>
-            </div>
-        </div>
-
-        <!-- RECOMENDACIONES -->
-        <div class="view" id="view-recomendaciones">
-            <div class="data-card">
-                <div class="data-card-header">
-                    <div class="data-card-title">Recomendaciones por Factor de Riesgo</div>
-                    <div class="data-card-actions">
-                        <button class="btn primary sm" id="btn-new-recomendacion">
-                            <i class="fas fa-plus"></i> Nueva Recomendación
-                        </button>
-                    </div>
-                </div>
-                <div class="data-card-body" id="recomendaciones-body">
-                    <div class="loading"><i class="fas fa-spinner fa-spin"></i> Cargando recomendaciones…</div>
-                </div>
-            </div>
-        </div>
-
-        <!-- VACUNACION -->
-        <div class="view" id="view-vacunacion">
-            <div class="data-card">
-                <div class="data-card-header">
-                    <div class="data-card-title">Esquema de Vacunación</div>
-                    <div class="data-card-actions">
-                        <button class="btn primary sm" id="btn-new-vacuna">
-                            <i class="fas fa-plus"></i> Nueva Vacuna
-                        </button>
-                    </div>
-                </div>
-                <div class="data-card-body" id="vacunacion-body">
-                    <div class="loading"><i class="fas fa-spinner fa-spin"></i> Cargando vacunas…</div>
-                </div>
-            </div>
-        </div>
-
-        <!-- ALTURAS -->
-        <div class="view" id="view-alturas">
-            <div class="data-card">
-                <div class="data-card-header">
-                    <div class="data-card-title">Requisitos para Trabajo en Alturas</div>
-                    <div class="data-card-actions">
-                        <button class="btn primary sm" id="btn-new-altura">
-                            <i class="fas fa-plus"></i> Nuevo Requisito
-                        </button>
-                    </div>
-                </div>
-                <div class="data-card-body" id="alturas-body">
-                    <div class="loading"><i class="fas fa-spinner fa-spin"></i> Cargando requisitos…</div>
-                </div>
-            </div>
-        </div>
-
+            </div>        </div>
     </div>
 
     <!-- TOAST -->
@@ -874,6 +881,6 @@
     <!-- DIALOG OVERLAY (se inyecta dinámicamente) -->
     <div id="dialog-host"></div>
 
-    <script src="./perfiles-cargo-profesiograma-viewer.js?v=PCP-20261207-v4-columnas"></script>
+    <script src="./perfiles-cargo-profesiograma-viewer.js?v=PCP-20261207-v9-encabezado-matriz"></script>
 </body>
 </html>

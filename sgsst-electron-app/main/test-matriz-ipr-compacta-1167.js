@@ -25,7 +25,8 @@
  *      entre casillas es 4px (no 24), la columna mide 32px (no 52), la fuente de
  *      la descripción es 12px, GRUPO y CARGO son 12,8px, la letra I/P/R sigue
  *      alineada con su chip y la fila no pierde su alto (padding vertical 10px).
- *   D. Los sellos: los 3 sitios con el token nuevo y el viejo en ninguno.
+ *   D. Los sellos: los 3 sitios llevan el MISMO token, no queda ninguno viejo
+ *      colgado y el sello no retrocede (📦1168 · se lee del visor, no es literal).
  *   E. MORDIDAS: cada defecto tiene que poner el test en rojo. Las mutaciones se
  *      hacen EN MEMORIA: el archivo del repo no se toca.
  *
@@ -46,8 +47,40 @@ const F_INDEX = path.join(ROOT, 'index.html');
 const F_TEST_1162 = path.join(ROOT, 'main', 'test-profesiograma-sin-inicio-1162.js');
 const F_TEST_MOD = path.join(ROOT, 'tests', 'profesiograma', 'test-premium-v2.js');
 
-const TOKEN_VIEJO = 'PCP-20261207-v3-matriz-compacta';
-const TOKEN_NUEVO = 'PCP-20261207-v4-columnas';
+/* ── 📦1168 · El sello de cache-bust, sin literales (PROMPT.md, trampa 28) ──
+   Un check que fija el `?v=` literal se rompe en el proximo bumpeo y su
+   mutacion queda vacia sin avisar. El sello se LEE del visor y lo que se
+   comprueba es que los 3 sitios lleven el MISMO, que no quede ninguno viejo
+   colgado, que no retroceda al minimo que dejo este paquete y que ningun test
+   del 3.1.3 lo fije como literal (todos lo derivan). */
+const SELLO_MIN = [20261207, 5];   // [AAAAMMDD, vN] · lo que dejo este paquete
+const SELLO_MUERTO = 'PCP-20261207-v0-sello-muerto';  // no existe: ancla de la mordida
+
+function selloDe(texto) {
+  const m = /perfiles-cargo-profesiograma-[a-z-]+\.(?:js|html)\?v=([^"'&\s]+)/.exec(texto);
+  return m ? m[1] : '';
+}
+function tokensDe(texto) {
+  return [...new Set(texto.match(/PCP-[A-Za-z0-9-]+/g) || [])];
+}
+function ordenDeSello(s) {
+  const m = /^PCP-(\d{8})(?:-v(\d+))?/.exec(s || '');
+  return m ? [parseInt(m[1], 10), m[2] ? parseInt(m[2], 10) : 0] : null;
+}
+function noRetrocede(actual, minimo) {
+  const a = ordenDeSello(actual);
+  if (!a) return false;
+  return a[0] > minimo[0] || (a[0] === minimo[0] && a[1] >= minimo[1]);
+}
+function fijaVigente(texto, sello) {
+  const num = ordenDeSello(sello);
+  if (!num) return false;
+  return tokensDe(texto).some(function (t) {
+    const o = ordenDeSello(t);
+    return o && (o[0] > num[0] || (o[0] === num[0] && o[1] >= num[1]));
+  });
+}
+const SELLO_ACTUAL = selloDe(fs.readFileSync(F_HTML, 'utf8'));
 
 /* ── Utilidades ─────────────────────────────────────────────────────────── */
 
@@ -93,6 +126,14 @@ function markupTdCargo(js) {
   const m = js.match(/<td[^>]*><strong>\$\{escapeHTML\(c\.nombre\)\}<\/strong><\/td>/);
   return m ? m[0].replace(/\$\{[^}]*\}/g, 'AUXILIAR DE COCINA') : null;
 }
+/* La cabecera del tipo de examen (la que sale partida en dos renglones).
+   📦1168 · El nombre del tipo va dentro de un <span> (lo recorta el CSS a 4
+   renglones) y el nombre COMPLETO queda en el title: el marcado puede traer
+   el span o no, asi que se toma hasta el primer </th>. */
+function markupThTipo(js) {
+  const m = js.match(/<th[^>]*colspan="3"[^>]*>[\s\S]*?<\/th>/);
+  return m ? m[0].replace(/\$\{[^}]*\}/g, 'EXAMEN FISICO') : null;
+}
 
 /* ── Los checks ─────────────────────────────────────────────────────────── */
 
@@ -127,25 +168,33 @@ function evaluar(f) {
      'grupo: ' + contar(js, '<td class="col-grupo">') + ' · cargo: ' + contar(js, '<td class="col-cargo">'));
   ok('B7 las columnas GRUPO y CARGO bajan a 0.8rem',
      /\.data-table td\.col-grupo,\s*\.data-table td\.col-cargo \{ font-size:\s*0\.8rem; \}/.test(css));
+  ok('B8 el JS marca las cabeceras de los tipos de examen',
+     contar(js, '<th class="col-examen" colspan="3"') === 1,
+     'cabeceras: ' + contar(js, '<th class="col-examen" colspan="3"'));
+  ok('B9 los titulos de los tipos de examen bajan a 0.72rem',
+     // 📦1168 · La regla se partio en varias lineas (llevo el tope de ancho),
+     // asi que el check no la busca en una sola linea: mira el bloque entero.
+     /\.data-table th\.col-examen \{[^}]*font-size:\s*0\.72rem;/.test(css));
 
   /* ── C. El DOM real: lo que quedó armado ── */
   const tdGrupo = markupTdGrupo(js);
   const tdCargo = markupTdCargo(js);
   const tdChip = markupChipTd(js);
   const thLetra = markupThLetra(js);
+  const thTipo = markupThTipo(js);
   const tdDesc = markupTdDesc(js);
 
-  if (!tdGrupo || !tdCargo || !tdChip || !thLetra || !tdDesc) {
-    ok('C0 el JS arma el marcado de la matriz (grupo, cargo, celda del chip, letra y descripción)', false,
+  if (!tdGrupo || !tdCargo || !tdChip || !thLetra || !thTipo || !tdDesc) {
+    ok('C0 el JS arma el marcado de la matriz (grupo, cargo, celda del chip, letra, titulo y descripción)', false,
        'grupo: ' + !!tdGrupo + ' · cargo: ' + !!tdCargo + ' · chip: ' + !!tdChip +
-       ' · letra: ' + !!thLetra + ' · desc: ' + !!tdDesc);
+       ' · letra: ' + !!thLetra + ' · titulo: ' + !!thTipo + ' · desc: ' + !!tdDesc);
     return c;
   }
 
   let dom;
   try {
     dom = new JSDOM('<!doctype html><html><head><style>' + css + '</style></head><body>' +
-      '<table class="data-table"><thead><tr>' + thLetra + '</tr></thead><tbody><tr>' +
+      '<table class="data-table"><thead><tr>' + thTipo + thLetra + '<th>GRUPO</th></tr></thead><tbody><tr>' +
       tdGrupo + tdCargo + tdChip + tdChip + tdDesc + '<td>ADMINISTRATIVO</td>' +
       '</tr></tbody></table></body></html>');
   } catch (e) {
@@ -161,7 +210,10 @@ function evaluar(f) {
   const csGrupo = w.getComputedStyle(celdas[0]);  /* columna GRUPO */
   const csCargo = w.getComputedStyle(celdas[1]);  /* columna CARGO */
   const csTd = w.getComputedStyle(celdas[2]);     /* celda del chip */
-  const csTh = w.getComputedStyle(d.querySelectorAll('thead th')[0]);  /* letra I/P/R */
+  const ths = d.querySelectorAll('thead th');
+  const csTipo = w.getComputedStyle(ths[0]);   /* titulo del tipo de examen */
+  const csTh = w.getComputedStyle(ths[1]);     /* letra I/P/R */
+  const csOtro = w.getComputedStyle(ths[2]);   /* una cabecera normal (GRUPO) */
   const csChip = w.getComputedStyle(d.querySelector('tbody span'));   /* el chip */
   const csDesc = w.getComputedStyle(celdas[4]);    /* celda de Descripcion */
   const csTabla = w.getComputedStyle(celdas[5]);   /* celda normal de la tabla */
@@ -191,17 +243,32 @@ function evaluar(f) {
      csGrupo.fontSize === '12.8px' && csCargo.fontSize === '12.8px' &&
      csGrupo.fontSize !== csTabla.fontSize && csCargo.fontSize !== csTabla.fontSize,
      'grupo: ' + csGrupo.fontSize + ' · cargo: ' + csCargo.fontSize + ' · tabla: ' + csTabla.fontSize);
+  ok('C8 el titulo del tipo de examen quedo en 11,52px (0.72rem): mas chico que las otras cabeceras (12,48px) y mas grande que sus letras I/P/R (10,4px)',
+     csTipo.fontSize === '11.52px' && csOtro.fontSize === '12.48px' && csTh.fontSize === '10.4px' &&
+     parseFloat(csTipo.fontSize) < parseFloat(csOtro.fontSize) &&
+     parseFloat(csTipo.fontSize) > parseFloat(csTh.fontSize),
+     'titulo: ' + csTipo.fontSize + ' · otras cabeceras: ' + csOtro.fontSize + ' · letras I/P/R: ' + csTh.fontSize);
 
   /* ── D. Los sellos ── */
-  ok('D1 los 3 sitios llevan el sello nuevo',
-     html.includes('viewer.js?v=' + TOKEN_NUEVO) &&
-     comp.includes('viewer.html?v=' + TOKEN_NUEVO) &&
-     index.includes('component.js?v=' + TOKEN_NUEVO));
-  ok('D2 no queda el sello viejo en ningun sitio',
-     !html.includes(TOKEN_VIEJO) && !comp.includes(TOKEN_VIEJO) && !index.includes(TOKEN_VIEJO));
-  ok('D3 los 2 tests que citan el sello esperan el nuevo',
-     fs.readFileSync(F_TEST_1162, 'utf8').includes(TOKEN_NUEVO) &&
-     fs.readFileSync(F_TEST_MOD, 'utf8').includes(TOKEN_NUEVO));
+  const sello = selloDe(html);
+  ok('D0 el sello del visor tiene el formato PCP-AAAAMMDD-vN-descripcion',
+     /^PCP-\d{8}-v\d+-[a-z0-9-]+$/.test(sello), sello || 'no se encontro');
+  ok('D1 los 3 sitios llevan el MISMO sello (el token se mueve con cada cambio)',
+     sello !== '' &&
+     html.includes('viewer.js?v=' + sello) &&
+     comp.includes('viewer.html?v=' + sello) &&
+     index.includes('component.js?v=' + sello), sello);
+  ok('D2 no queda NINGUN sello viejo colgado en los 3 sitios',
+     tokensDe(html).length === 1 && tokensDe(comp).length === 1 && tokensDe(index).length === 1 &&
+     tokensDe(html)[0] === tokensDe(comp)[0] && tokensDe(html)[0] === tokensDe(index)[0],
+     'html: ' + tokensDe(html).join(',') + ' · comp: ' + tokensDe(comp).join(',') +
+     ' · index: ' + tokensDe(index).join(','));
+  ok('D3 el sello no retrocede al minimo que dejo la 1167',
+     noRetrocede(sello, SELLO_MIN), sello + ' · minimo: ' + SELLO_MIN.join('/'));
+  ok('D4 los tests del 3.1.3 NO fijan el sello como literal (lo derivan, para que no caduque)',
+     !fijaVigente(fs.readFileSync(F_TEST_1162, 'utf8'), sello) &&
+     !fijaVigente(fs.readFileSync(F_TEST_MOD, 'utf8'), sello) &&
+     !fijaVigente(fs.readFileSync(__filename, 'utf8'), sello), sello);
 
   return c;
 }
@@ -279,10 +346,19 @@ function evaluar(f) {
       }
     },
     {
+      n: 'los titulos de los tipos de examen vuelven a la fuente compartida',
+      quieto: 'C8',
+      aplicar: function (f) {
+        f.html = mutar(f.html,
+          '.data-table th.col-examen {\n            font-size: 0.72rem;',
+          '.data-table th.col-examen {\n            /* los titulos vuelven a la fuente compartida */');
+      }
+    },
+    {
       n: 'el sello del visor vuelve al viejo',
       quieto: 'D1',
       aplicar: function (f) {
-        f.html = mutar(f.html, 'viewer.js?v=' + TOKEN_NUEVO, 'viewer.js?v=' + TOKEN_VIEJO);
+        f.html = mutar(f.html, 'viewer.js?v=' + SELLO_ACTUAL, 'viewer.js?v=' + SELLO_MUERTO);
       }
     }
   ];
