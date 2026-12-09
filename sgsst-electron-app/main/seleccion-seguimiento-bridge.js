@@ -113,6 +113,33 @@ function _ok(data) {
   return { success: true, data: data || {} };
 }
 
+// 📦1174 · El extractor del informe se carga LA PRIMERA VEZ que se usa:
+// pdfjs-dist pesa y no hace falta para abrir el modulo de seleccion.
+var _extractorPrueba = null;
+async function _extraerPruebaPsicoBuffer(buf) {
+  if (!_extractorPrueba) {
+    try {
+      _extractorPrueba = require('../utils/seleccionPruebaPdf.js');
+    } catch (e) {
+      _extractorPrueba = null;
+      return { success: false, error: { code: 'NO_EXTRACTOR', message: 'No se pudo cargar el lector de informes.' } };
+    }
+  }
+  return _extractorPrueba.extraerPruebaPsicoBuffer(buf);
+}
+
+// 📦1175 · El motor de los parametros de aceptacion se carga LAZY: el
+// modulo de seleccion abre sin el y no necesita el motor hasta que se
+// lee un informe o se escriben los parametros.
+var _motorPerfil = null;
+function _motor() {
+  if (!_motorPerfil) {
+    try { _motorPerfil = require('../utils/seleccionPerfilAceptacion.js'); }
+    catch (e) { _motorPerfil = null; }
+  }
+  return _motorPerfil;
+}
+
 function _err(code, message, extra) {
   var e = { success: false, error: { code: code, message: message } };
   if (extra) e.error.extra = extra;
@@ -244,6 +271,32 @@ function _estadoEtapaApto(aptoEstado) {
   return 'pendiente';
 }
 
+// 📦1174 · El resultado de la prueba psicotécnica vive como JSON en la fila.
+// Se devuelve SIEMPRE la misma forma (o null): la vista no adivina.
+function _parsePruebaPsico(texto) {
+  if (!texto) return null;
+  var o = null;
+  try { o = JSON.parse(texto); } catch (e) { o = null; }
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
+  return o;
+}
+// 📦1177 · Guardar el informe de la prueba psicotecnica ES hacer la etapa
+// "pruebas". Si el informe ya esta guardado pero la etapa quedo "pendiente"
+// (registros anteriores a este fix), la etapa se DERIVA del informe: asi la
+// tabla, el tablero y el expediente cuentan la misma historia.
+function _derivarEtapaPruebas(etapas, pruebaPsico) {
+  if (!etapas || !pruebaPsico || !pruebaPsico.veredicto) return false;
+  var et = etapas.pruebas;
+  if (et && et.estado === 'realizado') return false;
+  etapas.pruebas = {
+    estado: 'realizado',
+    fecha: pruebaPsico.fecha || null,
+    resultado: pruebaPsico.veredicto === 'pasa' ? 'PASA' : 'NO PASA',
+    nota: 'Derivada del informe de la prueba psicotecnica'
+  };
+  return true;
+}
+
 function _rowToAspirante(row) {
   if (!row) return null;
   var etapas = null;
@@ -262,6 +315,10 @@ function _rowToAspirante(row) {
       };
     }
   });
+  // 📦1177 · El informe de la prueba ES la etapa "pruebas": si ya esta
+  // guardado, la etapa se da por realizada (tambien en las filas viejas).
+  var pruebaPsico = _parsePruebaPsico(row.prueba_psico);
+  _derivarEtapaPruebas(base, pruebaPsico);
   var etapaActual = _etapaActual(base);
   return {
     id: row.id,
@@ -280,6 +337,11 @@ function _rowToAspirante(row) {
     etiquetas: etiquetas,
     etapaActual: etapaActual,
     etiquetaActual: ETIQUETA_ETAPA_CORTA[etapaActual] || etapaActual,
+    pruebaPsico: pruebaPsico,
+    noContinuaEn: row.no_continua_en || null,
+    noContinuaMotivo: row.no_continua_motivo || null,
+    noContinuaPor: row.no_continua_por || null,
+    noContinua: !!row.no_continua_en,
     eliminadoEn: row.eliminado_en || null,
     eliminadoPor: row.eliminado_por || null,
     motivoBaja: row.motivo_baja || null,
@@ -363,9 +425,14 @@ function _autorDeSesion(token) {
 }
 
 // 📦1153 · Un dado de baja no se edita ni avanza: primero se restaura.
-function _rechazarSiBaja(a) {
+// 📦1174 · Un proceso cerrado como "No continúa" tampoco: se reabre primero.
+function _rechazarSiCerrado(a) {
   if (a && a.baja) {
     return _err('BAJA', 'El aspirante está dado de baja. Restáuralo para modificarlo.');
+  }
+  if (a && a.noContinua) {
+    return _err('NO_CONTINUA',
+      'El proceso de este aspirante se cerró como "No continúa". Reabrilo para modificarlo.');
   }
   return null;
 }
@@ -492,6 +559,8 @@ function _kpis(aspirantes, periodo) {
   var nPruebas = 0, nExamenes = 0, nContratados = 0;
   mes.forEach(function (a) {
     var etapas = a.etapas || {};
+    // 📦1174 · Un proceso cerrado no tiene pruebas ni exámenes pendientes.
+    if (a.noContinua) return;
     if (!etapas.pruebas || etapas.pruebas.estado !== 'realizado') nPruebas++;
     if (a.aptoEstado === 'contratado' &&
         (!etapas.examenes || etapas.examenes.estado !== 'realizado')) nExamenes++;
@@ -548,6 +617,9 @@ function _filtrar(aspirantes, filtros) {
       var ct = a.etapas && a.etapas.contratacion;
       return !(ct && ct.estado === 'realizado');
     });
+  } else if (f.estado === 'no_continua') {
+    // 📦1174 · Los procesos cerrados: siguen en la base, se filtran aparte.
+    lista = lista.filter(function (a) { return !!a.noContinua; });
   }
   if (f.busqueda) {
     var q = String(f.busqueda).trim().toLowerCase();
@@ -1026,6 +1098,9 @@ function _handlerGetSeleccionSeguimiento(payload) {
     periodos: periodos,
     bajas: bajas,
     motivosBaja: MOTIVOS_BAJA,
+    perfilesDisc: PERFILES_DISC,
+    nivelesAncla: NIVELES_ANCLA,
+    veredictosPrueba: VEREDICTOS_PRUEBA,
     empresaId: empresa.id,
     empresaNombre: empresa.display_name
   });
@@ -1083,7 +1158,7 @@ function _handlerUpdateAspirante(payload) {
     _log('UPDATE', 'ERROR', 'no existe');
     return _err('NOT_FOUND', 'El aspirante no existe.');
   }
-  var baja = _rechazarSiBaja(a);
+  var baja = _rechazarSiCerrado(a);
   if (baja) return baja;
   var db = _getDb();
   var val = _validarAspirante(p, {
@@ -1210,7 +1285,7 @@ function _handlerRegistrarAvance(payload) {
     _log('AVANCE', 'ERROR', 'no existe');
     return _err('NOT_FOUND', 'El aspirante no existe.');
   }
-  var baja = _rechazarSiBaja(a);
+  var baja = _rechazarSiCerrado(a);
   if (baja) return baja;
   if (SELECCION_ETAPAS.indexOf(p.etapa) < 0) {
     return _err('INVALID_INPUT', 'La etapa indicada no existe.');
@@ -1231,7 +1306,7 @@ function _handlerSetProximoContacto(payload) {
     _log('CONTACTO', 'ERROR', 'no existe');
     return _err('NOT_FOUND', 'El aspirante no existe.');
   }
-  var baja = _rechazarSiBaja(a);
+  var baja = _rechazarSiCerrado(a);
   if (baja) return baja;
   a.proximoContacto = p.fecha ? (_fechaIso(p.fecha) || null) : null;
   a.updatedAt = _ahora();
@@ -1250,7 +1325,7 @@ function _handlerAgregarObservacion(payload) {
     _log('CONTACTO', 'ERROR', 'no existe');
     return _err('NOT_FOUND', 'El aspirante no existe.');
   }
-  var baja = _rechazarSiBaja(a);
+  var baja = _rechazarSiCerrado(a);
   if (baja) return baja;
   var texto = String(p.texto || '').trim();
   if (!texto) {
@@ -1548,6 +1623,550 @@ function _valorOrden(a, columna) {
 }
 
 // ═══════════════════════════════════════════════════════════════════
+// 📦1174 · PRUEBA PSICOTÉCNICA Y "NO CONTINÚA"
+// El informe del proveedor NO trae veredicto: la decisión y su motivo son
+// siempre de una persona. La app guarda los datos y la decisión, no la
+// calcula.
+// ═══════════════════════════════════════════════════════════════════
+
+var PERFILES_DISC = ['personal', 'laboral', 'combinado'];
+var NIVELES_ANCLA = ['Muy alto', 'Alto', 'Moderado', 'Bajo'];
+var VEREDICTOS_PRUEBA = ['pasa', 'no_pasa'];
+
+function _validarPruebaPsico(p) {
+  var errores = {};
+  var datos = {};
+
+  var fecha = _fechaIso(p.fecha);
+  if (!fecha) {
+    errores.fecha = 'La fecha del informe es obligatoria.';
+  } else if (fecha > _hoyIso()) {
+    errores.fecha = 'La fecha del informe no puede ser futura.';
+  } else {
+    datos.fecha = fecha;
+  }
+
+  var proveedor = _normEspacios(p.proveedor);
+  if (proveedor.length > 80) {
+    errores.proveedor = 'El nombre de la prueba admite máximo 80 caracteres.';
+  }
+  datos.proveedor = proveedor || null;
+
+  var perfil = String(p.perfil || 'laboral');
+  if (PERFILES_DISC.indexOf(perfil) < 0) {
+    errores.perfil = 'El perfil DISC no es válido.';
+  } else {
+    datos.perfil = perfil;
+  }
+
+  // Los cuatro puntajes van juntos o no va ninguno: un DISC a medias no se
+  // puede leer en la tarjeta.
+  var claves = ['d', 'i', 's', 'c'];
+  var crudos = claves.map(function (k) { return p.disc ? p.disc[k] : null; });
+  var llenos = crudos.filter(function (v) {
+    return v !== null && v !== undefined && String(v).trim() !== '';
+  });
+  if (llenos.length && llenos.length !== 4) {
+    errores.disc = 'Los cuatro puntajes DISC van juntos: D, I, S y C.';
+  } else if (llenos.length === 4) {
+    var disc = {};
+    for (var i = 0; i < claves.length; i++) {
+      var n = parseInt(crudos[i], 10);
+      if (isNaN(n) || n < 0 || n > 99) {
+        errores.disc = 'Cada puntaje DISC es un número entre 0 y 99.';
+        break;
+      }
+      disc[claves[i]] = n;
+    }
+    if (!errores.disc) datos.disc = disc;
+  }
+
+  var dominantes = _normEspacios(p.dominantes);
+  if (dominantes.length > 60) {
+    errores.dominantes = 'Las dimensiones dominantes admiten máximo 60 caracteres.';
+  }
+  datos.dominantes = dominantes || null;
+
+  var patron = _normEspacios(p.patron);
+  if (patron.length > 60) {
+    errores.patron = 'El patrón admite máximo 60 caracteres.';
+  }
+  datos.patron = patron || null;
+
+  var anclas = [];
+  if (Array.isArray(p.anclas)) {
+    for (var j = 0; j < p.anclas.length && j < 8; j++) {
+      var an = p.anclas[j] || {};
+      var nombre = _normEspacios(an.nombre);
+      if (!nombre) continue;
+      if (nombre.length > 60) {
+        errores.anclas = 'El nombre de un ancla admite máximo 60 caracteres.';
+        break;
+      }
+      var item = { nombre: nombre, puntaje: null, nivel: null };
+      if (an.puntaje !== null && an.puntaje !== undefined && String(an.puntaje).trim() !== '') {
+        var pf = parseFloat(String(an.puntaje).replace(',', '.'));
+        if (isNaN(pf) || pf < 0 || pf > 100) {
+          errores.anclas = 'El puntaje de un ancla es un número entre 0 y 100.';
+          break;
+        }
+        item.puntaje = pf;
+      }
+      var nivel = _normEspacios(an.nivel);
+      if (nivel.length > 20) {
+        errores.anclas = 'El nivel de un ancla admite máximo 20 caracteres.';
+        break;
+      }
+      item.nivel = nivel || null;
+      anclas.push(item);
+    }
+  }
+  datos.anclas = anclas;
+
+  // Lo que el informe trae y la persona NO edita: quedan como evidencia.
+  var experiencia = _normEspacios(p.experiencia);
+  if (experiencia.length > 60) {
+    errores.experiencia = 'La experiencia admite máximo 60 caracteres.';
+  }
+  datos.experiencia = experiencia || null;
+
+  var fase = _normEspacios(p.fase);
+  if (fase.length > 60) {
+    errores.fase = 'La fase admite máximo 60 caracteres.';
+  }
+  datos.fase = fase || null;
+
+  var nombreInforme = _normEspacios(p.nombreInforme);
+  if (nombreInforme.length > 120) {
+    errores.nombreInforme = 'El nombre del informe admite máximo 120 caracteres.';
+  }
+  datos.nombreInforme = nombreInforme || null;
+
+  // El ranking COMPLETO del informe (las 8 anclas). El modal edita 3.
+  var anclasInforme = [];
+  if (Array.isArray(p.anclasInforme)) {
+    for (var q = 0; q < p.anclasInforme.length && q < 12; q++) {
+      var ai = p.anclasInforme[q] || {};
+      var nom = _normEspacios(ai.nombre);
+      if (!nom || nom.length > 60) continue;
+      var item = { nombre: nom, puntaje: null, nivel: null };
+      if (ai.puntaje !== null && ai.puntaje !== undefined && String(ai.puntaje).trim() !== '') {
+        var pi = parseFloat(String(ai.puntaje).replace(',', '.'));
+        if (!isNaN(pi) && pi >= 0 && pi <= 100) item.puntaje = pi;
+      }
+      var niv = _normEspacios(ai.nivel);
+      if (niv && niv.length <= 20) item.nivel = niv;
+      anclasInforme.push(item);
+    }
+  }
+  datos.anclasInforme = anclasInforme;
+
+  var veredicto = String(p.veredicto || '');
+  if (VEREDICTOS_PRUEBA.indexOf(veredicto) < 0) {
+    errores.veredicto = 'Elegí si el aspirante pasa o no pasa.';
+  } else {
+    datos.veredicto = veredicto;
+  }
+
+  var motivo = _normEspacios(p.motivo);
+  if (!motivo) {
+    errores.motivo = 'El motivo de la decisión es obligatorio.';
+  } else if (motivo.length > 280) {
+    errores.motivo = 'El motivo admite máximo 280 caracteres.';
+  } else {
+    datos.motivo = motivo;
+  }
+
+  return { ok: Object.keys(errores).length === 0, errores: errores, datos: datos };
+}
+
+// 📦1175 · Valida los parametros de aceptacion. Los criterios se escriben
+// con los NIVELES del informe: un nivel desconocido se rechaza (para que
+// nadie escriba un criterio que la app no puede comparar).
+function _validarPerfilAceptacion(p) {
+  var errores = {};
+  var datos = {};
+  var motor = _motor();
+  if (!motor) return { ok: false, errores: { motor: 'No se pudo cargar el motor.' }, datos: {} };
+
+  var perfilDisc = String(p.perfilDisc || 'laboral');
+  if (['personal', 'laboral', 'combinado'].indexOf(perfilDisc) < 0) {
+    errores.perfilDisc = 'El perfil DISC no es valido.';
+  } else {
+    datos.perfilDisc = perfilDisc;
+  }
+
+  var leerNiveles = function (txt) {
+    var salida = {};
+    var src = txt && typeof txt === 'object' ? txt : {};
+    Object.keys(src).forEach(function (k) {
+      var clave = String(k).toLowerCase();
+      if (['d', 'i', 's', 'c'].indexOf(clave) < 0) return;
+      var nivel = motor.normalizarNivel(src[k], 'disc');
+      if (!nivel) {
+        errores['disc.' + clave] = 'Ese nivel no existe (Bajo, Medio, Alto o Muy alto).';
+        return;
+      }
+      salida[clave] = nivel;
+    });
+    return salida;
+  };
+
+  datos.discMin = leerNiveles(p.discMin);
+  datos.discMax = leerNiveles(p.discMax);
+
+  var anclas = [];
+  if (Array.isArray(p.anclasMin)) {
+    for (var j = 0; j < p.anclasMin.length && j < 12; j++) {
+      var an = p.anclasMin[j] || {};
+      var nombre = _normEspacios(an.nombre);
+      if (!nombre) continue;
+      if (nombre.length > 60) {
+        errores.anclas = 'El nombre de un ancla admite maximo 60 caracteres.';
+        break;
+      }
+      var nivel = motor.normalizarNivel(an.nivel, 'ancla');
+      if (!nivel) {
+        errores.anclas = 'El nivel de un ancla no existe (Bajo, Moderado, Alto o Muy alto).';
+        break;
+      }
+      anclas.push({ nombre: nombre, nivel: nivel });
+    }
+  }
+  datos.anclasMin = anclas;
+
+  var letras = function (lista) {
+    var out = [];
+    (Array.isArray(lista) ? lista : []).forEach(function (l) {
+      var L2 = String(l || '').trim().toUpperCase();
+      if (['D', 'I', 'S', 'C'].indexOf(L2) >= 0 && out.indexOf(L2) < 0) out.push(L2);
+    });
+    return out;
+  };
+  datos.dominantesReq = letras(p.dominantesReq);
+  datos.dominantesExcl = letras(p.dominantesExcl);
+
+  var patrones = [];
+  (Array.isArray(p.patronReq) ? p.patronReq : []).forEach(function (x) {
+    var s = _normEspacios(x);
+    if (s && s.length <= 60 && patrones.indexOf(s) < 0) patrones.push(s);
+  });
+  datos.patronReq = patrones;
+
+  var nota = _normEspacios(p.nota);
+  if (nota.length > 280) {
+    errores.nota = 'La nota admite maximo 280 caracteres.';
+  }
+  datos.nota = nota || null;
+
+  // Un perfil sin ningun criterio NO decide nada: se avisa para que la
+  // persona sepa que la app no va a proponer nada.
+  var vacio = !Object.keys(datos.discMin).length && !Object.keys(datos.discMax).length &&
+    !datos.anclasMin.length && !datos.dominantesReq.length && !datos.dominantesExcl.length &&
+    !datos.patronReq.length;
+  if (vacio) {
+    errores.criterios = 'Escribe al menos un criterio de aceptacion.';
+  }
+
+  return { ok: Object.keys(errores).length === 0, errores: errores, datos: datos };
+}
+
+// 📦1175 · Guarda el resultado de la prueba. GUARDAR YA NO CIERRA el proceso:
+// el veredicto y el cierre son dos decisiones distintas (el cierre es un acto
+// aparte, con su motivo, en "No continua").
+function _handlerGuardarPruebaPsico(payload) {
+  var p = payload || {};
+  var a = _buscarAspirante(p.id);
+  if (!a) {
+    _log('PRUEBA', 'ERROR', 'no existe');
+    return _err('NOT_FOUND', 'El aspirante no existe.');
+  }
+  var cerrado = _rechazarSiCerrado(a);
+  if (cerrado) return cerrado;
+  var v = _validarPruebaPsico(p);
+  if (!v.ok) {
+    _log('PRUEBA', 'ERROR', 'validacion');
+    return _err('VALIDATION', 'Revisa los datos de la prueba.', { errores: v.errores });
+  }
+  var autor = _autorDeSesion(p.token);
+  var ahora = _ahora();
+  var datos = v.datos;
+  datos.decididoPor = autor;
+  datos.decididoEn = ahora;
+  // 📦1175 · De donde sale el veredicto: si coincide con lo que dijo el perfil
+  // es "del perfil"; si la persona lo cambio, es manual. El puente lo decide:
+  // el renderer no puede declararse automatico.
+  var evaluacion = (p.evaluacion && typeof p.evaluacion === 'object') ? p.evaluacion : null;
+  var esperado = (evaluacion && evaluacion.cumple) ? 'pasa' : 'no_pasa';
+  datos.veredictoOrigen = (evaluacion && esperado === datos.veredicto) ? 'perfil' : 'manual';
+  if (evaluacion) {
+    datos.evaluacion = {
+      cumple: !!evaluacion.cumple,
+      perfilVersion: evaluacion.perfilVersion == null ? null : evaluacion.perfilVersion,
+      criterios: Array.isArray(evaluacion.criterios) ? evaluacion.criterios : []
+    };
+  }
+  var db = _getDb();
+  if (!db) return _err('NO_DB', 'BD no disponible');
+  // 📦1177 · Guardar el informe ES hacer la etapa "pruebas": la etapa queda
+  // realizada con la fecha del informe y el veredicto como resultado. Sin
+  // esto la tabla mostraba una cosa y el expediente otra.
+  a.pruebaPsico = datos;
+  _derivarEtapaPruebas(a.etapas, datos);
+  db.prepare('UPDATE sel_aspirantes SET prueba_psico = ?, etapas = ?, updated_at = ? WHERE id = ?')
+    .run(JSON.stringify(datos), JSON.stringify(a.etapas), ahora, a.id);
+  _crearEvento(a.id, 'prueba_psico', 'pruebas', datos.fecha,
+    'Prueba ' + (datos.proveedor ? datos.proveedor + ' · ' : '') +
+    (datos.veredicto === 'pasa' ? 'PASA' : 'NO PASA') + ' · ' + datos.motivo,
+    'manual');
+  // 📦1175 · El veredicto y el cierre son dos decisiones. Guardar un "no pasa"
+  // YA NO CIERRA el proceso: el cierre lo decide una persona, con su motivo,
+  // en el modal de "No continua" (y es reversible).
+  var noContinua = !!a.noContinua;
+
+
+  _log('PRUEBA', 'OK', 'aspirante ' + a.id + ' · veredicto ' + datos.veredicto +
+    (autor ? ' · con autor' : ' · SIN autor'));
+  return _ok({ id: a.id, pruebaPsico: datos, noContinua: noContinua });
+}
+
+// 📦1175 · El perfil VIGENTE de una empresa. Es UNO (los parametros son
+// globales); las versiones anteriores quedan como historico.
+function _perfilVigente(empresaId) {
+  var db = _getDb();
+  if (!db || !empresaId) return null;
+  var fila;
+  try {
+    fila = db.prepare(
+      'SELECT * FROM sel_perfil_aceptacion WHERE empresa_id = ? AND vigente = 1 LIMIT 1'
+    ).get(empresaId);
+  } catch (e) {
+    // Una BD sin la tabla todavia (arranque en curso): no hay perfil.
+    return null;
+  }
+  return fila ? _perfilDeFila(fila) : null;
+}
+
+// La fila del perfil (JSON en texto) al objeto que entiende el motor.
+function _perfilDeFila(fila) {
+  var leerJson = function (txt, porDefecto) {
+    if (!txt) return porDefecto;
+    try { return JSON.parse(txt); } catch (e) { return porDefecto; }
+  };
+  return {
+    id: fila.id,
+    empresaId: fila.empresa_id,
+    version: fila.version,
+    vigente: !!fila.vigente,
+    perfilDisc: fila.perfil_disc || 'laboral',
+    discMin: leerJson(fila.disc_min, {}),
+    discMax: leerJson(fila.disc_max, {}),
+    anclasMin: leerJson(fila.anclas_min, []),
+    dominantesReq: leerJson(fila.dominantes_req, []),
+    dominantesExcl: leerJson(fila.dominantes_excl, []),
+    patronReq: leerJson(fila.patron_req, []),
+    nota: fila.nota || null,
+    creadoPor: fila.creado_por || null,
+    creadoEn: fila.creado_en || null
+  };
+}
+
+// 📦1175 · Evalua un informe contra el perfil vigente de la empresa. Si
+// no hay perfil (o el perfil no define ningun criterio) NO evalua: el
+// veredicto es de la persona.
+function _evaluarContraPerfil(empresaId, datos) {
+  var perfil = _perfilVigente(empresaId);
+  if (!perfil) return null;
+  var motor = _motor();
+  if (!motor) return null;
+  return motor.evaluarPerfil(datos, perfil);
+}
+
+// 📦1175 · Los parametros de aceptacion: uno global por empresa.
+function _handlerLeerPerfilAceptacion(payload) {
+  var p = payload || {};
+  var empresa = _resolverEmpresa(p.empresaId || p.companyName || p.empresa);
+  if (!empresa) return _err('INVALID_INPUT', 'Falta la empresa activa.');
+  var db = _getDb();
+  if (!db) return _err('NO_DB', 'BD no disponible');
+  var perfil = _perfilVigente(empresa.id);
+  var versiones = [];
+  try {
+    var filas = db.prepare(
+      'SELECT * FROM sel_perfil_aceptacion WHERE empresa_id = ? ORDER BY version DESC'
+    ).all(empresa.id);
+    versiones = filas.map(function (f) { return _perfilDeFila(f); });
+  } catch (e) {
+    versiones = [];
+  }
+  _log('PERFIL', 'OK', (perfil ? 'v' + perfil.version : 'sin perfil') + ' · '
+    + empresa.display_name);
+  return _ok({ perfil: perfil, versiones: versiones });
+}
+
+// 📦1175 · Guardar los parametros: cada guardado es una VERSION NUEVA.
+// La anterior queda como historico (vigente = 0): la decision de un
+// proceso conserva el perfil con el que se tomo.
+function _handlerGuardarPerfilAceptacion(payload) {
+  var p = payload || {};
+  var empresa = _resolverEmpresa(p.empresaId || p.companyName || p.empresa);
+  if (!empresa) return _err('INVALID_INPUT', 'Falta la empresa activa.');
+  var v = _validarPerfilAceptacion(p);
+  if (!v.ok) {
+    _log('PERFIL', 'ERROR', 'validacion');
+    return _err('VALIDATION', 'Revisa los parametros de aceptacion.', { errores: v.errores });
+  }
+  var db = _getDb();
+  if (!db) return _err('NO_DB', 'BD no disponible');
+  var motor = _motor();
+  if (!motor) return _err('NO_MOTOR', 'No se pudo cargar el motor de aceptacion.');
+  var ahora = _ahora();
+  var autor = _autorDeSesion(p.token);
+  var version = 1;
+  try {
+    var max = db.prepare('SELECT MAX(version) AS v FROM sel_perfil_aceptacion WHERE empresa_id = ?')
+      .get(empresa.id);
+    version = (max && max.v ? Number(max.v) : 0) + 1;
+    // La version anterior deja de ser vigente (una sola vigente por empresa).
+    db.prepare('UPDATE sel_perfil_aceptacion SET vigente = 0, updated_at = ? WHERE empresa_id = ? AND vigente = 1')
+      .run(ahora, empresa.id);
+  } catch (e) {
+    return _err('NO_DB', 'No se pudo guardar la version del perfil.');
+  }
+  var id = _newId('sel_pf_');
+  db.prepare(
+    'INSERT INTO sel_perfil_aceptacion (id, empresa_id, version, vigente, perfil_disc, ' +
+    'disc_min, disc_max, anclas_min, dominantes_req, dominantes_excl, patron_req, ' +
+    'nota, creado_por, creado_en, created_at, updated_at) ' +
+    'VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+  ).run(
+    id, empresa.id, version, v.datos.perfilDisc,
+    JSON.stringify(v.datos.discMin), JSON.stringify(v.datos.discMax),
+    JSON.stringify(v.datos.anclasMin), JSON.stringify(v.datos.dominantesReq),
+    JSON.stringify(v.datos.dominantesExcl), JSON.stringify(v.datos.patronReq),
+    v.datos.nota, autor, ahora, ahora, ahora
+  );
+  _log('PERFIL', 'OK', 'v' + version + ' · ' + empresa.display_name +
+    (autor ? ' · con autor' : ' · SIN autor'));
+  return _ok({ perfil: _perfilVigente(empresa.id), version: version });
+}
+
+// Cierra el proceso por un motivo propio (no tiene que ser la prueba).
+function _handlerMarcarNoContinua(payload) {
+  var p = payload || {};
+  var a = _buscarAspirante(p.id);
+  if (!a) {
+    _log('NO_CONTINUA', 'ERROR', 'no existe');
+    return _err('NOT_FOUND', 'El aspirante no existe.');
+  }
+  if (a.baja) {
+    return _err('BAJA', 'El aspirante está dado de baja. Restáuralo para modificarlo.');
+  }
+  if (a.noContinua) {
+    return _err('YA_NO_CONTINUA', 'El proceso ya está cerrado como "No continúa".');
+  }
+  var motivo = _normEspacios(p.motivo);
+  if (!motivo) {
+    _log('NO_CONTINUA', 'ERROR', 'sin motivo');
+    return _err('VALIDATION', 'Escribe por qué no continúa.', {
+      errores: { motivo: 'Escribe por qué no continúa.' }
+    });
+  }
+  if (motivo.length > 280) {
+    return _err('VALIDATION', 'El motivo admite máximo 280 caracteres.', {
+      errores: { motivo: 'El motivo admite máximo 280 caracteres.' }
+    });
+  }
+  var autor = _autorDeSesion(p.token);
+  var ahora = _ahora();
+  var db = _getDb();
+  if (!db) return _err('NO_DB', 'BD no disponible');
+  db.prepare(
+    'UPDATE sel_aspirantes SET no_continua_en = ?, no_continua_motivo = ?, ' +
+    'no_continua_por = ?, updated_at = ? WHERE id = ?'
+  ).run(ahora, motivo, autor, ahora, a.id);
+  _crearEvento(a.id, 'no_continua', null, _hoyIso(), 'No continúa: ' + motivo, 'manual');
+  _log('NO_CONTINUA', 'OK', 'aspirante ' + a.id + (autor ? ' · con autor' : ' · SIN autor'));
+  return _ok({ id: a.id, noContinuaEn: ahora, noContinuaPor: autor, noContinuaMotivo: motivo });
+}
+
+// Reabre el proceso. El historial del cierre queda en la línea de tiempo.
+function _handlerReabrirProceso(payload) {
+  var p = payload || {};
+  var a = _buscarAspirante(p.id);
+  if (!a) {
+    _log('REABRIR', 'ERROR', 'no existe');
+    return _err('NOT_FOUND', 'El aspirante no existe.');
+  }
+  if (!a.noContinua) {
+    return _err('NO_CERRADO', 'El proceso no está cerrado como "No continúa".');
+  }
+  var autor = _autorDeSesion(p.token);
+  var db = _getDb();
+  if (!db) return _err('NO_DB', 'BD no disponible');
+  db.prepare(
+    'UPDATE sel_aspirantes SET no_continua_en = NULL, no_continua_motivo = NULL, ' +
+    'no_continua_por = NULL, updated_at = ? WHERE id = ?'
+  ).run(_ahora(), a.id);
+  _crearEvento(a.id, 'reapertura', null, _hoyIso(),
+    'Proceso reabierto' + (autor ? ' por ' + autor : '') +
+    '. Estuvo cerrado por: ' + (a.noContinuaMotivo || 'sin motivo'), 'manual');
+  _log('REABRIR', 'OK', 'aspirante ' + a.id);
+  return _ok({ id: a.id });
+}
+
+// 📦1174 · Lee el informe en PDF que el usuario solto en el modal. NO
+// registra nada: solo devuelve los datos para que la persona los revise.
+async function _handlerLeerPruebaPsicoPdf(payload) {
+  var p = payload || {};
+  var bytes = p.bytes;
+  if (!bytes || !bytes.length) {
+    _log('PRUEBA', 'ERROR', 'sin archivo');
+    return _err('INVALID_INPUT', 'No llegó el archivo del informe.');
+  }
+  var buf = Buffer.from(bytes);
+  if (buf.length > 40 * 1024 * 1024) {
+    _log('PRUEBA', 'ERROR', 'archivo muy grande');
+    return _err('INVALID_INPUT', 'El archivo es demasiado grande (máximo 40 MB).');
+  }
+  var r = await _extraerPruebaPsicoBuffer(buf);
+  if (!r || !r.success) {
+    _log('PRUEBA', 'ERROR', 'pdf');
+    return _err((r && r.error && r.error.code) || 'PDF_FAILED',
+      (r && r.error && r.error.message) || 'No se pudo leer el informe.');
+  }
+  _log('PRUEBA', 'OK', 'informe leido · ' + (r.datos.anclas || []).length + ' anclas');
+  // 📦1175 · Si la empresa tiene parametros de aceptacion, el veredicto
+  // SUGERIDO (y su motivo) vienen con el informe: la vista los pre-selecciona
+  // y la persona confirma. Sin parametros, no hay evaluacion.
+  var evaluacion = null;
+  // 📦1175h · Los parametros de aceptacion son POR EMPRESA: si el
+  // informe llega sin empresa no hay nada que evaluar. Se avisa con
+  // empresaResuelta para que la app NO diga "no hay parametros"
+  // cuando SI los hay: ese mensaje fue el que confundio al owner.
+  var empresaResuelta = false;
+  try {
+    var emp = _resolverEmpresa(p.empresaId || p.companyName || p.empresa);
+    empresaResuelta = !!emp;
+    if (!emp) {
+      _log('PRUEBA', 'WARN', 'informe sin empresa: no se puede evaluar el perfil');
+    }
+    evaluacion = emp ? _evaluarContraPerfil(emp.id, r.datos) : null;
+  } catch (e) {
+    // La excepcion NO se traga en silencio: queda en el log.
+    _log('PRUEBA', 'ERROR', 'no se pudo evaluar el perfil: ' + e.message);
+    evaluacion = null;
+  }
+  return _ok({
+    datos: r.datos,
+    avisos: r.avisos || [],
+    nombre: _normEspacios(p.nombre) || null,
+    evaluacion: evaluacion,
+    empresaResuelta: empresaResuelta
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════
 // REGISTRO DE LOS CANALES (cap. 5)
 // ═══════════════════════════════════════════════════════════════════
 
@@ -1565,7 +2184,15 @@ function _canales() {
     ['setProximoContacto', _handlerSetProximoContacto],
     ['agregarObservacion', _handlerAgregarObservacion],
     ['importarSeleccionCSV', _handlerImportarSeleccionCSV],
-    ['exportarSeleccionCSV', _handlerExportarSeleccionCSV]
+    ['exportarSeleccionCSV', _handlerExportarSeleccionCSV],
+    // 📦1174 · La prueba psicotécnica y el cierre del proceso.
+    ['guardarPruebaPsico', _handlerGuardarPruebaPsico],
+    ['marcarNoContinua', _handlerMarcarNoContinua],
+    ['reabrirProceso', _handlerReabrirProceso],
+    ['leerPruebaPsicoPdf', _handlerLeerPruebaPsicoPdf],
+    // 📦1175 · Los parametros de aceptacion (globales por empresa, versionados).
+    ['leerPerfilAceptacion', _handlerLeerPerfilAceptacion],
+    ['guardarPerfilAceptacion', _handlerGuardarPerfilAceptacion]
   ];
 }
 
@@ -1647,5 +2274,8 @@ module.exports = {
   PREFIJO_WHATSAPP: PREFIJO_WHATSAPP,
   CSV_ENCABEZADO: CSV_ENCABEZADO,
   ETAPAS_AVANCE: ETAPAS_AVANCE,
-  MOTIVOS_BAJA: MOTIVOS_BAJA
+  MOTIVOS_BAJA: MOTIVOS_BAJA,
+  PERFILES_DISC: PERFILES_DISC,
+  NIVELES_ANCLA: NIVELES_ANCLA,
+  VEREDICTOS_PRUEBA: VEREDICTOS_PRUEBA
 };

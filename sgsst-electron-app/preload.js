@@ -324,6 +324,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   furatGetMetadataForFile: (filePath) => ipcRenderer.invoke('furat:get-metadata-for-file', filePath),
   // 📦1170 — Leer el PDF del FURAT y extraer su metadata (prellena el modal)
   furatExtractMetadata: (payload) => ipcRenderer.invoke('furat:extract-metadata', payload),
+  // 📦1172 — Conciliacion con la ARL (Colmena): elegir el Excel y cruzarlo
+  furatPickColmenaExcel: () => ipcRenderer.invoke('furat:pick-colmena-excel'),
+  furatConciliar: (payload) => ipcRenderer.invoke('furat:conciliar', payload),
 
   // --- Remisiones ---
   getControlRemisionesData: (companyName) =>
@@ -584,6 +587,17 @@ contextBridge.exposeInMainWorld('electronAPI', {
   selAgregarObservacion: (payload) => ipcRenderer.invoke('agregarObservacion', payload),
   selImportarCSV: (payload) => ipcRenderer.invoke('importarSeleccionCSV', payload),
   selExportarCSV: (payload) => ipcRenderer.invoke('exportarSeleccionCSV', payload),
+  // 📦1174 · Resultado de la prueba psicotécnica y cierre del proceso. El
+  // veredicto lo pone una persona: la app guarda los datos y la decisión.
+  selGuardarPruebaPsico: (payload) => ipcRenderer.invoke('guardarPruebaPsico', payload),
+  selMarcarNoContinua: (payload) => ipcRenderer.invoke('marcarNoContinua', payload),
+  selReabrirProceso: (payload) => ipcRenderer.invoke('reabrirProceso', payload),
+  // 📦1174 · Lee el informe en PDF (el dropzone manda los bytes: el main
+  // los extrae con pdfjs y devuelve los datos para que los revises).
+  selLeerPruebaPsicoPdf: (payload) => ipcRenderer.invoke('leerPruebaPsicoPdf', payload),
+  // 📦1175 · Los parametros de aceptacion (globales por empresa, versionados).
+  selLeerPerfilAceptacion: (payload) => ipcRenderer.invoke('leerPerfilAceptacion', payload),
+  selGuardarPerfilAceptacion: (payload) => ipcRenderer.invoke('guardarPerfilAceptacion', payload),
 
   // Diag (1)
   ghDiag: () => ipcRenderer.invoke('gh:diag'),

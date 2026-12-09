@@ -62,11 +62,14 @@
       </button>
       <div class="selg-dd__menu" hidden></div>
     </div>
-    <select id="selg-estado" class="selg-dd__native" aria-label="Filtrar por estado"><option value="">Todos</option><option value="en_proceso">En proceso</option><option value="contratados">Contratados</option></select>
+    <select id="selg-estado" class="selg-dd__native" aria-label="Filtrar por estado"><option value="">Todos</option><option value="en_proceso">En proceso</option><option value="contratados">Contratados</option><option value="no_continua">No continúa</option></select>
 
     <button type="button" class="selg-btn selg-btn--ghost" id="selg-bajas" aria-pressed="false">Dados de baja (0)</button>
     <button type="button" class="selg-btn selg-btn--ghost" id="selg-exportar">Exportar</button>
     <button type="button" class="selg-btn selg-btn--ghost" id="selg-importar">Importar CSV</button>
+    <!-- 📦1175 · Los parametros de aceptacion (emergente: el modal solo
+         aparece cuando el usuario los pide). -->
+    <button type="button" class="selg-btn selg-btn--ghost" id="selg-perfil" title="Criterios con los que la app propone el veredicto">Parámetros de aceptación</button>
     <button type="button" class="selg-btn selg-btn--primary" id="selg-nuevo">+ Nuevo aspirante</button>
   </div>
 

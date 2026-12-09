@@ -270,8 +270,8 @@ async function evaluar(f, conMordidas) {
   ok('B1 el puente tiene el handler del extractor',
     bridge.includes("ipcMain.handle('furat:extract-metadata'") &&
     bridge.includes('furatExtractor') && bridge.includes('extractFuratMetadata'));
-  ok('B2 el log del puente declara los 8 handlers (contar el nuevo, no dejar el 7)',
-    /handlers=8/.test(bridge) && bridge.includes('extract-metadata'));
+  ok('B2 el log del puente declara los 10 handlers (contar el nuevo, no dejar el 8)',
+    /handlers=10/.test(bridge) && bridge.includes('extract-metadata'));
   ok('B3 el preload expone furatExtractMetadata (la exposicion, no una palabra suelta)',
     /\bfuratExtractMetadata:\s*\(/.test(preload) && preload.includes("'furat:extract-metadata'"));
   ok('B4 el visor enruta la peticion de extraccion',

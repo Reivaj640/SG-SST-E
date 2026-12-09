@@ -211,13 +211,19 @@ async function correr(A) {
     'getSeleccionSeguimiento', 'createAspirante', 'updateAspirante', 'deleteAspirante',
     'restaurarAspirante',
     'registrarAvance', 'setProximoContacto', 'agregarObservacion',
-    'importarSeleccionCSV', 'exportarSeleccionCSV'
+    'importarSeleccionCSV', 'exportarSeleccionCSV',
+    // 📦1174 · la prueba psicotécnica y el cierre del proceso
+    'guardarPruebaPsico', 'marcarNoContinua', 'reabrirProceso',
+    // 📦1174 · el canal que lee el informe en PDF
+    'leerPruebaPsicoPdf',
+    // 📦1175 · los parámetros de aceptación (globales por empresa, versionados)
+    'leerPerfilAceptacion', 'guardarPerfilAceptacion'
   ];
   canales.forEach(function (c) {
     chk(typeof handlers[c] === 'function', 'el canal ' + c + ' está registrado');
   });
-  chk(Object.keys(handlers).length === 10,
-    'el bridge registra exactamente 10 canales (9 de ST-09 + restaurarAspirante)',
+  chk(Object.keys(handlers).length === 16,
+    'el bridge registra exactamente 16 canales (10 + los 4 de 📦1174 + los 2 de 📦1175)',
     Object.keys(handlers).length);
 
   // ── 3 · QA-01 · la importación del Apéndice A ────────────────────────
@@ -556,8 +562,13 @@ async function correr(A) {
   await new Promise(function (r) { setTimeout(r, 30); });
   const menuAbierto = win.document.querySelector('.selg-menu');
   chk(!!menuAbierto, '📦1153 · el menú de 3 puntos se abre');
-  chk(!!menuAbierto && menuAbierto.querySelectorAll('[data-menu]').length === 4,
-    '📦1153 · el menú del activo trae sus 4 acciones');
+  chk(!!menuAbierto && menuAbierto.querySelectorAll('[data-menu]').length === 6,
+    '📦1153 + 📦1174 · el menú del activo trae sus 6 acciones',
+    menuAbierto ? menuAbierto.querySelectorAll('[data-menu]').length : 0);
+  chk(!!menuAbierto && !!menuAbierto.querySelector('[data-menu="prueba"]'),
+    '📦1174 · el menú del activo trae "Resultado de pruebas"');
+  chk(!!menuAbierto && !!menuAbierto.querySelector('[data-menu="nocontinua"]'),
+    '📦1174 · el menú del activo trae "No continúa"');
   chk(!!menuAbierto && (menuAbierto.querySelector('[data-menu="eliminar"]') || {}).textContent === 'Dar de baja',
     '📦1153 · la acción se llama "Dar de baja", no "Eliminar"');
   comp._cerrarMenu();
@@ -691,8 +702,10 @@ async function correr(A) {
   chk(!expPanel.hidden, 'el clic en la fila abre el expediente');
   chk(expPanel.parentNode === win.document.body,
     '📦1155 · el expediente vive en document.body (por encima del header de la app)');
-  chk(win.document.querySelectorAll('#selg-exp .selg-ml-row').length === 6,
-    'el expediente trae la lista maestra de los aspirantes');
+  chk(win.document.querySelectorAll('#selg-exp .selg-ml-row').length === 0,
+    '📦1177 · el expediente NO lista a los demas aspirantes: es de uno solo');
+  chk(win.document.querySelectorAll('#selg-exp .selg-det__n').length === 1,
+    '📦1177 · el expediente muestra un solo Aspirante (el que se selecciono)');
   chk(expPanel.textContent.indexOf('C.C. ') >= 0, 'el expediente trae los chips de contacto');
   chk(expPanel.innerHTML.indexOf('wa.me/57') >= 0, 'el WhatsApp del expediente usa wa.me/57');
   chk(expPanel.textContent.indexOf('Contratación y firma electrónica') >= 0,
@@ -1119,11 +1132,16 @@ async function correr(A) {
 
   // 14 · los sellos ?v= de la vista
   const appIndex = A.index || '';
-  chk(appIndex.indexOf('modules/gestion-humana/seleccion/index.css?v=GH-20261203-dd1157') >= 0,
-    '📦1157 · el sello del CSS de la vista se subió en el index.html de la app');
-  chk(appIndex.indexOf('modules/gestion-humana/seleccion/index.js?v=GH-20261203-dd1157') >= 0,
+  // 📦1174 · El sello se DERIVA del index.html (trampa 28): si mañana se vuelve
+  // a subir, este check no se queda verde por accidente ni rojo por viejo.
+  const selloCss = (appIndex.match(/seleccion\/index\.css\?v=([^"'\s]+)/) || [])[1] || '';
+  const selloJs = (appIndex.match(/seleccion\/index\.js\?v=([^"'\s]+)/) || [])[1] || '';
+  const selloHtml = (A.sel.match(/seleccion\/index\.html\?v=([^"'\s]+)/) || [])[1] || '';
+  chk(!!selloCss && selloCss === selloJs,
+    '📦1157 · el CSS y el JS de la vista se piden con el MISMO sello ?v=');
+  chk(!!selloJs,
     '📦1157 · el sello del JS de la vista se subió en el index.html de la app');
-  chk(A.sel.indexOf('seleccion/index.html?v=GH-20261203-dd1157') >= 0,
+  chk(!!selloHtml && selloHtml === selloJs,
     '📦1157 · el HTML de la vista también se pide con su sello');
 
   // 15 · destroy() suelta los listeners de documento
@@ -1446,8 +1464,9 @@ const MORDIDAS = [
   {
     nombre: '📦1157 · el sello ?v= de la vista no se sube',
     muta: function (A) {
+      const sello = (A.index || '').match(/seleccion\/index\.css\?v=([^"'\s]+)/);
       A.index = mutar(A.index,
-        'modules/gestion-humana/seleccion/index.css?v=GH-20261203-dd1157',
+        'modules/gestion-humana/seleccion/index.css?v=' + (sello ? sello[1] : 'NO-HAY'),
         'modules/gestion-humana/seleccion/index.css?v=GH-20261203-cards1156');
     }
   },

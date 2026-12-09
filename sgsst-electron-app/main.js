@@ -4460,6 +4460,11 @@ async function obtenerCapacitacionesDetalladas(basePath) {
 ipcMain.handle('get-dashboard-summary', async (event, companyName) => {
   console.log(`[DASHBOARD] Escaneando datos para: ${companyName}`);
 
+  // 📦1176 · La ruta de la empresa se declara FUERA del try: si la
+  // carpeta no está (el Drive desconectado o la carpeta movida), el
+  // mensaje tiene que poder decir cuál es, no escupir un ENOENT crudo.
+  var companyPath = null;
+
   try {
     // 1. Cargar configuración para obtener la ruta de la empresa
     const configData = await fsp.readFile(configPath, 'utf8').catch(() => '{}');
@@ -4469,7 +4474,7 @@ ipcMain.handle('get-dashboard-summary', async (event, companyName) => {
       throw new Error(`No se encontró configuración para la empresa: ${companyName}`);
     }
 
-    const companyPath = config.companyPaths[companyName].root;
+    companyPath = config.companyPaths[companyName].root;
     console.log(`[DASHBOARD] Ruta de empresa: ${companyPath}`);
 
     if (!companyPath) {
@@ -4477,7 +4482,18 @@ ipcMain.handle('get-dashboard-summary', async (event, companyName) => {
     }
 
     // 2. Verificar que la ruta existe
-    await fsp.access(companyPath);
+    // 📦1176 · UNA CARPETA QUE NO ESTÁ NO MATA EL PANEL. El Drive puede
+    // estar desconectado o la carpeta todavía no existir: antes el
+    // ENOENT tumbaba todo el panel (con un error crudo en pantalla) y
+    // no se veía NADA, ni los KPIs que sí están en la base. Ahora se
+    // avisa y se sigue con lo que se pueda leer.
+    var carpetaDisponible = true;
+    try {
+      await fsp.access(companyPath);
+    } catch (accesoErr) {
+      carpetaDisponible = false;
+      sendLog(`[DASHBOARD] La carpeta de la empresa no está disponible: ${accesoErr.message}`, 'WARN');
+    }
 
     // 3. USAR FUNCIÓN JAVASCRIPT EN LUGAR DE PYTHON
     console.log(`[DASHBOARD] Calculando alertas con funciones JavaScript...`);
@@ -4488,11 +4504,27 @@ ipcMain.handle('get-dashboard-summary', async (event, companyName) => {
     console.log(`[DASHBOARD] Recursos Alerts:`, result.kpis?.recursos_alerts);
     console.log(`[DASHBOARD] Tareas:`, result.tasks.length);
 
+    // 📦1176 · El aviso viaja con los datos: la vista lo dice chiquito,
+    // al lado de las tareas, y el panel sigue sirviendo lo que sí se pudo
+    // leer. No es un error: es un "no pude leer esto".
+    result.aviso = carpetaDisponible ? null
+      : ('No se pudo leer la carpeta de la empresa (' + companyPath + '): verificá que el disco con las carpetas esté conectado. Los datos que no viven en esa carpeta no se muestran.');
+
     return { success: true, data: result };
 
   } catch (error) {
     console.error(`[DASHBOARD] Error crítico: ${error.message}`);
-    return { success: false, error: error.message };
+    // 📦1176 · La traza queda en el log: sin ella un ENOENT no dice de
+    // dónde salió, y el error crudo no se muestra en pantalla.
+    sendLog(`[DASHBOARD] Error crítico: ${error.message} | STACK: ${error.stack || ''}`, 'ERROR');
+    const esRuta = error && (error.code === 'ENOENT' || error.code === 'ENOTDIR');
+    return {
+      success: false,
+      error: esRuta
+        ? ('No se pudo leer la carpeta de la empresa (' + (companyPath || 'ruta desconocida') +
+           '). Verificá que el disco con las carpetas de la empresa esté conectado y que la ruta exista.')
+        : error.message
+    };
   }
 });
 

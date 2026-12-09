@@ -24,6 +24,9 @@ let allFiles = [];
 // que lea los PDF y el Análisis tenga datos; se guarda acá para no perderla
 // cuando se refresca solo el Análisis.
 var furatFilePaths = [];
+// 📦1172 — El Excel de Colmena que eligió el owner (ruta). Se recuerda
+// para poder volver a conciliar sin volver a elegir el archivo.
+var furatColmenaExcelPath = null;
 let filteredFiles = [];
 let currentView = 'dashboard';
 let activeFolder = null;
@@ -94,6 +97,12 @@ function setupEventListeners() {
     document.querySelectorAll('.em-tab').forEach(tab => {
         tab.addEventListener('click', () => switchView(tab.dataset.view));
     });
+
+    // 📦1172 — Conciliación con la ARL: elegir el Excel y volver a cruzar.
+    var pickExcelBtn = document.getElementById('pickColmenaExcelBtn');
+    if (pickExcelBtn) pickExcelBtn.addEventListener('click', () => pickColmenaExcel());
+    var reloadConcBtn = document.getElementById('reloadConciliationBtn');
+    if (reloadConcBtn) reloadConcBtn.addEventListener('click', () => runConciliation());
 
     // 📦680 — Botón "Agregar período" + modal de crear carpeta
     setupCreateFolderModal();
@@ -295,6 +304,7 @@ function switchView(viewName) {
     // Load data for the view
     if (viewName === 'dashboard') loadDashboard();
     else if (viewName === 'library') loadLibrary();
+    else if (viewName === 'conciliation') loadConciliation();
 }
 
 // ═══════════════════════════════════════════════════════
@@ -368,6 +378,180 @@ async function loadAnalytics(filePaths) {
     } catch (e) {
         console.warn('[FURAT] Error en loadAnalytics:', e);
     }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// 📦1172 — CONCILIACIÓN CON LA ARL (Colmena Seguros)
+// ═══════════════════════════════════════════════════════════════
+
+/**
+ * Carga la conciliación. Si todavía no hay un Excel elegido, muestra el
+ * estado vacío (no inventa datos: sin archivo de Colmena no hay cruce).
+ */
+async function loadConciliation() {
+    var empty = document.getElementById('concEmpty');
+    var results = document.getElementById('concResults');
+    var hint = document.getElementById('concHint');
+    var fileName = document.getElementById('concFileName');
+    var reload = document.getElementById('reloadConciliationBtn');
+    if (reload) reload.hidden = !furatColmenaExcelPath;
+    if (fileName) fileName.textContent = furatColmenaExcelPath ? furatColmenaExcelPath.split(/[\\/]/).pop() : '';
+    if (!furatColmenaExcelPath) {
+        if (empty) empty.hidden = false;
+        if (results) results.hidden = true;
+        if (hint) hint.textContent = 'Sin archivo de Colmena';
+        return;
+    }
+    await runConciliation();
+}
+
+/**
+ * El owner elige el Excel exportado de la Oficina Virtual. El diálogo es
+ * nativo (lo abre el main): el renderer solo pide la ruta.
+ */
+async function pickColmenaExcel() {
+    try {
+        var picked = await callParentAPI('furat-pick-colmena-excel', {});
+        if (!picked || !picked.path) return;
+        furatColmenaExcelPath = picked.path;
+        await runConciliation();
+    } catch (e) {
+        console.error('[FURAT] Error en pickColmenaExcel:', e);
+    }
+}
+
+/**
+ * Pide el cruce al main y lo pinta. La lista de FURAT se pide acá si el
+ * owner fue directo a la pestaña sin pasar por el Resumen.
+ */
+async function runConciliation() {
+    var hint = document.getElementById('concHint');
+    var results = document.getElementById('concResults');
+    var empty = document.getElementById('concEmpty');
+    if (hint) hint.textContent = 'Conciliando...';
+    try {
+        if (!furatFilePaths || !furatFilePaths.length) {
+            var dash = await callParentAPI('furat-get-dashboard-data', getModuleParams());
+            furatFilePaths = (dash && Array.isArray(dash.furatFiles)) ? dash.furatFiles : [];
+        }
+        var params = getModuleParams();
+        var res = await callParentAPI('furat-conciliar', {
+            companyName: params.companyName,
+            filePaths: furatFilePaths || [],
+            excelPath: furatColmenaExcelPath
+        });
+        if (!res || !res.conc) {
+            var err = (res && res.error && res.error.message) || 'No se pudo conciliar';
+            if (hint) hint.textContent = err;
+            if (empty) empty.hidden = false;
+            if (results) results.hidden = true;
+            return;
+        }
+        renderConciliation(res.conc, res.excel);
+    } catch (e) {
+        console.error('[FURAT] Error en runConciliation:', e);
+        if (hint) hint.textContent = 'No se pudo conciliar';
+    }
+}
+
+/** Pinta las tres listas y los tres contadores. */
+function renderConciliation(conc, excel) {
+    var resumen = (conc && conc.resumen) || {};
+    var hint = document.getElementById('concHint');
+    var empty = document.getElementById('concEmpty');
+    var results = document.getElementById('concResults');
+    var fileName = document.getElementById('concFileName');
+    var reload = document.getElementById('reloadConciliationBtn');
+    var avisos = document.getElementById('concAvisos');
+
+    if (fileName && excel && excel.nombre) fileName.textContent = excel.nombre;
+    if (reload) reload.hidden = false;
+    if (empty) empty.hidden = true;
+    if (results) results.hidden = false;
+
+    var base = 'Cruce por radicado · ' + (resumen.pdfConRadicado || 0) + ' de ' +
+        (resumen.pdfTotal || 0) + ' PDF con radicado';
+    if (hint) hint.textContent = base;
+
+    var summary = document.getElementById('concSummary');
+    if (summary) {
+        summary.innerHTML = [
+            tarjetaConciliacion('Sin respaldo en la ARL', resumen.sinRespaldo || 0, 'danger',
+                'Un FURAT de la carpeta que Colmena no tiene registrado'),
+            tarjetaConciliacion('Sin PDF en la carpeta', resumen.sinPdf || 0, 'warning',
+                'Colmena tiene el caso y acá no hay el PDF'),
+            tarjetaConciliacion('Datos que no coinciden', resumen.discrepancias || 0, 'info',
+                'El mismo radicado con datos distintos en las dos fuentes')
+        ].join('');
+    }
+
+    var lists = document.getElementById('concLists');
+    if (lists) {
+        lists.innerHTML =
+            listaConciliacion('FURAT que no están en Colmena', conc.sinRespaldo || [], 'sinRespaldo') +
+            listaConciliacion('Casos de Colmena sin PDF en la carpeta', conc.sinPdf || [], 'sinPdf') +
+            listaConciliacion('Datos que no coinciden', conc.discrepancias || [], 'discrepancias');
+    }
+
+    var listaAvisos = ((conc && conc.avisos) || []).concat((excel && excel.avisos) || []);
+    if (conc && conc.sinRadicar && conc.sinRadicar.length) {
+        listaAvisos.push(conc.sinRadicar.length + ' PDF no se pudieron verificar (no se les leyó el radicado)');
+    }
+    if (avisos) {
+        avisos.innerHTML = listaAvisos.length
+            ? listaAvisos.map(function (a) {
+                return '<p class="furat-conc__aviso"><i class="fas fa-circle-info"></i> ' + escapeHtml(a) + '</p>';
+            }).join('')
+            : '';
+    }
+}
+
+/** Un contador de la conciliación. */
+function tarjetaConciliacion(titulo, valor, tono, bajada) {
+    return '<article class="furat-conc__card furat-conc__card--' + tono + '">' +
+        '<span class="furat-conc__card-title">' + escapeHtml(titulo) + '</span>' +
+        '<span class="furat-conc__card-value">' + valor + '</span>' +
+        '<span class="furat-conc__card-sub">' + escapeHtml(bajada) + '</span>' +
+        '</article>';
+}
+
+/** Una de las tres listas. */
+function listaConciliacion(titulo, items, tipo) {
+    var cuerpo = items.length
+        ? items.map(function (it) {
+            if (tipo === 'discrepancias') {
+                return '<li class="furat-conc__item">' +
+                    '<span class="furat-conc__radicado">' + escapeHtml(it.radicado) + '</span>' +
+                    '<span class="furat-conc__detalle">' + escapeHtml(it.etiqueta || it.campo || '') +
+                        ': PDF ' + escapeHtml(it.valorPdf || '—') +
+                        ' · Colmena ' + escapeHtml(it.valorExcel || '—') + '</span>' +
+                    '</li>';
+            }
+            if (tipo === 'sinPdf') {
+                return '<li class="furat-conc__item">' +
+                    '<span class="furat-conc__radicado">' + escapeHtml(it.radicado) + '</span>' +
+                    '<span class="furat-conc__detalle">' +
+                        escapeHtml(it.trabajador || 'Sin nombre') +
+                        (it.sede ? ' · ' + escapeHtml(it.sede) : '') +
+                        (it.fechaAccidente ? ' · ' + escapeHtml(it.fechaAccidente) : '') +
+                        '</span></li>';
+            }
+            return '<li class="furat-conc__item">' +
+                '<span class="furat-conc__radicado">' + escapeHtml(it.radicado) + '</span>' +
+                '<span class="furat-conc__detalle">' +
+                    escapeHtml(it.nombre || 'Sin nombre de archivo') +
+                    (it.fechaAccidente ? ' · ' + escapeHtml(it.fechaAccidente) : '') +
+                    '</span></li>';
+        }).join('')
+        : '<li class="furat-conc__empty">Nada en esta lista</li>';
+
+    return '<div class="furat-conc__list">' +
+        '<div class="furat-conc__list-head">' +
+            '<span class="furat-conc__list-title">' + escapeHtml(titulo) + '</span>' +
+            '<span class="furat-conc__list-count">' + items.length + '</span>' +
+        '</div>' +
+        '<ul class="furat-conc__list-body">' + cuerpo + '</ul>' +
+    '</div>';
 }
 
 function renderChartEmpty(chartId, icon, title, text) {

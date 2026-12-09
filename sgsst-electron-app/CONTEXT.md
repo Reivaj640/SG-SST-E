@@ -2748,7 +2748,7 @@ muestra el histórico completo (753 / 1 501 / 1 289 filas) y el orden es del má
 
 **El sello.** `INDUCCIONES-20261126-v23-pickers` en los **tres** sitios: el `index.html` (el JS), el `fetch` del HTML de la vista y **el link del CSS dentro del propio HTML** (el CSS de este módulo no se pide desde `index.html`).
 
-**Tests.** `main/test-inducciones-pickers.js` (170/170, con 41 mutaciones que muerden y la grilla del mes extraída del archivo vivo y ejecutada), `main/test-inducciones-premium-v2.js` (87/87) y `main/test-inducciones-modal-1093.js` (70/70).
+**Tests.** `main/test-inducciones-pickers.js` (170/170, con 41 mutaciones que muerden y la grilla del mes extraída del archivo vivo y ejecutada), `main/test-inducciones-premium-v2.js` (87/87) y `main/test-inducciones-modal-1093.js` (72/72).
 ## 🖋️ Servicio de firma electrónica (`firma-service`)
 Servicio **separado** del app de escritorio: lo opera Gesstiar S.A.S. y vive en `sgsst-electron-app/firma-service/` (Node, Express, SQLite). Se despliega aparte (tar en `/opt/kair-firma`), expone `https://firma.kair.fyi` por túnel de Cloudflare y tiene su propio manifiesto de evidencias legales (`legal-readiness.json`) y su propio gate de publicación (`scripts/auditar-readiness-legal.js`).
 **Lo que cambió el 27-oct-2026 (📦976), que es lo que hay que tener presente:**- **El remitente del enlace puede ser la Empresa.** Cada Empresa puede registrar una cuenta de envío propia (SMTP) en el servicio; la clave se guarda cifrada con la llave maestra y cada cambio deja rastro. El enlace de acceso y el aviso de la firma salen por esa cuenta. **El código de verificación (OTP) sale SIEMPRE desde la cuenta de K+AIR**, porque es el dato de creación de la firma y su custodia no puede depender de la Empresa (art. 2.2.2.47.4 núm. 1 del Decreto 1074 de 2015).
@@ -3350,3 +3350,98 @@ Detalle histórico en `CHANGELOG.md` y en los commits del repo.
 **El estado.** Test propio nuevo `main/test-reportes-accidentes-analisis.js`: **39/39 checks + 15 mordidas**. El módulo de análisis **se ejecuta** (vm + extractor de mentira + archivos reales para el mtime); el **puente también** (vm con `electron` de mentira → `registerFuratHandlers({})` → se invoca el handler de verdad); la lógica **se corre** contra un árbol de carpetas de mentira; el sello **se deriva** del HTML. Test de la 1170: 37/37 + 20 mordidas. Test de las cards de la 1169: 39/39 (se actualizó el check del rótulo del chip, no se borró). Test del módulo: 50/50. Batería global: 214 tests, 210 verdes (los mismos 4 de siempre).
 
 **Lo que NO se tocó.** La tabla `furat_metadata` (mismo esquema y sin escrituras nuevas), la ficha guardada (sigue mandando y el modal sigue siendo la vía de revisión), la ventana de la tendencia (12 meses calendario), las 2 pestañas, la paleta y el modo oscuro.
+
+---
+
+## 📦1172 · Conciliación con la ARL (Colmena Seguros) — 3.2.1
+
+**El módulo nuevo de la ronda** es la conciliación: el 3.2.1 guarda los FURAT (PDF) que la empresa radicó, y esta vista los cruza contra el **reporte de la ARL** para ver si existen de verdad allá. Tres listas, una por pregunta:
+
+| Lista | Qué contesta |
+|---|---|
+| `sinRespaldo` | Tengo un FURAT y **la ARL no lo tiene registrado** |
+| `sinPdf` | **La ARL tiene el caso** y en la carpeta no hay el PDF |
+| `discrepancias` | El mismo caso en los dos lados con **datos distintos** |
+
+**La llave de cruce es el número de radicado** (la primera línea del FURAT). Es lo único que se compara: la **fecha del accidente** (la misma magnitud en las dos fuentes). Todo lo demás se muestra, no se cruza.
+
+**El contrato con el main.** El renderer no lee PDFs ni Excel: pide `furat:pick-colmena-excel` (el main abre el diálogo nativo y devuelve la ruta) y `furat:conciliar` (el main lee el Excel, lee el radicado de cada PDF y devuelve las tres listas). La respuesta del puente es `{ success, conc, excel }` — la clave se llama `conc` a propósito (trampa 349: una palabra que un corrector pueda "corregir" es un bug esperando).
+
+**Lo que NO se toca.** La base de datos (mismo esquema, sin escrituras: la conciliación es una lectura), la ficha guardada, la ventana de la tendencia y las dos pestañas que ya existían.
+
+**Lo que falta.** El **Excel real** exportado de la Oficina Virtual (para cerrar los encabezados) y el **conector** (📦1173): la app entra al portal con usuario y clave, con la credencial **cifrada por empresa** (`safeStorage`) y con **humano en el loop** (el login de Colmena tiene hCaptcha y TOTP: la app no puede pasar sola).
+
+## 📦1174 · La prueba psicotécnica como insumo de la decisión "pasa / no pasa" — Selección
+
+**Lo que cambió.** El informe de la prueba psicotécnica pasó a ser un **dato registrado** en la vista de Selección, y el veredicto quedó **decidido por una persona** con su motivo obligatorio. Si no pasa, el proceso **se cierra** con el estado terminal "No continúa".
+
+**El dato de fondo.** El informe del proveedor (Ancla de Carrera + DISC) **no trae veredicto**: no hay puntaje global, ni escala de corte, ni "recomendado / no recomendado" — el propio documento dice que *"ninguna dimensión o patrón en DISC es mejor o peor que otras"*. Por eso la app **no calcula** el "pasa / no pasa": lo muestra y lo guarda.
+
+| Lo que trae el informe | Cómo se registra |
+|---|---|
+| Las **8 anclas** con puntaje y nivel | `anclas` (las 3 que la persona confirma) + `anclasInforme` (las 8, como evidencia) |
+| Los **3 perfiles del DISC** (personal / laboral / combinado) de las 4 dimensiones | `disc` + `perfil` (cuál se mira) |
+| Dimensiones dominantes, patrón clásico, experiencia y fase | `dominantes`, `patron`, `experiencia`, `fase` |
+| El nombre del evaluado | `nombreInforme` — si **no** es el del aspirante, la vista avisa |
+
+**El contrato con el main.** El renderer no lee el PDF: manda los **bytes** por IPC (`leerPruebaPsicoPdf`) y el main los extrae con el shim de PDF del repo. **La respuesta del canal es una ENVOLTURA** (`{datos, avisos}`): el formulario se llena con `datos`, no con `data` — leer la envoltura como si fueran los datos deja el formulario vacío y se pierde la evidencia del informe (las 8 anclas, la experiencia, la fase y el nombre del evaluado). El veredicto se guarda con `guardarPruebaPsico` (que exige `veredicto` y `motivo`), y el cierre del proceso va con `marcarNoContinua` / `reabrirProceso`. El extractor se carga **lazy** (pdfjs-dist pesa).
+
+**El "No continúa".** Estado terminal **distinto de "dar de baja"** (que es limpieza de datos): motivo + fecha + autor, sale del tablero y de los KPIs, **bloquea** el avance / el próximo contacto / la observación, **no borra nada** y se puede **reabrir**.
+
+**Lo que no se toca.** El export CSV (sus 11 cabeceras son las literales de la hoja del cliente), el import CSV, el módulo de Contratación, la paleta y el modo oscuro. Y **no se lee ningún PDF al abrir el módulo**: el lector corre solo cuando el owner suelta el archivo en el dropzone.
+
+**Verificación.** Test propio **68/68 + 14 mordidas** (el puente se ejecuta con una base de mentira y el código mutado se evalúa en un `vm`; el extractor se corre contra un texto con la forma del informe real; y la vista se prueba **montada** con el PDF **arrastrado** de verdad). Los otros del módulo: **41/41 · 30/30 · 331/331**. El extractor se verificó contra el **PDF real** del owner.
+
+## 📦1175 · Los parámetros de aceptación: la app propone el veredicto — Selección
+
+**Lo que cambió.** El "pasa / no pasa" de la prueba psicotécnica ya no depende solo de la mirada de quien revisa. La empresa escribe sus **criterios de aceptación**, la app los **compara contra el informe** y **propone** un veredicto con su motivo; la persona confirma o cambia.
+
+| Lo que se escribe | Con qué se compara |
+|---|---|
+| El **mínimo y el máximo** de cada dimensión del DISC (D, I, S, C) | El nivel del informe en el perfil elegido (personal / laboral / combinado) |
+| El **nivel mínimo** de hasta 3 anclas | El nivel de esa ancla en el informe |
+| Las **dominantes exigidas** y las **excluidas** | Las dimensiones dominantes del informe |
+| El **patrón clásico** esperado | El patrón del informe |
+
+**Las tres reglas del motor.** (1) Los criterios se escriben con los **niveles del informe** (Bajo · Medio · Alto · Muy alto), no con números: el que los escribe piensa en niveles y el informe los trae en niveles. (2) **Un dato que el informe no trae no es un incumplimiento** (queda `ok: null`): no se puede incumplir lo que no se midió. (3) Un perfil **sin criterios no evalúa** y el veredicto es de la persona.
+
+**El contrato con el main.** Los parámetros son **globales por empresa** (no por cargo) y **versionados**: `guardarPerfilAceptacion` crea una versión nueva y deja la anterior como histórico (una sola vigente), así que la decisión de un proceso conserva el perfil con el que se tomó. El canal del PDF trae la **evaluación**; el veredicto y su motivo los sigue poniendo una persona. El **origen** del veredicto (`perfil` / `manual`) lo deduce el puente comparando la evaluación contra lo que se guarda.
+
+**El cierre es otra decisión.** Guardar un veredicto **ya no cierra el proceso** (en la 📦1174 un "NO PASA" lo cerraba solo). El proceso se cierra a mano, con su motivo, y se puede reabrir. El motivo de la prueba y el motivo del cierre son dos cosas distintas.
+
+**El aviso va al lado del veredicto.** El texto "no hay parámetros de aceptación" estaba **arriba** del formulario del modal de la prueba y con el modal scrolleado (el veredicto está al final) **nadie llegaba**: la app parecía no proponer nada y no decía por qué. Ahora el aviso **acompaña al veredicto** y trae el botón **"Escribir los parámetros"**. Solo se pinta cuando **ya se leyó el informe** (antes no se sabe si el perfil va a evaluarlo) y se esconde cuando **hay veredicto propuesto**.
+
+**La ayuda de cada criterio.** Cada campo del modal de parámetros tiene un **?** que despliega, justo debajo, qué mide ese criterio, qué espera y qué pasa si el dato no viene ("queda SIN DATO: no cuenta como incumplimiento"). Es **emergente** (se abre y se cierra en el sitio), no una sección permanente: el modal es largo y el que diligencia necesita la explicación en el momento de elegir. Los ocho campos del DISC comparten un panel ancho debajo de la grilla.
+
+**Lo que no se toca.** El export CSV (sus 11 cabeceras son las literales de la hoja del cliente), el import CSV, el módulo de Contratación, la paleta y el modo oscuro. Los parámetros no crean criterios por cargo.
+
+**Verificación.** Test propio **64/64 + 15 mordidas** (el motor se ejecuta con los datos reales del informe; el puente se ejecuta con una base de mentira y el código mutado se evalúa en un `vm`; la vista se monta **dos veces**: con perfil (el aviso queda oculto porque hay veredicto propuesto) y **sin perfil** (el aviso se pinta al lado del veredicto, con su botón, que abre el modal de los parámetros); el modal de los parámetros se comprueba **montado** (los 14 "?" con su texto, que al pulsarlo despliega la explicación y al volver a pulsarlo la cierra; que no queden ids repetidos ni campos sueltos); y se comprueba que el canal del informe lleva la empresa y que el botón del veredicto muestra la elección). Los otros del módulo: **41/41 · 30/30 · 331/331**.
+
+## 📦1175h · El veredicto lo calcula la app — y si no puede, lo dice — Selección
+
+**Lo que cambió.** El cálculo del veredicto **ya funcionaba** (contra la base real y el informe real: cumple 4 de 4 criterios). Lo que fallaba era el **mensaje**: la app decía "No hay parámetros de aceptación cargados" cuando **sí los había**, porque el informe había llegado sin la empresa y porque el mensaje era uno solo para todos los casos.
+
+**El contrato nuevo.** El canal del informe devuelve además **`empresaResuelta`** (si pudo identificar la empresa) y **deja la excepción en el log** en vez de tragársela. La vista tiene **cuatro textos** y elige el que corresponde: (1) no se pudo identificar la empresa activa (cerrá y abrí la app); (2) hay parámetros guardados pero el informe no se pudo evaluar; (3) todavía no hay parámetros para esta empresa (con el botón para escribirlos); (4) todavía no pudo calcularlo.
+
+**La regla que queda.** Un mensaje de la app no puede mentir: "no hay X" solo se dice cuando se comprobó que no hay X; cuando hay X y falta otra cosa, el mensaje dice QUÉ faltó.
+
+**Verificación.** Test propio **72/72 + 17 mordidas** (17 muerden). Los otros del módulo: **68/68 · 41/41 · 30/30 · 331/331 · 171 OK**. Sello: `GH-20261209-psico1175h`.
+## 📦1176 · El Panel de Control no se cae cuando la carpeta de la empresa no está
+
+**Lo que cambió.** El Panel de Control se caía ENTERO cuando la carpeta de la empresa no se podía leer (el Drive desconectado, la carpeta movida): mostraba un `ENOENT` crudo con la ruta y **nada** del panel, ni los KPIs que sí estaban en la base. Ahora:
+
+- la carpeta que falta **no tumba nada**: se avisa y el panel sigue con lo que sí pudo leer;
+- el error crudo **nunca sale en pantalla**: sale una frase que dice qué falta, y la **traza queda en el log**;
+- el aviso se dice **chiquito**, en el subtítulo de la tarjeta de tareas (después de `updateFilterUI`, que pisa ese subtítulo).
+
+**La regla que queda.** Lo que no se puede leer **se avisa, no se propaga**: una pantalla que tiene datos de varias fuentes no puede morir por la fuente que falta. Y un ENOENT con la ruta del cliente no es un bug del código: es el disco de la empresa que no está.
+
+**Verificación.** Test propio **17/17 + 5 mordidas** (el handler del panel se ejecuta en un `vm` con el disco de mentira: sin carpeta responde bien y avisa; con ENOENT no sale el error crudo).
+
+## 📦1177 · La vista de Selección: una sola persona, una sola verdad
+
+**Lo que cambió.** (1) **El expediente es de una persona**: al abrir un aspirante se ve ese, no la lista de los demás (la lista vive en la tabla). (2) **El informe de la prueba psicotécnica ES la etapa "pruebas"**: el puente la deriva al leer la fila y la guarda al escribirla → los puntos de avance, el tablero y el expediente cuentan lo mismo. (3) **APTO lleva la decisión** (contratado · puntaje · el veredicto de la prueba mientras no se decide) y **ESTADO dice "Sin próximo contacto"** cuando no hay fecha (y se puede programar desde la tabla). El veredicto ya no cuelga del nombre. (4) **El aire sale de una escala**: 4 · 8 · 12 · 16 · 24 · 32.
+
+**La regla que queda.** Un dato se cuenta en la columna que le toca, y un guion no dice qué falta: la app dice qué falta y, si se puede, deja hacerlo.
+
+**Verificación.** Test propio **18/18 + 8 mordidas** (8 muerden). Los checks que codificaban lo viejo se invirtieron (1174 y seguimiento). Sello: `GH-20261209-sel1177`.

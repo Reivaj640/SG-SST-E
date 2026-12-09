@@ -437,11 +437,42 @@ CREATE TABLE IF NOT EXISTS sel_aspirantes (
   eliminado_en TEXT,                             -- 📦1153 · baja logica: NULL = activo
   eliminado_por TEXT,                            -- 📦1153 · autor de la baja (nombre de la sesion)
   motivo_baja TEXT,                              -- 📦1153 · motivo obligatorio de la baja
+  prueba_psico TEXT,                             -- 📦1174 · JSON del resultado de la prueba psicotécnica
+  no_continua_en TEXT,                           -- 📦1174 · proceso cerrado: NULL = sigue abierto
+  no_continua_motivo TEXT,                       -- 📦1174 · por qué se cerró (obligatorio)
+  no_continua_por TEXT,                          -- 📦1174 · quién lo cerró (sale de la sesión)
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_sel_asp_empresa_cedula ON sel_aspirantes(empresa_id, cedula);
 CREATE INDEX IF NOT EXISTS idx_sel_asp_listado ON sel_aspirantes(empresa_id, fecha_inicio DESC, nombre);
+
+-- 📦1175 · Los PARÁMETROS DE ACEPTACIÓN: los criterios que la EMPRESA le
+-- pone a la prueba psicotécnica. Son GLOBALES por empresa (no por cargo) y
+-- van VERSIONADOS: al cambiarlos, la versión anterior queda, así que la
+-- decisión de un proceso conserva el perfil con el que se tomó.
+-- Los criterios se escriben con los NIVELES del informe (Bajo · Medio ·
+-- Alto · Muy alto), no con números crudos.
+CREATE TABLE IF NOT EXISTS sel_perfil_aceptacion (
+  id TEXT PRIMARY KEY,
+  empresa_id TEXT NOT NULL,
+  version INTEGER NOT NULL,
+  vigente INTEGER NOT NULL DEFAULT 1,   -- 1 = el que se aplica hoy
+  perfil_disc TEXT NOT NULL DEFAULT 'laboral',   -- personal | laboral | combinado
+  disc_min TEXT,        -- JSON: nivel minimo por dimension {"d":"Bajo",...}
+  disc_max TEXT,        -- JSON: nivel maximo por dimension
+  anclas_min TEXT,      -- JSON: [{"nombre":"...","nivel":"..."}]
+  dominantes_req TEXT,  -- JSON: ["S","C"]   -- tiene que incluirlas
+  dominantes_excl TEXT, -- JSON: ["D"]        -- no las puede tener
+  patron_req TEXT,      -- JSON: ["Perfeccionista"]
+  nota TEXT,            -- por que se escribieron estos criterios
+  creado_por TEXT,      -- quien los armo (sale de la sesion)
+  creado_en TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_sel_perfil_version ON sel_perfil_aceptacion(empresa_id, version);
+CREATE INDEX IF NOT EXISTS idx_sel_perfil_empresa ON sel_perfil_aceptacion(empresa_id, vigente, version DESC);
 
 -- 📦1152 · ST-09 · sel_eventos · bitácora append-only de la línea de tiempo
 -- Los eventos NUNCA se editan ni se borran. El ON DELETE CASCADE de abajo queda
@@ -536,7 +567,13 @@ const MIGRATIONS_SQL = [
   // (main.js las aplica una por una y ignora "duplicate column name").
   "ALTER TABLE sel_aspirantes ADD COLUMN eliminado_en TEXT;",
   "ALTER TABLE sel_aspirantes ADD COLUMN eliminado_por TEXT;",
-  "ALTER TABLE sel_aspirantes ADD COLUMN motivo_baja TEXT;"
+  "ALTER TABLE sel_aspirantes ADD COLUMN motivo_baja TEXT;",
+  // 📦1174 · CREATE TABLE IF NOT EXISTS no agrega columnas a una tabla que ya
+  // existe: la prueba psicotécnica y el "No continúa" van como ALTER.
+  "ALTER TABLE sel_aspirantes ADD COLUMN prueba_psico TEXT;",
+  "ALTER TABLE sel_aspirantes ADD COLUMN no_continua_en TEXT;",
+  "ALTER TABLE sel_aspirantes ADD COLUMN no_continua_motivo TEXT;",
+  "ALTER TABLE sel_aspirantes ADD COLUMN no_continua_por TEXT;"
 ];
 
 module.exports = {
@@ -545,10 +582,10 @@ module.exports = {
   // Conteos esperados para validación en tests
   // (post-LEGACY-SIGN-REMOVE: -1 tabla, -3 índices)
   // (post-I-103.A1.0-D-1: +1 tabla, +4 índices)
-  EXPECTED_TABLES: 19,  // baseline 14 (SCHEMA_SQL=13 + MIGRATIONS=1 gh_eventos_personal) + 3 Carpetas + 2 ST-09
+  EXPECTED_TABLES: 20,  // baseline 14 (SCHEMA_SQL=13 + MIGRATIONS=1 gh_eventos_personal) + 3 Carpetas + 3 ST-09
                         //   gh_carpetas_categorias + gh_carpetas_expedientes + gh_carpetas_documentos
                         //   + sel_aspirantes + sel_eventos (📦1152 · ST-09)
-  EXPECTED_INDEXES: 57  // baseline 47 (SCHEMA_SQL=43 + MIGRATIONS=4 idx_gh_eventos_*) + 7 Carpetas + 3 ST-09
+  EXPECTED_INDEXES: 59  // baseline 47 (SCHEMA_SQL=43 + MIGRATIONS=4 idx_gh_eventos_*) + 7 Carpetas + 5 ST-09
                         // 3 contrataciones + 5 base_personal (era 4, +1 sede) + 1 gh_sedes
                         // + 4 vacaciones + 5 permisos + 4 documentos
                         // + 4 anuncios + 4 mensajes
@@ -557,7 +594,8 @@ module.exports = {
                         // + 3 contratacion_soportes (📦736)
                         // + 4 eventos_personal (I-103.A1.0-D-1)
                         // + 7 carpetas (I-AUDIT-2026-09-11)
-                        // + 3 sel_* (📦1152 · ST-09: 2 de sel_aspirantes + 1 de sel_eventos)
+                        // + 5 sel_* (📦1152 · ST-09: 2 de sel_aspirantes + 1 de sel_eventos + 2 del 📦1175)
+                        // + 1 sel_perfil_aceptacion y 2 indices (📦1175 · los parametros de aceptacion)
                         // NOTA: gh_eventos_personal (I-103.A1.0-D-1) SÍ suma 1 tabla + 4 índices
                         // (comentario histórico decía "era 12" pero ya eran 14 antes de Carpetas;
                         //  el conteo previo de 43/12 estaba desfasado)

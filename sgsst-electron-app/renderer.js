@@ -5307,6 +5307,14 @@ async function loadDashboardData() {
       renderTasks(data.tasks || []);
       updateModuleBadges(data.module_status || {}, data.kpis?.recursos_alerts || 0, data.kpis?.gestion_salud_alerts || 0, data.kpis?.gestion_integral_alerts || 0);
       updateFilterUI(null);
+      // 📦1176 · Si la carpeta de la empresa no está disponible, el panel
+      // lo dice chiquito (en el subtítulo de la tarjeta) y NO con un
+      // error que tapa todo: los KPIs que sí están en la base se ven.
+      // Va DESPUÉS de updateFilterUI porque ese pisa el subtítulo.
+      if (data.aviso) {
+        const radarSub = document.getElementById('radar-sub');
+        if (radarSub) { radarSub.textContent = data.aviso; radarSub.title = data.aviso; }
+      }
       if (typeof window.KairMotion !== 'undefined') { window.KairMotion.dashboard(data); }
       console.log('[DASHBOARD] loadDashboardData COMPLETADO');
     } else {

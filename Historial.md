@@ -10479,11 +10479,11 @@ politica de la sesion dejo bloqueadas. **Sin push**: `origin/Dev` no se mueve ha
 
 **Lo que NO cambió, y es lo que sostiene el diseño.** El `<select>` y el `<input type="date">` nativos **quedan ocultos pero intactos, con su ID**: `setAnio()`, `clearRegistroFilters()`, `populateAnios()`, `openIndModal()` y `_onSubmit()` siguen leyendo `d-anio`, `d-genero`, `f-anio`, `f-estado`, `ind-genero` e `ind-fecha` por su ID. Al elegir una opción, el desplegable dispara el `change` del campo nativo, así que **el filtro se aplica y el guardado se comporta exactamente igual que antes**. `destroy()` también suelta los listeners globales de los desplegables (si no, se acumulan cada vez que el owner entra y sale del módulo).
 
-**La prueba.** `main/test-inducciones-pickers.js`: **170/170**, con **41 mutaciones y las 41 muerden**. No se queda en leer el texto: **extrae `_buildMonthGridInd` del archivo vivo y lo ejecuta** (noviembre 2026 arma 42 celdas con la semana en lunes; febrero 2026 tiene 28 días y 2024 tiene 29). Además comprueba que **el guardado sigue leyendo el género y la fecha por su ID**, que el modal sigue llenándolos, que el filtro de años se sigue pueblando por código, que **el botón de error se ve en el BOTON** (con el nativo oculto, el borde rojo del wrapper ya no se veía) y que el `?v=` nuevo sube en los tres sitios. Los dos tests que fijaban el sello viejo (`test-inducciones-premium-v2.js` y `test-inducciones-modal-1093.js`) se actualizaron: **87/87** y **70/70**.
+**La prueba.** `main/test-inducciones-pickers.js`: **170/170**, con **41 mutaciones y las 41 muerden**. No se queda en leer el texto: **extrae `_buildMonthGridInd` del archivo vivo y lo ejecuta** (noviembre 2026 arma 42 celdas con la semana en lunes; febrero 2026 tiene 28 días y 2024 tiene 29). Además comprueba que **el guardado sigue leyendo el género y la fecha por su ID**, que el modal sigue llenándolos, que el filtro de años se sigue pueblando por código, que **el botón de error se ve en el BOTON** (con el nativo oculto, el borde rojo del wrapper ya no se veía) y que el `?v=` nuevo sube en los tres sitios. Los dos tests que fijaban el sello viejo (`test-inducciones-premium-v2.js` y `test-inducciones-modal-1093.js`) se actualizaron: **87/87** y **72/72**.
 
 **La verificación visual, medida y no solo mirada.** Maqueta con el **módulo REAL** (el JS y el HTML vivos), datos falsos por IPC, servida por HTTP. Los seis desplegables existen con el valor correcto: el filtro de año muestra "2026" y el de género "Todos". Probadas las cuatro elecciones del toolbar: **Mujeres** deja `genero = M` y el conteo del dashboard baja de 14 a 7; **2025** deja `anio = 2025`, el conteo baja a 2 y **sincroniza el filtro de año del registro** (`setAnio()` escribe los dos); **Reprobados** deja `estado = REPROBADO` y aparece el botón "Limpiar". En el modal: el género abre con **"Hombre"** (el valor del registro) y cambiarlo deja `M`; el calendario abre en **"Septiembre 2026"** con 42 celdas, 30 del mes, el día 9 marcado y el pie "Limpiar"/"Hoy" — **visible completo** después de corregir el recorte. Elegir el día 15 deja `2026-09-15`, "Hoy" deja `2026-11-26` y "Limpiar" deja el campo vacío. **El contrato de guardado, medido**: al guardar con valores tomados del desplegable, el registro quedó con `fecha = 2026-11-20`, `genero = M` y `puntaje = 21` — o sea, **lo que se ve es lo que se guarda**. Con el género y la fecha vacíos, el modal **no cierra** y los dos wrappers quedan en error, con el **borde rojo en el botón** (`rgb(218, 85, 99)`, que es `--kair-red`). El modo oscuro de este módulo: **no existe bloque de tema propio** (el módulo define sus tokens y no cambia con el tema), y el desplegable se verificó **idéntico a las tarjetas y a los KPIs** del módulo, en claro y en oscuro.
 
-**Batería.** 170/170 (nuevo) · 87/87 (premium-v2) · 70/70 (modal-1093). Barrido amplio de los 72 tests: **68 verdes**; los 4 rojos son los **preexistentes** de las rondas anteriores (3 checks del link de Google Fonts y `tools/lab/test-evaluacion-inicial-v2.js`). Barrido de caracteres no latinos y de fin de línea: **0 problemas**.
+**Batería.** 170/170 (nuevo) · 87/87 (premium-v2) · 72/72 (modal-1093). Barrido amplio de los 72 tests: **68 verdes**; los 4 rojos son los **preexistentes** de las rondas anteriores (3 checks del link de Google Fonts y `tools/lab/test-evaluacion-inicial-v2.js`). Barrido de caracteres no latinos y de fin de línea: **0 problemas**.
 
 **El estado.** Los cambios de esta ronda quedan **sin commitear** en `Dev-Port`, encima del `40ff8cb8` (📦1107), que ya está commiteado **y pusheado** (la rama quedó sincronizada con `origin/Dev-Port`). No se bumpeó la versión (§5.2) ni se hizo release.
 
@@ -10651,7 +10651,7 @@ politica de la sesion dejo bloqueadas. **Sin push**: `origin/Dev` no se mueve ha
 
 **Lo que NO se cambió.** El hero. Las gráficas. La tabla. Y el **modo oscuro**: este módulo **no tiene bloque de tema propio** (sus tokens son suyos y son claros), así que las cards quedan claras como todo el módulo — eso es de antes, no de esta ronda.
 
-**Batería.** 38/38 (nuevo) · 87/87 (premium v2 del módulo) · 170/170 (desplegables) · 70/70 (modal) · 62/62 (tema) · 20/20 (gráficos) · 29/29 (esqueleto) · 35/35 (cards de Recursos) · 109/109 (tokens).
+**Batería.** 38/38 (nuevo) · 87/87 (premium v2 del módulo) · 170/170 (desplegables) · 72/72 (modal) · 62/62 (tema) · 20/20 (gráficos) · 29/29 (esqueleto) · 35/35 (cards de Recursos) · 109/109 (tokens).
 
 **Actualización 2026-11-28 (madrugada) — LAS CARDS DE PRESUPUESTO: la "card dentro de card" en el módulo 1.1.3**
 
@@ -11938,3 +11938,180 @@ El módulo nuevo `sgsst-electron-app/utils/furatAnalytics.js` hace el trabajo: *
 1. El **criterio de desempate de la gravedad**: "GOLPE O CONTUSION O APLASTAMIENTO" (8 de 28) quedó en **leve** (gana el primer grupo del orden del owner: leve → moderado → grave). Si el aplastamiento tiene que pesar más, se cambia el orden de `SEVERIDAD_GRUPOS` y se releen los 28.
 2. La **ventana de la tendencia**: hoy son los 12 meses calendario y muestra **1** punto (Ene 26), porque el accidente más reciente del cliente es de enero de 2026. Si se quiere la curva sobre los meses **con** accidentes, se cambia la ventana y se avisa en el rótulo.
 3. La **Contratación** (que estaba apuntada como 📦1170 en el cierre de la jornada anterior) queda como **📦1172**: el 1170 lo tomó esta jornada y el 1171 lo tomó el Análisis.
+
+---
+
+## 📦1172 · Conciliación con la ARL (Colmena Seguros): los FURAT de la carpeta contra el reporte del portal
+
+**La pregunta que abrió la ronda.** El owner preguntó si se podía validar, por *web scraping*, que los reportes que tiene en la carpeta 3.2.1 existan de verdad en la ARL. Antes de escribir una línea se midió el portal:
+
+| Qué se midió | Resultado |
+|---|---|
+| La Oficina Virtual de empresas | `portalcliente.colmenaseguros.com` → login **Azure AD B2C** (`colmenaprodb2c.b2clogin.com`), con **hCaptcha** y **TOTP** |
+| Login 100 % automático | **No es viable**: la app no puede pasar el captcha ni el TOTP sola. La vía es **humano en el loop** (una ventana Electron donde el owner se loguea) |
+| El reporte que sirve | `Reportes → Accidentalidad - Enfermedad Laboral → Eventos Accidente y Enfermedad Laboral por Empresa` → **Exportar Reporte → Excel** |
+| La llave de cruce | La **primera línea de cada FURAT** es el número de radicado: **28 de 28** con radicado y **28 de 28** únicos (medido contra el disco de Aseplus) |
+| El pie del FURAT | "expedido desde el portal de Internet de Colmena Seguros, el día 6/18/2019 11:12:40 AM" — **28 de 28** |
+
+**Las decisiones del owner** (cuestionario del 7-dic-2026): alcance = **conciliación completa** (las tres listas: qué PDF no está en la ARL, qué caso tiene la ARL y no está en la carpeta, y qué caso está en los dos con datos distintos); vía = **la app entra al portal con usuario y clave** (no la exportación manual); empresa de prueba = **Aseplus**; credencial de la ARL = **cifrada por empresa**.
+
+**Lo que se construyó (el núcleo).**
+
+| Pieza | Qué hace |
+|---|---|
+| `utils/colmenaExcel.js` (nuevo) | Lee el Excel que exporta la Oficina Virtual. Las columnas se buscan **por nombre** (encabezado normalizado + alias: "Número del caso radicado", "N° Caso Radicado", "Fecha Accidente", "Fecha del Accidente", "Fecha Radicación", "Nombre del trabajador"…), **nunca por posición**; reconoce la hoja de datos entre las de resumen y detecta la fila de encabezado (puede no ser la primera); las fechas entran como texto o como serial de Excel; lo que no reconoce queda como aviso y como dato extra, **no se adivina** |
+| `utils/furatConciliation.js` (nuevo) | El motor del cruce: tres listas + el resumen. Normaliza el radicado (número, texto o con puntos) antes de cruzar. Un radicado repetido se avisa y **gana el primero**. Un PDF **sin** radicado va a `sinRadicar` (**"no se pudo verificar"**, que no es lo mismo que "no está en la ARL"). Si un lado no tiene el dato, **no hay discrepancia** |
+| `utils/furatExtractor.js` (ampliado) | `leerRadicado` (la primera línea con texto, si es un número) y `leerFechaExpedicion` (el pie, **tal cual**: el PDF no dice si la fecha es día/mes o mes/día y adivinarlo sería inventar). Nuevo `extractFuratCase`, una lectura aparte que **no guarda nada** |
+| `main/furat-bridge.js` | Dos handlers: `furat:pick-colmena-excel` (el **diálogo nativo** para elegir el archivo) y `furat:conciliar` (lee el Excel, lee el radicado de cada PDF y devuelve las tres listas). `handlers=8` → `handlers=10` |
+| La vista | Una **tercera pestaña "Conciliación"** con los 3 contadores y las 3 listas. El botón **Importar Excel de Colmena** (diálogo nativo) y **Volver a conciliar**. Los ids y las clases se llaman `conc*` (prefijo corto: una palabra que un corrector automático pueda "corregir" es un bug esperando) |
+
+**Qué se compara.** Solo la **fecha del accidente**: es la misma magnitud en los dos lados. La **fecha de expedición** del PDF se muestra como dato, pero **no** se cruza con la fecha de radicación del Excel (son magnitudes distintas). La comparación es configurable (`camposComparados`), y hoy mira una. El resto (trabajador, sede, cargo) se **muestra** en las listas, no se cruza: el nombre del PDF no es la misma magnitud que el nombre del Excel y eso daría discrepancias falsas.
+
+**El sello `FURAT-20261207-v6-conciliacion` va en los 4 sitios**: el `<link>` del CSS y el `<script>` del visor (en el HTML del módulo), el `&v=` de la URL del iframe (`reportes-accidentes-logic.js`) y el `?v=` del `logic.js` (`index.html`).
+
+**El test (66 checks + 5 mordidas).** `main/test-reportes-accidentes-conciliacion.js` (nuevo): **66/66 checks + 5 mordidas, todas mordidas**. El **lector del Excel se corre** contra un `.xlsx` real armado con SheetJS (encabezado en la 3ª fila, alias, hoja de resumen al lado, columna de radicado ausente, radicado como número y como texto, fecha como serial de Excel, fila sin radicado). El **motor se corre** (las tres listas, los radicados repetidos, el PDF sin radicado, el "falta el dato" que no es discrepancia). El **extractor se corre** con las líneas del PDF. El **puente se ejecuta** con un `electron` de mentira (se registran los handlers a mano y **se invoca el de verdad**: el `furat:conciliar` devuelve las tres listas, el `pick-colmena-excel` usa el diálogo). La **lógica se ejecuta** (los dos casos nuevos viajan al preload). La **vista se CORRE**: se extraen las funciones de render del visor y se pintan contra un DOM de mentira, y se mira **el HTML que salió** (3 contadores, 3 listas, los radicados, los dos valores de la discrepancia y que el texto venga escapado).
+
+**Los tests de las rondas anteriores se actualizaron (no se borraron).** El de las cards (1169) fijaba la palabra del chip → se actualizó en la 1171. En esta ronda: el de la extracción fijaba `handlers=8` → **10**; el del módulo premium fijaba **2 tabs** → **3**; y el del análisis (1171) tenía **dos mutaciones que se quedaron vacías** con el sello nuevo y con el ancla de la lógica repetida → se derivan el sello y se hace el ancla única. Quedaron: análisis **39/39**, extracción **37/37 + 20 mordidas**, cards **39/39**, premium **50/50**.
+
+**Lo que NO se tocó.** (1) La **base de datos**: mismo esquema, y la conciliación **no escribe** (ni un `prepare(`). (2) La **ficha guardada** y el modal siguen como están. (3) La **ventana de la tendencia** (12 meses calendario) y el resto de los gráficos. (4) Las **2 pestañas** que ya existían, la paleta, el modo oscuro y el resto de la app. (5) **No se tocó el portal**: la 1172 no hace *scraping* ni login — el núcleo funciona con el Excel que el owner exporte.
+
+**Verificación.** Test propio: **66/66 + 5 mordidas**. Los otros 4 del módulo: **39/39 · 37/37 · 39/39 · 50/50**.
+Batería global: **215 tests, 211 verdes** (antes 214/210: **+1** es el test nuevo) y **cero regresiones**: los mismos 4 de siempre (`test-cache-bust-anexos-1083.js` [0/0], real y preexistente y de otro módulo, y 3 "cards-v2" que **pasan solos** y el runner los cuenta rojos). Barrido BOM/CJK/EOL de los 14 archivos: **0 BOM, 0 CJK**, y el EOL de cada uno intacto (el visor sigue en **CRLF puro**; el resto en LF). Maqueta con el CSS, el markup y el render **reales** y los **28 FURAT de Aseplus**: las 3 listas llenas (2 sin respaldo, 1 sin PDF, 1 discrepancia) y **el estado vacío ya no se ve encima** (la maqueta cazó el bug del `[hidden]` contra el `display:flex`).
+
+**Lo que queda para el owner.** (1) El **Excel real** de la Oficina Virtual (de Aseplus o de cualquier empresa): el lector reconoce los alias conocidos, pero **el archivo real es el que define los encabezados** — si aparece una columna con otro nombre, sale como aviso y se agrega el alias. (2) La **📦1173 (el conector)**: la app entra al portal con usuario y clave (**el owner tipea, jamás en el chat**), la credencial queda **cifrada por empresa** (`safeStorage`, patrón de `main/auth-credentials.js`), y la sesión se reutiliza para descargar el Excel solo. El hCaptcha y el TOTP **no se esquivan**: es humano en el loop. (3) La **vía estratégica** para los clientes: pedirle a Colmena un **usuario de servicio / API**. (4) Siguen abiertas las 3 decisiones de la 1170/1171 (el desempate de la gravedad, la ventana de la tendencia y si `origin/Dev` toma estos commits).
+
+---
+
+## 📦1174 · La prueba psicotécnica entra a Selección como insumo de la decisión "pasa / no pasa"
+
+**La pregunta que abrió la ronda.** El owner pidió revisar la sección de Recursos Humanos que usa el **informe de la prueba psicotécnica** como insumo de la decisión de contratar o no, y adjuntó un informe real ("Informe resultados GARCIAS LAGARES JUAN PABLO.pdf", 31 páginas).
+
+**Lo que se encontró al leer el informe (esto es lo que cambió el diseño).** El informe son **dos pruebas** del mismo proveedor: "Ancla de Carrera" (Schein) y "DISC". Pero **no trae veredicto**: no hay puntaje global, ni escala de corte, ni "recomendado / no recomendado" — el propio documento dice que *"ninguna dimensión o patrón en DISC es mejor o peor que otras"*. Lo que sí trae:
+
+| Dato | Valor del informe real |
+|---|---|
+| Evaluado | Garcias Lagares Juan Pablo |
+| Anclas (8) | Servicio-Dedicación 5.8 (Muy alto) · Seguridad-Estabilidad 5.4 (Muy alto) · Puro Reto-Desafíos 5.2 (Muy alto) · Técnico Funcional 4.8 (Alto) · Autonomía-Independencia 4.0 (Alto) · Estilo de Vida 4.0 (Alto) · Dirección General 3.6 (Moderado) · Creatividad Emprendedora 3.6 (Moderado) |
+| DISC (personal / laboral / combinado) | D 3/10/2 · I 16/95/60 · S 95/90/91 · C 95/93/96 |
+| Dimensiones dominantes | Estable (S), Cumplimiento (C) |
+| Patrón clásico | Perfeccionista |
+| Experiencia / fase | 6 años · Aspiración |
+
+**Las decisiones del owner** (9-dic-2026, al arrancar la ronda): (1) **el veredicto y su motivo los pone una persona** — la app muestra los datos y guarda la decisión, no la calcula; (2) **los datos entran a mano** en un formulario estructurado, y el **dropzone con lectura del PDF** se agregó después, en la misma ronda; (3) **si no califica, el proceso se termina** con un estado terminal.
+
+**Lo que se construyó.**
+
+| Pieza | Qué hace |
+|---|---|
+| `utils/seleccionPruebaPdf.js` (nuevo) | Lee el informe en PDF (con el shim que YA está en el repo, `utils/pdfjs-shim.js` → pdfjs-dist, sin dependencias nuevas) y devuelve: nombre del evaluado, proveedor, las **8 anclas** con puntaje y nivel, los **3 perfiles del DISC** (personal/laboral/combinado), dimensiones dominantes, patrón clásico, experiencia y fase. **Lo que no encuentra queda en `null` y sale un aviso: nunca inventa** |
+| `main/seleccion-seguimiento-bridge.js` | 4 handlers nuevos: `guardarPruebaPsico`, `marcarNoContinua`, `reabrirProceso` y `leerPruebaPsicoPdf`. El validador exige **veredicto** y **motivo**, y rechaza un DISC a medias. Un proceso cerrado **rechaza** avance, próximo contacto y observación |
+| `main/gestion-humana-schema-sql.js` | 4 columnas nuevas (ALTER idempotentes): `prueba_psico` (JSON), `no_continua_en`, `no_continua_motivo`, `no_continua_por` |
+| La vista | Modal "Resultado de la prueba psicotécnica" (fecha, prueba, perfil DISC, D/I/S/C, dominantes, patrón, 3 anclas, veredicto, motivo), **dropzone** para soltar el PDF, **tarjeta** en el expediente (chip PASA/NO PASA, barras DISC, anclas, el "por qué" y el autor), **chip** en la fila, **banner** de "No continúa" y **reabrir** |
+| El dropzone | Se suelta el PDF (o se busca con el input) y el formulario **se llena solo**: el renderer manda los **bytes** por IPC y el main los extrae. La persona revisa y confirma. Si el nombre del informe **no** es el del aspirante, avisa |
+
+**El bug que reportó el owner (la mitad de la ronda).** Soltó el PDF en el dropzone y el formulario salió **vacío**: D, I, S y C en blanco y las 3 anclas en blanco, aunque el mensaje decía "Informe leído". La causa: el canal devuelve la **envoltura** `{datos, avisos}` y la vista leía `data` como si fueran los datos (`d.disc`, `d.anclas`… no existen en la envoltura). Y el aviso "Ojo: el informe es de X" comparaba el **nombre del archivo** con el del aspirante, así que salía siempre y el nombre del **evaluado** nunca se comparaba. Fix: el que llena el formulario toma `datos`; el que guarda usa la variable ya desenvuelta (si no, las 8 anclas, la experiencia, la fase y el nombre del evaluado **se perdían**); el nombre que se compara es el del evaluado, no el del archivo; y el test ahora **arrastra el PDF de verdad** (arrastre → `FileReader` → IPC → formulario → guardado) en vez de llamar a la función interna. Con el **PDF real** el formulario queda: D 10 · I 95 · S 90 · C 93, "Ancla de Carrera + DISC", "S, C", "Perfeccionista" y las 3 anclas con su puntaje y nivel. Sello de la vista: `GH-20261209-psico1174b`.
+
+**El "No continúa".** Estado terminal, **distinto de "dar de baja"** (que es limpieza de datos): motivo obligatorio, fecha y autor; el proceso sale del **tablero** y de los **KPIs** (un proceso cerrado no tiene pruebas ni exámenes pendientes); el **avance**, el próximo contacto y la observación **se rechazan** con un mensaje claro; y **no se borra nada**: el historial queda y se puede reabrir.
+
+**El test (68 checks + 14 mordidas).** `main/test-seleccion-psico-1174.js` (nuevo): **68/68 checks (62 + 6 async) y 14/14 mordidas**. El **puente se ejecuta** con una base de mentira (que imita el `UPDATE` de SQLite: un `NULL` literal no es parámetro) y **el código mutado se evalúa en un `vm`** (si no, las mordidas no muerden). El **extractor se corre** contra un texto con la forma del informe real. El **canal del PDF** se ejercita (sin archivo, y con un archivo que no es PDF). Y la **vista se MONTA en jsdom**: se abre el modal y se mira el DOM que salió (el dropzone, los 4 campos DISC y el llenado desde el informe) — ese check cazó un bug que los checks de texto no veían. Los otros 3 del módulo: **41/41**, **30/30** y **331/331**.
+
+**Los tests de las rondas anteriores se actualizaron (no se borraron).** El de la vista fijaba `handlers=10` → **14**; el de las cards y el del seguimiento **fijaban el sello `?v=` a mano** → ahora lo **derivan** del `index.html` (trampa 361: un sello fijado se pone rojo solo cuando lo bumpeás).
+
+**Lo que NO se tocó.** (1) El **export CSV** de la vista: sus 11 cabeceras siguen siendo las literales de la hoja (agregar una columna cambiaría el contrato con la planilla del cliente). (2) El **import CSV** y el módulo de **Contratación**. (3) La paleta, el modo oscuro y el resto de la app. (4) **No se lee ningún PDF automáticamente al abrir el módulo**: el lector es lazy y solo corre cuando el owner suelta un archivo.
+
+**Verificación.** Test propio: **68/68 + 14 mordidas**. Los otros 3 del módulo: **41/41 · 30/30 · 331/331**. Barrido BOM/CJK/EOL de los 11 archivos: **0 BOM, 0 CJK**, EOL intacto (todo LF). El **extractor se corrió contra el PDF real** del owner: leyó las 8 anclas, los 12 valores del DISC, "S, C", "Perfeccionista", "6 años" y "Aspiración", **sin un solo aviso**.
+
+**Lo que queda para el owner.** (1) **Probar el dropzone dentro de la app**: la lectura del PDF se verificó contra el archivo real, pero el arrastre y el diálogo todavía no se probaron en vivo. (2) El **criterio de "pasa" por cargo** (el perfil esperado que la app podría sugerir) queda para una ronda propia. (3) La **📦1173 (el conector de Colmena)** sigue sin arrancar: faltan el login real y el Excel real.
+
+---
+
+## 📦1175 · Los parámetros de aceptación: la app propone el veredicto y la persona confirma
+
+**La pregunta que abrió la ronda.** El owner preguntó cómo **automatizar el veredicto** de la prueba psicotécnica "teniendo en cuenta los parámetros de aceptación".
+
+**El dato de fondo (esto define el diseño).** El informe del proveedor **no trae veredicto**: no hay puntaje global, ni escala de corte, ni "recomendado / no recomendado" — el propio documento dice que *"ninguna dimensión o patrón en DISC es mejor o peor que otras"*. Por eso los criterios **no pueden salir del informe**: los define la **empresa**, y la app solo los **aplica**.
+
+**Las decisiones del owner** (9-dic-2026): (1) la app **pre-selecciona** el veredicto y **la persona confirma**; (2) los parámetros son **globales por empresa** (no por cargo); y (3) **guardar un veredicto ya NO cierra el proceso** — el cierre queda a mano, con su motivo.
+
+**Lo que se construyó.**
+
+| Pieza | Qué hace |
+|---|---|
+| `utils/seleccionPerfilAceptacion.js` (nuevo) | El motor: compara el informe contra el perfil y devuelve `{cumple, criterios, incumplidos, motivo, perfilVersion}`. Los criterios se escriben con los **niveles del informe** |
+| `main/gestion-humana-schema-sql.js` | Tabla `sel_perfil_aceptacion` (global por empresa, **versionada**, una sola vigente) + 2 índices. `EXPECTED_TABLES` 19→**20**, `EXPECTED_INDEXES` 57→**59** |
+| `main/seleccion-seguimiento-bridge.js` | `leerPerfilAceptacion` y `guardarPerfilAceptacion`; el canal del PDF ahora trae la **evaluación**; el **origen** del veredicto (`perfil` / `manual`) lo deduce el puente. **16 canales** |
+| `preload.js` | `selLeerPerfilAceptacion` y `selGuardarPerfilAceptacion` |
+| La vista | Botón **"Parámetros de aceptación"** (modal **emergente**: solo aparece cuando se pide) y **pre-selección** del veredicto y del motivo al soltar el PDF |
+
+**Los criterios que se pueden escribir.** Mínimo y máximo de cada dimensión del DISC (4 × 2), nivel mínimo de 3 anclas, dominantes exigidas y excluidas, y patrón clásico.
+
+**Las tres reglas del motor.** (1) **Un dato que el informe no trae NO es un incumplimiento**: el criterio queda `ok: null` (no cuenta ni a favor ni en contra). (2) **El motivo cita el criterio que falló**, no un veredicto genérico. (3) Un perfil **sin criterios no evalúa**: el veredicto es de la persona.
+
+**El cambio de fondo.** Guardar un veredicto **ya no cierra el proceso**: el veredicto y el cierre son **dos decisiones**. El proceso se cierra a mano (`marcarNoContinua`, con motivo) y se puede reabrir. El mensaje de la vista lo dice: "El proceso sigue abierto: si no continúa, cerralo desde el expediente (motivo obligatorio)".
+
+**El test (64 checks + 15 mordidas).** `main/test-seleccion-perfil-1175.js` (nuevo): **64/64 checks (41 + 23 async) y 15/15 mordidas**. El motor se ejecuta con los datos reales del informe, el puente con una base de mentira (y el código mutado se evalúa en un `vm`, si no las mordidas no muerden) y la vista se monta **dos veces**: con perfil (el aviso queda oculto porque hay veredicto propuesto) y sin perfil (el aviso se pinta y su botón abre el modal de los parámetros). El modal de los parámetros se comprueba **montado**: los 14 "?" con su texto, que al pulsarlo despliega la explicación y al volver a pulsarlo la cierra; que no queden ids repetidos ni campos sueltos (con su mordida).
+
+**Los tests de las rondas anteriores se actualizaron (no se borraron).** El de la 1174 tenía el check "con NO PASA el proceso se CIERRA solo" → ahora es "con NO PASA el proceso **NO** se cierra (el cierre es un acto aparte)", y su mordida reintroduce el cierre real. El de la vista fijaba `handlers=14` → **16**. Y el HTML de la vista tenía que declarar el `#selg-perfil` nuevo (el fallback inline ya lo declaraba): **41/41**.
+
+**Lo que NO se tocó.** El export CSV (sus 11 cabeceras son las literales de la hoja), el import CSV, el módulo de Contratación, la paleta y el modo oscuro. No se crean criterios por cargo. El lector de PDFs sigue siendo **lazy**.
+
+**Lo que cazó la maqueta (y los tests de jsdom no).** Los 9 `<select>` de los criterios de aceptación llevaban la clase `selg-dd__native`, que el CSS **oculta** (el nativo es la fuente de verdad y lo que se ve es el desplegable propio): sin el desplegable encima, el modal mostraba **solo las etiquetas** y no había con qué elegir el nivel. Los tests de jsdom no lo ven porque no cargan el CSS; lo cazó la maqueta servida y abierta en el navegador. Fix: el perfil y los min/max usan `_campoLista` (el desplegable propio del repo), el nivel de cada ancla es un `<select>` nativo **visible** (como el del modal de la 1174) y los niveles del DISC son los cuatro (faltaba "Muy alto"). El test ahora abre el modal de los parámetros y **mira el DOM**: ningún `<select>` puede quedar sin su botón y el desplegable tiene que abrir con sus opciones (y hay una mordida que lo rompe).
+
+**Lo que faltaba cuando el owner lo probó en la app real.** El veredicto **no se proponía** (seguía "Elegí una opción") aunque el PDF se leía y el formulario se llenaba. Eran **dos** cosas: (1) el renderer llamaba al canal del informe **sin la empresa** → el puente no resolvía el perfil → `evaluacion: null` → el pre-llenado nunca ocurría; (2) la tabla `sel_perfil_aceptacion` estaba **VACÍA** en la base real (0 filas) → sin parámetros guardados no hay veredicto que proponer (por diseño). Fix del código: la empresa viaja en el canal del informe y el aviso sin parámetros dice dónde se escriben. **Lo que falta es un acto del owner: guardar los parámetros** (botón "Parámetros de aceptación").
+
+**El bug que el owner vio en pantalla (el segundo).** El veredicto es un **desplegable propio**: el `<select>` queda oculto y lo que se ve es el texto del botón. La vista ponía el valor en el `<select>` oculto → el botón seguía diciendo **"Elegí una opción"**. El test lo tapaba porque miraba el valor del control oculto y no el rótulo. Fix: al pre-seleccionar se refresca el botón; el test ahora mira **lo que se ve**.
+
+**El aviso que faltaba (el tercero).** El texto "no hay parámetros de aceptación" estaba **arriba** del formulario del modal de la prueba, junto al dropzone. Con el modal scrolleado (el veredicto está al final, después de las 8 anclas) **nadie llegaba a leerlo**: la app parecía no proponer nada y no decía por qué. Ahora el aviso va **acompañando al veredicto** y trae el botón **"Escribir los parámetros"**, que abre el modal de los parámetros; solo se pinta cuando **ya se leyó el informe** (antes no se sabe si el perfil va a evaluarlo) y se esconde cuando **hay veredicto propuesto**.
+
+**El input huérfano (lo reportó el owner en la app real).** Debajo de "Dimensiones dominantes exigidas" se veía un **"S, C" pelado**, con el borde del navegador: era un **segundo input con el mismo id**, que quedó fuera de su campo (y con un `</label>` de más) cuando el parche reemplazó el rótulo pero no su input. El guardado leía el input correcto, así que el dato **no estaba mal**: solo se veía el feo. Fix: se borró el huérfano y el test ahora mira que **no queden ids repetidos ni campos sueltos** (y hay una mordida que deja el campo sin su contenedor).
+
+**La ayuda de cada criterio (lo pidió el owner).** El modal de parámetros tenía 14 criterios y **nadie sabía qué significaba cada uno**: quien lo diligenciaba escribía niveles al cuidado. Ahora cada campo tiene un **?** que despliega, justo debajo, **qué mide, qué espera y qué pasa si el dato no viene** ("queda SIN DATO: no cuenta como incumplimiento"). Es **emergente** (se abre y se cierra en el sitio), no una sección permanente: el modal es largo y la explicación se necesita en el momento de elegir. Los ocho campos del DISC **comparten un panel ancho** debajo de la grilla (dentro de la celda el texto salía en 9 líneas de 130 px). Dos trampas que costaron sangre: el "?" vive dentro del `<label>` del campo y ese label corta la propagación, así que el handler va en **fase de captura** (si no, la ayuda nunca se abría y el código parecía correcto); y el padding del panel va solo en el estado visible (con `overflow: hidden` el padding no se recorta y quedaba un hueco entre los campos).
+
+**Verificación.** Test propio: **64/64 + 15 mordidas**. Los otros 3 del módulo: **41/41 · 30/30 · 331/331**. Barrido BOM/CJK/EOL de los 29 archivos de las tres rondas: **0 BOM, 0 CJK**, EOL intacto. Sello de la vista: `GH-20261209-psico1175g`.
+
+**Lo que queda para el owner.** (1) **Probarlo dentro de la app**: el flujo real (botón → modal → guardar el perfil v1 → soltar el PDF → veredicto pre-seleccionado → guardar) se validó con jsdom y con la base de mentira, **no en vivo**. (2) Decidir si el **"no pasa" manual** debe volver a cerrar el proceso como en la 1174 (hoy no cierra: el cierre es un acto aparte). (3) Los parámetros son **globales por empresa**: si más adelante hacen falta criterios por cargo, es otra ronda. Y antes de todo: **guardar los parámetros de aceptación de Aseplus** (la tabla `sel_perfil_aceptacion` de la base real está vacía; sin parámetros no hay veredicto que proponer, y ahora la app lo dice al lado del veredicto con el botón para escribirlos).
+
+---
+
+## 📦1175h · El veredicto lo calcula la app — y si no puede, lo dice
+
+**El pedido del owner (12:02).** "Ya guardé los parámetros pero me dice que el informe no trae el veredicto: no podemos esperar a que lo traiga el informe, la app debe calcularlo con los resultados del informe y los criterios que ya guardamos."
+
+**Lo que había.** El cálculo **ya estaba hecho** (ronda 📦1175): el motor compara los criterios de la empresa contra el informe y el puente devuelve la evaluación. Lo que faltaba era que **la app no_proponga** en la app abierta del owner, y lo que se veía era un mensaje **falso**.
+
+**El diagnóstico (contra la base real, no de memoria).** (1) La fila del perfil **existe** en `kair.db`: `sel_pf_c6c41e6d6f`, `empresa_id "22.0"`, v1, vigente. (2) El puente **la encuentra** y **calcula**: corrido contra una copia de la base real con el informe real, `leerPerfilAceptacion` devuelve la v1 y `leerPruebaPsicoPdf` devuelve la evaluación (**cumple, 4 de 4 criterios**). (3) El motor contra el perfil real: igual. (4) Lo que faltaba era **la empresa en el payload del canal del informe**: el renderer que estaba cargado era anterior al fix que la añade, y el `catch` del handler **se tragaba la excepción en silencio**.
+
+**Lo que cambió.** (a) El puente devuelve **`empresaResuelta`** y **loguea** la excepción en vez de tragarla. (b) La vista tiene **cuatro textos** en vez de uno: "no se pudo identificar la empresa activa" / "hay parámetros guardados pero el informe no se pudo evaluar" / "todavía no hay parámetros para esta empresa" / "todavía no pudo calcularlo". (c) Sello `GH-20261209-psico1175h`.
+
+**Dos trampas nuevas.** **374**: un mensaje de la app no puede mentir ("no hay X" solo si se comprobó que no hay X; si hay X y falta otra cosa, se dice QUÉ faltó). **375**: la app abierta no es la app del disco (el renderer se carga una vez; el main, al arrancar): para probar hay que **cerrar y abrir** la app.
+
+**Verificación.** Test propio **72/72 checks · 17 mordidas (17 muerden, 0 vacías)**. Los otros del módulo: **68/68 (1174) · 41/41 · 30/30 · 331/331 · 171 OK (bridge-schema)**. Barrido BOM/CJK/EOL: **0 problemas**.
+
+**Lo que falta (del owner).** (1) **Cerrar y abrir la app** (la que está corriendo tiene el renderer viejo): con eso la app propone el veredicto sola. (2) Cambiar a **laboral** el perfil si quiere (quedó en "personal", su default) y ajustar los criterios. (3) El **commit** de las tres rondas (1172, 1174, 1175) sigue esperando su palabra.
+---
+
+## 📦1176 · El Panel de Control no se cae cuando la carpeta de la empresa no está
+
+**El aviso del owner (13:00).** En el Panel de Control le salió un error: "Error al cargar datos — ENOENT: no such file or directory, access 'G:\Mi unidad\2. Trabajo\1. SG-SST\2. Temporales Comfa\3. Aseplus\3. Gestión de la Salud\3.2.1 Reporte de los accidentes de trabajo'".
+
+**El diagnóstico.** (1) La ruta del error **no es un bug del código**: es la carpeta del 3.2.1 que el config tiene mapeada, y **la unidad `G:` no está montada** en esta máquina (solo hay `C:`): el Drive (Google Drive File Stream) está desconectado. (2) El **agravante** sí era del código: el handler `get-dashboard-summary` hacía `await fsp.access(companyPath)` **sin try**, así que una carpeta ausente **tumbaba el panel entero** y devolvía `{success:false, error:<ENOENT crudo>}`, que la vista pintaba tal cual. (3) El `catch` solo hacía `console.error` (que no va al archivo de log): **no había traza**, y un ENOENT sin traza no dice de dónde salió.
+
+**Lo que cambió.** (a) El `access` va en **su propio `try`**: si la carpeta no está, se avisa y **el panel sigue** con lo que sí pudo leer. (b) El `catch` **loguea la traza** y **traduce el ENOENT**: en pantalla sale una frase clara, nunca la ruta cruda. (c) El aviso viaja con los datos (`result.aviso`) y la vista lo dice **chiquito** en el subtítulo de "Pendientes y Tareas", **después** de `updateFilterUI` (que pisa ese subtítulo).
+
+**Verificación.** Test propio **17/17 checks · 5 mordidas (5 muerden, 0 vacías)**: `main/test-dashboard-carpeta-1176.js` (nuevo). El handler del panel se **extrae del main real y se ejecuta en un `vm`** con el disco de mentira (con carpeta / sin carpeta / con ENOENT). Barrido BOM/CJK/EOL de lo tocado: **0 problemas** (main.js LF, renderer.js CRLF, el test nuevo LF).
+
+**Lo que falta (del owner).** (1) **Conectar el Drive** (la unidad `G:`): sin eso, la app no puede leer las carpetas de la empresa y los datos que viven ahí no se ven (los que están en la base sí). (2) Probar en la app el flujo de la 1175 (la app ya quedó **reiniciada** con el renderer nuevo). (3) El **commit** de las rondas sigue esperando su palabra.
+
+## 📦1177 · La vista de Selección cuenta la misma historia en todas partes
+
+**Lo que pidió el owner (13:24, con dos capturas).** (1) Usar la skill **impeccable** para que las distribuciones de espacios sean coherentes entre secciones, botones e indicadores (hay secciones literalmente pegadas a otras). (2) Al seleccionar un aspirante **no se deben mostrar los demás**: no es coherente. (3) En la tabla, el chip "PASA" sale bajo el nombre pero en las secciones de **APTO** y **ESTADO** no sigue las secuencias ni captura la información de cada parte del proceso.
+
+**El diagnóstico.** (1) **El espaciado**: cada bloque medía su aire a su antojo (3px, 5px, 6px, 10px, 14px, 18px...) → secciones pegadas (la etiqueta "OBSERVACION" a 4px de su texto, las filas de la lista maestra a 3px, el aviso a 10px de la tarjeta de la prueba). (2) **La lista maestra**: la armaba `_renderExpediente` con `this._visibles()` → al abrir un expediente se veían **todos** los aspirantes al lado. (3) **El APTO/ESTADO**: la causa era de **datos**, no de la vista: guardar el informe de la prueba psicotécnica **no marcaba la etapa "pruebas" como realizada** (en la base real, `sel_48c88fea74` Bernardo tenía `etapas.pruebas.estado = "pendiente"` con el informe ya guardado y veredicto "pasa") → dos verdades para la misma fila: por eso los puntos de avance mostraban la "P" sin check mientras el chip decía PASA.
+
+**Lo que cambió.** (a) **El puente**: `_derivarEtapaPruebas` — el informe de la prueba **es** la etapa "pruebas": se deriva al leer la fila (así los registros anteriores también cuentan bien) y se guarda al escribirla (con la fecha del informe y el veredicto como resultado). Una etapa que una persona ya cerró a mano **no se pisa**. (b) **La vista**: el expediente es de **una sola persona** (fuera la lista maestra); la columna **APTO** lleva la decisión (contratado · puntaje · el veredicto de la prueba mientras no se decide, con su título); la columna **ESTADO** dice **"Sin próximo contacto"** cuando no hay fecha (y se puede programar desde la misma tabla, porque el dato que falta también es una acción); y el veredicto **salió de debajo del nombre** (la misma información, en la columna que le toca). (c) **El CSS**: una **escala de espaciado** (4 · 8 · 12 · 16 · 24 · 32) que usan todos los bloques de la vista; el expediente pasó a una sola columna; el botón "Volver" mide lo mismo que los demás botones (38px).
+
+**Verificación.** Test propio **18/18 checks · 8 mordidas (8 muerden, 0 vacías)**: `main/test-seleccion-coherencia-1177.js` (nuevo).
+**Batería global.** **219 tests, 212 en verde**. Los 7 rojos: los 4 preexistentes + los 2 ERROR porque la unidad `G:` no está montada (`test-indicadores-carpeta`, `test-inspecciones-carpeta`) + `test-verificacion-cards-v2.js`, que es el **artefacto del runner** (lee la línea de una mordida; ese test solo pasa **52/52 checks · 17 mordidas** y ni su test ni su módulo los toqué en esta ronda). **Cero regresiones** de la 1177.
+ El puente se ejecuta en un `vm` con una base de mentira (trampa 358) y la vista se **monta** en jsdom (§7.2b): se comprueba la fila (APTO con el veredicto, el veredicto **fuera** del nombre, ESTADO con y sin fecha, los puntos de avance), el expediente (0 filas de lista maestra, 1 nombre, los demás ausentes) y la escala del CSS. Los checks de los otros tests que codificaban lo viejo se **invirtieron** (no se borraron): el del 1174 (el veredicto bajo el nombre) y el del seguimiento (la lista maestra del expediente). Sello de la vista: `GH-20261209-sel1177`.
+
+**Lo que falta (del owner).** (1) **Cerrar y abrir la app** para ver el renderer nuevo (trampa 375). (2) El **commit** de las rondas 1172 a 1177 sigue esperando su palabra. (3) Conectar el Drive (la unidad `G:`), que es lo que falta para el 3.2.1 del cliente.

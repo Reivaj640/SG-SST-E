@@ -548,7 +548,7 @@ function leer(ruta) {
     ['el puente deja de aceptar la lista',
       { bridge: b => mutar(b, "var filePaths = (payload && typeof payload === 'object') ? payload.filePaths : null;", 'var filePaths = null;') }],
     ['la lógica deja de mandar los FURAT',
-      { logic: l => mutar(l, 'filePaths: payload.filePaths || []', 'filePaths: []') }],
+      { logic: l => mutar(l, 'filePaths: payload.filePaths || []\n                    });', 'filePaths: []\n                    });') }],
     ['la lógica deja de devolver los FURAT encontrados',
       { logic: l => mutar(l, 'furatFiles: allFiles.map(f => f.path)', 'furatFiles: []') }],
     ['el visor deja de pasar la lista al main',
@@ -560,7 +560,7 @@ function leer(ruta) {
     ['el preload no reenvía el payload',
       { preload: p => mutar(p, "furatGetAnalytics: (payload) => ipcRenderer.invoke('furat:get-analytics', payload)", "furatGetAnalytics: (payload) => ipcRenderer.invoke('furat:get-analytics', payload.companyName)") }],
     ['el sello se queda en un solo sitio',
-      { logic: l => mutar(l, '&v=FURAT-20261207-v5-analisis', '&v=FURAT-20261207-v4-extraccion') }]
+      { logic: l => mutar(l, '&v=' + (l.match(/&v=([A-Za-z0-9._-]+)/) || [])[1], '&v=SELLO-CADUCADO') }]
   ];
 
   let vacios = 0, detectados = 0;

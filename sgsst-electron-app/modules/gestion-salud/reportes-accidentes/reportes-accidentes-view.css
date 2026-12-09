@@ -3341,3 +3341,158 @@ body {
 #editMetadataSourceHint:empty {
     display: none;
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   📦1172 — CONCILIACIÓN CON LA ARL (Colmena Seguros)
+   Tres listas y tres contadores. Todo con los tokens del módulo
+   (--furat-*): el dark mode sale solo, sin reglas duplicadas.
+   ═══════════════════════════════════════════════════════════════ */
+.furat-conc {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+/* 📦1172 — El atributo [hidden] no le gana al display:flex del modulo:
+   sin esta regla, el estado vacio se ve ENCIMA de los resultados. */
+.furat-conc [hidden] {
+    display: none !important;
+}
+
+.furat-conc__actions {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    flex-wrap: wrap;
+    margin-bottom: 1rem;
+}
+
+.furat-conc__file {
+    font-size: 0.8125rem;
+    color: var(--furat-text-secondary);
+}
+
+.furat-conc__hint {
+    font-size: 0.75rem;
+    color: var(--furat-text-muted);
+    max-width: 560px;
+}
+
+.furat-conc__summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.furat-conc__card {
+    background: var(--furat-bg-card);
+    border: 1px solid var(--furat-border);
+    border-radius: var(--furat-radius-md);
+    padding: 0.875rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.furat-conc__card--danger { border-left: 3px solid var(--furat-danger); }
+.furat-conc__card--warning { border-left: 3px solid var(--furat-warning); }
+.furat-conc__card--info { border-left: 3px solid var(--furat-info); }
+
+.furat-conc__card-title {
+    font-size: 0.6875rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--furat-text-secondary);
+}
+
+.furat-conc__card-value {
+    font: 800 1.75rem/1.1 var(--furat-font-display);
+    color: var(--furat-text-primary);
+}
+
+.furat-conc__card-sub {
+    font-size: 0.8125rem;
+    color: var(--furat-text-muted);
+}
+
+.furat-conc__lists {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 0.875rem;
+}
+
+.furat-conc__list {
+    background: var(--furat-bg-card);
+    border: 1px solid var(--furat-border);
+    border-radius: var(--furat-radius-md);
+    overflow: hidden;
+}
+
+.furat-conc__list-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.75rem 0.875rem;
+    border-bottom: 1px solid var(--furat-border-light);
+}
+
+.furat-conc__list-title {
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--furat-text-primary);
+}
+
+.furat-conc__list-count {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--furat-text-secondary);
+    background: var(--furat-bg-hover);
+    border-radius: 999px;
+    padding: 0.125rem 0.5rem;
+}
+
+.furat-conc__list-body {
+    list-style: none;
+    margin: 0;
+    padding: 0.25rem 0;
+    max-height: 320px;
+    overflow-y: auto;
+}
+
+.furat-conc__item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    padding: 0.5rem 0.875rem;
+    border-bottom: 1px solid var(--furat-border-light);
+}
+
+.furat-conc__item:last-child { border-bottom: none; }
+
+.furat-conc__radicado {
+    font-family: var(--furat-font);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: var(--furat-primary);
+}
+
+.furat-conc__detalle {
+    font-size: 0.8125rem;
+    color: var(--furat-text-secondary);
+}
+
+.furat-conc__empty {
+    padding: 1rem 0.875rem;
+    font-size: 0.8125rem;
+    color: var(--furat-text-muted);
+}
+
+.furat-conc__avisos { margin-top: 1rem; }
+
+.furat-conc__aviso {
+    font-size: 0.8125rem;
+    color: var(--furat-text-secondary);
+    margin: 0 0 0.25rem;
+}

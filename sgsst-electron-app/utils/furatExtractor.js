@@ -278,8 +278,83 @@ async function extractFuratMetadata(filePath) {
     }
 }
 
+// ═══════════════════════════════════════════════════════════════
+// 📦1172 — LA LLAVE DE CRUCE: el radicado y la fecha de expedicion
+// ═══════════════════════════════════════════════════════════════
+
+/**
+ * El numero de radicado es la PRIMERA linea con texto del FURAT (medido el
+ * 7-dic-2026 en los 28 FURAT de Aseplus: 28/28 con radicado y 28/28 unicos).
+ * Si esa linea no es un numero, NO se busca mas abajo: se devuelve null
+ * (no se inventa un radicado).
+ */
+function leerRadicado(lineas) {
+    if (!lineas || !lineas.length) return null;
+    for (var i = 0; i < lineas.length; i++) {
+        var v = (lineas[i] || '').trim();
+        if (!v) continue;              // la primera linea CON TEXTO manda
+        return /^\d{5,12}$/.test(v) ? v : null;
+    }
+    return null;
+}
+
+/**
+ * El pie del formulario: "expedido desde el portal de Internet de Colmena
+ * Seguros, el dia 6/18/2019 11:12:40 AM".
+ * Se devuelve el TEXTO TAL CUAL: el PDF no dice si la fecha es dia/mes o
+ * mes/dia, y adivinarlo seria inventar. La fecha de expedicion NO se cruza
+ * con la fecha de radicacion del Excel: son magnitudes distintas.
+ */
+function leerFechaExpedicion(lineas) {
+    for (var i = 0; i < lineas.length; i++) {
+        var linea = lineas[i] || '';
+        var m = /expedido desde el portal de Internet de Colmena Seguros\s*,?\s*el d[ií]a\s*([\d/]+)\s+([\d:]+\s*[AP]M)/i.exec(linea);
+        if (m) return m[1] + ' ' + m[2];
+    }
+    return null;
+}
+
+/**
+ * 📦1172 — La identidad del caso: el radicado (la llave de cruce con el
+ * Excel de Colmena) y la fecha del accidente.
+ * Es una lectura APARTE del metadata porque el radicado NO se guarda en la
+ * base: la conciliacion se arma en vivo, sin escribir nada.
+ *
+ * @param {string} filePath - ruta absoluta del PDF
+ * @returns {Promise<{success: boolean, radicado?: string, fechaAccidente?: string, fechaExpedicion?: string, error?: Object}>}
+ */
+async function extractFuratCase(filePath) {
+    try {
+        if (!filePath) {
+            return { success: false, error: { code: 'MISSING_PATH', message: 'Falta la ruta del archivo' } };
+        }
+        if (!fssync.existsSync(filePath)) {
+            return { success: false, error: { code: 'NOT_FOUND', message: 'El archivo no existe: ' + filePath } };
+        }
+        if (path.extname(filePath).toLowerCase() !== '.pdf') {
+            return { success: false, error: { code: 'NOT_PDF', message: 'Solo se puede leer un FURAT en PDF' } };
+        }
+
+        var data = new Uint8Array(await fs.promises.readFile(filePath));
+        var parser = new PDFParse(data);
+        var res = await parser.getText();
+        var lineas = String(res.text || '').split('\n').map(function (l) { return l.trim(); });
+
+        return {
+            success: true,
+            radicado: leerRadicado(lineas),
+            fechaAccidente: leerFecha(lineas),
+            fechaExpedicion: leerFechaExpedicion(lineas)
+        };
+    } catch (e) {
+        console.error('[FURAT][CASE] Error:', e);
+        return { success: false, error: { code: 'CASE_FAILED', message: e.message } };
+    }
+}
+
 module.exports = {
     extractFuratMetadata,
+    extractFuratCase,
     // helpers para los tests
     _internal: {
         norm: norm,
@@ -289,6 +364,8 @@ module.exports = {
         leerFecha: leerFecha,
         leerMuerte: leerMuerte,
         leerReportadoPor: leerReportadoPor,
+        leerRadicado: leerRadicado,
+        leerFechaExpedicion: leerFechaExpedicion,
         mapearTipo: mapearTipo,
         mapearGravedad: mapearGravedad,
         TIPO_REGLAS: TIPO_REGLAS,

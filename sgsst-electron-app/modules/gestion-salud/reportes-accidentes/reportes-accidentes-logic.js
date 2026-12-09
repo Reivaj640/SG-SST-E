@@ -30,7 +30,7 @@ class ReportesAccidentesComponent {
 
         // Construir la URL con parámetros de la empresa y módulo
         // 📦773 — ?v= cache-bust: sin esto un rediseño no se ve hasta limpiar la caché
-        const viewerUrl = `./modules/gestion-salud/reportes-accidentes/reportes-accidentes-view.html?company=${encodeURIComponent(this.currentCompany)}&module=${encodeURIComponent(this.moduleName)}&submodule=${encodeURIComponent(this.submoduleName)}&v=FURAT-20261207-v5-analisis`;
+        const viewerUrl = `./modules/gestion-salud/reportes-accidentes/reportes-accidentes-view.html?company=${encodeURIComponent(this.currentCompany)}&module=${encodeURIComponent(this.moduleName)}&submodule=${encodeURIComponent(this.submoduleName)}&v=FURAT-20261207-v6-conciliacion`;
         viewerFrame.src = viewerUrl;
 
         // Limpiar contenedor y agregar iframe
@@ -167,6 +167,21 @@ class ReportesAccidentesComponent {
                     result = await window.electronAPI.furatGetAnalytics({
                         companyName: payload.companyName,
                         filePaths: payload.filePaths || []
+                    });
+                    break;
+
+                // 📦1172 — Conciliacion con la ARL (Colmena).
+                // El archivo lo elige el owner (dialogo nativo del main) y
+                // el cruce lo hace el main: el renderer no lee PDFs ni Excel.
+                case 'furat-pick-colmena-excel':
+                    result = await window.electronAPI.furatPickColmenaExcel();
+                    break;
+
+                case 'furat-conciliar':
+                    result = await window.electronAPI.furatConciliar({
+                        companyName: payload.companyName,
+                        filePaths: payload.filePaths || [],
+                        excelPath: payload.excelPath
                     });
                     break;
 

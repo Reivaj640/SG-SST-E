@@ -418,8 +418,13 @@ function correr(A) {
         'el CSS compartido del modulo se queda como estaba');
     ok('6) el index.html carga el CSS compartido de las cards',
         /shared\/kpi-cards\.css\?v=GH-20261130-cards-v5/.test(A.idx));
-    ok('7) el index.html carga la vista de seleccion con el sello nuevo',
-        /seleccion\/index\.css\?v=GH-20261203-dd1157/.test(A.idx));
+    // 📦1174 · El sello se DERIVA del index.html (trampa 28): el check no se
+    // queda verde por accidente ni rojo porque el sello envejeció.
+    const selloCss = (A.idx.match(/seleccion\/index\.css\?v=([^"'\s]+)/) || [])[1] || '';
+    const selloJs = (A.idx.match(/seleccion\/index\.js\?v=([^"'\s]+)/) || [])[1] || '';
+    ok('7) el index.html carga la vista de seleccion con su sello ?v=',
+        !!selloCss && selloCss === selloJs,
+        'css=' + selloCss + ' js=' + selloJs);
 
     /* ══ 7 · LA INTEGRIDAD ══ */
     const cjk = /[\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF\u0400-\u04FF]/;
@@ -431,8 +436,8 @@ function correr(A) {
         eolDe(A.sel) + '/' + eolDe(A.ct) + '/' + eolDe(A.css));
     ok('7) las 2 vistas y el helper compilan',
         compila(A.sel) && compila(A.ct) && compila(A.helper));
-    ok('7) el index.html carga las 2 vistas con el sello nuevo',
-        /seleccion\/index\.js\?v=GH-20261203-dd1157/.test(A.idx) &&
+    ok('7) el index.html carga las 2 vistas con su sello ?v=',
+        !!selloJs && selloJs === selloCss &&
         /contratacion\/index\.js\?v=GH-20261130-cards-v4/.test(A.idx));
 
     return {
@@ -509,8 +514,9 @@ const MORDIDAS = [
     {
         nombre: 'los sellos no se bumpean',
         muta: function (A) {
+            const sello = (A.idx.match(/seleccion\/index\.js\?v=([^"'\s]+)/) || [])[1] || 'NO-HAY';
             A.idx = mutar(A.idx,
-                'modules/gestion-humana/seleccion/index.js?v=GH-20261203-dd1157',
+                'modules/gestion-humana/seleccion/index.js?v=' + sello,
                 'modules/gestion-humana/seleccion/index.js?v=GH-20261202-st08',
                 'mordida 7');
         }

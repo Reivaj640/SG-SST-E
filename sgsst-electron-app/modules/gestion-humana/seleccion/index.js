@@ -29,6 +29,23 @@ var SELG_MESES_F = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
 var SELG_CHEVRON = '<svg class="selg-dd__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>';
 var SELG_ICO_CAL = '<svg class="selg-dd__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>';
 
+// 📦1175 · La AYUDA de cada criterio: qué mide, qué espera y qué pasa
+// si el dato no viene. Es emergente (un "?" que despliega el texto
+// debajo del campo), no una sección permanente: el modal es largo y
+// el que diligencia necesita la explicación EN EL MOMENTO.
+var SELG_AYUDA = {
+  perfil: 'El informe trae tres lecturas de la misma persona: personal (cómo es por fuera), laboral (cómo se comporta trabajando) y combinado (la mezcla de las dos). Los criterios se comparan contra el perfil que elegís acá; para los procesos de selección lo usual es laboral.',
+  d: 'decide y empuja: iniciativa, carácter, ganas de imponer',
+  i: 'se comunica y persuada: sociable, entusiasmo, cuánto habla',
+  s: 'estabilidad y convivencia: aguanta la presión, no genera conflicto',
+  c: 'rigor y detalle: cumple el procedimiento, revisa, no se salta nada',
+  anclas: 'Son los contextos que el proveedor evalúa (por ejemplo Servicio-Dedicación o Dirección General). Exigís que en ese contexto el candidato llegue al nivel que elegiste. Si el informe NO trae esa ancla, el criterio queda SIN DATO: no cuenta como incumplimiento y queda para que lo revises vos.',
+  domreq: 'Las dimensiones que DEBEN salir como las más altas del informe. Por ejemplo S, C (sereno y metódico). Si el informe trae otras dominantes, el criterio no se cumple.',
+  domexc: 'Las dimensiones que NO pueden salir como las más altas. Por ejemplo D (que no sea el que domine el grupo).',
+  patron: 'El estilo de trabajo que describe el informe (por ejemplo Perfeccionista o Promotor). Se escribe tal como aparece en el informe.',
+  nota: 'Queda guardado con la versión del perfil, para poder auditar después por qué se exigieron estos criterios. No afecta la evaluación.'
+};
+
 class SeleccionComponent {
 
   constructor(container, companyName, moduleName, submoduleName, onBack) {
@@ -44,6 +61,9 @@ class SeleccionComponent {
     // ni los KPIs hasta que se restauran.
     this.bajas = [];
     this.motivosBaja = [];
+    // 📦1174 · Las listas de la prueba psicotécnica las manda el main.
+    this.perfilesDisc = [];
+    this.nivelesAncla = [];
     this.verBajas = false;
     this.kpis = { aspirantesMes: 0, pruebasPendientes: 0, examenesPorCoordinar: 0, contratados: 0 };
     this.eventosResumen = { proximos7dias: 0, vencidos: 0 };
@@ -86,7 +106,7 @@ class SeleccionComponent {
 
   async _fetchHtml() {
     try {
-      var r = await fetch('modules/gestion-humana/seleccion/index.html?v=GH-20261203-dd1157');
+      var r = await fetch('modules/gestion-humana/seleccion/index.html?v=GH-20261209-sel1177');
       if (r.ok) return await r.text();
     } catch (e) { console.warn('[Seleccion] fetch HTML falló, usando fallback inline:', e.message); }
     // Fallback inline: los MISMOS contenedores que el archivo HTML declara
@@ -120,10 +140,14 @@ class SeleccionComponent {
           '</button>' +
           '<div class="selg-dd__menu" hidden></div>' +
         '</div>' +
-        '<select id="selg-estado" class="selg-dd__native" aria-label="Filtrar por estado"><option value="">Todos</option><option value="en_proceso">En proceso</option><option value="contratados">Contratados</option></select>' +
+        '<select id="selg-estado" class="selg-dd__native" aria-label="Filtrar por estado"><option value="">Todos</option><option value="en_proceso">En proceso</option><option value="contratados">Contratados</option><option value="no_continua">No continúa</option></select>' +
         '<button type="button" class="selg-btn selg-btn--ghost" id="selg-bajas" aria-pressed="false">Dados de baja (0)</button>' +
         '<button type="button" class="selg-btn selg-btn--ghost" id="selg-exportar">Exportar</button>' +
         '<button type="button" class="selg-btn selg-btn--ghost" id="selg-importar">Importar CSV</button>' +
+        // 📦1175 · Los parametros de aceptacion (emergente: el modal solo
+        // aparece cuando el usuario los pide).
+        '<button type="button" class="selg-btn selg-btn--ghost" id="selg-perfil" ' +
+          'title="Criterios con los que la app propone el veredicto">Parámetros de aceptación</button>' +
         '<button type="button" class="selg-btn selg-btn--primary" id="selg-nuevo">+ Nuevo aspirante</button>' +
       '</div>' +
       '<section class="selg-panel" id="selg-panel-tabla" data-selg-panel="tabla">' +
@@ -171,6 +195,8 @@ class SeleccionComponent {
       this.aspirantes = d.aspirantes || [];
       this.bajas = d.bajas || [];
       this.motivosBaja = d.motivosBaja || [];
+      this.perfilesDisc = d.perfilesDisc || [];
+      this.nivelesAncla = d.nivelesAncla || [];
       this.kpis = d.kpis || this.kpis;
       this.eventosResumen = d.eventosResumen || this.eventosResumen;
       this.periodos = d.periodos || [];
@@ -408,6 +434,9 @@ class SeleccionComponent {
         var ct = a.etapas && a.etapas.contratacion;
         return !(ct && ct.estado === 'realizado');
       });
+    } else if (f.estado === 'no_continua') {
+      // 📦1174 · Los procesos cerrados siguen en la base: se filtran aparte.
+      lista = lista.filter(function (a) { return !!a.noContinua; });
     }
     if (f.pruebas) {
       lista = lista.filter(function (a) {
@@ -544,6 +573,7 @@ class SeleccionComponent {
         '<span class="selg-av">' + this._escHtml(this._iniciales(a.nombre)) + '</span>' +
         '<span><span class="selg-asp__n">' + this._escHtml(a.nombre || '') + '</span>' +
         (esBaja ? '<span class="selg-badge selg-badge--amber">DADO DE BAJA</span>' : '') +
+        (a.noContinua ? '<span class="selg-badge selg-badge--red">NO CONTINÚA</span>' : '') +
         '<span class="selg-asp__m">' + this._escHtml(a.correo || '') + '</span></span>' +
       '</span></td>' +
       '<td class="selg-num">' + this._escHtml(a.cedula || '') + '</td>' +
@@ -603,6 +633,11 @@ class SeleccionComponent {
     return { pruebas: 'P', entrevista: 'E', apto: 'A', examenes: 'E', memo: 'M', contacto: 'C', contratacion: 'C' }[k] || '';
   }
 
+  // 📦1177 · La columna APTO lleva la DECISION de la etapa apto, no un guion:
+  //   contratado · puntaje · el resultado que quedo en la etapa · el veredicto
+  //   de la prueba psicotecnica (mientras la decision no se ha tomado).
+  // El veredicto va aqui y no bajo el nombre: la misma informacion, en la
+  // columna que le corresponde.
   _badgeApto(a) {
     if (a.aptoEstado === 'contratado') {
       return '<span class="selg-badge selg-badge--green">CONTRATADO</span>';
@@ -610,13 +645,27 @@ class SeleccionComponent {
     if (a.aptoEstado === 'puntaje' && a.aptoPuntaje != null) {
       return '<span class="selg-badge selg-badge--slate">' + this._escHtml(String(a.aptoPuntaje)) + '</span>';
     }
+    var et = a.etapas && a.etapas.apto;
+    if (et && et.estado === 'realizado' && et.resultado) {
+      return '<span class="selg-badge selg-badge--slate">' + this._escHtml(String(et.resultado)) + '</span>';
+    }
+    var p = a.pruebaPsico;
+    if (p && p.veredicto) {
+      var v = p.veredicto === 'pasa' ? 'PASA' : 'NO PASA';
+      return this._badgePrueba(a, 'Prueba psicotécnica: ' + v + '. El APTO todavía no se define.');
+    }
     return '<span class="selg-vacio">—</span>';
   }
 
   // El chip de próximo contacto: azul mientras sea hoy o futuro, ámbar si
   // venció y la contratación no está realizada (cap. 7.4).
   _chipEstado(a) {
-    if (!a.proximoContacto) return '<span class="selg-vacio">—</span>';
+    // 📦1177 · Cuando NO hay fecha, lo dice claro y deja programarla desde la
+    // misma tabla: un guion no dice que falta.
+    if (!a.proximoContacto) {
+      return '<span class="selg-sincontacto" data-selg-estado="' + this._escHtml(a.id) + '" ' +
+        'role="button" tabindex="0" title="Sin próximo contacto · clic para programarlo">Sin próximo contacto</span>';
+    }
     var partes = a.proximoContacto.split('-');
     var corto = partes[2] + '-' + partes[1];
     var ct = a.etapas && a.etapas.contratacion;
@@ -716,7 +765,8 @@ class SeleccionComponent {
     if (!board) return;
     // 📦1153 · El tablero es de los activos: en "Dados de baja" no se pinta.
     if (this.verBajas) { board.innerHTML = ''; return; }
-    var lista = this._visibles();
+    // 📦1174 · Un proceso cerrado no se arrastra: sale del tablero.
+    var lista = this._visibles().filter(function (a) { return !a.noContinua; });
     var cols = this._columnasTablero();
     var porColumna = {};
     cols.forEach(function (c) { porColumna[c.num] = []; });
@@ -881,25 +931,11 @@ class SeleccionComponent {
   _renderExpediente(a, eventos) {
     var panel = this._panelExpediente();
     var self = this;
-    var lista = this._visibles();
     var obs = a.observacion || '';
 
-    var maestro = lista.map(function (x) {
-      var et = x.etapas || {};
-      var actual = x.etapaActual;
-      var previo = this._etapaPrevia(actual);
-      var p1 = et[actual] && et[actual].estado === 'realizado' ? 'done' : 'cur';
-      var p2 = et[previo] && et[previo].estado === 'realizado' ? 'done' : 'todo';
-      var sel = x.id === a.id ? ' is-selected' : '';
-      return '<button type="button" class="selg-ml-row' + sel + '" data-id="' + this._escHtml(x.id) + '">' +
-        '<span class="selg-av selg-av--xs">' + this._escHtml(this._iniciales(x.nombre)) + '</span>' +
-        '<span class="selg-ml-n">' + this._escHtml(x.nombre || '') + '</span>' +
-        '<span class="selg-dots selg-dots--md">' +
-          '<span class="selg-dot selg-dot--' + p1 + '">' + (p1 === 'done' ? this._iconoCheck() : this._inicialEtapa(actual)) + '</span>' +
-          '<span class="selg-dot selg-dot--' + p2 + '">' + (p2 === 'done' ? this._iconoCheck() : '') + '</span>' +
-        '</span>' +
-      '</button>';
-    }, this).join('');
+    // 📦1177 · El expediente es de UNA persona: la lista de los demas
+    // aspirantes no va aqui. Al abrir un aspirante, el panel de al lado
+    // mostraba los otros y eso no era coherente con lo que se pidio.
 
     var chips = '<span class="selg-chip selg-chip--cargo">' + this._escHtml(a.cargo || '—') + '</span>' +
       this._badgeApto(a) +
@@ -921,10 +957,6 @@ class SeleccionComponent {
 
     panel.innerHTML =
       '<div class="selg-exp__inner">' +
-        '<div class="selg-ml" role="group" aria-label="Aspirantes">' +
-          '<div class="selg-ml__head">Aspirantes · ' + this._escHtml(this._mesEnPalabras(this.periodo || 'todos')) + ' · ' + lista.length + '</div>' +
-          '<div class="selg-ml__body">' + maestro + '</div>' +
-        '</div>' +
         '<div class="selg-det">' +
           '<div class="selg-det__head">' +
             '<span class="selg-av selg-av--lg">' + this._escHtml(this._iniciales(a.nombre)) + '</span>' +
@@ -934,6 +966,11 @@ class SeleccionComponent {
           '</div>' +
           '<div class="selg-contact">' + contacto + '</div>' +
           avisoBaja +
+          (a.noContinua
+            ? '<p class="selg-aviso selg-aviso--nocontinua"><b>No continúa</b> · ' +
+              this._escHtml(this._textoNoContinua(a) + ' · Motivo: ' + (a.noContinuaMotivo || '—')) + '</p>'
+            : '') +
+          this._tarjetaPrueba(a) +
           '<div class="selg-tl">' + this._timeline(a, eventos) + '</div>' +
           (a.baja
             ? '<div class="selg-actions">' +
@@ -941,8 +978,15 @@ class SeleccionComponent {
                   this._iconoMas() + 'Restaurar</button>' +
               '</div>'
             : '<div class="selg-actions">' +
-                '<button type="button" class="selg-btn selg-btn--primary" data-selg-accion="avance" data-id="' + this._escHtml(a.id) + '">' +
-                  this._iconoMas() + 'Registrar avance</button>' +
+                (a.noContinua
+                  ? '<button type="button" class="selg-btn selg-btn--primary" data-selg-accion="reabrir" data-id="' + this._escHtml(a.id) + '">' +
+                    this._iconoMas() + 'Reabrir proceso</button>'
+                  : '<button type="button" class="selg-btn selg-btn--primary" data-selg-accion="avance" data-id="' + this._escHtml(a.id) + '">' +
+                    this._iconoMas() + 'Registrar avance</button>' +
+                    '<button type="button" class="selg-btn selg-btn--ghost" data-selg-accion="prueba" data-id="' + this._escHtml(a.id) + '">' +
+                    this._iconoMas() + 'Resultado de pruebas</button>' +
+                    '<button type="button" class="selg-btn selg-btn--ghost" data-selg-accion="nocontinua" data-id="' + this._escHtml(a.id) + '">' +
+                    this._iconoMas() + 'No continúa</button>') +
                 '<a class="selg-btn selg-btn--ghost" href="tel:' + this._escHtml(a.celular || '') + '">' +
                   this._iconoTelefono() + 'Llamar</a>' +
                 '<a class="selg-btn selg-btn--ghost" href="mailto:' + this._escHtml(a.correo || '') + '">' +
@@ -965,11 +1009,7 @@ class SeleccionComponent {
         '</div>' +
       '</div>';
 
-    panel.querySelectorAll('.selg-ml-row').forEach(function (row) {
-      row.onclick = function () {
-        self._abrirExpediente(row.getAttribute('data-id'), self._filaOrigen);
-      };
-    });
+
     var volver = panel.querySelector('#selg-volver');
     if (volver) volver.onclick = function () { self._cerrarExpediente(); };
     panel.querySelectorAll('[data-selg-accion]').forEach(function (btn) {
@@ -979,6 +1019,9 @@ class SeleccionComponent {
         var id = btn.getAttribute('data-id');
         if (acc === 'avance') self._modalAvance(id);
         else if (acc === 'observacion') self._modalObservacion(id);
+        else if (acc === 'prueba') self._modalPruebaPsico(id);
+        else if (acc === 'nocontinua') self._modalNoContinua(id);
+        else if (acc === 'reabrir') self._reabrir(id);
         else if (acc === 'restaurar') {
           var obj = self._buscarEnVista(id);
           if (obj) self._restaurar(obj);
@@ -987,11 +1030,6 @@ class SeleccionComponent {
     });
   }
 
-  _etapaPrevia(etapa) {
-    var orden = ['memo', 'contacto', 'pruebas', 'entrevista', 'apto', 'examenes', 'contratacion'];
-    var i = orden.indexOf(etapa);
-    return i > 0 ? orden[i - 1] : 'memo';
-  }
 
   // La línea de tiempo: los eventos (descendente) + el ítem fijo de
   // contratación (cap. 6.4).
@@ -1035,6 +1073,9 @@ class SeleccionComponent {
     if (ev.tipo === 'restauracion') return 'Restauración';
     if (ev.tipo === 'proximo_contacto') return 'Próximo contacto';
     if (ev.tipo === 'observacion') return 'Observación';
+    if (ev.tipo === 'prueba_psico') return 'Prueba psicotécnica';
+    if (ev.tipo === 'no_continua') return 'No continúa';
+    if (ev.tipo === 'reapertura') return 'Proceso reabierto';
     if (ev.etapa === 'contacto') return 'Contacto';
     if (ev.etapa === 'pruebas') return 'Pruebas';
     if (ev.etapa === 'entrevista') return 'Entrevista';
@@ -1048,6 +1089,13 @@ class SeleccionComponent {
   _badgeEvento(ev) {
     if (ev.tipo === 'baja') return { tone: 'amber', texto: 'DADO DE BAJA' };
     if (ev.tipo === 'restauracion') return { tone: 'green', texto: 'RESTAURADO' };
+    if (ev.tipo === 'no_continua') return { tone: 'red', texto: 'NO CONTINÚA' };
+    if (ev.tipo === 'reapertura') return { tone: 'blue', texto: 'REABIERTO' };
+    if (ev.tipo === 'prueba_psico') {
+      return String(ev.texto || '').indexOf('NO PASA') >= 0
+        ? { tone: 'red', texto: 'NO PASA' }
+        : { tone: 'green', texto: 'PASA' };
+    }
     if (ev.etapa === 'examenes') return { tone: 'blue', texto: 'PROGRAMADO' };
     if (ev.etapa === 'apto' && String(ev.texto || '').toUpperCase() === 'CONTRATADO') {
       return { tone: 'green', texto: 'CONTRATADO' };
@@ -1055,6 +1103,805 @@ class SeleccionComponent {
     if (ev.etapa === 'pruebas' || ev.etapa === 'entrevista') return { tone: 'green', texto: 'REALIZADO' };
     if (ev.etapa === 'apto') return { tone: 'slate', texto: String(ev.texto || '') };
     return null;
+  }
+
+  // ═══════════════════════════════════════════════════════════════════
+  // 📦1174 · PRUEBA PSICOTÉCNICA Y "NO CONTINÚA"
+  // El informe del proveedor no trae veredicto: la decisión y su motivo los
+  // pone el selector. La app guarda los datos, el veredicto y el por qué.
+  // ═══════════════════════════════════════════════════════════════════
+
+  // El chip del veredicto: se lee de un vistazo, sin abrir el expediente.
+  // 📦1177 · Con titulo opcional: en la columna APTO dice que el veredicto es
+  // de la prueba psicotecnica y que el APTO todavia no esta definido.
+  _badgePrueba(a, titulo) {
+    var p = a.pruebaPsico;
+    if (!p || !p.veredicto) return '';
+    var texto = p.veredicto === 'pasa' ? 'PASA' : 'NO PASA';
+    return '<span class="selg-badge selg-badge--' + (p.veredicto === 'pasa' ? 'green' : 'red') + '"' +
+      (titulo ? ' title="' + this._escHtml(titulo) + '"' : '') + '>' + texto + '</span>';
+  }
+
+  _textoNoContinua(a) {
+    var fecha = this._fechaUI(String(a.noContinuaEn || '').substring(0, 10));
+    return 'Cerrado el ' + fecha +
+      (a.noContinuaPor ? ' por ' + a.noContinuaPor : ' (sin autor registrado)');
+  }
+
+  // La tarjeta del expediente: el veredicto y el "por qué" a la vista.
+  _tarjetaPrueba(a) {
+    var self = this;
+    var p = a.pruebaPsico;
+    if (!p) {
+      return '<div class="selg-psico selg-psico--vacia">' +
+        '<span class="selg-psico__t">Prueba psicotécnica</span>' +
+        '<span class="selg-psico__vacia">Sin resultado registrado.</span>' +
+      '</div>';
+    }
+    var pasa = p.veredicto === 'pasa';
+    var disc = p.disc || null;
+    var barras = '';
+    if (disc) {
+      barras = '<div class="selg-psico__disc">' +
+        ['d', 'i', 's', 'c'].map(function (k) {
+          var v = Number(disc[k]);
+          var ancho = Math.max(0, Math.min(100, isNaN(v) ? 0 : v));
+          return '<span class="selg-psico__bar">' +
+            '<b>' + k.toUpperCase() + '</b>' +
+            '<span class="selg-psico__track"><span class="selg-psico__fill" style="width:' + ancho + '%"></span></span>' +
+            '<em>' + self._escHtml(String(disc[k])) + '</em>' +
+          '</span>';
+        }).join('') +
+      '</div>';
+    }
+    var anclas = (p.anclas || []).length
+      ? '<div class="selg-psico__anclas">' + (p.anclas || []).map(function (an) {
+          return '<span class="selg-chip selg-chip--slate">' + self._escHtml(an.nombre) +
+            (an.puntaje != null ? ' · ' + self._escHtml(String(an.puntaje)) : '') +
+            (an.nivel ? ' · ' + self._escHtml(an.nivel) : '') + '</span>';
+        }).join('') + '</div>'
+      : '';
+    var datos = [];
+    if (p.proveedor) datos.push('Prueba: ' + p.proveedor);
+    if (p.fecha) datos.push('Informe del ' + this._fechaUI(p.fecha));
+    if (p.perfil) datos.push('Perfil DISC: ' + p.perfil);
+    if (p.dominantes) datos.push('Dominantes: ' + p.dominantes);
+    if (p.patron) datos.push('Patrón: ' + p.patron);
+    if (p.experiencia) datos.push('Experiencia: ' + p.experiencia);
+    if (p.fase) datos.push('Fase: ' + p.fase);
+    return '<div class="selg-psico">' +
+      '<div class="selg-psico__head">' +
+        '<span class="selg-psico__t">Prueba psicotécnica</span>' +
+        '<span class="selg-badge selg-badge--' + (pasa ? 'green' : 'red') + '">' +
+          (pasa ? 'PASA' : 'NO PASA') + '</span>' +
+      '</div>' +
+      (datos.length ? '<p class="selg-psico__meta">' + this._escHtml(datos.join(' · ')) + '</p>' : '') +
+      barras +
+      anclas +
+      ((p.anclasInforme || []).length > (p.anclas || []).length
+        ? '<p class="selg-psico__meta">El informe trae ' + (p.anclasInforme || []).length +
+          ' anclas; se registron las ' + (p.anclas || []).length + ' de mayor puntaje.</p>'
+        : '') +
+      (p.veredictoOrigen === 'perfil' && p.evaluacion
+        ? '<p class="selg-psico__meta">Veredicto del perfil de aceptación (v' +
+            (p.evaluacion.perfilVersion == null ? '?' : p.evaluacion.perfilVersion) + '): ' +
+            (p.evaluacion.criterios || []).filter(function (c) { return c.ok === false; }).length +
+            ' criterio(s) sin cumplir.</p>'
+        : '<p class="selg-psico__meta">Decisión manual (sin perfil de aceptación).</p>') +
+      '<p class="selg-psico__motivo"><b>Por qué:</b> ' + this._escHtml(p.motivo || '—') + '</p>' +
+      '<p class="selg-psico__firma">' + this._escHtml(
+        (p.decididoPor ? 'Decidido por ' + p.decididoPor : 'Sin autor registrado') +
+        (p.decididoEn ? ' el ' + this._fechaUI(String(p.decididoEn).substring(0, 10)) : '')) + '</p>' +
+    '</div>';
+  }
+
+  _modalPruebaPsico(id) {
+    var self = this;
+    var a = this._buscarEnVista(id);
+    if (!a) return;
+    var p = a.pruebaPsico || {};
+    var perfiles = (this.perfilesDisc && this.perfilesDisc.length)
+      ? this.perfilesDisc : ['personal', 'laboral', 'combinado'];
+    var niveles = (this.nivelesAncla && this.nivelesAncla.length)
+      ? this.nivelesAncla : ['Muy alto', 'Alto', 'Moderado', 'Bajo'];
+    var disc = p.disc || {};
+    var anclas = p.anclas || [];
+
+    var html = '<div class="selg-modal-backdrop" id="selg-backdrop">' +
+      '<div class="ct-modal selg-modal selg-modal--psico" role="dialog" aria-modal="true" aria-labelledby="selg-ps-titulo">' +
+        '<div class="ct-modal__head"><div>' +
+          '<h2 class="ct-modal__title" id="selg-ps-titulo">Resultado de la prueba psicotécnica</h2>' +
+          '<p class="ct-modal__sub">' + this._escHtml(a.nombre || '') + '</p>' +
+        '</div><button class="ct-modal__close" type="button" aria-label="Cerrar">×</button></div>' +
+        '<div class="ct-modal__body">' +
+          '<p class="selg-aviso selg-aviso--info">El informe del proveedor no trae veredicto: la decisión y su motivo los ponés vos.</p>' +
+          // 📦1174 · El dropzone lee el PDF y LLENA el formulario. No decide:
+          // lo que se extrae es para que la persona lo revise y lo confirme.
+          '<div class="selg-drop" id="selg-ps-drop" tabindex="0" role="button" ' +
+            'aria-label="Soltar el informe de la prueba psicotécnica">' +
+            '<input type="file" id="selg-ps-file" accept="application/pdf,.pdf" hidden />' +
+            '<span class="selg-drop__t">Soltá el informe en PDF acá</span>' +
+            '<span class="selg-drop__s">o hacé clic para buscarlo · los datos se llenan solos, vos los revisás</span>' +
+          '</div>' +
+          '<p class="selg-aviso" id="selg-ps-dropmsg" hidden></p>' +
+          this._campoFecha('selg-ps-fecha', 'Fecha del informe', 'Seleccione...', p.fecha || this._hoyIso()) +
+          '<label class="selg-field"><span>Prueba / proveedor</span>' +
+            '<input type="text" id="selg-ps-proveedor" maxlength="80" placeholder="Ancla de Carrera + DISC" value="' + this._escHtml(p.proveedor || '') + '" /></label>' +
+          this._campoLista('selg-ps-perfil', 'Perfil DISC', 'Perfil',
+            '<select id="selg-ps-perfil" class="selg-dd__native">' +
+              perfiles.map(function (x) {
+                return '<option value="' + self._escHtml(x) + '"' +
+                  (x === (p.perfil || 'laboral') ? ' selected' : '') + '>' + self._escHtml(x) + '</option>';
+              }).join('') +
+            '</select>') +
+          '<div class="selg-psico__campos">' +
+            ['d', 'i', 's', 'c'].map(function (k) {
+              return '<label class="selg-field"><span>' + k.toUpperCase() + '</span>' +
+                '<input type="number" min="0" max="99" id="selg-ps-' + k + '" value="' +
+                self._escHtml(disc[k] == null ? '' : String(disc[k])) + '" /></label>';
+            }).join('') +
+          '</div>' +
+          '<label class="selg-field"><span>Dimensiones dominantes</span>' +
+            '<input type="text" id="selg-ps-dominantes" maxlength="60" placeholder="S, C" value="' + this._escHtml(p.dominantes || '') + '" /></label>' +
+          '<label class="selg-field"><span>Patrón clásico</span>' +
+            '<input type="text" id="selg-ps-patron" maxlength="60" placeholder="Perfeccionista" value="' + this._escHtml(p.patron || '') + '" /></label>' +
+          '<div class="selg-psico__anclasform">' +
+            '<span>Anclas principales (hasta 3)</span>' +
+            [0, 1, 2].map(function (i) {
+              var an = anclas[i] || {};
+              return '<div class="selg-psico__ancla">' +
+                '<input type="text" id="selg-ps-an-n' + i + '" maxlength="60" placeholder="Ancla" value="' + self._escHtml(an.nombre || '') + '" />' +
+                '<input type="text" id="selg-ps-an-p' + i + '" placeholder="Puntaje" value="' + self._escHtml(an.puntaje == null ? '' : String(an.puntaje)) + '" />' +
+                '<select id="selg-ps-an-v' + i + '">' +
+                  '<option value="">Nivel</option>' +
+                  niveles.map(function (n) {
+                    return '<option value="' + self._escHtml(n) + '"' + (n === an.nivel ? ' selected' : '') + '>' + self._escHtml(n) + '</option>';
+                  }).join('') +
+                '</select>' +
+              '</div>';
+            }).join('') +
+          '</div>' +
+          this._campoLista('selg-ps-veredicto', 'Veredicto', 'Elegí una opción',
+            '<select id="selg-ps-veredicto" class="selg-dd__native">' +
+              '<option value="">Elegí una opción</option>' +
+              '<option value="pasa"' + (p.veredicto === 'pasa' ? ' selected' : '') + '>Pasa</option>' +
+              '<option value="no_pasa"' + (p.veredicto === 'no_pasa' ? ' selected' : '') + '>No pasa</option>' +
+            '</select>') +
+          '<label class="selg-field"><span>Motivo de la decisión (obligatorio)</span>' +
+            '<textarea id="selg-ps-motivo" rows="3" maxlength="280" placeholder="Por qué califica para seguir, o por qué no.">' + this._escHtml(p.motivo || '') + '</textarea></label>' +
+          // 📦1175 · Sin parámetros de aceptación NO hay veredicto que
+          // proponer. El aviso va ACOMPAÑANDO al veredicto (que es donde
+          // se decide) y trae el botón para escribirlos: un texto arriba
+          // del formulario no se ve cuando el modal está scrolleado, y la
+          // app parecía no proponer nada (así lo vio el owner).
+          '<p class="selg-aviso selg-aviso--baja" id="selg-ps-sinperfil" hidden>' +
+            '<span id="selg-ps-sinperfil-txt"></span>' +
+            '<button type="button" class="selg-btn selg-btn--ghost" id="selg-ps-escribir">Escribir los parámetros</button>' +
+          '</p>' +
+          '<p class="selg-aviso" id="selg-ps-errores" hidden></p>' +
+        '</div>' +
+        '<div class="ct-modal__foot">' +
+          '<button class="ct-btn ct-btn--ghost" type="button" data-action="close">Cancelar</button>' +
+          '<button class="ct-btn ct-btn--primary" type="button" data-action="save">Guardar</button>' +
+        '</div>' +
+      '</div></div>';
+
+    var wrap = document.createElement('div');
+    wrap.innerHTML = html;
+    var backdrop = wrap.firstChild;
+    document.body.appendChild(backdrop);
+
+    var cerrar = function () { if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop); };
+    var pedirCierre = function () { self._cerrarConPregunta(backdrop, cerrar); };
+    backdrop.querySelector('.ct-modal__close').onclick = pedirCierre;
+    backdrop.querySelector('[data-action="close"]').onclick = pedirCierre;
+    backdrop.onclick = function (e) { if (e.target === backdrop) pedirCierre(); };
+    self._initSelgPickers(backdrop);
+
+    var caja = backdrop.querySelector('#selg-ps-errores');
+    // 📦1175 · El aviso de "no hay parámetros" y su botón. El estado
+    // del perfil se pregunta una vez (al abrir el modal) y el aviso se
+    // repinta cuando llega el informe.
+    var avisoSinPerfil = backdrop.querySelector('#selg-ps-sinperfil');
+    var txtSinPerfil = backdrop.querySelector('#selg-ps-sinperfil-txt');
+    var btnEscribir = backdrop.querySelector('#selg-ps-escribir');
+    var estadoPerfil = 'desconocido';   // 'sin' | 'con' | 'desconocido'
+    var evaluacionVista = null;
+    // El aviso solo se pinta cuando YA se leyó el informe: antes de
+    // eso no se sabe si el perfil lo va a evaluar, y el texto mentiría.
+    var informeLeido = false;
+    // 📦1175h · El mensaje del informe NO puede mentir. Antes, cuando
+    // la app no encontraba el perfil, decía "no hay parámetros de
+    // aceptación cargados" aunque SÍ los hubiera (el owner lo vio
+    // así). Ahora el texto dice QUÉ FALTÓ: la empresa, los parámetros
+    // o el informe.
+    var empresaResuelta = null;   // null = todavía no se sabe
+    var textoFaltaVeredicto = function () {
+      if (empresaResuelta === false) {
+        return 'No se pudo identificar la empresa activa, así que la app no pudo calcular el veredicto: cerrá la app, abrila de nuevo y soltá el informe otra vez. El veredicto también lo podés decidir vos.';
+      }
+      if (estadoPerfil === 'con') {
+        return 'Hay parámetros de aceptación guardados, pero este informe no se pudo evaluar (ningún criterio aplica a sus resultados): el veredicto lo decide la persona.';
+      }
+      if (estadoPerfil === 'sin') {
+        return 'Todavía no hay parámetros de aceptación para esta empresa (botón "Parámetros de aceptación"): el veredicto lo decide la persona.';
+      }
+      return 'La app todavía no pudo calcular el veredicto con los parámetros guardados: revisá los datos y decidí el veredicto.';
+    };
+    var pintarAvisoSinPerfil = function () {
+      if (!avisoSinPerfil) return;
+      // Hay propuesta: no hay nada que avisar.
+      if (evaluacionVista) { avisoSinPerfil.hidden = true; return; }
+      // Todavía no se leyó el informe: no se puede afirmar nada.
+      if (!informeLeido) { avisoSinPerfil.hidden = true; return; }
+      if (empresaResuelta === false) {
+        if (txtSinPerfil) txtSinPerfil.textContent = textoFaltaVeredicto();
+        if (btnEscribir) btnEscribir.hidden = true;
+      } else if (estadoPerfil === 'sin') {
+        if (txtSinPerfil) txtSinPerfil.textContent = textoFaltaVeredicto();
+        if (btnEscribir) btnEscribir.hidden = false;
+      } else {
+        if (txtSinPerfil) txtSinPerfil.textContent = textoFaltaVeredicto();
+        if (btnEscribir) btnEscribir.hidden = true;
+      }
+      avisoSinPerfil.hidden = false;
+    };
+    if (btnEscribir) {
+      btnEscribir.onclick = function () { self._modalPerfilAceptacion(); };
+    }
+    if (window.electronAPI.selLeerPerfilAceptacion) {
+      window.electronAPI.selLeerPerfilAceptacion({
+        empresaId: self.companyName,
+        token: self._tokenSesion()
+      }).then(function (r) {
+        estadoPerfil = (r && r.success && r.data && r.data.perfil) ? 'con' : 'sin';
+        pintarAvisoSinPerfil();
+      }).catch(function () { });
+    }
+    // 📦1174 · Lo que se leyó del informe: se guarda tal cual (las 8
+    // anclas, la experiencia, la fase) aunque el modal solo edite 3 filas.
+    var leido = null;
+    // 📦1175 · Lo que la app propuso (veredicto + motivo): si la persona no
+    // lo cambia, el veredicto queda como 'del perfil'.
+    var preSeleccion = null;
+    // 📦1175 · La evaluacion que se mostro (la guarda el puente con el
+    // veredicto para saber si salio del perfil o lo cambio la persona).
+    var evaluacionGuardada = null;
+    var drop = backdrop.querySelector('#selg-ps-drop');
+    var archivoInput = backdrop.querySelector('#selg-ps-file');
+    var dropMsg = backdrop.querySelector('#selg-ps-dropmsg');
+
+    var leerArchivo = function (file) {
+      if (!file) return;
+      if (!/\.pdf$/i.test(file.name || '')) {
+        dropMsg.hidden = false;
+        dropMsg.textContent = 'El informe tiene que ser un PDF.';
+        return;
+      }
+      dropMsg.hidden = false;
+      dropMsg.textContent = 'Leyendo ' + file.name + '...';
+      var lector = new FileReader();
+      lector.onload = async function () {
+        var bytes = new Uint8Array(lector.result);
+        // 📦1175 · La EMPRESA viaja con el canal: los parametros de
+        // aceptacion son globales POR EMPRESA y sin ella el puente no
+        // resuelve el perfil vigente -> no hay veredicto que proponer.
+        var r = await window.electronAPI.selLeerPruebaPsicoPdf({
+          bytes: bytes, nombre: file.name,
+          empresaId: self.companyName
+        });
+        if (!r || !r.success) {
+          dropMsg.textContent = (r && r.error && r.error.message) || 'No se pudo leer el informe.';
+          return;
+        }
+        // El canal devuelve la ENVOLTURA {datos, avisos, evaluacion}: lo que
+        // llena el formulario son los DATOS, no la envoltura. Sin esto, el
+        // formulario salia VACIO (no habia disc ni anclas que leer).
+        var env = r.data || {};
+        leido = env.datos || {};
+        var avisoNombre = self._llenarDesdeInforme(backdrop, leido, a);
+        var listaAvisos = env.avisos || r.avisos || [];
+        var avisos = listaAvisos.length ? listaAvisos.join(' ') : '';
+        // 📦1175 · La evaluacion contra los parametros de aceptacion: la app
+        // PRE-SELECTEA el veredicto y escribe el motivo. La persona confirma
+        // (o lo cambia: si lo cambia, queda como decision manual).
+        var evaluacion = env.evaluacion || null;
+        evaluacionVista = evaluacion;
+        // 📦1175h · Si el puente no pudo identificar la empresa, lo dice:
+        // el mensaje del informe tiene que poder contarlo.
+        empresaResuelta = (env.empresaResuelta === false) ? false : true;
+        informeLeido = true;
+        pintarAvisoSinPerfil();
+        if (evaluacion) {
+          var selVeredicto = backdrop.querySelector('#selg-ps-veredicto');
+          var selMotivo = backdrop.querySelector('#selg-ps-motivo');
+          if (selVeredicto) selVeredicto.value = evaluacion.cumple ? 'pasa' : 'no_pasa';
+          // 📦1175 · El veredicto es un DESPLEGABLE PROPIO: el <select>
+          // oculto guarda el valor, pero lo que se ve es el BOTON. Poner
+          // el valor NO alcanza: hay que refrescar el texto del boton (si
+          // no, el modal seguia diciendo "Elegi una opcion" con el
+          // veredicto ya puesto: asi lo vio el owner en la app real).
+          var ddVeredicto = backdrop.querySelector('[data-selg-dd="selg-ps-veredicto"]');
+          if (ddVeredicto) self._actualizarLabelSelg(ddVeredicto);
+          if (selMotivo) selMotivo.value = evaluacion.motivo || '';
+          evaluacionGuardada = evaluacion;
+          preSeleccion = {
+            veredicto: evaluacion.cumple ? 'pasa' : 'no_pasa',
+            motivo: evaluacion.motivo || ''
+          };
+        }
+        var textoPerfil = evaluacion
+          ? (' Perfil de aceptación (v' + (evaluacion.perfilVersion == null ? '?' : evaluacion.perfilVersion) +
+              '): ' + (evaluacion.cumple ? 'cumple' : 'no cumple') + '. Revisalo y confirmá.')
+          : (' ' + textoFaltaVeredicto());
+        dropMsg.textContent = (avisos ? avisos + ' ' : '') +
+          'Informe leído: revisá los datos y completá el veredicto.' +
+          textoPerfil +
+          (avisoNombre ? ' ' + avisoNombre : '');
+      };
+      lector.onerror = function () {
+        dropMsg.textContent = 'No se pudo leer el archivo.';
+      };
+      lector.readAsArrayBuffer(file);
+    };
+
+    if (drop) {
+      ['dragenter', 'dragover'].forEach(function (ev) {
+        drop.addEventListener(ev, function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          drop.classList.add('is-drag');
+        });
+      });
+      ['dragleave', 'dragend'].forEach(function (ev) {
+        drop.addEventListener(ev, function () { drop.classList.remove('is-drag'); });
+      });
+      drop.addEventListener('drop', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        drop.classList.remove('is-drag');
+        var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        leerArchivo(f);
+      });
+      drop.addEventListener('click', function () { if (archivoInput) archivoInput.click(); });
+      drop.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          if (archivoInput) archivoInput.click();
+        }
+      });
+    }
+    if (archivoInput) {
+      archivoInput.addEventListener('change', function () {
+        var f2 = archivoInput.files && archivoInput.files[0];
+        if (f2) leerArchivo(f2);
+      });
+    }
+
+    backdrop.querySelector('[data-action="save"]').onclick = async function () {
+      var datos = {
+        id: id,
+        token: self._tokenSesion(),
+        experiencia: (leido && leido.experiencia) || null,
+        fase: (leido && leido.fase) || null,
+        nombreInforme: (leido && leido.nombre) || null,
+        anclasInforme: (leido && leido.anclas) || [],
+        fecha: backdrop.querySelector('#selg-ps-fecha').value,
+        proveedor: backdrop.querySelector('#selg-ps-proveedor').value,
+        perfil: backdrop.querySelector('#selg-ps-perfil').value,
+        disc: {
+          d: backdrop.querySelector('#selg-ps-d').value,
+          i: backdrop.querySelector('#selg-ps-i').value,
+          s: backdrop.querySelector('#selg-ps-s').value,
+          c: backdrop.querySelector('#selg-ps-c').value
+        },
+        dominantes: backdrop.querySelector('#selg-ps-dominantes').value,
+        patron: backdrop.querySelector('#selg-ps-patron').value,
+        anclas: [0, 1, 2].map(function (i) {
+          return {
+            nombre: backdrop.querySelector('#selg-ps-an-n' + i).value,
+            puntaje: backdrop.querySelector('#selg-ps-an-p' + i).value,
+            nivel: backdrop.querySelector('#selg-ps-an-v' + i).value
+          };
+        }),
+        veredicto: backdrop.querySelector('#selg-ps-veredicto').value,
+        motivo: backdrop.querySelector('#selg-ps-motivo').value,
+        // 📦1175 · La evaluacion que se mostro: el puente deduce de aca si
+        // el veredicto salio del perfil o lo cambio la persona.
+        evaluacion: evaluacionGuardada
+      };
+      var r = await window.electronAPI.selGuardarPruebaPsico(datos);
+      if (!r || !r.success) {
+        var err = (r && r.error && r.error.extra && r.error.extra.errores) || {};
+        caja.hidden = false;
+        caja.textContent = Object.keys(err).length
+          ? Object.keys(err).map(function (k) { return err[k]; }).join(' ')
+          : ((r && r.error && r.error.message) || 'No se pudo guardar el resultado.');
+        return;
+      }
+      cerrar();
+      await self._abrirExpediente(id, self._filaOrigen);
+      // 📦1175 · Guardar un veredicto NO cierra el proceso: el cierre es un
+      // acto aparte, con su motivo (el boton "No continua" del expediente).
+      self._ok((r.data && r.data.noContinua)
+        ? 'Resultado guardado: el proceso ya estaba cerrado como "No continúa".'
+        : (preSeleccion && preSeleccion.veredicto === 'no_pasa'
+          ? 'Resultado guardado. El proceso sigue abierto: si no continúa, cerralo desde el expediente (motivo obligatorio).'
+          : 'Resultado de la prueba guardado'));
+    };
+  }
+
+  // 📦1174 · Llena el formulario con lo que trae el informe. NO decide nada:
+  // si el nombre del informe NO es el del aspirante, lo avisa (puede ser el
+  // informe de otra persona).
+  _llenarDesdeInforme(backdrop, d, a) {
+    var self = this;
+    // Se acepta la envoltura o los datos sueltos: el canal devuelve
+    // {datos, avisos} y el formulario se llena con los DATOS.
+    if (d && d.datos) d = d.datos;
+    var set = function (sel, valor) {
+      var el = backdrop.querySelector(sel);
+      if (el && valor !== null && valor !== undefined && String(valor) !== '') {
+        el.value = String(valor);
+      }
+    };
+    if (d.proveedor) set('#selg-ps-proveedor', d.proveedor);
+    if (d.dominantes) set('#selg-ps-dominantes', d.dominantes);
+    if (d.patron) set('#selg-ps-patron', d.patron);
+
+    var selPerfil = backdrop.querySelector('#selg-ps-perfil');
+    var pintarDisc = function () {
+      var p = selPerfil ? selPerfil.value : 'laboral';
+      if (!d.disc) return;
+      ['d', 'i', 's', 'c'].forEach(function (k) {
+        var el = backdrop.querySelector('#selg-ps-' + k);
+        // El informe trae los TRES perfiles de cada dimension
+        // (disc[dimensión][perfil].valor); un valor suelto tambien vale.
+        var bruto = d.disc[k];
+        if (!bruto) return;
+        var del = (typeof bruto === 'object') ? bruto[p] : bruto;
+        var valor = (del && typeof del === 'object') ? del.valor : del;
+        if (el && valor !== null && valor !== undefined && String(valor) !== '') {
+          el.value = String(valor);
+        }
+      });
+    };
+    pintarDisc();
+    if (selPerfil) selPerfil.addEventListener('change', pintarDisc);
+
+    // Solo las anclas con nombre conocido ocupan una fila.
+    var anclas = (d.anclas || []).filter(function (an) {
+      return an && an.nombre;
+    }).slice(0, 3);
+    anclas.forEach(function (an, i) {
+      set('#selg-ps-an-n' + i, an.nombre);
+      set('#selg-ps-an-p' + i, an.puntaje);
+      set('#selg-ps-an-v' + i, an.nivel);
+    });
+
+    // El nombre del informe tiene que ser el del aspirante.
+    var cmp = function (s) {
+      return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .toUpperCase().replace(/\s+/g, ' ').trim();
+    };
+    if (d.nombre && cmp(d.nombre) !== cmp(a.nombre)) {
+      return 'Ojo: el informe es de "' + d.nombre + '", no de ' + (a.nombre || 'este aspirante') + '.';
+    }
+    return '';
+  }
+
+  // 📦1175 · Los PARÁMETROS DE ACEPTACIÓN: los criterios con los que la app
+  // propone el veredicto de la prueba psicotécnica. Son GLOBALES por
+  // empresa (no por cargo) y cada guardado es una VERSIÓN NUEVA: la
+  // anterior queda de histórico y la decisión de un proceso conserva el
+  // perfil con el que se tomó.
+  //
+  /** 📦1175 · La ayuda de cada criterio: un "?" que despliega la
+   *  explicación DEBAJO del campo. Solo una a la vez: al abrir otra
+   *  se cierra la que estaba abierta. */
+  _initAyudasPerfil(backdrop) {
+    var cerrar = function () {
+      var abiertos = backdrop.querySelectorAll('.selg-pf__ayuda--visible');
+      for (var i = 0; i < abiertos.length; i++) {
+        abiertos[i].classList.remove('selg-pf__ayuda--visible');
+        abiertos[i].setAttribute('aria-hidden', 'true');
+      }
+      var botones = backdrop.querySelectorAll('.selg-pf__ayuda-btn');
+      for (var j = 0; j < botones.length; j++) {
+        botones[j].setAttribute('aria-expanded', 'false');
+      }
+    };
+    // 📦1175 · El listener va en FASE DE CAPTURA (el true del final): el
+    // rótulo del desplegable es el <label> que contiene el "?", y su
+    // listener corta la propagación para abrir el menú sin que el clic
+    // llegue al documento. En la fase normal el clic del "?" se moría
+    // ahí y la ayuda NUNCA se abría.
+    backdrop.addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('.selg-pf__ayuda-btn') : null;
+      if (!btn) return;
+      // El botón está dentro del <label>: sin esto el click activaría
+      // el campo de al lado (y abriría el desplegable).
+      e.preventDefault();
+      e.stopPropagation();
+      var destino = btn.getAttribute('data-selg-pf-ayuda-btn');
+      var panel = backdrop.querySelector('[data-selg-pf-ayuda="' + destino + '"]');
+      if (!panel) return;
+      var texto = btn.getAttribute('data-selg-pf-ayuda-txt') || '';
+      // Si el panel ya está abierto CON ESTE texto, el clic lo cierra.
+      var mismo = panel.classList.contains('selg-pf__ayuda--visible') &&
+        panel.getAttribute('data-selg-pf-ayuda-txt') === texto;
+      cerrar();
+      if (!mismo) {
+        panel.textContent = texto;
+        panel.setAttribute('data-selg-pf-ayuda-txt', texto);
+        panel.classList.add('selg-pf__ayuda--visible');
+        panel.setAttribute('aria-hidden', 'false');
+        btn.setAttribute('aria-expanded', 'true');
+      }
+    }, true);
+  }
+
+  // La app NO decide: compara el informe con los criterios y SUGIERE el
+  // veredicto con su motivo. La persona confirma (o lo cambia).
+  _modalPerfilAceptacion() {
+    var self = this;
+    var nivelesDisc = ['Bajo', 'Medio', 'Alto', 'Muy alto'];
+    var nivelesAncla = ['Bajo', 'Moderado', 'Alto', 'Muy alto'];
+    var dims = [
+      { clave: 'd', nombre: 'Dominancia' },
+      { clave: 'i', nombre: 'Influencia' },
+      { clave: 's', nombre: 'Serenidad' },
+      { clave: 'c', nombre: 'Cumplimiento' }
+    ];
+    var opcionNivel = function (lista, sel) {
+      return '<option value="">— sin límite —</option>' + lista.map(function (n) {
+        return '<option value="' + n + '"' + (sel === n ? ' selected' : '') + '>' + n + '</option>';
+      }).join('');
+    };
+
+    var wrap = document.createElement('div');
+    wrap.innerHTML = '<div class="selg-modal-backdrop" id="selg-backdrop">' +
+      '<div class="ct-modal selg-modal selg-modal--psico" role="dialog" aria-modal="true">' +
+        '<div class="ct-modal__head"><div>' +
+          '<h2 class="ct-modal__title">Parámetros de aceptación</h2>' +
+          '<p class="ct-modal__sub" id="selg-pf-sub">Cargando…</p>' +
+        '</div><button class="ct-modal__close" type="button" aria-label="Cerrar">×</button></div>' +
+        '<div class="ct-modal__body" id="selg-pf-body"><p class="selg-aviso">Cargando los parámetros…</p></div>' +
+        '<div class="ct-modal__foot">' +
+          '<button class="ct-btn ct-btn--ghost" type="button" data-action="close">Cancelar</button>' +
+          '<button class="ct-btn ct-btn--primary" type="button" data-action="save">Guardar parámetros</button>' +
+        '</div>' +
+      '</div></div>';
+    var backdrop = wrap.firstChild;
+    document.body.appendChild(backdrop);
+    var cerrar = function () { if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop); };
+    backdrop.querySelector('.ct-modal__close').onclick = cerrar;
+    backdrop.querySelector('[data-action="close"]').onclick = cerrar;
+    backdrop.onclick = function (e) { if (e.target === backdrop) cerrar(); };
+
+    var cuerpo = backdrop.querySelector('#selg-pf-body');
+    var sub = backdrop.querySelector('#selg-pf-sub');
+
+    // 📦1175 · Un campo de texto con su ayuda. El <p> de la ayuda va
+    // FUERA del <label> (un <p> dentro de un <label> no es válido):
+    // por eso el campo pasa a ser un <div class="selg-field"> con el
+    // rótulo en un <label for>.
+    var campoTexto = function (id, rotulo, maxlength, placeholder, valor, ayuda) {
+      return '<div class="selg-field">' +
+        '<label class="selg-field__rot" for="' + id + '">' +
+          '<button type="button" class="selg-pf__ayuda-btn" data-selg-pf-ayuda-btn="' + id + '" ' +
+            'data-selg-pf-ayuda-txt="' + self._escHtml(ayuda) + '" ' +
+            'aria-expanded="false" aria-label="Qué mide este criterio y qué espera">?</button>' + rotulo + '</label>' +
+        '<input type="text" id="' + id + '" maxlength="' + maxlength + '" placeholder="' +
+          self._escHtml(placeholder) + '" value="' + self._escHtml(valor || '') + '" />' +
+        '<p class="selg-pf__ayuda" data-selg-pf-ayuda="' + id + '" aria-hidden="true"></p>' +
+      '</div>';
+    };
+    // 📦1175 · El texto de la ayuda de un mínimo o un máximo del DISC.
+    var ayudaNivel = function (d, tipo) {
+      var desc = SELG_AYUDA[d.clave] || '';
+      var dim = d.nombre + ' (' + d.clave.toUpperCase() + ')';
+      if (tipo === 'max') {
+        return 'Es el nivel MÁXIMO que no puede superar en ' + dim + ': ' + desc +
+          '. Sirve para descartar los extremos altos.';
+      }
+      return 'Es el nivel MÍNIMO que tiene que alcanzar en ' + dim + ': ' + desc +
+        '. Si el informe no trae ese dato, el criterio queda sin dato y NO cuenta como incumplimiento.';
+    };
+
+    var pintar = function (perfil) {
+      var p = perfil || {};
+      var min = p.discMin || {};
+      var max = p.discMax || {};
+      var anclas = p.anclasMin || [];
+      sub.textContent = p.version
+        ? ('Perfil vigente: v' + p.version + ' · cada guardado crea una versión nueva.')
+        : 'Sin parámetros: el veredicto de la prueba siempre es manual.';
+      cuerpo.innerHTML = '<p class="selg-aviso selg-aviso--info">La app <b>no decide</b>: compara el informe con estos criterios y <b>sugiere</b> el veredicto con su motivo. Vos lo confirmás (o lo cambiás). Los criterios se escriben con los <b>niveles</b> del informe. Cada criterio tiene un <b>?</b> con su explicación.</p>' +
+        // 📦1175 · Los <select> del perfil y del DISC usan el DESPLEGABLE
+        // PROPIO (el nativo queda oculto y es la fuente de verdad): un
+        // <select> con la clase selg-dd__native SIN su boton no se ve y el
+        // criterio no se puede elegir. Lo cazó la maqueta.
+        self._campoLista('selg-pf-perfil', 'Perfil DISC que se evalúa',
+          p.perfilDisc || 'laboral',
+          '<select id="selg-pf-perfil" class="selg-dd__native">' +
+            ['personal', 'laboral', 'combinado'].map(function (x) {
+              return '<option value="' + x + '"' + (p.perfilDisc === x ? ' selected' : '') + '>' + x + '</option>';
+            }).join('') +
+          '</select>', SELG_AYUDA.perfil, 'selg-pf-perfil', 'selg-pf-perfil') +
+        '<div class="selg-psico__campos">' +
+          dims.map(function (d) {
+            var rotulo = d.nombre + ' (' + d.clave.toUpperCase() + ')';
+            return self._campoLista('selg-pf-min-' + d.clave, rotulo + ' mínimo',
+                min[d.clave] || '— sin límite —',
+                '<select id="selg-pf-min-' + d.clave + '" class="selg-dd__native">' +
+                  opcionNivel(nivelesDisc, min[d.clave]) + '</select>',
+                ayudaNivel(d, 'min'), 'selg-pf-dimensiones') +
+              self._campoLista('selg-pf-max-' + d.clave, rotulo + ' máximo',
+                max[d.clave] || '— sin límite —',
+                '<select id="selg-pf-max-' + d.clave + '" class="selg-dd__native">' +
+                  opcionNivel(nivelesDisc, max[d.clave]) + '</select>',
+                ayudaNivel(d, 'max'), 'selg-pf-dimensiones');
+          }).join('') +
+        '</div>' +
+        '<p class="selg-pf__ayuda selg-pf__ayuda--ancho" data-selg-pf-ayuda="selg-pf-dimensiones" aria-hidden="true"></p>' +
+        '<div class="selg-psico__anclasform"><span>' +
+          '<button type="button" class="selg-pf__ayuda-btn" data-selg-pf-ayuda-btn="selg-pf-anclas" ' +
+            'data-selg-pf-ayuda-txt="' + self._escHtml(SELG_AYUDA.anclas) + '" ' +
+            'aria-expanded="false" aria-label="Qué mide este criterio y qué espera">?</button>' +
+          'Anclas con nivel mínimo</span>' +
+          [0, 1, 2].map(function (i) {
+            var an = anclas[i] || {};
+            return '<div class="selg-psico__ancla selg-psico__ancla--perfil">' +
+              '<input type="text" id="selg-pf-an-n' + i + '" maxlength="60" placeholder="Ancla (ej. Servicio-Dedicación)" value="' + self._escHtml(an.nombre || '') + '" />' +
+              '<select id="selg-pf-an-v' + i + '">' + opcionNivel(nivelesAncla, an.nivel) + '</select>' +
+            '</div>';
+          }).join('') +
+          '<p class="selg-pf__ayuda" data-selg-pf-ayuda="selg-pf-anclas" aria-hidden="true"></p>' +
+        '</div>' +
+        campoTexto('selg-pf-domreq', 'Dimensiones dominantes exigidas (D, I, S, C)', 30, 'S, C',
+          (p.dominantesReq || []).join(', '), SELG_AYUDA.domreq) +
+        campoTexto('selg-pf-domexc', 'Dimensiones dominantes excluidas', 30, 'D',
+          (p.dominantesExcl || []).join(', '), SELG_AYUDA.domexc) +
+        campoTexto('selg-pf-patron', 'Patrón clásico admitido', 120, 'Perfeccionista',
+          (p.patronReq || []).join(', '), SELG_AYUDA.patron) +
+        campoTexto('selg-pf-nota', 'Por qué se escribieron estos criterios (opcional)', 280,
+          'Criterios acordados con la gerencia.', p.nota, SELG_AYUDA.nota) +
+        '<p class="selg-aviso" id="selg-pf-errores" hidden></p>';
+    };
+
+    window.electronAPI.selLeerPerfilAceptacion({
+      empresaId: this.companyName,
+      token: this._tokenSesion()
+    }).then(function (r) {
+      if (!r || !r.success) {
+        cuerpo.innerHTML = '<p class="selg-aviso selg-aviso--error">' +
+          self._escHtml((r && r.error && r.error.message) || 'No se pudieron leer los parámetros.') + '</p>';
+        return;
+      }
+      pintar(r.data && r.data.perfil ? r.data.perfil : null);
+      // 📦1175 · Los desplegables del modal se pintan DENTRO del modal: se
+      // enganchan recien despues de dibujarlos (si no, el menu no abre).
+      self._initSelgPickers(backdrop);
+      // 📦1175 · Y despues la ayuda de cada criterio (el "?" que la abre).
+      self._initAyudasPerfil(backdrop);
+    });
+
+    backdrop.querySelector('[data-action="save"]').onclick = async function () {
+      var leer = function (sel) {
+        var el = backdrop.querySelector(sel);
+        return el ? el.value : '';
+      };
+      var discMin = {};
+      var discMax = {};
+      dims.forEach(function (d) {
+        var mn = leer('#selg-pf-min-' + d.clave);
+        var mx = leer('#selg-pf-max-' + d.clave);
+        if (mn) discMin[d.clave] = mn;
+        if (mx) discMax[d.clave] = mx;
+      });
+      var anclas = [0, 1, 2].map(function (i) {
+        return { nombre: leer('#selg-pf-an-n' + i), nivel: leer('#selg-pf-an-v' + i) };
+      }).filter(function (a) { return a.nombre && a.nivel; });
+      var letras = function (txt) {
+        return String(txt || '').toUpperCase().split(/[,\s]+/).filter(function (x) {
+          return ['D', 'I', 'S', 'C'].indexOf(x) >= 0;
+        });
+      };
+      var patrones = leer('#selg-pf-patron').split(',').map(function (x) {
+        return x.trim();
+      }).filter(function (x) { return !!x; });
+      var r = await window.electronAPI.selGuardarPerfilAceptacion({
+        empresaId: self.companyName,
+        token: self._tokenSesion(),
+        perfilDisc: leer('#selg-pf-perfil'),
+        discMin: discMin,
+        discMax: discMax,
+        anclasMin: anclas,
+        dominantesReq: letras(leer('#selg-pf-domreq')),
+        dominantesExcl: letras(leer('#selg-pf-domexc')),
+        patronReq: patrones,
+        nota: leer('#selg-pf-nota')
+      });
+      if (!r || !r.success) {
+        var err = (r && r.error && r.error.extra && r.error.extra.errores) || {};
+        var caja = backdrop.querySelector('#selg-pf-errores');
+        caja.hidden = false;
+        caja.textContent = Object.keys(err).length
+          ? Object.keys(err).map(function (k) { return err[k]; }).join(' ')
+          : ((r && r.error && r.error.message) || 'No se pudieron guardar los parámetros.');
+        return;
+      }
+      cerrar();
+      self._ok('Parámetros de aceptación guardados (v' + (r.data && r.data.version) + ')');
+    };
+  }
+  _modalNoContinua(id) {
+    var self = this;
+    var a = this._buscarEnVista(id);
+    if (!a) return;
+    var html = '<div class="selg-modal-backdrop" id="selg-backdrop">' +
+      '<div class="ct-modal selg-modal selg-modal--sm" role="dialog" aria-modal="true">' +
+        '<div class="ct-modal__head"><div><h2 class="ct-modal__title">No continúa</h2>' +
+        '<p class="ct-modal__sub">' + this._escHtml(a.nombre || '') + '</p></div>' +
+        '<button class="ct-modal__close" type="button" aria-label="Cerrar">×</button></div>' +
+        '<div class="ct-modal__body">' +
+          '<p class="selg-aviso selg-aviso--info">El proceso se cierra y sale del tablero, pero el aspirante conserva todo su historial. Podés reabrirlo.</p>' +
+          '<label class="selg-field"><span>Motivo (obligatorio)</span>' +
+            '<textarea id="selg-nc-motivo" rows="3" maxlength="280" placeholder="Por qué no continúa."></textarea></label>' +
+          '<p class="selg-aviso" id="selg-nc-errores" hidden></p>' +
+        '</div>' +
+        '<div class="ct-modal__foot">' +
+          '<button class="ct-btn ct-btn--ghost" type="button" data-action="close">Cancelar</button>' +
+          '<button class="ct-btn ct-btn--primary" type="button" data-action="save">Cerrar el proceso</button>' +
+        '</div>' +
+      '</div></div>';
+
+    var wrap = document.createElement('div');
+    wrap.innerHTML = html;
+    var backdrop = wrap.firstChild;
+    document.body.appendChild(backdrop);
+    var cerrar = function () { if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop); };
+    backdrop.querySelector('.ct-modal__close').onclick = cerrar;
+    backdrop.querySelector('[data-action="close"]').onclick = cerrar;
+    backdrop.onclick = function (e) { if (e.target === backdrop) cerrar(); };
+
+    var caja = backdrop.querySelector('#selg-nc-errores');
+    backdrop.querySelector('[data-action="save"]').onclick = async function () {
+      var r = await window.electronAPI.selMarcarNoContinua({
+        id: id,
+        motivo: backdrop.querySelector('#selg-nc-motivo').value,
+        token: self._tokenSesion()
+      });
+      if (!r || !r.success) {
+        var err = (r && r.error && r.error.extra && r.error.extra.errores) || {};
+        caja.hidden = false;
+        caja.textContent = Object.keys(err).length
+          ? Object.keys(err).map(function (k) { return err[k]; }).join(' ')
+          : ((r && r.error && r.error.message) || 'No se pudo cerrar el proceso.');
+        return;
+      }
+      cerrar();
+      await self._abrirExpediente(id, self._filaOrigen);
+      self._ok('Proceso cerrado como "No continúa"');
+    };
+  }
+
+  // Reabrir devuelve el proceso al tablero. El cierre queda en la línea de tiempo.
+  _reabrir(id) {
+    var self = this;
+    var a = this._buscarEnVista(id);
+    if (!a) return;
+    this._confirmar('¿Reabrir el proceso de ' + (a.nombre || 'este aspirante') +
+      '? Volverá al tablero con todo su historial.', async function () {
+      var r = await window.electronAPI.selReabrirProceso({ id: id, token: self._tokenSesion() });
+      if (!r || !r.success) {
+        self._error((r && r.error && r.error.message) || 'No se pudo reabrir el proceso.');
+        return;
+      }
+      await self._abrirExpediente(id, self._filaOrigen);
+      self._ok('Proceso reabierto');
+    });
   }
 
   // ═══════════════════════════════════════════════════════════════════
@@ -1556,6 +2403,8 @@ class SeleccionComponent {
     if (importar) importar.onclick = function () { self._modalImportar(); };
     var exportar = this.container.querySelector('#selg-exportar');
     if (exportar) exportar.onclick = function () { self._exportar(); };
+    var perfil = this.container.querySelector('#selg-perfil');
+    if (perfil) perfil.onclick = function () { self._modalPerfilAceptacion(); };
 
     var ths = this.container.querySelectorAll('[data-selg-sort]');
     ths.forEach(function (th) {
@@ -1657,6 +2506,10 @@ class SeleccionComponent {
       : '<button type="button" data-menu="ver">Ver expediente</button>' +
         '<button type="button" data-menu="editar">Editar</button>' +
         '<button type="button" data-menu="avance">Registrar avance</button>' +
+        '<button type="button" data-menu="prueba">Resultado de pruebas</button>' +
+        (a.noContinua
+          ? '<button type="button" data-menu="reabrir">Reabrir proceso</button>'
+          : '<button type="button" data-menu="nocontinua">No continúa</button>') +
         '<button type="button" data-menu="eliminar" class="is-danger">Dar de baja</button>';
     document.body.appendChild(menu);
     var r = btn.getBoundingClientRect();
@@ -1672,6 +2525,9 @@ class SeleccionComponent {
         self._cerrarMenu();
         if (acc === 'ver') self._abrirExpediente(id, btn);
         else if (acc === 'avance') self._modalAvance(id);
+        else if (acc === 'prueba') self._modalPruebaPsico(id);
+        else if (acc === 'nocontinua') self._modalNoContinua(id);
+        else if (acc === 'reabrir') self._reabrir(id);
         else if (acc === 'editar') self._modalEditar(a);
         else if (acc === 'eliminar') self._modalBaja(a);
         else if (acc === 'restaurar') self._restaurar(a);
@@ -2103,8 +2959,8 @@ class SeleccionComponent {
 
   /** Un campo de LISTA de un modal: rótulo + desplegable propio + el <select>
    *  nativo oculto con sus mismas opciones. */
-  _campoLista(id, rotulo, inicial, nativoHtml) {
-    return this._campoDesplegable(id, rotulo, inicial, nativoHtml, false);
+  _campoLista(id, rotulo, inicial, nativoHtml, ayuda, destinoAyuda, panelId) {
+    return this._campoDesplegable(id, rotulo, inicial, nativoHtml, false, ayuda, destinoAyuda, panelId);
   }
 
   /** Un campo de FECHA de un modal: rótulo + calendario propio + el
@@ -2115,9 +2971,23 @@ class SeleccionComponent {
         this._escHtml(valor || '') + '" />', true);
   }
 
-  _campoDesplegable(id, rotulo, inicial, nativoHtml, esFecha) {
+  _campoDesplegable(id, rotulo, inicial, nativoHtml, esFecha, ayuda, destinoAyuda, panelId) {
+    // 📦1175 · La ayuda del criterio: un "?" al lado del rotulo que
+    // despliega la explicacion en un panel ANCHO. El boton lleva el
+    // texto (lo escribe el handler al pulsarlo) y el panel se pinta
+    // aparte: las ocho dimensiones comparten UN panel, asi que no
+    // puede vivir dentro de la celda (una columna de 130 px).
+    var destino = destinoAyuda || id;
+    var botonAyuda = ayuda
+      ? ('<button type="button" class="selg-pf__ayuda-btn" data-selg-pf-ayuda-btn="' + destino + '" ' +
+          'data-selg-pf-ayuda-txt="' + this._escHtml(ayuda) + '" ' +
+          'aria-expanded="false" aria-label="Qué mide este criterio y qué espera">?</button>')
+      : '';
+    var panelAyuda = panelId
+      ? ('<p class="selg-pf__ayuda" data-selg-pf-ayuda="' + panelId + '" aria-hidden="true"></p>')
+      : '';
     return '<div class="selg-field">' +
-      '<label class="selg-field__rot" for="' + id + '">' + rotulo + '</label>' +
+      '<label class="selg-field__rot" for="' + id + '">' + botonAyuda + rotulo + '</label>' +
       '<div class="selg-dd ' + (esFecha ? 'selg-dd--fecha' : 'selg-dd--lista') + '" data-selg-dd="' + id + '">' +
         '<button type="button" class="selg-dd__toggle" aria-haspopup="' + (esFecha ? 'dialog' : 'listbox') + '" aria-expanded="false">' +
           (esFecha ? SELG_ICO_CAL : '') +
@@ -2126,6 +2996,7 @@ class SeleccionComponent {
         '<div class="selg-dd__menu" hidden></div>' +
       '</div>' +
       nativoHtml +
+      panelAyuda +
     '</div>';
   }
 

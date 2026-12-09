@@ -357,6 +357,72 @@ async function getFuratAnalytics(companyName, filePaths) {
 }
 
 /**
+ * 📦1172 — Concilia los FURAT de la carpeta contra el Excel de Colmena.
+ *
+ * La llave de cruce es el NUMERO DE RADICADO: la primera linea del PDF
+ * (utils/furatExtractor.js) contra la columna de radicado del Excel
+ * (utils/colmenaExcel.js). El cruce NO escribe nada en la base.
+ *
+ * @param {Object} params
+ * @param {string[]} params.filePaths - los FURAT que hay en el disco
+ * @param {string}   params.excelPath  - el .xlsx que exporto la Oficina Virtual
+ * @returns {Promise<Object>} { success, conc, excel }
+ */
+async function conciliarFurat(params) {
+    try {
+        params = params || {};
+        var excelPath = params.excelPath;
+        if (!excelPath) {
+            return { success: false, error: { code: 'MISSING_EXCEL', message: 'Falta el Excel de Colmena' } };
+        }
+        var filePaths = Array.isArray(params.filePaths) ? params.filePaths : [];
+
+        var leido = require('../utils/colmenaExcel').leerColmenaExcel(excelPath);
+        if (!leido.success) {
+            return { success: false, error: leido.error };
+        }
+
+        // El radicado se lee del PDF: es la llave de cruce. El extractor se
+        // carga ACA (no al arrancar): solo hace falta cuando hay una
+        // conciliacion que hacer, y asi la app no paga el PDF.js.
+        var extractor = require('../utils/furatExtractor');
+        var pdfs = [];
+        for (var i = 0; i < filePaths.length; i++) {
+            var r = await extractor.extractFuratCase(filePaths[i]);
+            pdfs.push({
+                ruta: filePaths[i],
+                nombre: path.basename(filePaths[i]),
+                radicado: r.success ? r.radicado : null,
+                fechaAccidente: r.success ? r.fechaAccidente : null,
+                fechaExpedicion: r.success ? r.fechaExpedicion : null,
+                error: r.success ? null : r.error
+            });
+        }
+
+        var conc = require('../utils/furatConciliation').conciliar({ pdfs: pdfs, filas: leido.filas });
+
+        console.log('[FURAT][CONCILIAR] ' + excelPath + ': ' + pdfs.length + ' PDF contra ' +
+            leido.filas.length + ' caso(s) de Colmena');
+
+        return {
+            success: true,
+            conc: conc,
+            excel: {
+                ruta: excelPath,
+                nombre: path.basename(excelPath),
+                hoja: leido.sheetName,
+                filaHeader: leido.filaHeader,
+                columnas: leido.columnas,
+                avisos: leido.avisos
+            }
+        };
+    } catch (e) {
+        console.error('[FURAT] Error en conciliarFurat:', e);
+        return { success: false, error: { code: 'UNEXPECTED', message: e.message } };
+    }
+}
+
+/**
  * Registra los IPC handlers del FURAT.
  * Llamar desde main.js después de initDbOnce().
  *
@@ -409,7 +475,34 @@ function registerFuratHandlers(appOrIpcMain, deps) {
     var extractor = require('../utils/furatExtractor');
     return await extractor.extractFuratMetadata(filePath);
   });
-  console.log('[K+AIRSST][FURAT][IPC][REGISTER][SUCCESS] handlers=8 (upload-file, list-metadata, get-analytics, create-folder, delete-folder, upsert-metadata, get-metadata-for-file, extract-metadata)');
+  // 📦1172 — Elegir el Excel que exporto la Oficina Virtual de Colmena.
+  // El dialogo es NATIVO (dialog de Electron): el renderer no lo puede abrir.
+  ipcMain.handle('furat:pick-colmena-excel', async () => {
+    try {
+      var electron = require('electron');
+      var dlg = electron && electron.dialog;
+      if (!dlg || typeof dlg.showOpenDialog !== 'function') {
+        return { success: false, error: { code: 'NO_DIALOG', message: 'No se pudo abrir el selector de archivos' } };
+      }
+      var res = await dlg.showOpenDialog({
+        title: 'Excel exportado de Colmena Seguros',
+        properties: ['openFile'],
+        filters: [{ name: 'Excel', extensions: ['xlsx', 'xls', 'xlsm'] }]
+      });
+      if (!res || res.canceled || !res.filePaths || !res.filePaths.length) {
+        return { success: true, path: null };
+      }
+      return { success: true, path: res.filePaths[0] };
+    } catch (e) {
+      console.error('[FURAT] Error en furat:pick-colmena-excel:', e);
+      return { success: false, error: { code: 'PICK_FAILED', message: e.message } };
+    }
+  });
+  // 📦1172 — Conciliar los FURAT contra el Excel de Colmena.
+  ipcMain.handle('furat:conciliar', async (event, params) => {
+    return await conciliarFurat(params);
+  });
+  console.log('[K+AIRSST][FURAT][IPC][REGISTER][SUCCESS] handlers=10 (upload-file, list-metadata, get-analytics, create-folder, delete-folder, upsert-metadata, get-metadata-for-file, extract-metadata, pick-colmena-excel, conciliar)');
 }
 
 /**

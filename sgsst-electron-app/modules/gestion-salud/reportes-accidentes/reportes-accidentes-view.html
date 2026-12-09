@@ -6,7 +6,7 @@
     <title>FURAT - Gestión de Reportes de Accidentes</title>
   <link rel="stylesheet" href="../../../assets/css/google-fonts.css">
     <link rel="stylesheet" href="../../../assets/css/font-awesome.min.css">
-    <link rel="stylesheet" href="reportes-accidentes-view.css?v=FURAT-20261207-v5-analisis">
+    <link rel="stylesheet" href="reportes-accidentes-view.css?v=FURAT-20261207-v6-conciliacion">
 </head>
 <body>
     <div class="furat-app">
@@ -51,6 +51,14 @@
                 <button class="em-tab" data-view="library" role="tab">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 14l1.45-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.55 6a2 2 0 0 1-1.94 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.93a2 2 0 0 1 1.66.9l.82 1.2a2 2 0 0 0 1.66.9H18a2 2 0 0 1 2 2v2"/></svg>
                     <span>Biblioteca</span>
+                </button>
+                <!-- 📦1172 — Conciliación con la ARL. El 3.2.1 guarda los FURAT
+                     que la empresa radicó; esta vista los cruza contra el
+                     reporte de Colmena (Oficina Virtual) para ver si existen
+                     de verdad en la ARL. -->
+                <button class="em-tab" data-view="conciliation" role="tab">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M5 8l7-5 7 5"/><path d="M5 16l7 5 7-5"/></svg>
+                    <span>Conciliación</span>
                 </button>
             </nav>
         </header>
@@ -339,6 +347,51 @@
                                     <p>O usá la búsqueda para encontrar un reporte específico por nombre.</p>
                                 </div>
                             </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 📦1172 — CONCILIACIÓN CON LA ARL (Colmena Seguros).
+                 Tres preguntas, una por lista:
+                   1 · ¿Qué FURAT de la carpeta NO está en la ARL?
+                   2 · ¿Qué caso tiene la ARL y acá no hay PDF?
+                   3 · ¿Está el mismo caso con datos distintos?
+                 La llave de cruce es el NÚMERO DE RADICADO (la primera línea
+                 del PDF contra la columna de radicado del Excel de Colmena).
+                 Leer NO es guardar: la conciliación no escribe en la base. -->
+            <section class="furat-view" id="viewConciliation">
+                <div class="furat-conc">
+                    <div class="furat-card">
+                        <div class="furat-card__header">
+                            <h3><i class="fas fa-scale-balanced"></i> Conciliación con la ARL</h3>
+                            <span class="furat-card__hint" id="concHint">Sin archivo de Colmena</span>
+                        </div>
+                        <div class="furat-card__body">
+                            <div class="furat-conc__actions">
+                                <button type="button" class="furat-btn furat-btn--secondary" id="pickColmenaExcelBtn">
+                                    <i class="fas fa-file-excel" aria-hidden="true"></i>
+                                    <span>Importar Excel de Colmena</span>
+                                </button>
+                                <button type="button" class="furat-btn furat-btn--secondary" id="reloadConciliationBtn" hidden>
+                                    <i class="fas fa-rotate" aria-hidden="true"></i>
+                                    <span>Volver a conciliar</span>
+                                </button>
+                                <span class="furat-conc__file" id="concFileName"></span>
+                            </div>
+
+                            <div class="furat-empty-state" id="concEmpty">
+                                <i class="fas fa-file-excel" aria-hidden="true"></i>
+                                <p>Elegí el Excel que exportaste de la Oficina Virtual de Colmena</p>
+                                <p class="furat-conc__hint">Reportes → Accidentalidad - Enfermedad Laboral → Eventos Accidente y Enfermedad Laboral por Empresa → Exportar Reporte</p>
+                            </div>
+
+                            <div class="furat-conc__results" id="concResults" hidden>
+                                <div class="furat-conc__summary" id="concSummary"></div>
+                                <div class="furat-conc__lists" id="concLists"></div>
+                            </div>
+
+                            <div class="furat-conc__avisos" id="concAvisos"></div>
                         </div>
                     </div>
                 </div>
@@ -692,7 +745,7 @@
     <!-- 📦676 — Sistema de notificaciones moderno unificado (KAIRToast).
          Se autoinstancia en window.KAIRToast. Mismo sistema que el resto de la app. -->
     <script src="../../../assets/js/kair-toast.js?v=TOAST-20260930-realm-fix"></script>
-    <script src="reportes-accidentes-viewer.js?v=FURAT-20261207-v5-analisis"></script>
+    <script src="reportes-accidentes-viewer.js?v=FURAT-20261207-v6-conciliacion"></script>
     <!-- 📦608-fix15 — File-viewer bundle (IIFE web-full) + helper genérico -->
     <script src="../../../renderer/file-viewer-assets/flyfish-file-viewer-web-full.iife.js"></script>
     <script src="../../../shared/file-viewer.js"></script>

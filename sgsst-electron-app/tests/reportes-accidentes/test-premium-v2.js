@@ -91,8 +91,8 @@ check('Tabs: hover solo cambia el color (sin fondo)',
 check('Tabs: contrato conservado (.em-tabs/.em-tab/.em-tab--active + data-view)',
   html.includes('class="em-tabs"') && html.includes('class="em-tab em-tab--active"') &&
   html.includes('data-view="dashboard"') && html.includes('data-view="library"'));
-check('Tabs: los 2 tabs usan SVG inline (sin FA)',
-  (html.match(/<button class="em-tab[^"]*"[^>]*>\s*<svg/g) || []).length === 2);
+check('Tabs: los 3 tabs usan SVG inline (sin FA)',
+  (html.match(/<button class="em-tab[^"]*"[^>]*>\s*<svg/g) || []).length === 3);
 
 // ══════════════ D. MODO OSCURO (2 atributos) ══════════════
 check('Dark: el selector ^="dark" cubre dark Y dark-legacy sin duplicar reglas',
