@@ -1,0 +1,791 @@
+// main/test-plan-informe-1183.js
+// 📦1183 · El Informe Gerencial del Plan de Trabajo: un documento que se puede descargar.
+//
+// -- Por qué este test existe --
+// La tarjeta "Informe Gerencial" del portal era un alert que no hacia nada: la
+// pantalla prometia un PDF que no existia. Ahora hay una TERCERA PESTANA dentro
+// de la vista del cronograma (no una pantalla aparte) que arma el documento con
+// el MISMO dato del dashboard, y un puente que lo baja en PDF.
+//
+// Lo que este test fija:
+//   · La pestaña del informe existe, se puede abrir y MUESTRA el dato.
+//   · El informe cuenta CELDAS (no actividades) y sus numeros son los del KPI.
+//   · La tabla mensual suma lo que dice el KPI; las lineas y los puntos
+//     criticos salen del dato, no de un texto escrito a mano.
+//   · El PDF que se descarga DICE los numeros reales (se arma con el codigo bajo
+//     prueba, se LEE y se compara: un PDF que no se lee no esta verificado).
+//   · La conclusion no inventa vencidas que no hay.
+//   · Cada actividad pendiente dice a que grupo padre y subgrupo pertenece,
+//     y las pendientes van en una TARJETA por grupo.
+//   · El puente (preload -> renderer -> main) esta completo y la tarjeta ya
+//     no es un alert.
+//
+// Uso: node main/test-plan-informe-1183.js
+
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const url = require('url');
+
+const APP = path.join(__dirname, '..');
+const leer = rel => fs.readFileSync(path.join(APP, rel), 'utf8');
+
+const ORIGINAL = {
+    vista: leer('modules/gestion-integral/plan-trabajo/plan-view.html'),
+    logica: leer('modules/gestion-integral/plan-trabajo/plan-trabajo-logic.js'),
+    homeHtml: leer('modules/gestion-integral/plan-trabajo/plan-home.html'),
+    homeJs: leer('modules/gestion-integral/plan-trabajo/plan-home.js'),
+    preload: leer('preload.js'),
+    renderer: leer('renderer.js'),
+    main: leer('main.js'),
+    idx: leer('index.html'),
+    pdf: leer('main/plan-informe-pdf.js')
+};
+
+// ── Mutar sin String.replace con $ (trampa del PROMPT.md) ────────────────
+function mutar(texto, antes, despues) {
+    const partes = String(texto).split(antes);
+    if (partes.length !== 2) {
+        throw new Error('la mutacion no aplico (no estaba o estaba mas de una vez): ' + String(antes).slice(0, 70));
+    }
+    return partes.join(despues);
+}
+
+// ── Extraer una funcion por su nombre ─────────────────────────────────────
+function extraerFns(src, nombres) {
+    let out = '';
+    nombres.forEach(function (n) {
+        let i = src.indexOf('function ' + n + '(');
+        if (i < 0) throw new Error('no se encontro la funcion ' + n);
+        /* 📦1183 · Si la funcion es "async", el "async" es parte de ella:
+           sin el, el "await" de adentro se queda solo y el bloque no compila. */
+        if (src.slice(Math.max(0, i - 6), i) === 'async ') i -= 6;
+        const j = src.indexOf('\n}\n', i);
+        if (j < 0) throw new Error('no se pudo cerrar la funcion ' + n);
+        out += src.slice(i, j + 3) + '\n';
+    });
+    return out;
+}
+
+// ── Extraer un bloque suelto (los listeners de los botones) ───────────────
+function extraerDespues(src, marcador) {
+    const i = src.indexOf(marcador);
+    if (i < 0) throw new Error('no se encontro el bloque: ' + marcador);
+    const j = src.indexOf('\n\n', i);
+    return src.slice(i, j < 0 ? src.length : j);
+}
+
+// ── Barrido de caracteres prohibidos ──────────────────────────────────────
+function barrido(s) {
+    const malas = [];
+    for (const c of String(s || '')) {
+        const q = c.codePointAt(0);
+        const esCJK = (q >= 0x4e00 && q <= 0x9fff) || (q >= 0x3400 && q <= 0x4dbf) ||
+                      (q >= 0xf900 && q <= 0xfaff) || (q >= 0x3000 && q <= 0x303f) ||
+                      (q >= 0xff00 && q <= 0xffef);
+        const esCirilico = (q >= 0x0400 && q <= 0x04ff) || (q >= 0x0500 && q <= 0x052f);
+        const esHangul = (q >= 0xac00 && q <= 0xd7af) || (q >= 0x1100 && q <= 0x11ff) ||
+                         (q >= 0x3130 && q <= 0x318f);
+        if (esCJK || esCirilico || esHangul) malas.push('U+' + q.toString(16).toUpperCase());
+    }
+    return malas;
+}
+
+function eolDe(txt) {
+    const s = String(txt || '');
+    const crlf = (s.match(/\r\n/g) || []).length;
+    const lf = (s.match(/(?<!\r)\n/g) || []).length;
+    if (crlf === 0) return 'LF';
+    if (lf === 0) return 'CRLF';
+    return 'MIXTO';
+}
+
+// ── El fixture: el mismo plan de siempre, contado a mano ─────────────────
+const ANIO = new Date().getFullYear();
+const MES_ACTUAL = new Date().getMonth();
+
+function m12(pares) {
+    const out = new Array(12).fill('');
+    Object.keys(pares).forEach(function (k) { out[Number(k)] = pares[k]; });
+    return out;
+}
+function item(id, name, level, type, months) {
+    return {
+        id: id, rowIndex: id + 8, name: name, level: level, type: type, expanded: true,
+        responsible: 'Profesional SST', months: months, observations: '', avance: '', estado: ''
+    };
+}
+function fixture() {
+    const items = [];
+    let id = 1;
+    items.push(item(id++, 'MEDICINA PREVENTIVA Y DEL TRABAJO', 1, 'header', m12({})));
+    items.push(item(id++, 'PLANEAR', 2, 'header', m12({ 4: 'P' })));
+    for (let i = 0; i < 40; i++) {
+        items.push(item(id++, 'Actividad trimestral ' + (i + 1), 4, 'activity', m12({ 0: 'C', 1: 'C', 2: 'C' })));
+    }
+    items.push(item(id++, 'Actividad con c minuscula', 4, 'activity', m12({ 3: 'c' })));
+    items.push(item(id++, 'Actividad con espacios', 4, 'activity', m12({ 4: ' C ' })));
+    items.push(item(id++, 'Actividad con p minuscula', 4, 'activity', m12({ 5: 'p' })));
+    items.push(item(id++, 'Actividad P en diciembre', 4, 'activity', m12({ 11: 'P' })));
+    items.push(item(id++, 'Actividad mixta', 4, 'activity', m12({ 6: 'C', 7: 'P' })));
+    items.push(item(id++, 'Actividad sin marca', 4, 'activity', m12({})));
+    items.push(item(id++, 'SEGURIDAD INDUSTRIAL', 1, 'header', m12({})));
+    items.push(item(id++, 'Actividad septiembre', 4, 'activity', m12({ 8: 'C' })));
+    items.push(item(id++, 'Actividad octubre', 4, 'activity', m12({ 9: 'P' })));
+    items.push(item(id++, 'Actividad sin marca 2', 4, 'activity', m12({})));
+    return items;
+}
+
+// Lo que el fixture DICE (contado a mano, sin tocar el codigo de produccion):
+// 124 C · 4 P · 128 celdas con marca · 49 actividades · 44 con avance ·
+// 3 solo pendientes · 2 sin marcar · 97% de ejecucion.
+// Las P que caen en meses ya cerrados (los meses < al que corre) son las
+// vencidas; las demas NO son vencidas.
+const ESPERADO = {
+    celdasC: 124,
+    celdasP: 4,
+    programadas: 128,
+    pct: 97,
+    actividades: 49,
+    conAvance: 44,
+    soloPendientes: 3,
+    sinProgramar: 2,
+    vencidas: [5, 7, 9].filter(function (i) { return i < MES_ACTUAL; }).length,
+    /* 📦1184 · Las actividades con celdas pendientes. Da igual el mes: la
+       lista las trae TODAS; el mes solo decide si va marcada como vencida. */
+    pendientes: [
+        { nombre: 'Actividad con p minuscula', mes: 5 },
+        { nombre: 'Actividad mixta', mes: 7 },
+        { nombre: 'Actividad octubre', mes: 9 },
+        { nombre: 'Actividad P en diciembre', mes: 11 }
+    ]
+};
+
+// ── La pantalla montada (jsdom) ───────────────────────────────────────────
+let JSDOM = null;
+try { JSDOM = require('jsdom').JSDOM; } catch (e) { JSDOM = null; }
+
+const FN_VISTA = [
+    'esc', 'buildArbol', 'computeDerived', 'escala', 'el', 'rowHtml', 'makeTip',
+    'renderEstado', 'renderAvance', 'renderTrim', 'renderMes', 'renderCat', 'renderRadar',
+    'renderCharts', 'renderHero', 'refreshRadarCards', 'serieKpi', 'curvaPlanSVG',
+    'setChipKpi', 'pintarCurvasKpi', 'pintarKpiCards', 'pintarSinProgramar', 'refreshDashboard',
+    'actividadesDelPlan', 'rutasDeActividades', 'mesesCerradosInforme', 'actividadesPendientesInforme',
+    'gruposDePendientesInforme',
+    'pctLineaInforme', 'lineaConMenorAvanceInforme', 'textoResumenInforme',
+    'textoConclusionInforme', 'datosParaInforme', 'renderInforme', 'descargarInforme',
+    'switchTab'
+];
+
+function montar(src) {
+    if (!JSDOM) return { ok: false, detalle: 'jsdom no esta disponible' };
+    let dom = null;
+    try {
+        dom = new JSDOM(src, { runScripts: 'outside-only', url: 'http://localhost/' });
+    } catch (e) {
+        return { ok: false, detalle: 'jsdom no pudo crear el DOM: ' + (e && e.message) };
+    }
+    const w = dom.window;
+    const d = w.document;
+    let codigo = '';
+    try {
+        codigo = extraerFns(src, FN_VISTA) + '\n'
+            + extraerDespues(src, "tabDash.addEventListener('click'") + '\n'
+            + extraerDespues(src, 'var btnInformePdf = document.getElementById(');
+    } catch (e) {
+        return { ok: false, detalle: 'no se pudo extraer el bloque: ' + e.message };
+    }
+    const sandbox = {
+        document: d,
+        window: w,
+        console: { log: function () {}, warn: function () {}, error: function () {} },
+        MESES: ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'],
+        NS: 'http://www.w3.org/2000/svg',
+        REAL: { periodsData: {}, availableFilesMap: {}, demo: false, company: 'Tempoactiva Est SAS' },
+        anioSel: ANIO,
+        POR_MES: [],
+        CATEGORIAS: [],
+        KPI: {},
+        ESTADOS_BARRAS: [],
+        ARBOL: [],
+        log: function () {},
+        toast: function () {},
+        dashboardPendiente: false,
+        setTimeout: setTimeout
+    };
+    sandbox.$ = function (s, c) { return (c || d).querySelector(s); };
+    sandbox.$all = function (s, c) { return Array.prototype.slice.call((c || d).querySelectorAll(s)); };
+    // Las referencias de las pestanas (en el codigo real son "var" sueltas):
+    // se definen ANTES de correr el bloque, porque los listeners las usan.
+    const camel = id => id.replace(/-([a-z])/g, function (m, c) { return c.toUpperCase(); });
+    ['tab-dash', 'tab-cron', 'tab-informe'].forEach(function (id) { sandbox[camel(id)] = d.getElementById(id); });
+    ['view-dash', 'view-cron', 'view-informe'].forEach(function (id) { sandbox[camel(id)] = d.getElementById(id); });
+    vm.createContext(sandbox);
+    try {
+        vm.runInContext(codigo, sandbox, { filename: 'plan-view.html' });
+    } catch (e) {
+        return { ok: false, detalle: 'el bloque tiro: ' + (e && e.message) };
+    }
+
+    const items = fixture();
+    sandbox.REAL.periodsData[String(ANIO)] = items;
+    sandbox.REAL.availableFilesMap[String(ANIO)] = 'GI-FO-045 PLAN DE TRABAJO ANUAL ' + ANIO + ' SST.xlsx';
+    sandbox.ARBOL = sandbox.buildArbol(items);
+    sandbox.refreshDashboard();
+    return { ok: true, w: w, d: d, sandbox: sandbox, items: items };
+}
+
+// ── El PDF: se arma con el codigo BAJO PRUEBA y se LEE (pdf-lib + pdf.js) ─
+function builderDelPdf(src) {
+    const pdfLib = require('pdf-lib');
+    /* 📦1183 · El módulo se ejecuta con "new Function" y NO con vm.createContext:
+       en un vm los arrays son de OTRO realm y pdf-lib valida el tamaño de la
+       página con "instanceof Array" (medido: TypeError page must be of type
+       ... but was actually of type NaN). Con new Function el código corre en
+       ESTE realm y las mordidas siguen mutando el código real. */
+    const mod = { exports: {} };
+    const req = function (m) { return m === 'pdf-lib' ? pdfLib : require(m); };
+    const fn = new Function('require', 'module', 'exports', 'Buffer',
+        src + '\n;return module.exports;');
+    const salida = fn(req, mod, mod.exports, Buffer);
+    return salida.construirInformePdf;
+}
+
+async function textoDelPdf(srcPdf, datos) {
+    const construir = builderDelPdf(srcPdf);
+    const bytes = await construir(datos);
+    const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+    /* 📦1183 · En Windows la ruta de las fuentes NO sirve: pdf.js la exige
+       como URL (medido: "Invalid factory url ... must include trailing slash").
+       Con pathToFileURL la arma bien y el PDF se lee. */
+    const fuentes = url.pathToFileURL(
+        path.join(APP, 'node_modules', 'pdfjs-dist', 'standard_fonts') + path.sep
+    ).href;
+    /* pdf.js avisa por consola que no pudo bajar las fuentes liberacion (no las
+       usa para el texto): se silencia para que el test no ensucie la salida. */
+    const silencio = { warn: console.warn, error: console.error, log: console.log };
+    console.warn = function () {};
+    console.error = function () {};
+    try {
+        const doc = await pdfjs.getDocument({
+            data: new Uint8Array(bytes),
+            standardFontDataUrl: fuentes
+        }).promise;
+        let texto = '';
+        for (let i = 1; i <= doc.numPages; i++) {
+            const page = await doc.getPage(i);
+            const content = await page.getTextContent();
+            texto += content.items.map(function (it) { return it.str; }).join(' ') + '\n';
+        }
+        return { bytes: bytes, texto: texto, paginas: doc.numPages };
+    } finally {
+        console.warn = silencio.warn;
+        console.error = silencio.error;
+        console.log = silencio.log;
+    }
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+// LOS CHECKS
+// ═════════════════════════════════════════════════════════════════════════
+async function evaluar(F) {
+    const checks = [];
+    const ok = function (nombre, cond, extra) {
+        checks.push({ c: !!cond, n: nombre, e: extra === undefined ? '' : String(extra) });
+    };
+
+    /* ══ 1 · LA PESTAÑA Y EL DOCUMENTO ══ */
+    const M = montar(F.vista);
+    ok('1) la pantalla se monta con el plan del fixture', M.ok, M.detalle || '');
+    if (!M.ok) {
+        return { total: checks.length, checks: checks, rojos: checks.filter(c => !c.c).map(c => c.n + (c.e ? '  [' + c.e + ']' : '')) };
+    }
+    const S = M.sandbox;
+    const d = M.d;
+
+    const tabInforme = d.getElementById('tab-informe');
+    ok('2) la pestana del Informe Gerencial existe', !!tabInforme);
+    const pestanas = d.querySelectorAll('.kair-tabs .kair-tab');
+    ok('2) el plan tiene tres pestanas (dashboard, cronograma, informe)', pestanas.length === 3, 'pestanas=' + pestanas.length);
+
+    S.switchTab('informe');
+    ok('3) al abrir la pestana del informe queda activa y se ve su vista',
+        !!tabInforme && tabInforme.getAttribute('aria-selected') === 'true' &&
+        d.getElementById('view-informe').hidden === false &&
+        d.getElementById('view-dash').hidden === true &&
+        d.getElementById('view-cron').hidden === true);
+
+    /* -- La pestaña se abre con un CLIC (no solo por la URL) -- */
+    S.switchTab('dash');
+    if (tabInforme) tabInforme.dispatchEvent(new M.w.MouseEvent('click', { bubbles: true }));
+    ok('3b) un clic en la pestaña del informe abre el documento',
+        d.getElementById('view-informe').hidden === false &&
+        d.getElementById('view-dash').hidden === true &&
+        d.getElementById('view-cron').hidden === true);
+
+    /* -- Las cifras del informe --
+       📦1183 · Cada indicador es una tarjeta con etiqueta, valor y nota. El
+       textContent del contenedor los junta SIN espacios ("Celdas programadas128
+       con marca..."), asi que se leen tarjeta por tarjeta. */
+    const tarjetas = Array.prototype.slice.call(d.querySelectorAll('#inf-kpis .kair-informe__kpi'));
+    const kpi = {};
+    tarjetas.forEach(function (c) {
+        const l = c.querySelector('.kair-informe__kpi-lbl');
+        const v = c.querySelector('.kair-informe__kpi-val');
+        const n = c.querySelector('.kair-informe__kpi-note');
+        if (l) kpi[l.textContent.trim()] = {
+            valor: v ? v.textContent.trim() : '',
+            nota: n ? n.textContent.trim() : ''
+        };
+    });
+    const textoKpis = tarjetas.map(function (c) {
+        return c.textContent.replace(/\s+/g, ' ').trim();
+    }).join(' | ');
+    ok('4) el informe cuenta CELDAS: 128 programadas, 124 ejecutadas y 4 pendientes',
+        !!kpi['Celdas programadas'] && kpi['Celdas programadas'].valor === String(ESPERADO.programadas) &&
+        !!kpi['Celdas ejecutadas'] && kpi['Celdas ejecutadas'].valor === String(ESPERADO.celdasC) &&
+        !!kpi['Celdas pendientes'] && kpi['Celdas pendientes'].valor === String(ESPERADO.celdasP),
+        textoKpis.slice(0, 200));
+    ok('5) el % de ejecucion del informe es el del plan (97%)',
+        !!kpi['% de ejecución'] && kpi['% de ejecución'].valor === ESPERADO.pct + '%', textoKpis.slice(0, 200));
+    ok('6) el informe tambien dice las actividades (49: 44 con avance, 3 por cumplir, 2 sin marcar)',
+        !!kpi['Actividades'] && kpi['Actividades'].valor === String(ESPERADO.actividades) &&
+        kpi['Actividades'].nota.indexOf(ESPERADO.conAvance + ' con avance') !== -1 &&
+        kpi['Actividades'].nota.indexOf(ESPERADO.soloPendientes + ' por cumplir') !== -1 &&
+        kpi['Actividades'].nota.indexOf(ESPERADO.sinProgramar + ' sin marcar') !== -1,
+        textoKpis.slice(0, 260));
+
+    /* -- La tabla mensual -- */
+    const filasMes = d.querySelectorAll('#inf-mensual tbody tr');
+    ok('7) la tabla mensual tiene los 12 meses mas el TOTAL', filasMes.length === 13, 'filas=' + filasMes.length);
+    let sumaE = 0, sumaP = 0;
+    filasMes.forEach(function (f, i) {
+        if (i < 12) {
+            const c = f.querySelectorAll('td');
+            sumaE += Number(c[1].textContent);
+            sumaP += Number(c[2].textContent);
+        }
+    });
+    ok('8) los meses suman las celdas del plan (124 ejecutadas y 4 pendientes)',
+        sumaE === ESPERADO.celdasC && sumaP === ESPERADO.celdasP, 'suma=' + sumaE + '/' + sumaP);
+    const totalRow = filasMes[12];
+    const celdasTotal = totalRow ? totalRow.querySelectorAll('td') : [];
+    ok('9) la fila TOTAL dice las mismas celdas que los meses',
+        celdasTotal.length === 4 && Number(celdasTotal[1].textContent) === ESPERADO.celdasC &&
+        Number(celdasTotal[2].textContent) === ESPERADO.celdasP,
+        celdasTotal.length ? celdasTotal[1].textContent + '/' + celdasTotal[2].textContent : 'sin fila');
+
+    /* -- 📦1185 · Las actividades SIN PROGRAMAR se ven en el tablero -- */
+    const sinProg = (S.KPI && S.KPI.sinProgramar) || 0;
+    const badges = d.querySelectorAll('.kair-card__sinprog');
+    ok('3d) todas las tarjetas del tablero dicen cuantas actividades hay sin programar',
+        badges.length === 5 &&
+        Array.prototype.every.call(badges, function (b) {
+          return b.textContent.indexOf(sinProg + ' act. sin programar') !== -1;
+        }),
+        'badges=' + badges.length + ' sinProg=' + sinProg + ' texto=' + (badges[0] ? badges[0].textContent : ''));
+    const cat = S.CATEGORIAS || [];
+    const conSp = cat.filter(function (c) { return (c.sp || 0) > 0; });
+    ok('3e) la tarjeta por linea dice cuantas actividades SIN PROGRAMAR tiene cada linea',
+        conSp.length === 2 && conSp.every(function (c) { return c.sp === 1; }),
+        JSON.stringify(cat.map(function (c) { return { n: c.n, sp: c.sp }; })));
+    ok('3f) el total de "sin programar" por linea es el mismo que el del KPI',
+        cat.reduce(function (a, c) { return a + (c.sp || 0); }, 0) === sinProg,
+        'suma=' + cat.reduce(function (a, c) { return a + (c.sp || 0); }, 0) + ' kpi=' + sinProg);
+
+    /* -- La tabla de lineas -- */
+    const filasLinea = d.querySelectorAll('#inf-lineas tbody tr');
+    ok('10) la tabla de lineas trae las lineas del plan con su %',
+        filasLinea.length === 2 && filasLinea[0].textContent.indexOf('MEDICINA PREVENTIVA Y DEL TRABAJO') !== -1 &&
+        filasLinea[0].textContent.indexOf('123') !== -1 && filasLinea[0].textContent.indexOf('98%') !== -1,
+        filasLinea.length ? filasLinea[0].textContent.replace(/\s+/g, ' ') : 'sin filas');
+
+    /* -- Las actividades pendientes del cronograma -- */
+    const pendientes = S.actividadesPendientesInforme();
+    const nombresPend = pendientes.map(function (p) { return p.nombre; });
+    const pendEsperados = ESPERADO.pendientes.map(function (p) { return p.nombre; });
+    ok('11) la lista trae TODAS las actividades pendientes (no solo las de mes ya cerrado)',
+        nombresPend.length === pendEsperados.length &&
+        pendEsperados.every(function (n) { return nombresPend.indexOf(n) !== -1; }),
+        'obtenidos=' + JSON.stringify(nombresPend) + ' esperados=' + JSON.stringify(pendEsperados));
+    const cerradasN = pendientes.filter(function (p) { return p.cerradas > 0; }).map(function (p) { return p.nombre; });
+    const enPlazoN = pendientes.filter(function (p) { return p.cerradas === 0; }).map(function (p) { return p.nombre; });
+    ok('12) primero las que tienen mes ya cerrado y despues las que estan en plazo',
+        cerradasN.length === ESPERADO.pendientes.filter(function (p) { return p.mes < MES_ACTUAL; }).length &&
+        nombresPend.slice(0, cerradasN.length).every(function (n) { return cerradasN.indexOf(n) !== -1; }) &&
+        nombresPend.slice(cerradasN.length).every(function (n) { return enPlazoN.indexOf(n) !== -1; }),
+        'cerradas=' + JSON.stringify(cerradasN) + ' enplazo=' + JSON.stringify(enPlazoN));
+    ok('13) una actividad con P en un mes abierto TAMBIEN sale (era la que faltaba)',
+        nombresPend.indexOf('Actividad P en diciembre') !== -1,
+        JSON.stringify(nombresPend));
+    const fichas = d.querySelectorAll('#inf-pendientes .kair-informe__pendiente');
+    const marcadas = d.querySelectorAll('#inf-pendientes .kair-informe__pendiente-vencida');
+    ok('13b) la pantalla lista las pendientes y marca las de mes ya cerrado',
+        fichas.length === pendEsperados.length && marcadas.length === cerradasN.length,
+        'fichas=' + fichas.length + ' marcadas=' + marcadas.length);
+    const notaPend = (d.getElementById('inf-pendientes-nota') || {}).textContent || '';
+    ok('13c) la nota dice cuantas actividades y cuantas celdas faltan',
+        notaPend.indexOf(pendEsperados.length + ' actividades pendientes') !== -1 &&
+        notaPend.indexOf('celdas por ejecutar') !== -1,
+        notaPend.slice(0, 160));
+
+    /* -- 📦1186 · Cada pendiente dice a que grupo padre y subgrupo pertenece -- */
+    const rutaDe = function (nombre) {
+        const p = pendientes.filter(function (x) { return x.nombre === nombre; })[0];
+        return p ? (p.ruta || []) : null;
+    };
+    const rMed = rutaDe('Actividad con p minuscula');
+    const rSeg = rutaDe('Actividad octubre');
+    ok('13d) cada pendiente lleva su ruta (grupo padre > subgrupo > fase)',
+        !!rMed && rMed.length === 2 &&
+        rMed[0] === 'MEDICINA PREVENTIVA Y DEL TRABAJO' && rMed[1] === 'PLANEAR' &&
+        !!rSeg && rSeg.length === 1 && rSeg[0] === 'SEGURIDAD INDUSTRIAL',
+        'med=' + JSON.stringify(rMed) + ' seg=' + JSON.stringify(rSeg));
+    const htmlPend = (d.getElementById('inf-pendientes') || {}).innerHTML || '';
+    ok('13e) la ruta va en la TARJETA del grupo, no repetida en cada actividad',
+        htmlPend.indexOf('kair-informe__grupo-ruta') !== -1 &&
+        htmlPend.indexOf('kair-informe__pendiente-ruta') === -1 &&
+        htmlPend.indexOf('MEDICINA PREVENTIVA Y DEL TRABAJO') !== -1 &&
+        htmlPend.indexOf('PLANEAR') !== -1 &&
+        htmlPend.indexOf('SEGURIDAD INDUSTRIAL') !== -1,
+        htmlPend.slice(0, 200));
+
+    /* -- 📦1187 · Las pendientes van en una TARJETA POR GRUPO -- */
+    const datosPantalla = S.datosParaInforme();
+    const gruposPantalla = datosPantalla.grupos || [];
+    const tarjetasGrupo = d.querySelectorAll('#inf-pendientes .kair-informe__grupo');
+    ok('13f) hay una tarjeta por grupo y cada tarjeta dice su ruta',
+        gruposPantalla.length > 0 &&
+        tarjetasGrupo.length === gruposPantalla.length &&
+        Array.prototype.every.call(tarjetasGrupo, function (t, i) {
+            const r = t.querySelector('.kair-informe__grupo-ruta');
+            const g = gruposPantalla[i];
+            return !!r && !!g && r.textContent.replace(/\s+/g, '') === g.ruta.join('›').replace(/\s+/g, '');
+        }),
+        'tarjetas=' + tarjetasGrupo.length + ' grupos=' + gruposPantalla.length +
+        ' rutas=' + JSON.stringify(gruposPantalla.map(function (g) { return g.ruta; })));
+    /* 📦1187 · La tarjeta de un grupo con meses ya cerrados se marca en rojo. */
+    const urgentes = gruposPantalla.filter(function (g) { return (g.urgentes || 0) > 0; });
+    ok('13h) la tarjeta de un grupo con meses ya cerrados se marca en rojo',
+        urgentes.length > 0 &&
+        Array.prototype.every.call(tarjetasGrupo, function (t, i) {
+            const g = gruposPantalla[i];
+            const marcada = t.className.indexOf('kair-informe__grupo--urgente') !== -1;
+            return marcada === ((g.urgentes || 0) > 0);
+        }),
+        'urgentes=' + urgentes.length + ' de ' + gruposPantalla.length);
+
+    const sumaAct = gruposPantalla.reduce(function (a, g) { return a + (g.nAct || 0); }, 0);
+    const sumaCel = gruposPantalla.reduce(function (a, g) { return a + (g.nCeldas || 0); }, 0);
+    ok('13g) las cuentas de las tarjetas por grupo cuadran con el total',
+        sumaAct === pendientes.length &&
+        sumaCel === (datosPantalla.pendientesCeldas || 0) &&
+        Array.prototype.every.call(tarjetasGrupo, function (t, i) {
+            return t.querySelectorAll('.kair-informe__pendiente').length === gruposPantalla[i].nAct;
+        }),
+        'act=' + sumaAct + '/' + pendientes.length + ' cel=' + sumaCel + '/' + datosPantalla.pendientesCeldas);
+
+    /* -- El resumen y la conclusion -- */
+    const resumen = (d.getElementById('inf-resumen') || {}).textContent || '';
+    ok('14) el resumen dice las celdas con marca (128) y no las actividades',
+        resumen.indexOf('128 celdas con marca') !== -1 && resumen.indexOf('49 celdas') === -1,
+        resumen.slice(0, 210));
+    const conclusion = (d.getElementById('inf-conclusion') || {}).textContent || '';
+    if (ESPERADO.vencidas === 0) {
+        ok('15) sin vencidas, la conclusion dice que NO hay celdas vencidas',
+            conclusion.toLowerCase().indexOf('ninguna celda pendiente está en un mes ya cerrado') !== -1,
+            conclusion.slice(0, 210));
+    } else if (ESPERADO.vencidas === 1) {
+        ok('15) la conclusion nombra la vencida que hay (1) y no dice "las 1 celdas"',
+            conclusion.indexOf('1 celda pendiente') !== -1 &&
+            conclusion.indexOf('las 1 celdas') === -1,
+            conclusion.slice(0, 210));
+    } else {
+        ok('15) la conclusion nombra las vencidas que hay (' + ESPERADO.vencidas + ')',
+            conclusion.indexOf(ESPERADO.vencidas + ' celdas pendientes') !== -1,
+            conclusion.slice(0, 210));
+    }
+
+    /* -- El boton de PDF -- */
+    let pedido = null;
+    S.callParentAPI = function (tipo, payload) {
+        pedido = { tipo: tipo, payload: payload };
+        return Promise.resolve({ success: true, data: { nombre: 'informe.pdf' } });
+    };
+    const btn = d.getElementById('btn-informe-pdf');
+    if (btn) btn.dispatchEvent(new M.w.MouseEvent('click', { bubbles: true }));
+    await new Promise(function (r) { setTimeout(r, 30); });
+    ok('16) el boton pide el PDF al proceso principal con el resumen del plan',
+        !!pedido && pedido.tipo === 'generar-informe-gerencial-pdf' &&
+        pedido.payload && pedido.payload.datos && pedido.payload.datos.kpi.programadas === ESPERADO.programadas,
+        pedido ? pedido.tipo : 'no pidio nada');
+
+    /* ══ 2 · EL PDF: SE ARMA Y DICE LOS NUMEROS ══ */
+    const datos = S.datosParaInforme();
+    let pdf = null;
+    try {
+        pdf = await textoDelPdf(F.pdf, datos);
+    } catch (e) {
+        ok('17) el PDF se arma y se puede leer', false, e && (e.message + ' | ' +
+            String((e && e.stack) || '').split('\n').slice(0, 5).join(' ')));
+    }
+    if (pdf) {
+        ok('17) el PDF se arma y se puede leer', pdf.bytes.length > 500 && pdf.paginas >= 1,
+            'bytes=' + pdf.bytes.length + ' paginas=' + pdf.paginas);
+        const t = pdf.texto.replace(/\s+/g, ' ');
+        ok('18) el PDF dice los numeros reales del plan (128 celdas, 124 ejecutadas, 97%)',
+            t.indexOf('Celdas programadas 128') !== -1 &&
+            t.indexOf('Celdas ejecutadas 124') !== -1 &&
+            t.indexOf('97%') !== -1,
+            t.slice(0, 210));
+        ok('19) el PDF trae el resumen y la conclusion',
+            t.indexOf('1 · RESUMEN EJECUTIVO') !== -1 && t.indexOf('6 · CONCLUSIÓN') !== -1,
+            t.slice(0, 170));
+        ok('20) el PDF tampoco inventa: dice las actividades del plan (49 y 44 con avance)',
+            t.indexOf('Actividades 49') !== -1 && t.indexOf('44 con avance') !== -1,
+            t.slice(0, 230));
+        ok('20c) el PDF lista las pendientes EN PLAZO tambien (no solo las vencidas)',
+            t.indexOf('5 · ACTIVIDADES PENDIENTES') !== -1 &&
+            t.indexOf('Actividad P en diciembre') !== -1,
+            t.slice(0, 230));
+        ok('20d) el PDF agrupa las pendientes: una tarjeta por grupo',
+            t.indexOf('MEDICINA PREVENTIVA Y DEL TRABAJO') !== -1 &&
+            t.indexOf('PLANEAR') !== -1 &&
+            t.indexOf(' act. · ') !== -1,
+            t.slice(0, 230));
+
+        /* -- Un plan grande NO se corta: el PDF pagina -- */
+        /* 📦1187 · El PDF sin grupos (un resumen viejo) no se rompe: dibuja
+           la lista sola. */
+        let pdfSinGrupos = null;
+        try {
+            const sinGrupos = Object.assign({}, datos);
+            delete sinGrupos.grupos;
+            pdfSinGrupos = await textoDelPdf(F.pdf, sinGrupos);
+        } catch (e) {
+            ok('20e) el PDF sin grupos no se rompe', false, e && e.message);
+        }
+        if (pdfSinGrupos) {
+            ok('20e) el PDF sin grupos no se rompe: dibuja la lista sola',
+                pdfSinGrupos.bytes.length > 500 &&
+                pdfSinGrupos.texto.indexOf('Actividad con p minuscula') !== -1,
+                'bytes=' + pdfSinGrupos.bytes.length);
+        }
+
+        /* -- Un plan grande NO se corta: el PDF pagina -- */
+        const grande = Object.assign({}, datos, {
+            lineas: (datos.lineas || []).concat(Array.from({ length: 30 }, function (_, i) {
+                return { n: 'LINEA DE PRUEBA ' + (i + 1), e: 10 + i, p: i, pct: 90 };
+            })),
+            pendientes: (datos.pendientes || []).concat(Array.from({ length: 12 }, function (_, i) {
+                return { nombre: 'CRITICO DE PRUEBA ' + (i + 1), resp: 'Profesional SST', linea: 'MEDICINA', n: 1, meses: ['Mayo'], cerradas: 0 };
+            })),
+            /* 📦1187 · Los grupos del plan largo: las mismas 12 actividades,
+               en su propia tarjeta de grupo (si no, el PDF dibuja los
+               grupos viejos y estas actividades no salen). */
+            grupos: (datos.grupos || []).concat([{
+                ruta: ['LINEA DE PRUEBA'],
+                nAct: 12,
+                nCeldas: 12,
+                urgentes: 0,
+                items: Array.from({ length: 12 }, function (_, i) {
+                    return { nombre: 'CRITICO DE PRUEBA ' + (i + 1), resp: 'Profesional SST', linea: 'MEDICINA', n: 1, meses: ['Mayo'], cerradas: 0 };
+                })
+            }]),
+            pendientesCeldas: (datos.pendientesCeldas || 0) + 12
+        });
+        let pdfGrande = null;
+        try {
+            pdfGrande = await textoDelPdf(F.pdf, grande);
+        } catch (e) {
+            ok('20b) un plan largo pagina en vez de cortarse', false, e && e.message);
+        }
+        if (pdfGrande) {
+            const tg = pdfGrande.texto.replace(/\s+/g, ' ');
+            ok('20b) un plan largo pagina en vez de cortarse (nada se queda afuera)',
+                pdfGrande.paginas > 1 &&
+                tg.indexOf('LINEA DE PRUEBA 30') !== -1 &&
+                tg.indexOf('CRITICO DE PRUEBA 12') !== -1,
+                'paginas=' + pdfGrande.paginas + ' len=' + tg.length);
+        }
+    }
+
+    /* ══ 3 · EL PUENTE Y LA TARJETA ══ */
+    ok('21) preload expone la api del informe',
+        F.preload.indexOf('generarInformeGerencialPdf') !== -1 &&
+        F.preload.indexOf("ipcRenderer.invoke('generar-informe-gerencial-pdf'") !== -1);
+    ok('22) renderer enruta el pedido del informe',
+        F.renderer.indexOf("case 'generar-informe-gerencial-pdf-request':") !== -1 &&
+        F.renderer.indexOf('window.electronAPI.generarInformeGerencialPdf') !== -1);
+    ok('23) main registra el handler y le pregunta al usuario donde guardarlo',
+        F.main.indexOf("ipcMain.handle('generar-informe-gerencial-pdf'") !== -1 &&
+        F.main.indexOf('construirInformePdf(datos)') !== -1 &&
+        F.main.indexOf('dialog.showSaveDialog') !== -1);
+
+    ok('24) la tarjeta del portal ya no es un alert: abre el informe',
+        F.homeJs.indexOf('enterInformeGerencial') !== -1 &&
+        F.homeJs.indexOf('Función: Informe Gerencial') === -1);
+    ok('25) la tarjeta dice lo que hace',
+        F.homeHtml.indexOf('Ver el resumen ejecutivo del plan y descargarlo en PDF.') !== -1);
+    ok('26) la vista del informe se abre con ?vista=informe',
+        F.logica.indexOf('enterInformeGerencial') !== -1 &&
+        F.logica.indexOf('&vista=informe') !== -1);
+    ok('27) el sello de la logica subio',
+        F.idx.indexOf('plan-trabajo-logic.js?v=PLAN-20261210-v16-informe') !== -1,
+        (F.idx.match(/plan-trabajo-logic\.js\?v=([^"']+)/) || [])[1]);
+    /* 📦1183 · El sello del iframe se sube cada vez que cambia la vista: si
+       no, la app muestra la copia vieja del informe. */
+    var sellosIframe = F.logica.split('plan-view.html?v=PLAN-20261210-v18-informe').length - 1;
+    ok('28) el sello del iframe de la vista subio y esta en las dos URLs',
+        sellosIframe === 2,
+        'sellos=' + sellosIframe);
+
+    /* ══ 4 · EOL Y CARACTERES ══ */
+    ok('29) cada archivo conserva su EOL',
+        eolDe(F.vista) === 'LF' && eolDe(F.logica) === 'CRLF' && eolDe(F.homeHtml) === 'LF' &&
+        eolDe(F.homeJs) === 'LF' && eolDe(F.preload) === 'LF' && eolDe(F.renderer) === 'CRLF' &&
+        eolDe(F.main) === 'LF' && eolDe(F.idx) === 'LF' && eolDe(F.pdf) === 'LF',
+        [eolDe(F.vista), eolDe(F.logica), eolDe(F.homeHtml), eolDe(F.homeJs),
+         eolDe(F.preload), eolDe(F.renderer), eolDe(F.main), eolDe(F.idx), eolDe(F.pdf)].join(' | '));
+    const malas = barrido(F.vista).concat(barrido(F.logica), barrido(F.homeHtml), barrido(F.homeJs),
+        barrido(F.preload), barrido(F.renderer), barrido(F.main), barrido(F.idx), barrido(F.pdf));
+    ok('30) sin CJK, cirilico ni hangul en lo que se toco', malas.length === 0, malas.join(','));
+
+    return {
+        total: checks.length,
+        checks: checks,
+        rojos: checks.filter(c => !c.c).map(c => c.n + (c.e ? '  [' + c.e + ']' : ''))
+    };
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+// LAS MORDIDAS
+// ═════════════════════════════════════════════════════════════════════════
+function construirMordidas() {
+    return [
+        {
+            nombre: 'el informe cuenta actividades en vez de celdas',
+            muta: function (A) {
+                A.vista = mutar(A.vista,
+                    '      programadas: k.programadas || 0,',
+                    '      programadas: k.actividades || 0,');
+            }
+        },
+        {
+            nombre: 'el PDF se arma con un numero escrito a mano',
+            muta: function (A) {
+                A.pdf = mutar(A.pdf,
+                    "    { label: 'Celdas programadas', valor: String(k.programadas || 0), nota: 'con marca en el Excel', color: COLOR.azul },",
+                    "    { label: 'Celdas programadas', valor: '87', nota: 'con marca en el Excel', color: COLOR.azul },");
+            }
+        },
+        {
+            nombre: 'la tarjeta del portal vuelve al alert',
+            muta: function (A) {
+                A.homeJs = mutar(A.homeJs,
+                    "function generateInforme() {\n    if (window.planPortalComponent && window.planPortalComponent.enterInformeGerencial) {\n        window.planPortalComponent.enterInformeGerencial();\n    } else {\n        alert('No se pudo abrir el Informe Gerencial.');\n    }\n}",
+                    "function generateInforme() {\n    alert('Función: Informe Gerencial\\n\\nEsta acción generará el informe gerencial del plan de trabajo anual.');\n}");
+            }
+        },
+        {
+            nombre: 'la conclusion inventa vencidas',
+            muta: function (A) {
+                A.vista = mutar(A.vista,
+                    "    return 'El plan va en ' + k.pct + '% de ejecución. ' + prio + ' ' + resto;",
+                    "    return 'El plan va en ' + k.pct + '% de ejecución. La prioridad inmediata son 9 celdas pendientes de meses ya cerrados.';");
+            }
+        },
+        {
+            nombre: 'las lineas vuelven a esconder las actividades sin programar',
+            muta: function (A) {
+                A.vista = mutar(A.vista,
+                    "      else { actsSinProgramar++; sp++; }",
+                    "      else { actsSinProgramar++; }");
+            }
+        },
+        {
+            nombre: 'las pendientes vuelven a esconder el grupo',
+            muta: function (A) {
+                A.vista = mutar(A.vista,
+                    '        ruta: x.ruta || [],',
+                    '        ruta: [],');
+            }
+        },
+        {
+            nombre: 'las pendientes vuelven a un solo grupo',
+            muta: function (A) {
+                A.vista = mutar(A.vista,
+                    "    var clave = ruta.join(' › ');",
+                    "    var clave = 'UN SOLO GRUPO';");
+            }
+        },
+        {
+            nombre: 'la lista vuelve a mostrar solo las de mes ya cerrado',
+            muta: function (A) {
+                A.vista = mutar(A.vista,
+                    "      if (x.act.est[k] === 'P' && idx >= 0){",
+                    "      if (x.act.est[k] === 'P' && idx >= 0 && idx < limite){");
+            }
+        },
+        {
+            nombre: 'el puente se rompe (el renderer no enruta el pedido)',
+            muta: function (A) {
+                A.renderer = mutar(A.renderer,
+                    "      case 'generar-informe-gerencial-pdf-request':\r\n        apiCallFunction = window.electronAPI.generarInformeGerencialPdf;\r\n        apiCallArgs = [payload];\r\n        break;",
+                    '      /* sin el caso del informe */');
+            }
+        }
+    ];
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+// MAIN
+// ═════════════════════════════════════════════════════════════════════════
+(async function () {
+    console.log('═══ 📦1183 · el Informe Gerencial del Plan de Trabajo ═══\n');
+
+    console.log('── 1 · el codigo real ─────────────────────────────────────────────');
+    const res = await evaluar(ORIGINAL);
+    if (res.rojos.length) {
+        console.log('\n❌ ' + res.rojos.length + ' checks FALLARON con el codigo real:');
+        res.rojos.forEach(r => console.log('   [FAIL] ' + r));
+        process.exit(1);
+    }
+    console.log('   ' + res.total + '/' + res.total + ' checks OK');
+
+    console.log('\n── 2 · las mordidas (el test tiene que caerse) ─────────────────');
+    let mudas = 0, vacios = 0;
+    const mordidas = construirMordidas();
+    for (const m of mordidas) {
+        const A = Object.assign({}, ORIGINAL);
+        let r;
+        try {
+            m.muta(A);
+            r = await evaluar(A);
+        } catch (e) {
+            vacios++;
+            console.log('   [FALLA] ' + m.nombre + ' → mutante VACIO (' + String(e.message).slice(0, 70) + ')');
+            continue;
+        }
+        if (r.rojos.length > 0) {
+            console.log('   [OK  ] ' + m.nombre + ' → ' + r.rojos.length + ' checks rojos');
+            mudas++;
+        } else {
+            console.log('   [FALLA] ' + m.nombre + ' → el test NO se cayo: la mordida no muerde');
+        }
+    }
+
+    console.log('\n── 3 · el resumen ────────────────────────────────────────────────');
+    console.log('   ' + res.total + '/' + res.total + ' checks | ' + mordidas.length +
+        ' mordidas | ' + mudas + ' muerden | ' + vacios + ' vacias');
+    if (mudas < mordidas.length) {
+        console.log('\n❌ hay mordidas que no muerden');
+        process.exit(1);
+    }
+    console.log('\n✅ El informe gerencial es un documento, no un alert:');
+    console.log('   · la tarjeta abre la pestana del informe con el dato real');
+    console.log('   · el documento cuenta celdas y su PDF dice los mismos numeros');
+    console.log('   · lo que no esta en el dato, el informe no lo inventa');
+    process.exit(0);
+})();

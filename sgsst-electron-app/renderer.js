@@ -1869,6 +1869,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         apiCallFunction = window.electronAPI.repairPlanTrabajoExcel;
         apiCallArgs = [payload];
         break;
+      // 📦1183 · El Informe Gerencial: el PDF se arma en el proceso principal.
+      case 'generar-informe-gerencial-pdf-request':
+        apiCallFunction = window.electronAPI.generarInformeGerencialPdf;
+        apiCallArgs = [payload];
+        break;
               case 'duplicate-budget-file-request':
                   apiCallFunction = window.electronAPI.duplicateBudgetFile;
                   apiCallArgs = [payload];

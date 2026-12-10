@@ -158,11 +158,16 @@ function openConfigPeriodo() {
 }
 
 /**
- * Generar informe gerencial
+ * 📦1183 · Informe Gerencial: abre la vista real en la pestaña del
+ * informe. Antes esto era un alert que no hacia nada (la tarjeta promete
+ * un PDF que no existia).
  */
 function generateInforme() {
-    const activeYear = document.getElementById('activeYear').textContent;
-    alert(`Función: Informe Gerencial\n\nSe generará un resumen ejecutivo en PDF del estado actual del Plan de Trabajo ${activeYear}.`);
+    if (window.planPortalComponent && window.planPortalComponent.enterInformeGerencial) {
+        window.planPortalComponent.enterInformeGerencial();
+    } else {
+        alert('No se pudo abrir el Informe Gerencial.');
+    }
 }
 
 /**

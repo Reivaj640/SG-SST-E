@@ -162,6 +162,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   processExcelData: (payload) => ipcRenderer.invoke('process-excel-data', payload),
   updatePlanTrabajoExcel: (payload) => ipcRenderer.invoke('update-plan-trabajo-excel', payload),
   repairPlanTrabajoExcel: (payload) => ipcRenderer.invoke('repair-plan-trabajo-excel', payload),
+  // 📦1183 · Informe Gerencial del Plan de Trabajo (el PDF lo arma el proceso principal)
+  generarInformeGerencialPdf: (payload) => ipcRenderer.invoke('generar-informe-gerencial-pdf', payload),
 
   // --- Módulo 2.10.1 Evaluación y Selección de Proveedores y Contratistas ---
   getAsociadosES: () => ipcRenderer.invoke('get-asociados-es'),

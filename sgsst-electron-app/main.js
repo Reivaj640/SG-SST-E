@@ -101,6 +101,8 @@ const { registerAusentismoHandlers, SCHEMA_SQL: AUSENTISMO_SCHEMA_SQL } = requir
 const { registerEventosCumplidosHandlers, SCHEMA_SQL: EVENTOS_CUMPLIDOS_SCHEMA_SQL } = require('./main/eventos-cumplidos-bridge');
 // K+AIR Calendar — bridge de eventos rápidos (botón calendario del header)
 const { registerEventosRapidosHandlers } = require('./main/eventos-rapidos-bridge');
+// 📦1183 · El PDF del Informe Gerencial del Plan de Trabajo (módulo puro: no usa Electron).
+const { construirInformePdf } = require('./main/plan-informe-pdf');
 // Notificaciones persistentes (correo + eventos) — bridge IPC + servicio de detección
 const { registerNotificationsHandlers } = require('./main/notifications-bridge');
 const notificationsService = require('./main/notifications-service');
@@ -5548,6 +5550,41 @@ function elegirArchivoPlan(lista, anio) {
   });
   return candidatos.find(function (f) { return f.toLowerCase().endsWith('.xlsx'); }) || candidatos[0] || null;
 }
+
+// 📦1183 · El Informe Gerencial del Plan de Trabajo.
+// El renderer manda el resumen YA CALCULADO (el módulo de la vista es el único
+// que tiene el dato); este handler solo lo arma en PDF y le pregunta al usuario
+// dónde guardarlo. Un PDF que calcula por su cuenta puede mentir.
+ipcMain.handle('generar-informe-gerencial-pdf', async (event, payload) => {
+  try {
+    const datos = (payload && payload.datos) ? payload.datos : (payload || {});
+    const bytes = await construirInformePdf(datos);
+    const nombreSugerido = 'Informe Gerencial - Plan de Trabajo ' + (datos.anio || '') + '.pdf';
+    const ventana = BrowserWindow.fromWebContents(event.sender);
+    const { canceled, filePath } = await dialog.showSaveDialog(ventana || undefined, {
+      title: 'Guardar el Informe Gerencial',
+      defaultPath: nombreSugerido,
+      filters: [{ name: 'PDF', extensions: ['pdf'] }]
+    });
+    if (canceled || !filePath) {
+      return { success: false, error: 'Guardado cancelado por el usuario.' };
+    }
+    fs.writeFileSync(filePath, bytes);
+    sendLog(`[INFORME][MAIN] Informe gerencial guardado en ${filePath}`, 'INFO');
+    return {
+      success: true,
+      data: {
+        path: filePath,
+        nombre: path.basename(filePath),
+        bytes: bytes.length
+      }
+    };
+  } catch (error) {
+    console.error('[INFORME][MAIN] Error generando el informe:', error);
+    sendLog(`[INFORME][MAIN] Error: ${error.message}`, 'ERROR');
+    return { success: false, error: error.message || 'Error desconocido generando el informe' };
+  }
+});
 
 // Handler para actualizar estados P/C en el Plan de Trabajo
 // Usa ExcelJS para preservar la estructura y formato original del archivo

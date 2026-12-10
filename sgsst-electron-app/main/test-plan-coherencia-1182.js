@@ -125,7 +125,7 @@ const FN_VISTA = [
     'esc', 'buildArbol', 'computeDerived', 'escala', 'el', 'rowHtml', 'makeTip',
     'renderEstado', 'renderAvance', 'renderTrim', 'renderMes', 'renderCat', 'renderRadar',
     'renderCharts', 'renderHero', 'refreshRadarCards', 'serieKpi', 'curvaPlanSVG',
-    'setChipKpi', 'pintarCurvasKpi', 'pintarKpiCards', 'refreshDashboard'
+    'setChipKpi', 'pintarCurvasKpi', 'pintarKpiCards', 'pintarSinProgramar', 'refreshDashboard'
 ];
 
 // ── El fixture: los datos que el handler le da al módulo ─────────────────
@@ -575,8 +575,15 @@ function construirMordidas() {
             nombre: 'la fila de encabezado se cuenta como actividad',
             muta: function (A) {
                 A.vista = mutar(A.vista,
-                    "if (it.type === 'activity' || it.level === 4){",
-                    "if (it.type === 'activity' || it.level >= 2){");
+                    /* 📦1186 · El ancla apunta al bloque de buildArbol CON SU
+                       SIGUIENTE linea: la condicion "it.type === 'activity'"
+                       ahora tambien existe en rutasDeActividades(), y un ancla
+                       que aparece dos veces hace que la mordida NO aplique
+                       (se re-apunta, no se borra: §7.3). */
+                    "if (it.type === 'activity' || it.level === 4){\n" +
+                    "      var act = { id: it.id, nombre: esc(it.name), resp: it.responsible || '', obs: it.observations || '', est: {}, _ref: it };",
+                    "if (it.type === 'activity' || it.level >= 2){\n" +
+                    "      var act = { id: it.id, nombre: esc(it.name), resp: it.responsible || '', obs: it.observations || '', est: {}, _ref: it };");
             }
         },
         {

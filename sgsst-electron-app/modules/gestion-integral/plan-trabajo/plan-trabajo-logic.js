@@ -25,7 +25,7 @@ class PlanTrabajoComponent {
 
         // Cargar el HTML del portal
         try {
-            const response = await fetch(`./modules/gestion-integral/plan-trabajo/plan-home.html?v=PLAN-20260916-v2-fullwidth`);
+            const response = await fetch(`./modules/gestion-integral/plan-trabajo/plan-home.html?v=PLAN-20261210-v2-informe`);
             if (response.ok) {
                 const html = await response.text();
                 portalContainer.innerHTML = html;
@@ -49,7 +49,7 @@ class PlanTrabajoComponent {
 
     // Cargar el JS del portal dinámicamente
     const script = document.createElement('script');
-    script.src = './modules/gestion-integral/plan-trabajo/plan-home.js?v=PLAN-20260915-v1-premium';
+    script.src = './modules/gestion-integral/plan-trabajo/plan-home.js?v=PLAN-20261210-v3-informe';
     script.onload = () => {
       console.log('[PlanTrabajoComponent] plan-home.js cargado');
     };
@@ -74,9 +74,26 @@ class PlanTrabajoComponent {
     iframe.style.height = '100vh';
     iframe.style.border = 'none';
 
-    const viewerUrl = `./modules/gestion-integral/plan-trabajo/plan-view.html?v=PLAN-20261210-v12-coherencia&company=${encodeURIComponent(this.companyName)}&module=${encodeURIComponent(this.moduleName)}&submodule=${encodeURIComponent(this.submoduleName)}`;
+    const viewerUrl = `./modules/gestion-integral/plan-trabajo/plan-view.html?v=PLAN-20261210-v18-informe&company=${encodeURIComponent(this.companyName)}&module=${encodeURIComponent(this.moduleName)}&submodule=${encodeURIComponent(this.submoduleName)}`;
     iframe.src = viewerUrl;
 
+    this.container.appendChild(iframe);
+  }
+
+  /**
+   * 📦1183 · El Informe Gerencial: la MISMA vista del cronograma, abierta
+   * en la pestaña del informe (los datos ya estan calculados alla; una
+   * segunda pantalla volveria a contarlos y podria contradecirla).
+   */
+  async enterInformeGerencial() {
+    this.container.innerHTML = '';
+    window.planPortalComponent = this;
+    const iframe = document.createElement('iframe');
+    iframe.style.width = '100%';
+    iframe.style.height = '100vh';
+    iframe.style.border = 'none';
+    const viewerUrl = `./modules/gestion-integral/plan-trabajo/plan-view.html?v=PLAN-20261210-v18-informe&company=${encodeURIComponent(this.companyName)}&module=${encodeURIComponent(this.moduleName)}&submodule=${encodeURIComponent(this.submoduleName)}&vista=informe`;
+    iframe.src = viewerUrl;
     this.container.appendChild(iframe);
   }
 
