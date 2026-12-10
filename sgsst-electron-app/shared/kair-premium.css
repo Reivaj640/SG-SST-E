@@ -490,7 +490,12 @@
 .kair-company-featured__meta{margin-top:4px;display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:var(--kair-ink,#14213D)}
 .kair-company-featured__cta{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:12px;background:var(--kair-blue,#2057B8);color:#fff;font-size:13px;font-weight:700;white-space:nowrap;box-shadow:0 8px 18px rgba(32,87,184,.32);transition:background var(--kair-transition)}
 .kair-company-featured:hover .kair-company-featured__cta{background:var(--kair-blue-ink,#172c4c)}
-.kair-company-featured__cta svg{width:12px;height:12px;display:block}
+.kair-company-featured__cta svg{width:12px;height:12px;display:block;transition:transform var(--kair-transition)}
+/* 📦1178 · El CTA es la accion de la tarjeta: al pasar el mouse la flecha
+   avanza (sin rebote: el ease-out del token de movimiento) y el atajo de
+   teclado se enciende. La tarjeta y su contenido se mueven juntos. */
+.kair-company-featured:hover .kair-company-featured__cta svg{transform:translateX(3px)}
+.kair-company-featured:hover .kair-company-kbd{background:rgba(255,255,255,.24);border-color:rgba(255,255,255,.44)}
 .kair-company-kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:20px;padding:0 6px;border-radius:6px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);font-size:11px;font-weight:700}
 .kair-company-grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
 .kair-company-chip{position:relative;display:flex;align-items:center;gap:11px;width:100%;text-align:left;padding:10px 12px;border-radius:14px;border:1px solid var(--kair-line,#E8EBEE);background:var(--kair-card,#FFFFFF);box-shadow:var(--kcs-shadow);cursor:pointer;transition:transform var(--kair-transition),border-color var(--kair-transition),box-shadow var(--kair-transition)}
@@ -506,14 +511,19 @@
 .kair-company-chip__s{margin-top:2px;display:flex;align-items:center;gap:6px;font-size:10.5px;font-weight:600;color:#66707f}
 .kair-company-dot{width:6px;height:6px;border-radius:50%;flex:none;background:#12996F}
 .kair-company-dot.is-off{background:#5B6B8C}
-.kair-company-chip__tail{margin-left:auto;display:flex;align-items:center;color:var(--kair-faint,#9AA4B8);transition:color var(--kair-transition)}
-.kair-company-chip:hover .kair-company-chip__tail{color:var(--kair-blue,#2057B8)}
+.kair-company-chip__tail{margin-left:auto;display:flex;align-items:center;color:var(--kair-faint,#9AA4B8);transition:color var(--kair-transition),transform var(--kair-transition)}
+/* 📦1178 · La flecha acompaña el movimiento de la tarjeta: el hover mueve
+   lo que significa "entrar", no solo lo tiñe. */
+.kair-company-chip:hover .kair-company-chip__tail{color:var(--kair-blue,#2057B8);transform:translateX(2px)}
 .kair-company-chip__tail svg{width:14px;height:14px;display:block}
 .kair-company-check{position:absolute;top:10px;right:10px;width:22px;height:22px;border-radius:50%;background:var(--kair-blue,#2057B8);color:#fff;display:flex;align-items:center;justify-content:center;opacity:0;transform:scale(.5);transition:opacity var(--kair-transition),transform var(--kair-transition)}
 .kair-company-check svg{width:12px;height:12px;display:block}
 .kair-company-chip.selected .kair-company-check{opacity:1;transform:scale(1)}
-.kair-company-more{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:38px;border-radius:12px;border:1px solid var(--kair-line,#E8EBEE);background:var(--kair-card,#FFFFFF);color:var(--kair-ink,#14213D);font-size:12px;font-weight:700;cursor:pointer;transition:transform var(--kair-transition),border-color var(--kair-transition)}
-.kair-company-more:hover{transform:translateY(-2px);border-color:var(--kair-blue,#2057B8)}
+.kair-company-more{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:38px;border-radius:12px;border:1px solid var(--kair-line,#E8EBEE);background:var(--kair-card,#FFFFFF);color:var(--kair-ink,#14213D);font-size:12px;font-weight:700;cursor:pointer;transition:background var(--kair-transition),border-color var(--kair-transition)}
+/* 📦1178 · Este boton es un CONTROL, no una tarjeta: no se levanta, se tiñe;
+   y tiene anillo de foco como los demas botones de la pantalla. */
+.kair-company-more:hover{transform:none;border-color:var(--kair-blue,#2057B8);background:var(--kair-blue-soft,#eaf1fb)}
+.kair-company-more:focus-visible{outline:3px solid var(--kair-blue,#2057B8);outline-offset:2px}
 .kair-company-live{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 
 /* EL ROTULO. No va como texto suelto sobre Vanta (1.93:1): va como una
@@ -521,13 +531,18 @@
    animacion siga viendose. El `margin-top:12px` completa los 22px de
    separacion que pide la propuesta entre la destacada y el rotulo (el
    `gap:10px` del stack ya aporta 10 de los 22). */
-.kair-company-label{margin-top:12px;align-self:center;display:inline-flex;align-items:center;justify-content:center;padding:7px 16px;border-radius:999px;background:rgba(13,21,38,.62);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.10);font-size:10.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;text-align:center;color:rgba(255,255,255,.94)}
+.kair-company-label{margin-top:12px;margin-bottom:0;align-self:center;display:inline-flex;align-items:center;justify-content:center;padding:7px 16px;border-radius:999px;background:rgba(13,21,38,.62);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.10);font-size:10.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;text-align:center;color:rgba(255,255,255,.94)}
 
 /* La INACTIVA se ve pero no invita: sin lift, sin cambio de borde, y el
    avatar en slate. El punto de estado tambien va en slate. */
 .kair-company-chip.is-off:hover{transform:none;border-color:var(--kair-line,#E8EBEE)}
 .kair-company-chip.is-off:hover .kair-company-chip__av{background:var(--kair-slate-soft,#f1f3f5);color:#5B6B8C}
 .kair-company-chip.is-off .kair-company-chip__av{color:#5B6B8C}
+/* 📦1178 · La INACTIVA no invita a entrar: sin cursor de puerta, sin flecha
+   que se pone azul y sin movimiento. Antes solo se atenuaba el avatar: la
+   flecha seguia inviting a entrar a una empresa con la que no se puede. */
+.kair-company-chip.is-off{cursor:not-allowed}
+.kair-company-chip.is-off:hover .kair-company-chip__tail{color:var(--kair-faint,#9AA4B8);transform:none}
 
 /* Oscuros. `[data-theme^="dark"]` y NO `[data-theme="dark"]`: el oscuro manual
    llega como `dark-legacy` y no es alias. Era el defecto de la pantalla vieja. */

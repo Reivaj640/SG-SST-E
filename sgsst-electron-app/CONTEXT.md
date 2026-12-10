@@ -3445,3 +3445,27 @@ Detalle histórico en `CHANGELOG.md` y en los commits del repo.
 **La regla que queda.** Un dato se cuenta en la columna que le toca, y un guion no dice qué falta: la app dice qué falta y, si se puede, deja hacerlo.
 
 **Verificación.** Test propio **18/18 + 8 mordidas** (8 muerden). Los checks que codificaban lo viejo se invirtieron (1174 y seguimiento). Sello: `GH-20261209-sel1177`.
+
+## 📦1178 · El home de empresas: los estados dicen lo que hacen
+
+**Lo que cambió.** (1) **La empresa inactiva no es una puerta**: se ve, dice "Inactiva", lleva `aria-disabled` y un título que explica por qué — y el clic avisa y **no** entra (antes entraba igual que a una activa). (2) **La región viva solo dice lo que pasó**: "Empresa seleccionada" aparece al elegir, no al enfocar. (3) **Cada hover mueve lo que significa lo que dice**: la flecha del chip acompaña a la tarjeta, la del CTA avanza y el atajo ↵ se enciende; la inactiva no se mueve ni se tiñe; "Ver todas" se tiñe y tiene anillo de foco. (4) El rótulo de la grilla es un `h3` y el control "Ver todas" declara `aria-expanded`.
+
+**La regla que queda.** Un estado que se ve tiene que cambiar la conducta, y un mensaje de la app solo dice lo que pasó.
+
+**Verificación.** Test propio **21/21 + 9 mordidas** (9 muerden). El del 1149 sigue en **115/115**. Sellos: `20261210-empresas-d2`.
+
+**El sello cruza rondas.** Al subir el `?v=` del premium hubo que re-apuntar **dos** tests, no uno: el de la ronda del sello (el del 📦1149) y el del 📦893, que también lo nombra y quedó pidiendo el viejo. El test viejo no se borra: se re-apunta, y el sello anterior queda como check invertido.
+
+**La unidad `G:` volvió** (el owner conectó el Drive): los dos tests de carpeta ya corren (37/37 y 26/26).
+
+**Batería global.** 220 tests, 216 en verde: los 4 rojos son de antes (el cache-bust de los anexos y el artefacto del runner con los "cards-v2"). Los dos ERROR por la unidad `G:` desaparecieron.
+
+## 📦1179 · El cambio de un mes se pinta en el sitio
+
+**Lo que cambió.** (1) **La grilla de meses se PINTA, no se rehace**: los 12 botones se crean una vez y el clic les cambia la clase y la letra, así que el `transition` del CSS puede animar el cambio de color (antes el botón se destruía y volvía a nacer: el color saltaba). (2) **El anillo del mes mirado es una clase** (`.kair-mesbtn.is-visto`), no un estilo en línea. (3) **El clic repinta solo su celda del Gantt**. (4) **El dashboard (oculto mientras se está en Cronograma) no se refresca en el clic**: queda pendiente y se actualiza al volver a esa pestaña. (5) **Si el Excel vuelve igual, no se reconstruye nada**: el post-guardado re-leía el archivo y rehacía toda la pantalla (el botón verde moría y volvía a nacer: eso era el parpadeo).
+
+**La regla que queda.** Lo que cambia se pinta en el sitio; lo que no cambió no se rehace; y lo que está oculto no se refresca hasta que se va a ver.
+
+**Verificación.** Test propio **28/28 + 8 mordidas** (8 muerden). Sellos: `PLAN-20261210-v6-mes-fluido` (el iframe) y `PLAN-20261210-v5-mes-fluido` (el archivo de lógica).
+
+**Batería global.** 221 tests, 217 en verde: los 4 rojos son de antes (el cache-bust de los anexos y el artefacto del runner con los "cards-v2"). Cero regresiones.

@@ -386,10 +386,16 @@ function evaluar(F) {
     'ninguno de los archivos escritos trae U+FFFD');
   chk(!/[\u4e00-\u9fff\u3040-\u30ff\u0400-\u04ff\uac00-\ud7af]/.test(F.premium + F.dev + F.rend + F.idx),
     'ninguno de los archivos escritos trae CJK, cirilico o hangul');
-  chk(/shared\/kair-premium\.css\?v=20261202-empresas-d1/.test(F.idx),
+  // 📦1178 · El sello del premium SUBIO (el CSS premium cambio en la ronda
+  // 1178: la flecha que acompaña, la inactiva que no invita y el control que se
+  // tiñe). El check viejo NO se borra: se RE-APUNTA al sello vigente y el sello
+  // anterior queda como check invertido (trampa 302).
+  chk(/shared\/kair-premium\.css\?v=20261210-empresas-d2/.test(F.idx),
     'index.html lleva el sello nuevo del premium (sin el, Electron sirve el CSS viejo del cache)');
-  chk(/shared\/kair-premium\.css\?v=20261128-panel-cards/.test(F.idx) === false,
+  chk(/shared\/kair-premium\.css\?v=20261202-empresas-d1/.test(F.idx) === false,
     'el sello anterior se retiro');
+  chk(/shared\/kair-premium\.css\?v=20261128-panel-cards/.test(F.idx) === false,
+    'el sello anterior a ese tambien se retiro');
   chk(/shared\/kair-premium\.css\?v=20261014-panel885/.test(F.idx) === false,
     'tampoco quedo el sello previo a ese');
 
@@ -460,7 +466,7 @@ const MUT = [
   ['se pierde el mensaje de salida del admin (el del 862)',
     f => { f.rend = f.rend.replace('No hay empresas registradas', 'Nada todavia'); }],
   ['se pierde el sello del premium en index.html',
-    f => { f.idx = f.idx.replace('?v=20261202-empresas-d1', '?v=20261128-panel-cards'); }]
+    f => { f.idx = f.idx.replace('shared/kair-premium.css?v=20261210-empresas-d2', 'shared/kair-premium.css?v=20261128-panel-cards'); }]
 ];;;
 
 let mutDetectadas = 0, mutVacias = 0;

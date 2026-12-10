@@ -4673,6 +4673,11 @@ if (mainContainerForHome) mainContainerForHome.classList.add('vanta-fullscreen')
       const anunciar = function (nombre) {
         live.textContent = 'Empresa seleccionada: ' + nombre;
       };
+      // 📦1178 · Para lo que NO es una seleccion (una empresa inactiva): el
+      // aviso dice lo que paso, sin mentir con una "seleccion".
+      const avisar = function (texto) {
+        live.textContent = texto;
+      };
 
       if (destacada) {
         const card = document.createElement('button');
@@ -4714,7 +4719,9 @@ if (mainContainerForHome) mainContainerForHome.classList.add('vanta-fullscreen')
         stack.appendChild(card);
       }
 
-      const etiqueta = document.createElement('div');
+      // 📦1178 · El rotulo de la grilla es un ENCABEZADO (h3): el titulo de
+      // la pantalla es un h2 y esta es la seccion que viene despues.
+      const etiqueta = document.createElement('h3');
       etiqueta.className = 'kair-company-label';
       etiqueta.textContent = 'Todas las empresas · ' + roster.length;
       stack.appendChild(etiqueta);
@@ -4742,7 +4749,13 @@ if (mainContainerForHome) mainContainerForHome.classList.add('vanta-fullscreen')
           chip.type = 'button';
           chip.className = 'kair-company-chip company-select-button';
           chip.setAttribute('aria-label', nombre + (esActiva(nombre) ? ', activa' : ', inactiva'));
-          if (!esActiva(nombre)) chip.classList.add('is-off');
+          if (!esActiva(nombre)) {
+            // 📦1178 · Una empresa INACTIVA no se entra: el chip se queda
+            // visible (se ve que existe) pero no es una puerta.
+            chip.classList.add('is-off');
+            chip.setAttribute('aria-disabled', 'true');
+            chip.setAttribute('title', nombre + ' está inactiva: no se puede trabajar con ella');
+          }
 
           const check = document.createElement('span');
           check.className = 'kair-company-check';
@@ -4774,11 +4787,19 @@ if (mainContainerForHome) mainContainerForHome.classList.add('vanta-fullscreen')
           chip.appendChild(tail);
 
           chip.addEventListener('click', function () {
+            // 📦1178 · Una empresa INACTIVA no se entra: se avisa POR QUE y
+            // no se navega. Antes el clic entraba igual que a una activa.
+            if (!esActiva(nombre)) {
+              avisar(nombre + ' está inactiva: no se puede trabajar con ella');
+              return;
+            }
             chip.classList.add('selected');
             anunciar(nombre);
             selectCompany(nombre, chip);
           });
-          chip.addEventListener('focus', function () { anunciar(nombre); });
+          // 📦1178 · Al ENFOCAR no se anuncia nada: el nombre del boton ya
+          // se lee al enfocarlo, y "Empresa seleccionada" al solo enfocar
+          // era MENTIR: nada se habia seleccionado todavia.
           grid.appendChild(chip);
         });
       };
@@ -4790,9 +4811,13 @@ if (mainContainerForHome) mainContainerForHome.classList.add('vanta-fullscreen')
         mas.type = 'button';
         mas.className = 'kair-company-more';
         mas.textContent = 'Ver todas (' + enChips.length + ')';
+        // 📦1178 · El control declara lo que controla y si esta desplegado.
+        mas.setAttribute('aria-controls', 'company-selection');
+        mas.setAttribute('aria-expanded', 'false');
         mas.addEventListener('click', function () {
           mostrandoTodas = !mostrandoTodas;
           mas.textContent = mostrandoTodas ? 'Ver menos' : 'Ver todas (' + enChips.length + ')';
+          mas.setAttribute('aria-expanded', mostrandoTodas ? 'true' : 'false');
           pintarChips();
         });
         stack.appendChild(mas);

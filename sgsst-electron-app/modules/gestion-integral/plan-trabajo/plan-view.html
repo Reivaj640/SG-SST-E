@@ -374,6 +374,10 @@ svg{display:block;flex-shrink:0}
 .kair-mesbtn.is-c small{color:rgba(255,255,255,.75)}
 .kair-mesbtn.is-p{background:var(--kair-amber);border-color:var(--kair-amber);color:#fff}
 .kair-mesbtn.is-p small{color:rgba(255,255,255,.75)}
+/* 📦1179 · El mes que se está mirando lleva su anillo como CLASE y no como
+   estilo en línea: así el anillo se anima con la transición y no aparece de
+   golpe cada vez que el botón se rehace. */
+.kair-mesbtn.is-visto{box-shadow:0 0 0 2px rgba(32,87,184,.35)}
 .kair-detail__actions{display:flex;flex-direction:column;gap:9px;border-top:1px solid var(--kair-border-soft);padding-top:14px}
 .kair-textarea{
   width:100%;min-height:64px;border:1px solid var(--kair-border);border-radius:var(--kair-radius-sm);
@@ -1181,6 +1185,19 @@ function refreshRadarCards(){
   }
 }
 
+/* 📦1179 · El panel de detalle vive en la vista de CRONOGRAMA: cuando se toca
+   un mes, la vista del DASHBOARD está oculta. Refrescarla ahí (hero, 4
+   tarjetas, radar y 6 gráficas) es trabajo que nadie ve, y hace que el cambio
+   se sienta pesado. Se marca como pendiente y se refresca cuando el owner
+   vuelve a esa pestaña. */
+var dashboardPendiente = false;
+function marcarDashboardPendiente(){
+  dashboardPendiente = true;
+  if (viewDash && !viewDash.hidden){
+    dashboardPendiente = false;
+    refreshDashboard();
+  }
+}
 function refreshDashboard(){
   if (!REAL.demo) computeDerived();
   renderHero();
@@ -1212,12 +1229,34 @@ function rebuildFromData(year){
     if (first) selectAct(first.act.id, false);
     else {
       var t = document.getElementById('d-title'); if (t) t.textContent = '\u2014';
-      var mg = document.getElementById('d-mesgrid'); if (mg) mg.innerHTML = '';
+      /* 📦1179 · La grilla se vacía también de memoria (mesBtns), no solo del DOM. */
+      renderMesGrid();
       var dp = document.getElementById('detail-panel'); if (dp) dp.classList.remove('is-open');
     }
   }
 }
 
+/* 📦1179 · La firma de los meses de un plan: 'C', 'P' o '.' (nada). Sirve
+   para comparar lo que se leyó del Excel con lo que ya estaba en memoria. */
+function firmaMeses(it){
+  var m = it && it.months ? it.months : [];
+  var out = [];
+  for (var i = 0; i < 12; i++) out.push(m[i] === 'C' ? 'C' : (m[i] === 'P' ? 'P' : '.'));
+  return out.join('');
+}
+/* 📦1179 · ¿Volvió el MISMO plan? Si es sí, no hay nada que rehacer. */
+function mismosPeriodos(oldData, freshItems){
+  if (!oldData || !freshItems) return false;
+  if (oldData.length !== freshItems.length) return false;
+  for (var i = 0; i < freshItems.length; i++){
+    var o = oldData[i], f = freshItems[i];
+    if (!o) return false;
+    if (String(o.id) !== String(f.id)) return false;
+    if ((o.name || '') !== (f.name || '')) return false;
+    if (firmaMeses(o) !== firmaMeses(f)) return false;
+  }
+  return true;
+}
 /* ------- Guardado en el Excel real (mismo flujo hist\u00f3rico, con re-lectura) ------- */
 async function saveToExcel(){
   if (REAL.demo) return { success: true };
@@ -1273,8 +1312,21 @@ async function saveToExcel(){
                   var oldItem = oldData.filter(function(o){ return o.rowIndex === it.rowIndex; })[0];
                   if (oldItem && oldItem.name && (!it.name || it.name.length < 2)) it.name = oldItem.name;
                 });
-                REAL.periodsData[year] = freshItems;
-                rebuildFromData(year);
+                /* 📦1179 · Si el Excel volvió IGUAL, no se reconstruye nada. El
+                   rebuild borra la tabla y la grilla y las vuelve a pintar: eso
+                   es lo que el owner veía como un parpadeo (el botón verde
+                   aparecía y un segundo después volvía a nacer). Si el dato es el
+                   mismo, lo único que puede haber cambiado es el índice de
+                   fila, y eso se actualiza en el sitio. */
+                if (mismosPeriodos(oldData, freshItems)){
+                  freshItems.forEach(function(it, i){
+                    var old = oldData[i];
+                    if (old && it.rowIndex != null) old.rowIndex = it.rowIndex;
+                  });
+                } else {
+                  REAL.periodsData[year] = freshItems;
+                  rebuildFromData(year);
+                }
               }
             }
           }
@@ -1857,6 +1909,12 @@ function switchTab(which){
   tabCron.setAttribute('aria-selected', String(!isDash));
   viewDash.hidden = !isDash;
   viewCron.hidden = isDash;
+  /* 📦1179 · Si el dashboard quedó pendiente (el owner tocó un mes del
+     cronograma), se actualiza ahora que se va a ver. */
+  if (isDash && dashboardPendiente){
+    dashboardPendiente = false;
+    refreshDashboard();
+  }
   log('FLOW', 'TAB_SHOWN', 'OK', isDash ? 'dashboard' : 'cronograma');
 }
 tabDash.addEventListener('click', function(){ switchTab('dash'); });
@@ -2200,32 +2258,94 @@ function renderGantt(){
 }
 
 /* ---------------- Panel de detalle ---------------- */
+/* 📦1179 · LA GRILLA DE MESES SE PINTA, NO SE REHACE.
+   Antes cada clic borraba los 12 botones (`grid.innerHTML = ''`) y los volvia a
+   crear. Un boton que se destruye y vuelve a nacer NO puede animarse: el color
+   salta de golpe y el anillo del mes que se mira (que era un `boxShadow` en
+   linea) aparecia y desaparecia sin transicion. Por eso el cambio se veia
+   como un parpadeo y no como un cambio de color.
+   Ahora los 12 botones se crean UNA vez y despues solo se les cambia la clase
+   y la letra: el `transition` del CSS hace el resto. */
+var mesBtns = [];
 function renderMesGrid(){
   var grid = $('#d-mesgrid');
-  grid.innerHTML = '';
-  if (!actSel) return;
+  if (!grid) return;
+  if (!actSel){
+    grid.innerHTML = '';
+    mesBtns = [];
+    return;
+  }
+  if (!mesBtns.length){
+    grid.innerHTML = '';
+    mesBtns = MESES.map(function(m, i){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'kair-mesbtn';
+      b.innerHTML = '<span></span><small></small>';
+      b.querySelector('span').textContent = m;
+      b.addEventListener('click', function(){ cambiarEstadoMes(i + 1); });
+      grid.appendChild(b);
+      return b;
+    });
+  }
+  pintarMesGrid();
+}
+
+/* 📦1179 · Pinta los 12 botones con el estado ACTUAL de la actividad. */
+function pintarMesGrid(){
+  if (!actSel || !mesBtns.length) return;
   MESES.forEach(function(m, i){
     var n = i + 1;
     var st = actSel.est[n];
-    var b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'kair-mesbtn' + (st === 'C' ? ' is-c' : st === 'P' ? ' is-p' : '');
-    b.innerHTML = '<span>' + m + '</span><small>' + (st || '·') + '</small>';
-    if (n === mesVisualizado) b.style.boxShadow = '0 0 0 2px rgba(32,87,184,.35)';
-    b.addEventListener('click', function(){
-      /* Ciclo: ninguno → C → P → ninguno  (PUNTO DE INTEGRACIÓN: setEstadoActividad) */
-      var next = !st ? 'C' : (st === 'C' ? 'P' : null);
-      if (next) actSel.est[n] = next; else delete actSel.est[n];
-      persistEstadoMes(actSel, n, next);
-      mesVisualizado = n;
-      $('#d-periodo').textContent = MESES[n - 1];
-      log('ACTIVIDAD', 'ESTADO_SET', 'OK', 'id=' + actSel.id + ' · ' + MESES[n - 1] + '=' + (next || 'ninguno'));
-      renderGantt();
-      renderMesGrid();
-      refreshDashboard();
-    });
-    grid.appendChild(b);
+    var b = mesBtns[i];
+    if (!b) return;
+    var cls = 'kair-mesbtn'
+      + (st === 'C' ? ' is-c' : st === 'P' ? ' is-p' : '')
+      + (n === mesVisualizado ? ' is-visto' : '');
+    if (b.className !== cls) b.className = cls;
+    var letra = st || '·';
+    var small = b.querySelector('small');
+    if (small && small.textContent !== letra) small.textContent = letra;
   });
+}
+
+/* 📦1179 · El clic en un mes: cambia el estado y repinta SOLO lo que cambio
+   (el boton del mes y su celda en el Gantt). Antes se rehacia la tabla
+   ENTERA, la grilla ENTERA y el dashboard (que en ese momento esta oculto). */
+function cambiarEstadoMes(n){
+  if (!actSel) return;
+  /* Ciclo: ninguno → C → P → ninguno  (PUNTO DE INTEGRACIÓN: setEstadoActividad) */
+  var st = actSel.est[n];
+  var next = !st ? 'C' : (st === 'C' ? 'P' : null);
+  if (next) actSel.est[n] = next; else delete actSel.est[n];
+  persistEstadoMes(actSel, n, next);
+  mesVisualizado = n;
+  $('#d-periodo').textContent = MESES[n - 1];
+  log('ACTIVIDAD', 'ESTADO_SET', 'OK', 'id=' + actSel.id + ' · ' + MESES[n - 1] + '=' + (next || 'ninguno'));
+  pintarMesGrid();
+  pintarCeldaGantt(actSel.id, n, next);
+  marcarDashboardPendiente();
+}
+
+/* 📦1179 · UNA celda del Gantt, no toda la tabla. */
+function pintarCeldaGantt(actId, m, st){
+  var row = document.querySelector('#gantt-table [data-act="' + actId + '"]');
+  if (!row) return;
+  var cells = row.querySelectorAll('.kair-gcell');
+  var cell = cells[m - 1];
+  if (!cell) return;
+  var chip = cell.querySelector('.kair-gchip');
+  if (!st){
+    if (chip && chip.parentNode) chip.parentNode.removeChild(chip);
+    return;
+  }
+  if (!chip){
+    chip = document.createElement('span');
+    chip.className = 'kair-gchip';
+    cell.appendChild(chip);
+  }
+  chip.className = 'kair-gchip ' + (st === 'C' ? 'kair-gchip--c' : 'kair-gchip--p');
+  chip.textContent = st;
 }
 
 /* ---------------- Auto-scroll con techo (895) ----------------

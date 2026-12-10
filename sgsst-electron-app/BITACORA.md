@@ -12515,3 +12515,48 @@ Sello de la vista: `GH-20261209-psico1175h`.
 **Verificación.** Test propio **18/18 checks · 8 mordidas (8 muerden, 0 vacías)**: `main/test-seleccion-coherencia-1177.js`.
 **Batería global.** **219 tests, 212 en verde**: los 7 rojos son los de siempre (4 preexistentes + 2 ERROR por la unidad `G:` no montada) más `test-verificacion-cards-v2.js`, que es el artefacto del runner con los "cards-v2" (lee la línea de una mordida: ese test solo pasa **52/52 + 17 mordidas**). **Cero regresiones.**
  El puente corre en un `vm` con base de mentira (trampa 358) y la vista se **monta** en jsdom (§7.2b): la fila (APTO con el veredicto, el veredicto **fuera** del nombre, ESTADO con y sin fecha, los puntos de avance), el expediente (0 filas de lista maestra, 1 nombre, los otros dos ausentes) y la escala del CSS. Las mordidas (el puente deja de derivar la etapa, la etapa derivada queda "pendiente", guardar el informe no guarda la etapa, la vista vuelve a pintar la lista maestra, la columna APTO vuelve al guion, la columna ESTADO vuelve al guion, la escala se descuadra, vuelven las reglas de la lista maestra) **muerden las ocho**. Los checks de los otros tests que codificaban lo viejo se **invirtieron**: el del 1174 ("el veredicto cuelga del nombre" → "no cuelga") y el del seguimiento ("el expediente trae la lista maestra" → "no la trae").
+
+## 📦1178 · El home de empresas: los estados que cambian la conducta
+
+**Qué es.** La pantalla "¿Con qué empresa vas a trabajar?" (la que el owner abrió con la app en fresco). El encargo: con la skill **impeccable** (modo Operate), revisar el menú del home, el comportamiento de cada botón, las acciones de las tarjetas coordinadas con su contenido, los estados activos y no activos y los estados del mouse sobre las tarjetas.
+
+**Los cuatro hallazgos.** (1) **La INACTIVA era una puerta con uniforme de inactiva**: `empresasInactivas` ya existían, el chip ya se atenuaba (avatar y punto en slate) y ya decía "Inactiva" — pero su `click` llamaba a `selectCompany` igual que el de una empresa activa. El estado se mostraba y no cambiaba la conducta. (2) **La región viva mentía al enfocar**: el chip tenía `chip.addEventListener('focus', function () { anunciar(nombre); })` y `anunciar` escribe "Empresa seleccionada: X": al solo enfocar (Tab) la app declaraba una selección que no había ocurrido. (3) **Los hovers no coordinaban con su contenido**: la regla `.kair-company-chip:hover .kair-company-chip__tail` pintaba la flecha de azul **también en la inactiva** (invitando a entrar a una empresa con la que no se puede trabajar), el botón "Ver todas (N)" se levantaba `-2px` como una tarjeta y no tenía `:focus-visible`, y el CTA de la destacada no movía su flecha. (4) El rótulo de la grilla era un `div`: la pantalla tiene un `h2` y esa sección no era un encabezado.
+
+**Los cambios.**
+
+- **La inactiva no es una puerta**: el chip lleva `aria-disabled="true"` y un `title` que dice por qué; el `click` llama a `avisar(...)` y **no** navega; el CSS le pone `cursor:not-allowed` y le anula el hover de la flecha (ni azul ni movimiento).
+- **La región viva dice lo que pasó**: se separa `anunciar` (selección) de `avisar` (lo que no es una selección) y se quita el anuncio al enfocar: el nombre del botón ya lo lee el lector de pantalla al enfocarlo.
+- **El hover coordina con el contenido**: la flecha del chip avanza 2px junto con la tarjeta, la del CTA avanza 3px y el atajo ↵ se enciende (todo con el token de movimiento, sin rebote), y "Ver todas" deja de levantarse: se tiñe y gana su anillo de foco.
+- **La jerarquía**: el rótulo de la grilla pasa a `h3` (sin margen de abajo) y el control "Ver todas" declara `aria-controls="company-selection"` y su `aria-expanded`.
+- Sellos: `20261210-empresas-d2` en el `index.html` (el CSS premium y el renderer; los dos cambiaron).
+
+**Lo que NO cambia.** El modelo de datos: `empresasInactivas` sigue siendo la lista ilustrativa de la ronda 1149 (hoy vacía), la destacada sigue siendo la última sesión y los chips siguen siendo alfabéticos. Lo que cambia es que lo que la pantalla **dice** ahora es lo que la pantalla **hace**.
+
+**Verificación.** Test propio **21/21 checks · 9 mordidas (9 muerden, 0 vacías)**: `main/test-empresas-estados-1178.js`. La pantalla se monta en jsdom (como en el 1149) y se comprueba la conducta: el clic en la inactiva no entra y avisa por qué; el de la activa entra; el foco no anuncia una selección; el rótulo es un encabezado; el control declara su estado; y en el CSS: la inactiva no tiene cursor de puerta, su flecha no se pone azul, la flecha del chip y la del CTA se mueven, y "Ver todas" no se levanta pero tiene anillo de foco. El test del 1149 sigue en **115/115** (su check del sello se invirtió al nuevo).
+
+**El sello y los tests viejos (el 893).** Al subir el sello del premium (`20261202-empresas-d1` -> `20261210-empresas-d2`) se re-apuntó el test de la ronda del sello (el del 📦1149), pero el test del 📦893 (`test-empresa-893.js`) **también nombra ese sello** (protege la pantalla de empresas y por eso mira el premium) y quedó pidiendo el viejo: **70/74 y una mordida VACÍA** (mutaba una cadena que ya no estaba). Se re-apuntó también: el check viejo **no se borra, se re-apunta**, y el sello anterior queda como check invertido (trampa 302); su mordida se volvió a apuntar al sello vigente. Ahora está en **75/75**, con sus **26 mordidas detectadas y 0 vacías**. La lección quedó como trampa **381** del PROMPT.
+
+**La unidad `G:` volvió.** El owner conectó el Drive: `test-indicadores-carpeta.js` **37/37** y `test-inspecciones-carpeta.js` **26/26**, que antes quedaban en ERROR porque la unidad no estaba montada.
+
+**Batería global.** **220 tests, 216 en verde** (4 rojos, **ninguno de esta ronda**): `test-cache-bust-anexos-1083.js` (preexistente: el `?v=` del iframe de Configuración es `20261130-gh-dos-modulos` y el del panel de la firma es `GH-20261116-contrafirma-nube` — dos archivos que esta ronda no tocó) y los tres "cards-v2", que son el artefacto del runner (corridos sueltos: 17/17, 14/14 y 17/17, todos con exit 0). **Los dos ERROR por la unidad `G:` desaparecieron** (el Drive está montado).
+
+## 📦1179 · El cambio de estado de un mes: fluido, no un parpadeo
+
+**Qué es.** El panel de detalle del Plan de Trabajo (vista Cronograma), la sección "ESTADO POR MES (Click para editar)" que el owner marqué en la captura: los 12 botones de mes, con la letra del estado (C cumplida, P planificada, · sin estado) y el anillo del mes que se está mirando.
+
+**Los cuatro rehacer.** (1) **La grilla se borraba y se volvía a crear en cada clic** (`grid.innerHTML = ''`): un botón que se destruye y vuelve a nacer NO puede animarse — el color saltaba de golpe, y el anillo del mes mirado (un `boxShadow` en línea) aparecía y desaparecía sin transición. (2) **Se rehacía la tabla ENTERA del Gantt** en cada clic. (3) **Se refrescaba el dashboard** (hero, 4 tarjetas, radar y 6 gráficas) que en ese momento está **oculto**, porque el panel de detalle vive en la vista de Cronograma. (4) Y lo peor: al terminar el guardado en el Excel, la app **re-leía el archivo y reconstruía todo otra vez** — el botón verde moría y volvía a nacer un segundo después. Ese era el "titilar".
+
+**Los cambios.**
+
+- **La grilla se PINTA, no se rehace**: los 12 botones se crean una vez y el clic les cambia la clase y la letra. El `transition` del CSS (180ms) hace el resto: el cambio de color se ve, no salta.
+- **El anillo del mes mirado es una clase** (`.kair-mesbtn.is-visto`), no un estilo en línea: así también se anima y sobrevive a un repintado.
+- **El clic repinta SU celda del Gantt**, no la tabla entera.
+- **El dashboard oculto espera**: el clic lo marca pendiente y se actualiza cuando el owner vuelve a esa pestaña.
+- **Si el Excel vuelve IGUAL, no se reconstruye nada** (`mismosPeriodos`): lo único que puede haber cambiado es el índice de fila, y eso se actualiza en el sitio.
+- Sellos: el iframe del plan pasa a `PLAN-20261210-v6-mes-fluido` (en `plan-trabajo-logic.js`) y el archivo de lógica a `PLAN-20261210-v5-mes-fluido` (en el `index.html`).
+
+**Lo que NO cambia.** El ciclo de estados (ninguno → C → P → ninguno), el Gantt, el guardado en el Excel, el dashboard y sus gráficas. Solo deja de rehacerse lo que no cambió.
+
+**Verificación.** Test propio **28/28 checks · 8 mordidas (8 muerden, 0 vacías)**: `main/test-plan-mes-fluido-1179.js`. La vista se **monta en jsdom** (§7.2b) y se comprueba la conducta real: el clic deja el **mismo** botón (identidad), el mes queda en verde con su letra, el Gantt muestra el chip verde en su celda, el anillo se mueve, el ciclo C → P → nada sigue funcionando, el dashboard no se refresca con el dashboard oculto (y sí cuando está a la vista), y el post-guardado no reconstruye cuando el dato es el mismo. Los tests que ya existían del Plan siguen en verde: el del scroll **31/31**, el de las tarjetas del KPI **120/120 + 23 mordidas**, el del guardado **25/25** y el de la copia xlsx **35/35**.
+
+**Batería global.** **221 tests, 217 en verde** (4 rojos, **ninguno de estas dos rondas**): `test-cache-bust-anexos-1083.js` (preexistente: el `?v=` del iframe de Configuración es `20261130-gh-dos-modulos` y el del panel de la firma es `GH-20261116-contrafirma-nube`, dos archivos que no se tocaron) y los tres "cards-v2", que son el artefacto del runner (corridos sueltos: 17/17, 14/14 y 17/17, todos con exit 0). **Cero regresiones.**

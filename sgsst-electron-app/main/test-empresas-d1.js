@@ -522,9 +522,13 @@ async function evaluar(F) {
   chk((codigoPantalla.match(/!important/g) || []).length === 0, 'el bloque de la pantalla no usa !important');
 
   // ── 7 · EL SELLO Y LOS CARACTERES PROHIBIDOS ──────────────────────────────
-  chk(/shared\/kair-premium\.css\?v=20261202-empresas-d1/.test(F.idx),
+  // 📦1178 · El sello del premium y el del renderer suben juntos (los dos
+  // archivos cambiaron en la misma ronda).
+  chk(/shared\/kair-premium\.css\?v=20261210-empresas-d2/.test(F.idx),
     'index.html lleva el sello nuevo del premium (sin el, Electron sirve el CSS viejo del cache)');
-  chk(/shared\/kair-premium\.css\?v=20261128-panel-cards/.test(F.idx) === false,
+  chk(/renderer\.js\?v=20261210-empresas-d2/.test(F.idx),
+    'el renderer tambien se pide con su sello nuevo');
+  chk(/shared\/kair-premium\.css\?v=20261202-empresas-d1/.test(F.idx) === false,
     'el sello anterior se retiró');
   const todos = F.premium + F.rend + F.main + F.preload + F.idx;
   chk(todos.indexOf('\uFFFD') < 0, 'ninguno de los archivos escritos trae U+FFFD');
@@ -600,7 +604,7 @@ const MUT = [
   ['aparece un !important en el bloque',
     f => { f.premium = f.premium.split('.kair-company-chip.selected{border-color:var(--kair-blue,#2057B8);').join('.kair-company-chip.selected{border-color:var(--kair-blue,#2057B8) !important;'); }],
   ['el sello del premium no cambia en index.html',
-    f => { f.idx = f.idx.split('?v=20261202-empresas-d1').join('?v=20261128-panel-cards'); }]
+    f => { f.idx = f.idx.split('?v=20261210-empresas-d2').join('?v=20261128-panel-cards'); }]
 ];
 
 async function main() {
