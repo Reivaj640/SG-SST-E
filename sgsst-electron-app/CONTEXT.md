@@ -3489,3 +3489,5 @@ Detalle histórico en `CHANGELOG.md` y en los commits del repo.
 **Verificación.** Test propio **25/25 + 10 mordidas** (10 muerden; 0 vacías), con el contraste medido en los seis recorridos del ciclo (peor frame: 6,04:1). Sellos: `PLAN-20261210-v10-texto` (el iframe) y `PLAN-20261210-v9-texto` (el archivo de lógica).
 
 **Batería global.** 223 tests, 219 en verde: los 4 rojos son de antes (el cache-bust de los anexos y el artefacto del runner con los "cards-v2", que corridos sueltos dan 17/17, 14/14 y 17/17 con exit 0). Los 4 que no dan resumen terminan sueltos en exit 0. Cero regresiones.
+
+**El commit y el push.** Las dos rondas quedaron en `58c28bfb` (`📦1180-1181`, 11 archivos). `origin/Dev` quedó en `58c28bfb` (fast-forward desde `0871771f`); `origin/Dev-Port` sigue en `34b11f29` (el owner pidió commit sin push).
