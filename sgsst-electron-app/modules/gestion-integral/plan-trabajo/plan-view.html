@@ -322,6 +322,11 @@ svg{display:block;flex-shrink:0}
 .kair-grow--folder .kair-glabel{font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--kair-text);cursor:pointer;min-height:38px}
 .kair-grow--folder .kair-glabel .chev{transition:transform var(--kair-t);color:var(--kair-text-3)}
 .kair-grow--folder.is-closed .kair-glabel .chev{transform:rotate(-90deg)}
+/* 📦1180 · Una carpeta CERRADA esconde sus filas. Las filas de una carpeta
+   son HERMANAS de la fila de carpeta (cada fila es su propio grid), asi que
+   no se pueden anidar: se ocultan con una clase, EN EL SITIO (sin rehacer
+   la tabla y sin perder el scroll). */
+.kair-grow--act.is-hidden,.kair-grow--sub.is-hidden{display:none}
 .kair-grow--sub .kair-glabel{padding-left:30px;font-size:10.5px;font-weight:700;letter-spacing:.1em;color:var(--kair-slate);min-height:32px}
 .kair-grow--sub .kair-glabel svg{color:var(--kair-text-3)}
 .kair-grow--act{cursor:pointer}
@@ -332,7 +337,8 @@ svg{display:block;flex-shrink:0}
 .kair-grow--act.is-sel .kair-glabel{background:var(--kair-blue-soft);color:var(--kair-blue-text);font-weight:600;box-shadow:inset 3px 0 0 var(--kair-blue)}
 .kair-gchip{
   width:46px;height:22px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;
-  font-size:10.5px;font-weight:800;color:#fff;font-family:var(--kair-font-title);
+  font-size:10.5px;font-weight:800;color:var(--kair-text);font-family:var(--kair-font-title);
+  transition:background var(--kair-t);
 }
 .kair-gchip--c{background:var(--kair-green)}
 .kair-gchip--p{background:var(--kair-amber)}
@@ -362,18 +368,30 @@ svg{display:block;flex-shrink:0}
 }
 .kair-periodo small{font-size:10.5px;font-weight:600;color:var(--kair-blue-text);opacity:.7;text-transform:uppercase;letter-spacing:.06em}
 .kair-mesgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.kair-mesgrid__hint{display:block;margin-top:7px;font-size:10px;line-height:1.45;color:var(--kair-text-3)}
 .kair-mesbtn{
   height:38px;border-radius:9px;border:1px solid var(--kair-border);background:var(--kair-surface);
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
-  font-size:10.5px;font-weight:700;color:var(--kair-text-2);
-  transition:border-color var(--kair-t),background var(--kair-t),color var(--kair-t),box-shadow var(--kair-t);
+  font-size:10.5px;font-weight:700;color:var(--kair-text);
+  transition:border-color var(--kair-t),background var(--kair-t),box-shadow var(--kair-t);
 }
-.kair-mesbtn small{font-size:9px;font-weight:600;color:var(--kair-text-3)}
+/* 📦1181 · El texto del mes NO cambia de color entre estados: es SIEMPRE
+   el mismo azul-oscuro (--kair-text). Medido: si el texto acompaña al
+   color del fondo (gris -> blanco), al fundirse pasa por tonos que NO
+   contrastan con el fondo intermedio y la letra se queda INVISIBLE
+   (1,01:1) unos 100 ms al pasar de blanco a verde. Con un solo color de
+   texto el recorrido entero queda legible: 15,97:1 sobre blanco, 6,28:1
+   sobre verde y 7,30:1 sobre ambar (el peor frame del ciclo completo,
+   verde -> ambar, queda en 6,04:1). El fondo si se anima: eso es lo que
+   hace el boton. */
+.kair-mesbtn small{font-size:9px;font-weight:600;color:var(--kair-text)}
 .kair-mesbtn:hover{border-color:#C9D4E4}
-.kair-mesbtn.is-c{background:var(--kair-green);border-color:var(--kair-green);color:#fff}
-.kair-mesbtn.is-c small{color:rgba(255,255,255,.75)}
-.kair-mesbtn.is-p{background:var(--kair-amber);border-color:var(--kair-amber);color:#fff}
-.kair-mesbtn.is-p small{color:rgba(255,255,255,.75)}
+.kair-mesbtn.is-c{background:var(--kair-green);border-color:var(--kair-green);color:var(--kair-text);
+  transition:border-color var(--kair-t),background var(--kair-t),box-shadow var(--kair-t)}
+.kair-mesbtn.is-c small{color:var(--kair-text)}
+.kair-mesbtn.is-p{background:var(--kair-amber);border-color:var(--kair-amber);color:var(--kair-text);
+  transition:border-color var(--kair-t),background var(--kair-t),box-shadow var(--kair-t)}
+.kair-mesbtn.is-p small{color:var(--kair-text)}
 /* 📦1179 · El mes que se está mirando lleva su anillo como CLASE y no como
    estilo en línea: así el anillo se anima con la transición y no aparece de
    golpe cada vez que el botón se rehace. */
@@ -798,6 +816,7 @@ svg{display:block;flex-shrink:0}
         <div>
           <span class="kair-detail__lbl">Estado por Mes <span style="text-transform:none;letter-spacing:0;font-weight:500;color:var(--kair-text-3)">(Click para editar)</span></span>
           <div class="kair-mesgrid" id="d-mesgrid"></div>
+          <small class="kair-mesgrid__hint">Clic: sin estado → cumplido → programado</small>
         </div>
         <div>
           <span class="kair-detail__lbl">Evidencias</span>
@@ -2175,6 +2194,16 @@ function allActs(){
   return out;
 }
 
+/* 📦1180 · Oculta o muestra las filas de UNA carpeta, en el sitio. Las filas
+   son hermanas de la fila de carpeta (cada fila es su propio grid), asi que
+   no se pueden anidar: se ocultan con una clase. */
+function mostrarFilasDeCarpeta(clave, ocultar){
+  var filas = document.querySelectorAll('#gantt-table [data-carpeta-hijo="' + clave + '"]');
+  for (var i = 0; i < filas.length; i++){
+    if (ocultar) filas[i].classList.add('is-hidden');
+    else filas[i].classList.remove('is-hidden');
+  }
+}
 function renderGantt(){
   var table = $('#gantt-table');
   table.innerHTML = '';
@@ -2190,18 +2219,37 @@ function renderGantt(){
   });
   table.appendChild(head);
 
-  ARBOL.forEach(function(folder){
+  ARBOL.forEach(function(folder, fi){
     var fr = document.createElement('div');
     fr.className = 'kair-grow kair-grow--folder' + (folder.abierto ? '' : ' is-closed');
     fr.setAttribute('data-folder', folder.nombre);
+    /* 📦1180 · Cada carpeta tiene una clave y sus filas la llevan: asi se
+       sabe a quien pertenece cada fila y se pueden ocultar en el sitio. */
+    var clave = 'c' + fi;
+    var cerrado = !folder.abierto;
+    fr.setAttribute('data-carpeta', clave);
     var lbl = document.createElement('div');
     lbl.className = 'kair-glabel';
     lbl.setAttribute('role', 'button');
     lbl.setAttribute('tabindex', '0');
+    /* 📦1180 · El control declara si la carpeta esta abierta. */
+    lbl.setAttribute('aria-expanded', folder.abierto ? 'true' : 'false');
     lbl.innerHTML = '<svg class="chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>' +
       '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="opacity:.55"><path d="M3.5 7.5c0-1.1.9-2 2-2h4l2 2.5h7c1.1 0 2 .9 2 2v8c0 1.1-.9 2-2 2h-13c-1.1 0-2-.9-2-2Z"/></svg>' +
       '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + folder.nombre + '</span>';
-    function toggle(){ folder.abierto = !folder.abierto; if (folder._ref) folder._ref.expanded = folder.abierto; fr.classList.toggle('is-closed', !folder.abierto); log('GANTT', 'FOLDER_TOGGLE', 'OK', folder.nombre + ' → ' + (folder.abierto ? 'abierto' : 'cerrado')); }
+    function toggle(){
+      folder.abierto = !folder.abierto;
+      if (folder._ref) folder._ref.expanded = folder.abierto;
+      fr.classList.toggle('is-closed', !folder.abierto);
+      lbl.setAttribute('aria-expanded', folder.abierto ? 'true' : 'false');
+      /* 📦1180 · El chevron giraba, pero la tabla NO cambiaba: las filas de
+         la carpeta son HERMANAS de la fila de carpeta (no hijas), asi que la
+         clase `is-closed` no tenia nada que esconder. Ahora las filas de esa
+         carpeta se ocultan y se muestran EN EL SITIO: sin rehacer la tabla
+         (el scroll no se pierde) y sin recargar nada. */
+      mostrarFilasDeCarpeta(clave, !folder.abierto);
+      log('GANTT', 'FOLDER_TOGGLE', 'OK', folder.nombre + ' → ' + (folder.abierto ? 'abierto' : 'cerrado'));
+    }
     lbl.addEventListener('click', toggle);
     lbl.addEventListener('keydown', function(e){ if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
     fr.appendChild(lbl);
@@ -2214,8 +2262,10 @@ function renderGantt(){
 
     function actRow(a){
       var row = document.createElement('div');
-      row.className = 'kair-grow kair-grow--act' + (actSel && actSel.id === a.id ? ' is-sel' : '');
+      row.className = 'kair-grow kair-grow--act' + (actSel && actSel.id === a.id ? ' is-sel' : '') + (cerrado ? ' is-hidden' : '');
       row.setAttribute('data-act', a.id);
+      /* 📦1180 · La fila sabe a que carpeta pertenece. */
+      row.setAttribute('data-carpeta-hijo', clave);
       var gl = document.createElement('div');
       gl.className = 'kair-glabel';
       gl.innerHTML = '<svg class="ric" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11"/><path d="M9 12h11"/><path d="M9 18h11"/><path d="M4.5 6h.01"/><path d="M4.5 12h.01"/><path d="M4.5 18h.01"/></svg><span>' + a.nombre + '</span>';
@@ -2236,24 +2286,26 @@ function renderGantt(){
       return row;
     }
 
-    if (folder.abierto){
-      (folder.hijos || []).forEach(function(a){ table.appendChild(actRow(a)); });
-      (folder.grupos || []).forEach(function(g){
-        var sr = document.createElement('div');
-        sr.className = 'kair-grow kair-grow--sub';
-        var gl = document.createElement('div');
-        gl.className = 'kair-glabel';
-        gl.innerHTML = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg><span>' + g.nombre + '</span>';
-        sr.appendChild(gl);
-        for (var k = 0; k < 12; k++){
-          var c2 = document.createElement('div');
-          c2.className = 'kair-gcell';
-          sr.appendChild(c2);
-        }
-        table.appendChild(sr);
-        g.hijos.forEach(function(a){ table.appendChild(actRow(a)); });
-      });
-    }
+    /* 📦1180 · Las filas se crean SIEMPRE (aunque la carpeta este cerrada):
+       asi el chevron las puede mostrar y ocultar EN EL SITIO, sin rehacer
+       la tabla (y sin perder el scroll). */
+    (folder.hijos || []).forEach(function(a){ table.appendChild(actRow(a)); });
+    (folder.grupos || []).forEach(function(g){
+      var sr = document.createElement('div');
+      sr.className = 'kair-grow kair-grow--sub' + (cerrado ? ' is-hidden' : '');
+      sr.setAttribute('data-carpeta-hijo', clave);
+      var gl = document.createElement('div');
+      gl.className = 'kair-glabel';
+      gl.innerHTML = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg><span>' + g.nombre + '</span>';
+      sr.appendChild(gl);
+      for (var k = 0; k < 12; k++){
+        var c2 = document.createElement('div');
+        c2.className = 'kair-gcell';
+        sr.appendChild(c2);
+      }
+      table.appendChild(sr);
+      g.hijos.forEach(function(a){ table.appendChild(actRow(a)); });
+    });
   });
 }
 
@@ -2283,6 +2335,7 @@ function renderMesGrid(){
       b.className = 'kair-mesbtn';
       b.innerHTML = '<span></span><small></small>';
       b.querySelector('span').textContent = m;
+      b.title = 'Clic: sin estado → cumplido → programado → sin estado';
       b.addEventListener('click', function(){ cambiarEstadoMes(i + 1); });
       grid.appendChild(b);
       return b;
@@ -2303,7 +2356,7 @@ function pintarMesGrid(){
       + (st === 'C' ? ' is-c' : st === 'P' ? ' is-p' : '')
       + (n === mesVisualizado ? ' is-visto' : '');
     if (b.className !== cls) b.className = cls;
-    var letra = st || '·';
+    var letra = st || '-';   // 📦1181 · el estado sin estado es un estado: se ve el '-'
     var small = b.querySelector('small');
     if (small && small.textContent !== letra) small.textContent = letra;
   });
@@ -2314,7 +2367,13 @@ function pintarMesGrid(){
    ENTERA, la grilla ENTERA y el dashboard (que en ese momento esta oculto). */
 function cambiarEstadoMes(n){
   if (!actSel) return;
-  /* Ciclo: ninguno → C → P → ninguno  (PUNTO DE INTEGRACIÓN: setEstadoActividad) */
+  /* 📦1181 · EL CICLO DEL MES:  sin estado → C → P → sin estado.
+     Los TRES estados son de primera clase: un clic los recorre en orden y
+     el mes sin estado es el "-" que se ve en blanco. El paso por blanco no
+     es un efecto: es un estado del ciclo, y por eso el texto que cambia
+     de color (la letra y el nombre del mes) NO puede cambiar de golpe
+     (ver el CSS: el retardo va en el estado de destino).
+     (PUNTO DE INTEGRACIÓN: setEstadoActividad) */
   var st = actSel.est[n];
   var next = !st ? 'C' : (st === 'C' ? 'P' : null);
   if (next) actSel.est[n] = next; else delete actSel.est[n];
@@ -2362,6 +2421,10 @@ function scrollActIntoView(){
   if (!sc || !actSel) return;
   var row = sc.querySelector('[data-act="' + actSel.id + '"]');
   if (!row) return;
+  /* 📦1180 · Una fila de una carpeta CERRADA sigue en el DOM pero oculta
+     (`display:none`): su rect es 0, y el scroll saltaria al principio de la
+     tabla. Una fila oculta no se puede ver: no hay nada a lo que seguir. */
+  if (row.classList && row.classList.contains('is-hidden')) return;
   var scR = sc.getBoundingClientRect();
   var rowR = row.getBoundingClientRect();
   var desired = sc.scrollTop;

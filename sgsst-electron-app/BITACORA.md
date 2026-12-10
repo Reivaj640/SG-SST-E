@@ -12560,3 +12560,52 @@ Sello de la vista: `GH-20261209-psico1175h`.
 **Verificación.** Test propio **28/28 checks · 8 mordidas (8 muerden, 0 vacías)**: `main/test-plan-mes-fluido-1179.js`. La vista se **monta en jsdom** (§7.2b) y se comprueba la conducta real: el clic deja el **mismo** botón (identidad), el mes queda en verde con su letra, el Gantt muestra el chip verde en su celda, el anillo se mueve, el ciclo C → P → nada sigue funcionando, el dashboard no se refresca con el dashboard oculto (y sí cuando está a la vista), y el post-guardado no reconstruye cuando el dato es el mismo. Los tests que ya existían del Plan siguen en verde: el del scroll **31/31**, el de las tarjetas del KPI **120/120 + 23 mordidas**, el del guardado **25/25** y el de la copia xlsx **35/35**.
 
 **Batería global.** **221 tests, 217 en verde** (4 rojos, **ninguno de estas dos rondas**): `test-cache-bust-anexos-1083.js` (preexistente: el `?v=` del iframe de Configuración es `20261130-gh-dos-modulos` y el del panel de la firma es `GH-20261116-contrafirma-nube`, dos archivos que no se tocaron) y los tres "cards-v2", que son el artefacto del runner (corridos sueltos: 17/17, 14/14 y 17/17, todos con exit 0). **Cero regresiones.**
+
+## 📦1180 · El colapzable del Gantt: el chevron por fin colapsa
+
+**Qué es.** El chevron del título de cada carpeta del Árbol de Actividades del Plan de Trabajo (en la captura: "MEDICINA PREVENTIVA Y DE..."). El owner hizo clic y no pasó nada: ni en esa carpeta ni en ninguna otra.
+
+**Lo que se encontró.** El clic **sí** llegaba: el manejador existía, la carpeta quedaba `is-closed` y el chevron rotaba (la regla CSS estaba). El problema era otro, y era de estructura: **las filas de una carpeta son HERMANAS de la fila de carpeta** (cada fila es su propio `grid`, así que no se pueden anidar dentro) y la **única** regla CSS de `is-closed` rotaba el icono. Es decir: **no había nada que escondiera las actividades**. Un control que rota su icono y no cambia nada se lee como "no funciona" — y el owner lo leía exactamente así.
+
+**Los cambios.**
+
+- **Las filas se crean SIEMPRE** (aunque la carpeta arranque cerrada): así el chevron las puede mostrar y ocultar EN EL SITIO, sin rehacer la tabla y sin perder el scroll. Las de una carpeta cerrada nacen ocultas.
+- **Cada fila sabe de qué carpeta es** (`data-carpeta-hijo`): sin ese dato no hay forma de saber a quién ocultar.
+- **El CSS de `is-hidden`** (`.kair-grow--act.is-hidden, .kair-grow--sub.is-hidden { display: none }`) es lo que esconde las filas.
+- **El auto-scroll ignora la fila oculta**: la guarda que antes decía "si no hay fila, no hay nada a lo que seguir" ahora dice "si la fila está oculta, tampoco" (una fila con `display:none` tiene rect 0, y el scroll saltaría al principio de la tabla).
+- **El control declara su estado**: `aria-expanded` en el título de la carpeta.
+- Sellos: el iframe del plan pasa a `PLAN-20261210-v7-colapsable` y el archivo de lógica a `PLAN-20261210-v6-colapsable`.
+
+**Lo que NO cambia.** El Gantt, el scroll con su techo, el guardado en el Excel, el detalle de la actividad y el resto del módulo. Solo deja de rotar un icono que no hacía nada.
+
+**Verificación.** Test propio **26/26 checks · 7 mordidas (7 muerden, 0 vacías)**: `main/test-plan-colapsable-1180.js`. El Gantt se **monta en jsdom** y se comprueba la conducta real: el clic en el chevron deja **0 filas visibles**, el clic siguiente las devuelve, las filas **siguen en el DOM** (la tabla no se rehace), una carpeta que arranca cerrada nace con sus filas ocultas, el control declara si está abierta y, con dos carpetas, cada chevron colapsa solo la suya. Los tests que ya existían del Plan siguen en verde: el del scroll **32/32**, el del cambio de mes **28/28 + 8 mordidas**, el de las tarjetas del KPI, el del guardado **25/25** y el de la copia xlsx **35/35**. El check del 📦895 que codificaba el modelo viejo ("carpeta cerrada = no hay fila") se **invirtió** (no se borró) y se le añadió el check de la guarda nueva, con dos mordidas propias.
+
+**Batería global.** **222 tests, 218 en verde** (4 rojos, **ninguno de esta ronda**): `test-cache-bust-anexos-1083.js` (preexistente: el `?v=` del iframe de Configuración es `20261130-gh-dos-modulos` y el del panel de la firma es `GH-20261116-contrafirma-nube`, dos archivos que no se tocaron) y los tres "cards-v2", que son el artefacto del runner (corridos sueltos: 17/17, 14/14 y 17/17, todos con exit 0). **Cero regresiones.**
+
+## 📦1181 · Los tres estados del mes y el texto que ya no se esconde
+
+**Qué es.** El panel de detalle del Plan de Trabajo (vista Cronograma), la sección "ESTADO POR MES". El owner vio que al tocar un mes que estaba en **programado** (ámbar) para ponerlo en **cumplido** (verde) el botón **pasaba primero por blanco**, y que en ese paso había **un pequeño bug al pasar de blanco a verde**.
+
+**Lo que se encontró.** Eran dos cosas, y la segunda estaba escondida detrás de la primera:
+
+- **El "blanco" era un estado real, no un efecto.** El ciclo de estados era `sin estado → C → P → sin estado`: para pasar de P a C había que darle **dos clics** y el primero dejaba el mes **sin estado** (el botón blanco, con el punto).
+- **El glitch era el color de la letra.** La letra (`.kair-mesbtn small`) **no tenía transición propia**: al cambiar la clase, el color se ponía **blanco de golpe**, mientras el fondo (que sí se animaba) todavía estaba blanco. En esa primera mitad, la letra era **blanca sobre fondo blanco: invisible**.
+
+**Lo que pidió el owner (y lo que cambió la ronda).** La primera versión dejó el ciclo de dos estados (`P → C` en un clic) y pasó el estado en blanco a un atajo (Mayús+clic). El owner respondió que **los tres estados tienen que estar al alcance de un clic normal**: "si la quiero dejar en blanco no puedo". O sea: **un estado que no se puede alcanzar es un estado que no existe**.
+
+**Y el glitch no se arreglaba con un retardo.** La segunda versión le puso un retardo de 140 ms al cambio de color del texto (en el estado de destino). Follow-up del owner: "un pequeño fallo cuando paso de vacío o blanco a verde". Medido (simulando el fade real del fondo, frame por frame): **no era un retardo mal puesto**: un texto que acompaña al color de su fondo pasa por tonos que **no contrastan con el fondo intermedio**. El contraste caía a **1,01:1 (literalmente invisible)** entre los 60 y los 170 ms, y quedaba en **2,5:1** al final (por debajo del mínimo legible).
+
+**Los cambios.**
+
+- **El clic normal recorre los TRES estados en orden**: `sin estado → C → P → sin estado`. El blanco es un estado de primera clase y **se ve**: la letra del mes sin estado es un **"-"** (antes era un punto).
+- **No hay atajos secretos**: el Mayús+clic se quitó (el clic normal y el clic con Mayús hacen lo mismo). Nada de gestos escondidos.
+- **El texto del botón NO cambia de color entre estados**: es siempre el mismo azul-oscuro (`--kair-text`). Así el recorrido entero queda legible — **15,97:1** sobre blanco, **6,28:1** sobre verde y **7,30:1** sobre ámbar (y **6,04:1** en el peor frame del ciclo completo, verde → ámbar) — y **ninguna transición de color queda en el CSS** (el fondo sí se anima: eso es lo que hace el botón).
+- **El chip del Gantt se ve igual que el botón** (el mismo dato, el mismo texto) y también se anima.
+- **La pantalla explica el ciclo**: el `title` de cada botón ("Clic: sin estado → cumplido → programado → sin estado") y una pista bajo la grilla ("Clic: sin estado → cumplido → programado").
+- Sellos: el iframe del plan pasa a `PLAN-20261210-v10-texto` y el archivo de lógica a `PLAN-20261210-v9-texto`.
+
+**Lo que NO cambia.** El Gantt, el colapzable de carpetas, el scroll con su techo, el guardado en el Excel, el dashboard y sus gráficas. Los dos estados de color siguen siendo los mismos (verde = cumplido, ámbar = programado) y el mes sin estado se sigue guardando como mes vacío en el Excel.
+
+**Verificación.** Test propio **25/25 checks · 10 mordidas (10 muerden, 0 vacías)**: `main/test-plan-ciclo-mes-1181.js`. La vista se **monta en jsdom** y se comprueba la conducta real (el ciclo de tres estados, el "-" del estado vacío, el Mayús que hace lo mismo que el clic, la pista y el title). Sobre todo, el test **mide el contraste**: simula el fade del fondo frame por frame **en los seis recorridos del ciclo** y exige **4,5:1 en todo el recorrido** — el peor frame medido es **6,04:1** (verde → ámbar) — y ese es el check que detecta el bug si vuelve (sus dos mordidas del texto, la que devuelve el texto claro del estado y la que aclara el texto base del botón, lo ponen en rojo). Los checks del 📦1179 que codificaban el ciclo se **re-apuntaron** (no se borraron) y los del 📦1180 que nombraban el sello por literal ahora se anclan a la fecha y a la versión mínima (trampa 28). Los tests que ya existían del Plan siguen en verde: el del scroll **32/32**, el del cambio de mes **28/28 + 8 mordidas**, el de las tarjetas del KPI, el del guardado **25/25** y el de la copia xlsx **35/35**.
+
+**Batería global.** **223 tests, 219 en verde** (4 con fallos, **ninguno de esta ronda**): `test-cache-bust-anexos-1083.js` (real y preexistente: el `?v=` del panel de la firma es `20261130-gh-dos-modulos` y el test pide `20261116-contrafirma-nube`, dos archivos que no se tocaron) y los tres "cards-v2", que son el artefacto del runner (corridos sueltos: **17/17**, **14/14** y **17/17**, los tres con exit 0). Otros 4 tests no dan resumen —el runner no los cuenta como fallo— y sueltos terminan en exit 0. **Cero regresiones.**

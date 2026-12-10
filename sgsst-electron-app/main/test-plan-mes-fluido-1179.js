@@ -24,7 +24,7 @@
 //   3. El anillo del mes mirado es una clase (se anima) y no un estilo en línea.
 //   4. El dashboard oculto NO se refresca en el clic; se refresca al volver.
 //   5. Si el Excel volvió igual, no se reconstruye nada.
-//   6. El ciclo de estados y el Gantt siguen funcionando (C -> P -> nada).
+//   6. El ciclo de estados y el Gantt siguen funcionando (C -> P -> sin estado).
 //
 // Uso: node main/test-plan-mes-fluido-1179.js
 
@@ -230,17 +230,17 @@ function evaluar(F) {
             sep.className.indexOf('is-visto') < 0,
             'marzo=' + despues.className + ' | septiembre=' + sep.className);
 
-        // --- El ciclo: C -> P -> nada ---
+        // --- 📦1181 · El ciclo: C -> P -> sin estado (los tres, en un clic) ---
         clic(M, 2);
         ok('11) el segundo clic pasa a planificado (is-p)',
             despues.className.indexOf('is-p') >= 0 &&
             despues.querySelector('small').textContent === 'P',
             despues.className);
         clic(M, 2);
-        ok('12) el tercer clic deja el mes sin estado',
+        ok('12) el tercer clic deja el mes sin estado (se ve el "-")',
             despues.className.indexOf('is-c') < 0 &&
             despues.className.indexOf('is-p') < 0 &&
-            despues.querySelector('small').textContent === '·',
+            despues.querySelector('small').textContent === '-',
             despues.className + ' | ' + despues.querySelector('small').textContent);
         ok('13) el chip del Gantt desaparece cuando el mes queda vacio',
             !celdaDe(M, 3).querySelector('.kair-gchip'),
@@ -296,12 +296,16 @@ function evaluar(F) {
         cod.indexOf('if (isDash && dashboardPendiente){') >= 0);
 
     /* ══ 3 · SELLOS, EOL Y CARACTERES ══ */
-    ok('25) el iframe del plan lleva el sello nuevo',
-        /plan-view\.html\?v=PLAN-20261210-v6-mes-fluido/.test(F.logica) &&
-        /PLAN-20261204-v5-copia-xlsx/.test(F.logica) === false);
-    ok('26) el index lleva el sello nuevo del archivo de logica',
-        /plan-trabajo-logic\.js\?v=PLAN-20261210-v5-mes-fluido/.test(F.idx) &&
-        /PLAN-20261204-v4-copia-xlsx/.test(F.idx) === false);
+    // 📦1180 · El sello se ancla a la FECHA MINIMA del paquete, no al literal:
+    // si no, el proximo bumpeo del sello rompe este test (trampa 28 del PROMPT).
+    const selloIframe = (F.logica.match(/plan-view\.html\?v=([^&'"]+)/) || [])[1] || '';
+    const selloLogica = (F.idx.match(/plan-trabajo-logic\.js\?v=([^&'"]+)/) || [])[1] || '';
+    ok('25) el iframe del plan lleva un sello que no retrocede',
+        /^PLAN-\d{8}-/.test(selloIframe) && Number(selloIframe.slice(5, 13)) >= 20261210,
+        selloIframe);
+    ok('26) el index lleva un sello que no retrocede',
+        /^PLAN-\d{8}-/.test(selloLogica) && Number(selloLogica.slice(5, 13)) >= 20261210,
+        selloLogica);
     ok('27) plan-view.html sigue en LF puro y la logica en CRLF puro',
         eolDe(F.vista) === 'LF' && eolDe(F.logica) === 'CRLF',
         eolDe(F.vista) + ' | ' + eolDe(F.logica));
@@ -377,8 +381,8 @@ function construirMordidas(F) {
         {
             nombre: 'el sello del iframe vuelve al viejo',
             muta: function (A) {
-                A.logica = mutar(A.logica, 'plan-view.html?v=PLAN-20261210-v6-mes-fluido',
-                    'plan-view.html?v=PLAN-20261204-v5-copia-xlsx');
+                A.logica = A.logica.replace(/plan-view\.html\?v=PLAN-[^&'"]+/,
+                    'plan-view.html?v=PLAN-20260916-v3-fullwidth');
             }
         }
     ];

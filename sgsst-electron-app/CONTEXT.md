@@ -3469,3 +3469,23 @@ Detalle histórico en `CHANGELOG.md` y en los commits del repo.
 **Verificación.** Test propio **28/28 + 8 mordidas** (8 muerden). Sellos: `PLAN-20261210-v6-mes-fluido` (el iframe) y `PLAN-20261210-v5-mes-fluido` (el archivo de lógica).
 
 **Batería global.** 221 tests, 217 en verde: los 4 rojos son de antes (el cache-bust de los anexos y el artefacto del runner con los "cards-v2"). Cero regresiones.
+
+## 📦1180 · El colapzable colapsa de verdad
+
+**Lo que cambió.** (1) **Las filas de una carpeta se crean SIEMPRE** y llevan el dato de a qué carpeta pertenecen (`data-carpeta-hijo`); una carpeta cerrada las tiene ocultas (`is-hidden` + `display:none`). (2) **El chevron las muestra y las oculta EN EL SITIO**: la tabla no se rehace y el scroll no se pierde. (3) **El auto-scroll ignora la fila oculta**: la guarda que antes protegía el scroll ("si no hay fila, no hay nada a lo que seguir") ahora dice "si la fila está oculta, tampoco", porque una fila con `display:none` tiene rect 0 y el scroll saltaría al principio de la tabla. (4) **El control declara su estado** (`aria-expanded`).
+
+**La regla que queda.** Un control que cambia un estado tiene que cambiar la pantalla, no solo su propio icono; y cuando el modelo de una parte cambia, la guarda que lo protegía se mueve con él.
+
+**Verificación.** Test propio **26/26 + 7 mordidas** (7 muerden; incluye el caso de DOS carpetas: cada chevron colapsa solo la suya). Sellos: `PLAN-20261210-v7-colapsable` (el iframe) y `PLAN-20261210-v6-colapsable` (el archivo de lógica).
+
+**Batería global.** 222 tests, 218 en verde: los 4 rojos son de antes (el cache-bust de los anexos y el artefacto del runner con los "cards-v2"). Cero regresiones.
+
+## 📦1181 · Los tres estados del mes y el texto que no se esconde
+
+**Lo que cambió.** (1) **El clic normal recorre los TRES estados en orden**: `sin estado → C → P → sin estado`. El estado en blanco es un estado de primera clase y **se ve** (la letra "-" del mes sin estado); el owner lo pidió así ("si la quiero dejar en blanco no puedo": un estado que no se puede alcanzar es un estado que no existe), así que no hay atajos: el Mayús+clic se quitó y hace lo mismo que el clic. (2) **El texto del botón NO cambia de color entre estados**: es siempre el mismo azul-oscuro (`--kair-text`), porque un texto que acompaña al color de su fondo pasa por tonos que no contrastan con el fondo intermedio — medido, el contraste caía a **1,01:1 (invisible)** al pasar de blanco a verde. Con un solo color el recorrido entero queda legible: **15,97:1** sobre blanco, **6,28:1** sobre verde y **7,30:1** sobre ámbar (y **6,04:1** en el peor frame del ciclo completo, verde → ámbar). (3) **El chip del Gantt se ve igual que el botón** y también se anima. (4) El `title` del botón y una pista bajo la grilla le explican el ciclo al owner.
+
+**La regla que queda.** Los estados que se usan son estados de primera clase (un clic normal los recorre y el vacío se VE), y un texto que acompaña al color de su fondo **no puede fundirse**: se queda en un solo color que contraste con todos los fondos del recorrido — y el contraste se **mide**, no se supone (el test simula el fade frame por frame y exige 4,5:1).
+
+**Verificación.** Test propio **25/25 + 10 mordidas** (10 muerden; 0 vacías), con el contraste medido en los seis recorridos del ciclo (peor frame: 6,04:1). Sellos: `PLAN-20261210-v10-texto` (el iframe) y `PLAN-20261210-v9-texto` (el archivo de lógica).
+
+**Batería global.** 223 tests, 219 en verde: los 4 rojos son de antes (el cache-bust de los anexos y el artefacto del runner con los "cards-v2", que corridos sueltos dan 17/17, 14/14 y 17/17 con exit 0). Los 4 que no dan resumen terminan sueltos en exit 0. Cero regresiones.

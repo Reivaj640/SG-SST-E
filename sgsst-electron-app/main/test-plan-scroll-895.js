@@ -193,9 +193,17 @@ function evaluar(F) {
   // ---- 6. Que la premisa del data-act siga siendo cierta -------------------
   chk('renderGantt sigue escribiendo data-act', /row\.setAttribute\('data-act'/.test(cod),
     'sin data-act el selector del scroll no encuentra nada');
-  chk('renderGantt sigue creando filas solo de carpetas abiertas',
-    /if \(folder\.abierto\)\{/.test(cod),
-    'de esto depende que "carpeta cerrada = no hay fila"');
+  // 📦1180 · El MODELO CAMBIO: las filas de una carpeta se crean SIEMPRE (asi
+  // el chevron las puede ocultar y mostrar EN EL SITIO, sin rehacer la tabla y
+  // sin perder el scroll) y una carpeta cerrada las lleva ocultas. Lo que
+  // protege el scroll ya no es "no hay fila", sino "la fila esta oculta".
+  chk('renderGantt crea las filas siempre y las oculta si la carpeta esta cerrada',
+    /if \(folder\.abierto\)\{/.test(cod) === false &&
+    /cerrado \? ' is-hidden' : ''/.test(cod),
+    'sin esto, el chevron no tiene filas que ocultar');
+  chk('el auto-scroll ignora una fila oculta (una carpeta cerrada)',
+    /if \(row\.classList && row\.classList\.contains\('is-hidden'\)\) return;/.test(cuerpo),
+    'una fila oculta tiene rect 0: el scroll saltaria al principio de la tabla');
 
   // ---- 7. LA ARITMETICA, ejecutando la funcion real ------------------------
   const r1 = correrReal(cod, 100, 7);
@@ -241,6 +249,10 @@ const MUT = [
     f => { f.html = f.html.replace('var SCROLL_MARGIN = 24;', 'var SCROLL_MARGIN = 24;\n  document.body.scrollTop = 0;'); }],
   ['se toca scrollTop dos veces (la segunda fuera del contenedor)',
     f => { f.html = f.html.replace('if (desired !== sc.scrollTop) sc.scrollTop = desired;', 'sc.scrollTop = desired;\n  document.documentElement.scrollTop = 0;'); }],
+  ['las filas solo se crean con la carpeta abierta (el chevron no tiene nada que ocultar)',
+    f => { f.html = f.html.replace('    (folder.hijos || []).forEach(function(a){ table.appendChild(actRow(a)); });\n', '    if (folder.abierto){\n      (folder.hijos || []).forEach(function(a){ table.appendChild(actRow(a)); });\n    }\n'); }],
+  ['el auto-scroll deja de ignorar la fila oculta (la tabla salta al principio)',
+    f => { f.html = f.html.replace("  if (row.classList && row.classList.contains('is-hidden')) return;\n", ''); }],
   ['desaparece la guarda de carpeta cerrada',
     f => { f.html = f.html.replace("  var row = sc.querySelector('[data-act=\"' + actSel.id + '\"]');\n  if (!row) return;\n", "  var row = sc.querySelector('[data-act=\"' + actSel.id + '\"]');\n"); }],
   ['el scroll corre ANTES de reconstruir la tabla',

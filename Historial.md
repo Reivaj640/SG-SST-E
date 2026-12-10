@@ -12145,3 +12145,35 @@ Batería global: **215 tests, 211 verdes** (antes 214/210: **+1** es el test nue
 **Lo que falta (del owner).** (1) **Cerrar y abrir la app** y tocar un mes para ver la fluidez (trampa 375). (2) El **commit** de las rondas 1178 y 1179.
 
 **Batería global.** **221 tests, 217 en verde** (4 rojos, **ninguno de estas dos rondas**: el cache-bust de los anexos, que es de antes, y el artefacto del runner con los "cards-v2"). **Cero regresiones.**
+
+## 📦1180 · El colapzable del Gantt: el chevron por fin colapsa
+
+**Lo que pidió el owner (11:58, con la captura del Árbol de Actividades).** "En esta parte del colapzable no está funcionando en el icono del título de medicina preventiva y en ningún otro; revisa y ajusta."
+
+**Lo que se encontró.** El clic **sí** llegaba: el manejador existía y el chevron rotaba. El problema era de estructura: **las filas de una carpeta son HERMANAS de la fila de carpeta** (cada fila es su propio grid, así que no se pueden anidar) y la única regla CSS de `is-closed` rotaba el icono — **no había nada que escondiera las actividades**. El owner lo leía como "no funciona".
+
+**Lo que cambió.** (a) Las filas se crean **siempre** (una carpeta cerrada las nace ocultas), así el chevron las puede mostrar y ocultar **en el sitio**, sin rehacer la tabla ni perder el scroll. (b) Cada fila sabe **de qué carpeta es** (`data-carpeta-hijo`) y el CSS de `is-hidden` la esconde. (c) El auto-scroll **ignora la fila oculta**: la guarda que antes decía "si no hay fila, no hay nada a lo que seguir" ahora dice "si la fila está oculta, tampoco" (una fila con `display:none` tiene rect 0 y el scroll saltaría al principio de la tabla). (d) El control declara si la carpeta está abierta (`aria-expanded`). Sellos: `PLAN-20261210-v7-colapsable` (el iframe) y `PLAN-20261210-v6-colapsable` (el archivo de lógica).
+
+**Verificación.** Test propio **26/26 checks · 7 mordidas (7 muerden, 0 vacías)**: `main/test-plan-colapsable-1180.js` (nuevo). El Gantt se **monta en jsdom** y se comprueba la conducta real (el clic deja 0 filas visibles, el siguiente las devuelve, las filas siguen en el DOM, una carpeta cerrada nace oculta, el control declara su estado y, con dos carpetas, cada chevron colapsa solo la suya). Los tests que ya existían del Plan siguen en verde: el del scroll **32/32** (su check del modelo viejo se **invirtió** y se le añadió el de la guarda nueva, con dos mordidas), el del cambio de mes **28/28 + 8 mordidas** (sus sellos ahora se anclan a la fecha mínima del paquete, para que el próximo bumpeo no lo rompa), el de las tarjetas del KPI, el del guardado **25/25** y el de la copia xlsx **35/35**.
+
+**Lo que falta (del owner).** (1) **Cerrar y abrir la app** y hacer clic en el chevron de una carpeta para verlo (trampa 375). (2) El **commit** de la ronda 1180.
+
+**Batería global.** **222 tests, 218 en verde** (4 rojos, **ninguno de esta ronda**: el cache-bust de los anexos, que es de antes, y el artefacto del runner con los "cards-v2"). **Cero regresiones.**
+
+## 📦1181 · Los tres estados del mes y el texto que ya no se esconde
+
+**Lo que pidió el owner (13:37, con la captura).** "Veo que cuando selecciono el botón para cambiarlo de programado a cumplido pasa primero por blanco, pero hay como un pequeño bug al pasar de blanco a verde; revisa."
+
+**Y lo que pidió después (13:58).** "El problema es que ahora si la quiero dejar en blanco no puedo; debemos tener los tres estados P, C y '-' que es en blanco." O sea: **un estado que no se puede alcanzar es un estado que no existe**.
+
+**Y el follow-up (14:33).** "Hay un pequeño fallo cuando paso de vacío o blanco a verde cumplido; revisa y ajusta."
+
+**Lo que se encontró.** (a) El "blanco" **no era un efecto, era un ESTADO real del ciclo** (`sin estado → C → P → sin estado`: de P a C son dos clics y el primero deja el mes sin estado); (b) el "pequeño bug": la letra del mes (`.kair-mesbtn small`) **no tenía transición propia**, así que se ponía **blanca de golpe** mientras el fondo (que sí se animaba) todavía estaba blanco → **blanca sobre blanco: invisible** a mitad del cambio; y (c) la segunda versión de la ronda (que le puso un retardo de 140 ms al cambio de color del texto) **no lo arreglaba**: medido con la simulación del fade real del fondo, un texto que acompaña al color de su fondo pasa por tonos que **no contrastan con el fondo intermedio** — el contraste caía a **1,01:1 (invisible)** entre los 60 y los 170 ms, y quedaba en **2,5:1** al final.
+
+**Lo que cambió.** (a) **El clic normal recorre los TRES estados en orden** y el estado en blanco **se ve** (la letra "-"), porque el owner lo pidió; no hay atajos (el Mayús+clic se quitó). (b) **El texto del botón NO cambia de color entre estados**: es siempre el mismo azul-oscuro (`--kair-text`), así que el recorrido entero queda legible (15,97:1 sobre blanco, 6,28:1 sobre verde, 7,30:1 sobre ámbar; el peor frame del ciclo completo, verde → ámbar, queda en 6,04:1) y **no queda ninguna transición de color en el CSS** — el fondo sí se anima, que es lo que hace el botón. (c) El **chip del Gantt se ve igual** que el botón (el mismo dato, el mismo aspecto) y también se anima. (d) El `title` del botón y una pista bajo la grilla le explican el ciclo. Sellos: `PLAN-20261210-v10-texto` (el iframe) y `PLAN-20261210-v9-texto` (el archivo de lógica).
+
+**Verificación.** Test propio **25/25 checks · 10 mordidas (10 muerden, 0 vacías)**: `main/test-plan-ciclo-mes-1181.js`. La vista se **monta en jsdom** y se comprueba la conducta real, y sobre todo el test **mide el contraste**: simula el fade del fondo frame por frame **en los seis recorridos del ciclo** y exige **4,5:1 en todo el recorrido** — el peor frame medido es **6,04:1** (verde → ámbar) — y sus dos mordidas del texto (la que devuelve el texto claro del estado y la que aclara el texto base del botón) lo ponen en rojo: el bug no puede volver sin que el test se caiga. Los checks del 📦1179 que codificaban el ciclo se **re-apuntaron** (no se borraron) y los del 📦1180 que nombraban el sello por literal ahora se anclan a la fecha y a la versión mínima (trampa 28). Los tests que ya existían del Plan siguen en verde: el del scroll **32/32**, el del cambio de mes **28/28 + 8 mordidas**, el de las tarjetas del KPI, el del guardado **25/25** y el de la copia xlsx **35/35**.
+
+**Lo que falta (del owner).** (1) **Cerrar y abrir la app** y recorrer los tres estados de un mes para verlo (trampa 375: la app abierta no es la app del disco). (2) El **commit** de las rondas 1180 y 1181.
+
+**Batería global.** **223 tests, 219 en verde** (4 con fallos, **ninguno de esta ronda**: el cache-bust de los anexos, que es real y de antes, y el artefacto del runner con los "cards-v2", que corridos sueltos dan **17/17**, **14/14** y **17/17** con exit 0). Los 4 que no dan resumen terminan sueltos en exit 0. **Cero regresiones.**
