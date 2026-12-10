@@ -74,7 +74,7 @@ class PlanTrabajoComponent {
     iframe.style.height = '100vh';
     iframe.style.border = 'none';
 
-    const viewerUrl = `./modules/gestion-integral/plan-trabajo/plan-view.html?v=PLAN-20261210-v10-texto&company=${encodeURIComponent(this.companyName)}&module=${encodeURIComponent(this.moduleName)}&submodule=${encodeURIComponent(this.submoduleName)}`;
+    const viewerUrl = `./modules/gestion-integral/plan-trabajo/plan-view.html?v=PLAN-20261210-v12-coherencia&company=${encodeURIComponent(this.companyName)}&module=${encodeURIComponent(this.moduleName)}&submodule=${encodeURIComponent(this.submoduleName)}`;
     iframe.src = viewerUrl;
 
     this.container.appendChild(iframe);

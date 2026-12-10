@@ -118,7 +118,7 @@ function valorDe(fila) {
 // ── 1. Gestión Integral · Ejecución del Plan Anual (el caso reportado) ─────────
 const integral = dibujar('GestionIntegralHome', 'modules/gestion-integral/gestion-integral-home.js',
   'kair-chart-plan', 'renderChartPlan',
-  [{ porcentajeAvance: 36, totalActividades: 106, actividadesEjecutadas: 38, actividadesPendientes: 68 }]);
+  [{ porcentajeAvanceCeldas: 36, celdasProgramadas: 106, celdasEjecutadas: 38, celdasPendientes: 68 }]);
 check('Integral: usa el componente de barras HTML (no un dibujo estirado)',
   integral.indexOf('kair-bar-chart') >= 0 && integral.indexOf('<svg') < 0);
 check('Integral: ya no dibuja texto dentro del gráfico (<text>)', integral.indexOf('<text') < 0);
@@ -132,7 +132,7 @@ check('Integral: la barra de avance mide 36% del ancho',
 check('Integral: la barra de pendiente completa el 100%',
   filasIntegral[1] && Math.abs(anchoDe(filasIntegral[1]) - 64) < 0.6,
   'ancho=' + (filasIntegral[1] ? anchoDe(filasIntegral[1]) : 'n/a'));
-check('Integral: la fila dice cuántas actividades ejecutadas y el total',
+check('Integral: la fila dice cuántas celdas ejecutadas y el total',
   valorDe(filasIntegral[0]) === '38 / 106', 'valor=' + valorDe(filasIntegral[0]));
 check('Integral: el resumen de abajo sigue existiendo (ejecutadas / pendientes / totales)',
   /kair-bar-chart__foot[\s\S]*38<\/strong> ejecutadas[\s\S]*68<\/strong> pendientes[\s\S]*106<\/strong> totales/.test(integral));
@@ -141,7 +141,7 @@ check('Integral: datos raros no rompen el dibujo (vacío → 0%, pasado de 100 �
     'kair-chart-plan', 'renderChartPlan', [{}])).length === 2 &&
   dibujarAislado('modules/gestion-integral/gestion-integral-home.js', 'GestionIntegralHome',
     'kair-chart-plan', 'renderChartPlan',
-    [{ porcentajeAvance: 250, totalActividades: 3, actividadesEjecutadas: 9, actividadesPendientes: 0 }])
+    [{ porcentajeAvanceCeldas: 250, celdasProgramadas: 3, celdasEjecutadas: 9, celdasPendientes: 0 }])
     .indexOf('width:100.0%') >= 0);
 
 // ── 2. Gestión de Peligros · Cumplimiento por área ────────────────────────────

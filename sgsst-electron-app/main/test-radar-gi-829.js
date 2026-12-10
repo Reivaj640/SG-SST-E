@@ -40,7 +40,7 @@ ok('1) sin datos muestra el estado tranquilo, no un panel vacío',
   vacio.indexOf('Sistema estable') !== -1 && vacio.indexOf('Sin alertas pendientes') !== -1);
 ok('1) y NO inventa pendientes cuando las estadísticas vienen en cero',
   vacio.indexOf('sin cumplir') === -1 && vacio.indexOf('hallazgos críticos') === -1 &&
-  vacio.indexOf('actividades pendientes') === -1);
+  vacio.indexOf('celdas pendientes') === -1);
 
 // ── 2) Con las SEIS señales prendidas ──
 // OJO: el radar muestra 3 por diseño y avisa cuántas quedan. Por eso NO se
@@ -51,7 +51,7 @@ const SEIS = {
   politica: { actualizada: false },
   objetivos: { total: 15, cumplidos: 7, porcentaje: 47 },
   evaluacion_inicial: { combinado: { hallazgosCriticos: 3, cumplimiento: 55, totalHallazgos: 12 } },
-  plan_trabajo: { actividadesPendientes: 68, porcentajeAvance: 36 },
+  plan_trabajo: { celdasPendientes: 68, porcentajeAvanceCeldas: 36 },
   rendicion_cuentas: { disponible: true, actas_realizadas: 0 },
   cambios: { pending: 4, total: 9 }
 };
@@ -60,7 +60,7 @@ const AISLADAS = [
   ['politica', 'Política del SG-SST', 'Pendiente de actualización'],
   ['objetivos', 'Objetivos SST', '8 de 15 sin cumplir'],
   ['evaluacion_inicial', 'Evaluación inicial', '3 hallazgos críticos'],
-  ['plan_trabajo', 'Plan de Trabajo', '68 actividades pendientes'],
+  ['plan_trabajo', 'Plan de Trabajo', '68 celdas pendientes'],
   ['rendicion_cuentas', 'Rendición de cuentas', 'Aún no hay actas registradas'],
   ['cambios', 'Gestión del Cambio', '4 solicitudes en pipeline']
 ];
@@ -114,7 +114,7 @@ ok('3) la crítica se marca como tal, no como "Pendiente" genérico',
 const sinCriticos = correr({
   objetivos: { total: 15, cumplidos: 15, porcentaje: 100 },
   evaluacion_inicial: { combinado: { hallazgosCriticos: 0, cumplimiento: 100, totalHallazgos: 12 } },
-  plan_trabajo: { actividadesPendientes: 0, porcentajeAvance: 100 },
+  plan_trabajo: { celdasPendientes: 0, porcentajeAvanceCeldas: 100 },
   rendicion_cuentas: { disponible: true, actas_realizadas: 4 },
   cambios: { pending: 0, total: 4 }
 });
@@ -131,7 +131,7 @@ ok('5) aguanta estadísticas vacías, nulas o sin los objetos esperados',
     try {
       correr({});
       correr({ politica: null, objetivos: undefined, cambios: {} });
-      correr({ evaluacion_inicial: {}, plan_trabajo: { porcentajeAvance: null } });
+      correr({ evaluacion_inicial: {}, plan_trabajo: { porcentajeAvanceCeldas: null } });
       correr({ objetivos: { total: 'muchos', cumplidos: 0, porcentaje: 0 } });
       return true;
     } catch (e) { console.error('    lanzo: ' + e.message); return false; }

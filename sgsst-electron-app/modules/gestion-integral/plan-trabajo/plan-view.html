@@ -22,8 +22,8 @@
   - DATASET COHERENTE: un solo dataset mensual (E/P por mes) reproduce los
     KPIs exactos de la captura (254 programadas, 119 realizadas, 135
     pendientes, 87 vencidas, 47%) y deriva las gráficas de avance, trimestral,
-    mes×estado y radar. La gráfica "Actividades por Estado" conserva los
-    valores literales de la app original (15/135/119).
+    mes×estado y radar. La gráfica "Actividades por Estado" cuenta
+    ACTIVIDADES (no celdas): las tres barras suman el total del plan.
   - 📦1124 · LAS 4 TARJETAS DEL DASHBOARD: "card dentro de card" (el diseño
     ya aprobado en Recursos 📦1113, Capacitaciones 📦1119, Objetivos 📦1120,
     Gestión Integral 📦1121, Evaluación Inicial 📦1122 y Verificación 📦1123):
@@ -599,7 +599,7 @@ svg{display:block;flex-shrink:0}
             <div class="kair-kpi__num" id="kpi-num-prog">0</div>
             <span class="kair-chip kair-chip--sm kair-chip--blue kair-kpi__chip" id="kpi-chip-anio">Año —</span>
           </div>
-          <p class="kair-kpi__sub" id="kpi-desc-prog">Programadas por mes</p>
+          <p class="kair-kpi__sub" id="kpi-desc-prog">Celdas con marca (cumplidas + pendientes)</p>
           <div class="kair-kpi__spark" id="kpi-spark-prog"></div>
         </div>
         <button type="button" class="kair-kpi__foot" data-plan-foot="prog">
@@ -613,7 +613,7 @@ svg{display:block;flex-shrink:0}
             <div class="kair-kpi__num" id="kpi-num-real">0</div>
             <span class="kair-chip kair-chip--sm kair-chip--soft-green kair-kpi__chip" id="kpi-chip-pct">—</span>
           </div>
-          <p class="kair-kpi__sub" id="kpi-desc-real">Ejecutadas por mes</p>
+          <p class="kair-kpi__sub" id="kpi-desc-real">Celdas ejecutadas por mes</p>
           <div class="kair-kpi__spark" id="kpi-spark-real"></div>
         </div>
         <button type="button" class="kair-kpi__foot" data-plan-foot="real">
@@ -627,7 +627,7 @@ svg{display:block;flex-shrink:0}
             <div class="kair-kpi__num" id="kpi-num-pend">0</div>
             <span class="kair-chip kair-chip--sm kair-chip--soft-amber kair-kpi__chip" id="kpi-chip-rest">—</span>
           </div>
-          <p class="kair-kpi__sub" id="kpi-desc-pend">Pendientes por mes</p>
+          <p class="kair-kpi__sub" id="kpi-desc-pend">Celdas pendientes por mes</p>
           <div class="kair-kpi__spark" id="kpi-spark-pend"></div>
         </div>
         <button type="button" class="kair-kpi__foot" data-plan-foot="pend">
@@ -641,7 +641,7 @@ svg{display:block;flex-shrink:0}
             <div class="kair-kpi__num" id="kpi-num-venc">0</div>
             <span class="kair-chip kair-chip--sm kair-chip--soft-red kair-kpi__chip" id="kpi-chip-venc">Requieren acción</span>
           </div>
-          <p class="kair-kpi__sub" id="kpi-desc-venc">Vencidas por mes (meses ya cerrados)</p>
+          <p class="kair-kpi__sub" id="kpi-desc-venc">Celdas pendientes de meses ya cerrados</p>
           <div class="kair-kpi__spark" id="kpi-spark-venc"></div>
         </div>
         <button type="button" class="kair-kpi__foot" data-plan-foot="venc">
@@ -656,7 +656,7 @@ svg{display:block;flex-shrink:0}
         <div class="kair-card__head">
           <div>
             <h3 class="kair-card__title">Actividades por Estado</h3>
-            <p class="kair-card__sub">Situación actual del plan</p>
+            <p class="kair-card__sub" id="sub-estado">Situación actual del plan</p>
           </div>
         </div>
         <div class="kair-chart-body" id="ch-estado"></div>
@@ -666,7 +666,7 @@ svg{display:block;flex-shrink:0}
         <div class="kair-card__head">
           <div>
             <h3 class="kair-card__title">Avance Mensual</h3>
-            <p class="kair-card__sub">% de actividades ejecutadas por mes</p>
+            <p class="kair-card__sub">% de celdas ejecutadas por mes</p>
           </div>
         </div>
         <div class="kair-chart-body" id="ch-avance"></div>
@@ -676,10 +676,10 @@ svg{display:block;flex-shrink:0}
         <div class="kair-card__head">
           <div>
             <h3 class="kair-card__title">Cumplimiento Trimestral</h3>
-            <p class="kair-card__sub">Programadas vs ejecutadas por trimestre</p>
+            <p class="kair-card__sub">Pendientes vs ejecutadas por trimestre</p>
           </div>
           <div class="kair-card__legend">
-            <span><i style="background:var(--kair-amber)"></i>Programadas</span>
+            <span><i style="background:var(--kair-amber)"></i>Pendientes</span>
             <span><i style="background:var(--kair-green)"></i>Ejecutadas</span>
           </div>
         </div>
@@ -689,12 +689,12 @@ svg{display:block;flex-shrink:0}
       <div class="kair-card">
         <div class="kair-card__head">
           <div>
-            <h3 class="kair-card__title">Actividades por Mes y Estado</h3>
-            <p class="kair-card__sub">Ejecutadas sobre el total programado</p>
+            <h3 class="kair-card__title">Celdas por Mes y Estado</h3>
+            <p class="kair-card__sub">Ejecutadas y pendientes por mes</p>
           </div>
           <div class="kair-card__legend">
             <span><i style="background:var(--kair-green)"></i>Ejecutadas</span>
-            <span><i style="background:var(--kair-amber)"></i>Planificadas</span>
+            <span><i style="background:var(--kair-amber)"></i>Pendientes</span>
           </div>
         </div>
         <div class="kair-chart-body" id="ch-mes"></div>
@@ -704,11 +704,11 @@ svg{display:block;flex-shrink:0}
         <div class="kair-card__head">
           <div>
             <h3 class="kair-card__title">Cumplimiento por Categoría</h3>
-            <p class="kair-card__sub">Ejecutadas y programadas por línea del plan</p>
+            <p class="kair-card__sub">Celdas ejecutadas y pendientes por línea del plan</p>
           </div>
           <div class="kair-card__legend">
             <span><i style="background:var(--kair-green)"></i>Ejecutadas</span>
-            <span><i style="background:var(--kair-amber)"></i>Programadas</span>
+            <span><i style="background:var(--kair-amber)"></i>Pendientes</span>
           </div>
         </div>
         <div class="kair-chart-body" id="ch-cat"></div>
@@ -718,11 +718,11 @@ svg{display:block;flex-shrink:0}
         <div class="kair-card__head">
           <div>
             <h3 class="kair-card__title">Distribución Anual</h3>
-            <p class="kair-card__sub">Carga por mes · ejecutado vs programado</p>
+            <p class="kair-card__sub">Carga por mes · ejecutado vs pendiente</p>
           </div>
           <div class="kair-card__legend">
             <span><i style="background:var(--kair-green)"></i>Ejecutadas</span>
-            <span><i style="background:var(--kair-amber)"></i>Programadas</span>
+            <span><i style="background:var(--kair-amber)"></i>Pendientes</span>
           </div>
         </div>
         <div class="kair-chart-body" id="ch-radar"></div>
@@ -918,9 +918,9 @@ svg{display:block;flex-shrink:0}
        Programadas 254 = Σ(E+P) · Realizadas 119 = ΣE · Pendientes 135 = ΣP
        % ejecutado = 119/254 = 47% · Vencidas 87 = ΣP de Ene-Oct (meses ya cerrados)
    y deriva: Avance Mensual (E/(E+P) por mes), Cumplimiento Trimestral,
-   Actividades por Mes y Estado y el Radar Anual.
-   "Actividades por Estado" conserva los valores literales de la app original
-   (15 sin iniciar / 135 planificadas / 119 ejecutadas).
+   Celdas por Mes y Estado y el Radar Anual.
+   "Actividades por Estado" cuenta ACTIVIDADES: sin programar / pendientes
+   (solo meses por cumplir) / cumplidas (al menos un mes cumplido).
    ========================================================================== */
 (function(){
 'use strict';
@@ -943,12 +943,12 @@ var MESES = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','
 /* Estructuras activas: se llenan desde el Excel real del plan (o demo si no hay padre) */
 var POR_MES = [];
 var ESTADOS_BARRAS = [
-  {n:'Sin Iniciar', v:0, t:'slate'},
-  {n:'Planificadas', v:0, t:'amber'},
-  {n:'Ejecutadas',   v:0, t:'green'}
+  {n:'Sin programar', v:0, t:'slate', def:'Ningún mes marcado en el año'},
+  {n:'Pendientes',    v:0, t:'amber', def:'Solo tienen meses por cumplir'},
+  {n:'Cumplidas',     v:0, t:'green', def:'Tienen al menos un mes cumplido'}
 ];
 var CATEGORIAS = [];
-var KPI = { programadas:0, realizadas:0, pendientes:0, vencidas:0, pct:0 };
+var KPI = { programadas:0, realizadas:0, pendientes:0, vencidas:0, pct:0, actividades:0, conAvance:0, soloPendientes:0, sinProgramar:0 };
 var ARBOL = [];
 var ANIOS = [];
 var anioSel = new Date().getFullYear();
@@ -961,10 +961,12 @@ var DEMO_POR_MES = [ /* e: ejecutadas \u00b7 p: planificadas (pendientes) */
   {e:15,p:1},{e:22,p:1},{e:24,p:0},{e:19,p:0},{e:18,p:2},{e:9,p:13},
   {e:10,p:9},{e:2,p:19},{e:0,p:21},{e:0,p:21},{e:0,p:24},{e:0,p:24}
 ];
+/* 📦1182 · La demo también cuenta ACTIVIDADES (las 16 del árbol de muestra):
+   12 con al menos un mes cumplido, 4 solo con meses por cumplir, 0 sin marcar. */
 var DEMO_ESTADOS_BARRAS = [
-  {n:'Sin Iniciar',  v:15,  t:'slate'},
-  {n:'Planificadas', v:135, t:'amber'},
-  {n:'Ejecutadas',   v:119, t:'green'}
+  {n:'Sin programar', v:0,  t:'slate', def:'Ningún mes marcado en el año'},
+  {n:'Pendientes',    v:4,  t:'amber', def:'Solo tienen meses por cumplir'},
+  {n:'Cumplidas',     v:12, t:'green', def:'Tienen al menos un mes cumplido'}
 ];
 var DEMO_CATEGORIAS = [
   {n:'Medicina Preventiva y del Trabajo', e:95, p:110},
@@ -972,7 +974,7 @@ var DEMO_CATEGORIAS = [
   {n:'Higiene Industrial',                e:1,  p:3},
   {n:'Verificaci\u00f3n y Mejoramiento',      e:3,  p:7}
 ];
-var DEMO_KPI = { programadas:254, realizadas:119, pendientes:135, vencidas:87, pct:47 };
+var DEMO_KPI = { programadas:254, realizadas:119, pendientes:135, vencidas:87, pct:47, actividades:16, conAvance:12, soloPendientes:4, sinProgramar:0 };
 var DEMO_ARBOL = [
   { tipo:'folder', nombre:'Medicina Preventiva y del Trabajo', abierto:true, hijos:[
     { id:1,  nombre:'Revisi\u00f3n y actualizaci\u00f3n de procedimientos', resp:'Profesional SST', obs:'', est:{2:'C',4:'C'} },
@@ -1116,7 +1118,14 @@ function buildArbol(items){
   (items || []).forEach(function(it){
     if (it.type === 'activity' || it.level === 4){
       var act = { id: it.id, nombre: esc(it.name), resp: it.responsible || '', obs: it.observations || '', est: {}, _ref: it };
-      (it.months || []).forEach(function(v, i){ if (v === 'C' || v === 'P') act.est[i + 1] = v; });
+      /* 📦1182 · La marca del Excel puede venir en minúscula o con espacios
+         ('p', 'c', ' C '): el módulo las descartaba y contaba 5 celdas menos,
+         y además 5 actividades figuraban como "sin programar" teniendo marca.
+         Se normaliza UNA vez, acá, y todo lo demás trabaja con 'C' / 'P'. */
+      (it.months || []).forEach(function(v, i){
+        var marca = String(v == null ? '' : v).trim().toUpperCase();
+        if (marca === 'C' || marca === 'P') act.est[i + 1] = marca;
+      });
       if (grupo) grupo.hijos.push(act);
       else if (folder) (folder.hijos = folder.hijos || []).push(act);
       return;
@@ -1139,26 +1148,30 @@ function buildArbol(items){
 /* ------- Indicadores y gr\u00e1ficas derivadas de los datos reales ------- */
 function computeDerived(){
   var year = String(anioSel);
-  var acts = (REAL.periodsData[year] || []).filter(function(i){ return i.type === 'activity'; });
   var now = new Date();
   var useOverdue = parseInt(year, 10) === now.getFullYear();
-  var completed = 0, pending = 0, overdue = 0, marked = 0, notStarted = 0;
+  var completed = 0, pending = 0, overdue = 0, marked = 0;
+  /* 📦1182 · Los tres estados de una ACTIVIDAD (no de una celda). */
+  var actsTotal = 0, actsConAvance = 0, actsSoloPendientes = 0, actsSinProgramar = 0;
   POR_MES = MESES.map(function(){ return { e: 0, p: 0 }; });
   CATEGORIAS = [];
   ARBOL.forEach(function(f){
     var ce = 0, cp = 0;
     function countAct(a){
-      var any = false;
+      var tieneC = false, tieneP = false;
       Object.keys(a.est).forEach(function(k){
         var v = a.est[k], idx = parseInt(k, 10) - 1;
         if (idx < 0 || idx > 11) return;
-        if (v === 'C'){ completed++; marked++; POR_MES[idx].e++; ce++; any = true; }
+        if (v === 'C'){ completed++; marked++; POR_MES[idx].e++; ce++; tieneC = true; }
         else if (v === 'P'){
-          pending++; marked++; POR_MES[idx].p++; cp++; any = true;
+          pending++; marked++; POR_MES[idx].p++; cp++; tieneP = true;
           if (useOverdue && idx < now.getMonth()) overdue++;
         }
       });
-      if (!any) notStarted++;
+      actsTotal++;
+      if (tieneC) actsConAvance++;
+      else if (tieneP) actsSoloPendientes++;
+      else actsSinProgramar++;
     }
     (f.hijos || []).forEach(countAct);
     (f.grupos || []).forEach(function(g){ g.hijos.forEach(countAct); });
@@ -1169,12 +1182,19 @@ function computeDerived(){
     realizadas: completed,
     pendientes: pending,
     vencidas: overdue,
-    pct: marked > 0 ? Math.round(completed / marked * 100) : 0
+    pct: marked > 0 ? Math.round(completed / marked * 100) : 0,
+    /* 📦1182 · El KPI es por CELDAS (cada mes de cada actividad cuenta 1).
+       Los tres de abajo son por ACTIVIDAD y suman el total del plan: son
+       los que pintan "Actividades por Estado". */
+    actividades: actsTotal,
+    conAvance: actsConAvance,
+    soloPendientes: actsSoloPendientes,
+    sinProgramar: actsSinProgramar
   };
   ESTADOS_BARRAS = [
-    { n: 'Sin Iniciar', v: notStarted, t: 'slate' },
-    { n: 'Planificadas', v: pending, t: 'amber' },
-    { n: 'Ejecutadas', v: completed, t: 'green' }
+    { n: 'Sin programar', v: actsSinProgramar, t: 'slate', def: 'Ningún mes marcado en el año' },
+    { n: 'Pendientes', v: actsSoloPendientes, t: 'amber', def: 'Solo tienen meses por cumplir' },
+    { n: 'Cumplidas', v: actsConAvance, t: 'green', def: 'Tienen al menos un mes cumplido' }
   ];
 }
 
@@ -1191,16 +1211,16 @@ function refreshRadarCards(){
   });
   function setTxt(id, txt){ var x = document.getElementById(id); if (x) x.textContent = txt; }
   setTxt('radar-chip-1', KPI.vencidas + ' vencidas');
-  setTxt('radar-chip-2', 'Q4 \u00b7 ' + q4 + ' programadas');
+  setTxt('radar-chip-2', 'Q4 \u00b7 ' + q4 + ' pendientes');
   setTxt('radar-chip-3', worst ? worst.c.n : 'Sin categor\u00edas');
   var d1 = document.getElementById('radar-desc-1');
-  if (d1) d1.textContent = 'Concentra la replanificaci\u00f3n de las actividades marcadas en meses pasados para no comprometer el cumplimiento anual.';
+  if (d1) d1.textContent = 'Concentra la replanificaci\u00f3n de las celdas pendientes en meses ya cerrados para no comprometer el cumplimiento anual.';
   var d2 = document.getElementById('radar-desc-2');
-  if (d2) d2.textContent = q4 + ' ejecuciones programadas entre Oct y Dic. Distribuye anticipadamente responsables para evitar la acumulaci\u00f3n.';
+  if (d2) d2.textContent = q4 + ' ejecuciones pendientes entre Oct y Dic. Distribuye anticipadamente responsables para evitar la acumulaci\u00f3n.';
   var d3 = document.getElementById('radar-desc-3');
   if (d3 && worst){
     var total = worst.c.e + worst.c.p;
-    d3.textContent = worst.c.e + ' de ' + total + ' ejecuciones realizadas. Revisa el cronograma de esta l\u00ednea para destrabar su ejecuci\u00f3n.';
+    d3.textContent = worst.c.e + ' de ' + total + ' celdas cumplidas. Revisa el cronograma de esta l\u00ednea para destrabar su ejecuci\u00f3n.';
   }
 }
 
@@ -1231,6 +1251,8 @@ function refreshDashboard(){
   var eyebrow = document.getElementById('hero-eyebrow');
   if (eyebrow) eyebrow.textContent = 'Estado General \u00b7 ' + anioSel;
   var radarSub = document.getElementById('radar-sub');
+  var subEstado = document.getElementById('sub-estado');
+  if (subEstado) subEstado.textContent = KPI.actividades + ' actividades del plan · las tres barras suman el total';
   if (radarSub) radarSub.textContent = 'Derivado del plan ' + anioSel;
   refreshRadarCards();
   renderCharts();
@@ -1557,9 +1579,9 @@ async function clonarPlanReal(){
 function applyDemoFallback(){
   REAL.demo = true;
   POR_MES = DEMO_POR_MES.map(function(d){ return { e: d.e, p: d.p }; });
-  ESTADOS_BARRAS = DEMO_ESTADOS_BARRAS.map(function(d){ return { n: d.n, v: d.v, t: d.t }; });
+  ESTADOS_BARRAS = DEMO_ESTADOS_BARRAS.map(function(d){ return { n: d.n, v: d.v, t: d.t, def: d.def }; });
   CATEGORIAS = DEMO_CATEGORIAS.map(function(d){ return { n: d.n, e: d.e, p: d.p }; });
-  KPI = { programadas: DEMO_KPI.programadas, realizadas: DEMO_KPI.realizadas, pendientes: DEMO_KPI.pendientes, vencidas: DEMO_KPI.vencidas, pct: DEMO_KPI.pct };
+  KPI = { programadas: DEMO_KPI.programadas, realizadas: DEMO_KPI.realizadas, pendientes: DEMO_KPI.pendientes, vencidas: DEMO_KPI.vencidas, pct: DEMO_KPI.pct, actividades: DEMO_KPI.actividades, conAvance: DEMO_KPI.conAvance, soloPendientes: DEMO_KPI.soloPendientes, sinProgramar: DEMO_KPI.sinProgramar };
   ARBOL = DEMO_ARBOL;
   ANIOS = DEMO_ANIOS.slice();
   anioSel = ANIOS[0];
@@ -1643,6 +1665,21 @@ function rowHtml(color, label, val){
   return '<div class="row"><span class="dot" style="background:' + color + '"></span>' + label + ' <b>' + val + '</b></div>';
 }
 
+/* 📦1182 · El eje de una gráfica no puede ser un número fijo: si el dato lo
+   supera, la barra se corta y el número queda por fuera del dibujo (pasaba
+   con Q1 = 73 sobre un eje de 72 y con Medicina Preventiva = 192 sobre uno
+   de 120). Devuelve un paso redondo y un techo que SIEMPRE alcanza al dato. */
+function escala(maxRaw){
+  var v = Math.max(0, Number(maxRaw) || 0);
+  if (v <= 0) return { max: 10, step: 5 };
+  var pasos = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000];
+  var bruto = v / 6, step = pasos[pasos.length - 1];
+  for (var i = 0; i < pasos.length; i++){
+    if (pasos[i] >= bruto){ step = pasos[i]; break; }
+  }
+  return { max: Math.ceil(v / step) * step, step: step };
+}
+
 /* ================= 1 · ACTIVIDADES POR ESTADO (columnas) ================= */
 function renderEstado(){
   var body = $('#ch-estado');
@@ -1651,15 +1688,17 @@ function renderEstado(){
   var iw = W - padL - padR, ih = H - padT - padB;
   var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H });
   body.appendChild(svg);
-  var maxRaw = Math.max.apply(null, ESTADOS_BARRAS.map(function(d){ return d.v; }).concat([1]));
-  var step = Math.max(10, Math.ceil(maxRaw / 6 / 10) * 10);
-  var max = step * 6;
+  /* 📦1182 · El eje se calcula con el dato: con el plan real (56 cumplidas)
+     el paso fijo de 10 lo llevaba a 600 y las barras quedaban al 9% del alto. */
+  var eje = escala(Math.max.apply(null, ESTADOS_BARRAS.map(function(d){ return d.v; }).concat([1])));
+  var max = eje.max, step = eje.step;
   for (var g = 0; g <= max; g += step){
     var y = padT + ih - (g / max) * ih;
     el('line', { x1: padL, y1: y, x2: W - padR, y2: y, stroke: '#F0F2F4', 'stroke-width': 1 }, svg);
     el('text', { x: padL - 7, y: y + 3.5, 'text-anchor': 'end', 'font-size': 9.5, fill: '#9AA4B8' }, svg).textContent = g;
   }
   var colors = { slate: '#9AA4B8', amber: '#E7A224', green: '#1BB888' };
+  var tip = makeTip(body);
   var bw = 52, gap = (iw - bw * 3) / 4;
   ESTADOS_BARRAS.forEach(function(d, i){
     var x = padL + gap + i * (bw + gap);
@@ -1667,6 +1706,12 @@ function renderEstado(){
     var y = padT + ih - h;
     var r = el('rect', { x: x, y: y, width: bw, height: h, rx: 8, fill: colors[d.t], 'class': 'kair-bar-anim' }, svg);
     r.style.animationDelay = (i * 90) + 'ms';
+    /* 📦1182 · Cada barra dice qué cuenta: el número solo no se explica. */
+    r.addEventListener('mousemove', function(ev){
+      var rb = body.getBoundingClientRect();
+      tip.show('<b>' + d.v + ' actividades</b><br>' + (d.def || ''), ev.clientX - rb.left, ev.clientY - rb.top);
+    });
+    r.addEventListener('mouseleave', tip.hide);
     el('text', { x: x + bw / 2, y: y - 7, 'text-anchor': 'middle', 'font-size': 11.5, 'font-weight': 700, fill: '#14213D', 'font-family': 'Manrope,Inter,sans-serif' }, svg).textContent = d.v;
     el('text', { x: x + bw / 2, y: H - 12, 'text-anchor': 'middle', 'font-size': 10.5, fill: '#748096' }, svg).textContent = d.n;
   });
@@ -1708,7 +1753,7 @@ function renderAvance(){
     var r = body.getBoundingClientRect();
     var i = Math.max(0, Math.min(11, Math.round((ev.clientX - r.left - padL) / iw * 11)));
     var p = pts[i];
-    tip.show('<b>' + MESES[i] + '</b> · ' + pct[i] + '%<br>' + rowHtml('#1BB888', 'Ejecutadas', POR_MES[i].e) + rowHtml('#E7A224', 'Planificadas', POR_MES[i].p), p[0], p[1]);
+    tip.show('<b>' + MESES[i] + '</b> · ' + pct[i] + '%<br>' + rowHtml('#1BB888', 'Ejecutadas', POR_MES[i].e) + rowHtml('#E7A224', 'Pendientes', POR_MES[i].p), p[0], p[1]);
   });
   hit.addEventListener('mouseleave', tip.hide);
 }
@@ -1726,7 +1771,9 @@ function renderTrim(){
     for (var m = q * 3; m < q * 3 + 3; m++){ e += POR_MES[m].e; p += POR_MES[m].p; }
     return { n: 'Q' + (q + 1), e: e, p: p };
   });
-  var max = 72, step = 8;
+  /* 📦1182 · El eje se calcula con el dato: Q1 = 73 ya se salía del 72 fijo. */
+  var eje = escala(Math.max.apply(null, Q.map(function(d){ return Math.max(d.e, d.p); }).concat([1])));
+  var max = eje.max, step = eje.step;
   for (var g = 0; g <= max; g += step){
     var y = padT + ih - (g / max) * ih;
     el('line', { x1: padL, y1: y, x2: W - padR, y2: y, stroke: '#F0F2F4', 'stroke-width': 1 }, svg);
@@ -1744,7 +1791,7 @@ function renderTrim(){
       el('text', { x: gx + cfg[3] + bw / 2, y: padT + ih - h - 6, 'text-anchor': 'middle', 'font-size': 10, 'font-weight': 700, fill: '#14213D', 'font-family': 'Manrope,Inter,sans-serif' }, svg).textContent = cfg[1];
       r.addEventListener('mousemove', function(ev){
         var rb = body.getBoundingClientRect();
-        tip.show('<b>' + d.n + '</b><br>' + rowHtml('#E7A224', 'Programadas', d.p) + rowHtml('#1BB888', 'Ejecutadas', d.e), ev.clientX - rb.left, ev.clientY - rb.top);
+        tip.show('<b>' + d.n + '</b><br>' + rowHtml('#E7A224', 'Pendientes', d.p) + rowHtml('#1BB888', 'Ejecutadas', d.e), ev.clientX - rb.left, ev.clientY - rb.top);
       });
       r.addEventListener('mouseleave', tip.hide);
     });
@@ -1760,7 +1807,9 @@ function renderMes(){
   var iw = W - padL - padR, ih = H - padT - padB;
   var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H });
   body.appendChild(svg);
-  var max = 30, step = 10;
+  /* 📦1182 · Es una pila: el techo tiene que alcanzar a e + p. */
+  var eje = escala(Math.max.apply(null, POR_MES.map(function(d){ return d.e + d.p; }).concat([1])));
+  var max = eje.max, step = eje.step;
   for (var g = 0; g <= max; g += step){
     var y = padT + ih - (g / max) * ih;
     el('line', { x1: padL, y1: y, x2: W - padR, y2: y, stroke: '#F0F2F4', 'stroke-width': 1 }, svg);
@@ -1785,7 +1834,7 @@ function renderMes(){
     var hit = el('rect', { x: padL + slot * i, y: padT, width: slot, height: ih, fill: 'transparent' }, svg);
     hit.addEventListener('mousemove', function(ev){
       var rb = body.getBoundingClientRect();
-      tip.show('<b>' + MESES[i] + '</b> · ' + tot + ' actividades<br>' + rowHtml('#1BB888', 'Ejecutadas', d.e) + rowHtml('#E7A224', 'Planificadas', d.p), cx, ev.clientY - rb.top);
+      tip.show('<b>' + MESES[i] + '</b> · ' + tot + ' celdas<br>' + rowHtml('#1BB888', 'Ejecutadas', d.e) + rowHtml('#E7A224', 'Pendientes', d.p), cx, ev.clientY - rb.top);
     });
     hit.addEventListener('mouseleave', tip.hide);
   });
@@ -1799,8 +1848,10 @@ function renderCat(){
   var iw = W - padL - padR, ih = H - padT - padB;
   var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H });
   body.appendChild(svg);
-  var max = 120;
-  for (var g = 0; g <= max; g += 20){
+  /* 📦1182 · Medicina Preventiva (192) se salía del eje fijo de 120. */
+  var eje = escala(Math.max.apply(null, CATEGORIAS.map(function(d){ return Math.max(d.e, d.p); }).concat([1])));
+  var max = eje.max, step = eje.step;
+  for (var g = 0; g <= max; g += step){
     var x = padL + (g / max) * iw;
     el('line', { x1: x, y1: padT, x2: x, y2: padT + ih, stroke: '#F0F2F4', 'stroke-width': 1 }, svg);
     el('text', { x: x, y: H - 0.5, 'text-anchor': 'middle', 'font-size': 8.5, fill: '#9AA4B8' }, svg).textContent = g;
@@ -1827,13 +1878,14 @@ function renderRadar(){
   var cx = W / 2, cy = H / 2 + 4, R = Math.min(W, H) / 2 - 34;
   var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H });
   body.appendChild(svg);
-  var max = 30;
+  var eje = escala(Math.max.apply(null, POR_MES.map(function(d){ return Math.max(d.e, d.p); }).concat([1])));
+  var max = eje.max;
   function pt(i, v){
     var a = -Math.PI / 2 + i * 2 * Math.PI / 12;
     var r = (v / max) * R;
     return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
   }
-  [10, 20, 30].forEach(function(v){
+  [max / 3, max * 2 / 3, max].forEach(function(v){
     var d = '';
     for (var i = 0; i < 12; i++){
       var p = pt(i, v);
@@ -1842,7 +1894,7 @@ function renderRadar(){
     el('path', { d: d + 'Z', fill: 'none', stroke: '#EDF1F5', 'stroke-width': 1 }, svg);
   });
   for (var i = 0; i < 12; i++){
-    var pe = pt(i, 30), pc = pt(i, 0);
+    var pe = pt(i, max), pc = pt(i, 0);
     el('line', { x1: pc[0], y1: pc[1], x2: pe[0], y2: pe[1], stroke: '#EDF1F5', 'stroke-width': 1 }, svg);
   }
   function poly(getVal, color, fill, animDelay){
@@ -1860,7 +1912,7 @@ function renderRadar(){
   poly(function(i){ return POR_MES[i].p; }, '#E7A224', 'rgba(231,162,36,.16)', 260);
   poly(function(i){ return POR_MES[i].e; }, '#1BB888', 'rgba(27,184,136,.18)', 380);
   MESES.forEach(function(m, i){
-    var p = pt(i, 30), d = pt(i, 36);
+    var p = pt(i, max), d = pt(i, max * 1.2);
     el('text', { x: d[0], y: d[1] + 3, 'text-anchor': p[0] > cx + 6 ? 'start' : (p[0] < cx - 6 ? 'end' : 'middle'), 'font-size': 9.3, fill: '#748096' }, svg).textContent = m;
   });
   var tip = makeTip(body);
@@ -1870,8 +1922,8 @@ function renderRadar(){
     var ang = Math.atan2(vy, vx) + Math.PI / 2;
     if (ang < 0) ang += Math.PI * 2;
     var i = Math.round(ang / (2 * Math.PI / 12)) % 12;
-    var p = pt(i, POR_MES[i].e + POR_MES[i].p ? (POR_MES[i].e + POR_MES[i].p) / 2 : 14);
-    tip.show('<b>' + MESES[i] + '</b><br>' + rowHtml('#1BB888', 'Ejecutadas', POR_MES[i].e) + rowHtml('#E7A224', 'Programadas', POR_MES[i].p), p[0], p[1]);
+    var p = pt(i, POR_MES[i].e + POR_MES[i].p ? (POR_MES[i].e + POR_MES[i].p) / 2 : max * 0.45);
+    tip.show('<b>' + MESES[i] + '</b><br>' + rowHtml('#1BB888', 'Ejecutadas', POR_MES[i].e) + rowHtml('#E7A224', 'Pendientes', POR_MES[i].p), p[0], p[1]);
   });
   svg.addEventListener('mouseleave', tip.hide);
 }
@@ -1941,7 +1993,10 @@ tabCron.addEventListener('click', function(){ switchTab('cron'); });
 
 $('#btn-ver-vencidas').addEventListener('click', function(){
   switchTab('cron');
-  toast('El filtro de vencidas (87) se activará al integrar con los datos reales.', 'info');
+  /* 📦1182 · El aviso llevaba un "87" escrito a mano y decía que el filtro se
+     activaría "al integrar con los datos reales", cuando los datos ya son
+     reales. Un mensaje que miente es peor que no tener botón. */
+  toast(KPI.vencidas + ' celdas vencidas (pendientes de meses ya cerrados): abre cada actividad y revisa sus meses.', 'info');
 });
 $('#btn-volver').addEventListener('click', function(){
   if (window.parent && window.parent !== window && window.parent.postMessage){
@@ -1952,8 +2007,8 @@ $('#btn-volver').addEventListener('click', function(){
   $('#' + id).addEventListener('click', function(){
     switchTab('cron');
     var msgs = [
-      KPI.vencidas + ' actividades vencidas: revisa sus meses en el panel de detalle.',
-      'La carga del último trimestre se revisa en "Actividades por Mes y Estado".',
+      KPI.vencidas + ' celdas vencidas: revisa sus meses en el panel de detalle.',
+      'La carga del último trimestre se revisa en "Celdas por Mes y Estado".',
       'Revisa la categoría con menor avance en "Cumplimiento por Categoría".'
     ];
     toast(msgs[i], 'info');
@@ -1962,10 +2017,10 @@ $('#btn-volver').addEventListener('click', function(){
 
 /* ---------------- 📦1124 · Las 4 tarjetas de la tira: card dentro de card ----------------
    Cada curva es el desglose de SU propio numero, en su unidad (una sola verdad):
-   · Programadas: el total de cada mes (ejecutadas + planificadas). La serie SUMA el numero.
+   · Programadas: el total de cada mes (ejecutadas + pendientes). La serie SUMA el numero.
    · Realizadas: las ejecutadas de cada mes. La serie SUMA el numero.
-   · Pendientes: las planificadas de cada mes. La serie SUMA el numero.
-   · Vencidas: las planificadas de los meses YA TERMINADOS (un mes que no ha
+   · Pendientes: las pendientes de cada mes. La serie SUMA el numero.
+   · Vencidas: las pendientes de los meses YA TERMINADOS (un mes que no ha
      terminado todavia no tiene vencidas). La serie SUMA el numero; si el numero
      viene de otra fuente (el dato literal de la demo, que no cuadra con el
      dataset mensual), NO se dibuja el desglose: sin dato NO es un 0. */
@@ -2092,14 +2147,14 @@ function pintarKpiCards(){
   } else {
     setChipKpi('kpi-chip-venc', KPI.vencidas > 0 ? 'kair-chip--soft-red' : 'kair-chip--soft-green',
       KPI.vencidas > 0 ? 'Requieren acción' : 'Sin vencidas');
-    if (desc) desc.textContent = 'Vencidas por mes (meses ya cerrados)';
+    if (desc) desc.textContent = 'De las ' + KPI.pendientes + ' pendientes · meses ya cerrados';
   }
   pintarCurvasKpi();
 }
 
 /* 📦1124 · Los pies de las 4 tarjetas. Cada uno va al detalle de SU dato:
    programadas -> "Actividades por Estado"; realizadas -> "Avance Mensual";
-   pendientes -> "Actividades por Mes y Estado"; vencidas -> el cronograma
+   pendientes -> "Celdas por Mes y Estado"; vencidas -> el cronograma
    (donde viven las actividades vencidas). Es navegacion LOCAL de la pagina:
    no hay postMessage. El boton se marca con data-plan-bound para no enlazar
    dos veces el mismo pie. */
@@ -2115,7 +2170,7 @@ function initKpiFoots(){
       else if (destino === 'pend') irAKpi('#ch-mes');
       else if (destino === 'venc'){
         switchTab('cron');
-        toast(KPI.vencidas + ' actividades vencidas: revisa sus meses en el panel de detalle.', 'info');
+        toast(KPI.vencidas + ' celdas vencidas: revisa sus meses en el panel de detalle.', 'info');
       }
     });
   });

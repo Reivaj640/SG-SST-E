@@ -159,7 +159,7 @@ function correrChecks(fuentes, conVm) {
     ok('6) la serie de vencidas se arma por mes de vencimiento',
         main.indexOf('vencidasPorMes[m]++') !== -1);
     ok('6) la serie del plan termina en el mismo % que el KPI',
-        main.indexOf('stats.avancePorMes[m] = stats.totalActividades > 0') !== -1 &&
+        main.indexOf('stats.avancePorMes[m] = stats.celdasProgramadas > 0') !== -1 &&
         main.indexOf('dashboard_data.kpis.plan_monthly = planTrabajoStats.avancePorMes;') !== -1);
 
     // ── 7) El pie lleva al módulo correcto ─────────────────────────────────

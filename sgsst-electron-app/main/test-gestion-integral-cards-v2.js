@@ -182,7 +182,7 @@ function ejecutarVm(home, fixture) {
             id: 'gi-card-plan',
             label: 'Plan de trabajo anual',
             valueHTML: '38 <small>/ 106</small>',
-            desc: 'Actividades ejecutadas',
+            desc: 'Celdas cumplidas del plan',
             chipHTML: inst._chipHTML('warning', '36% de avance'),
             sparkId: 'gi-spark-plan',
             foot: 'plan'
@@ -283,9 +283,10 @@ function correr(source, idxHtml) {
 
     // ── 6 · El JS REAL ───────────────────────────────────────────────────────
     const plan = {
-        totalActividades: 106,
-        actividadesEjecutadas: 38,
-        porcentajeAvance: 36,
+        celdasProgramadas: 106,
+        celdasEjecutadas: 38,
+        celdasPendientes: 68,
+        porcentajeAvanceCeldas: 36,
         currentMonthIdx: 10,
         avancePorMes: [3, 7, 12, 16, 20, 24, 28, 31, 34, 35, 36, 36]
     };
@@ -409,7 +410,7 @@ function correr(source, idxHtml) {
 
     // ── 7 · El "sin dato" NO es un 0 ─────────────────────────────────────────
     const rSin = ejecutarVm(source, {
-        plan: { totalActividades: 0, porcentajeAvance: 0, currentMonthIdx: 10, avancePorMes: [] },
+        plan: { celdasProgramadas: 0, porcentajeAvanceCeldas: 0, currentMonthIdx: 10, avancePorMes: [] },
         objetivos: { total: 0, cumplidos: 0, porcentaje: 0, porPrincipio: {} },
         evaluacion: { disponible: false, combinado: { cumplimiento: 0, hallazgosCriticos: 0 } },
         elementos: {}, pies: []
@@ -420,7 +421,7 @@ function correr(source, idxHtml) {
         rSin.error || JSON.stringify(rSin.series));
     // Fixture PARCIAL: un principio con indicadores y otro sin ellos.
     const rParcial = ejecutarVm(source, {
-        plan: { totalActividades: 10, porcentajeAvance: 50, currentMonthIdx: 3, avancePorMes: [10, 25, 40, 50] },
+        plan: { celdasProgramadas: 10, porcentajeAvanceCeldas: 50, currentMonthIdx: 3, avancePorMes: [10, 25, 40, 50] },
         objetivos: {
             total: 5, cumplidos: 2, porcentaje: 40,
             porPrincipio: {

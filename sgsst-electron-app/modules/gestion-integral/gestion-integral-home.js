@@ -288,6 +288,12 @@ class GestionIntegralHome {
             actividadesPendientes: 0,
             actividadesProgramadas: 0,
             porcentajeAvance: 0,
+            /* 📦1182 · Lo que se MUESTRA es por celdas, igual que el módulo. */
+            celdasProgramadas: 0,
+            celdasEjecutadas: 0,
+            celdasPendientes: 0,
+            celdasVencidas: 0,
+            porcentajeAvanceCeldas: 0,
             ultimoMesRegistrado: null,
             estado: 'warning'
         };
@@ -305,7 +311,7 @@ class GestionIntegralHome {
 
         // 📦754 · cumplimientoGeneral: score compuesto del módulo.
         // Promedio simple de los componentes disponibles, excluyendo los sin datos.
-        const cumplimientoPlan = plan_trabajo.totalActividades > 0 ? plan_trabajo.porcentajeAvance : null;
+        const cumplimientoPlan = plan_trabajo.celdasProgramadas > 0 ? plan_trabajo.porcentajeAvanceCeldas : null;
         const cumplimientoObjetivos = objetivos.total > 0 ? objetivos.porcentaje : null;
         const cumplimientoEvaluacion = evaluacion.disponible ? (evaluacion.combinado.cumplimiento || 0) : null;
         const politicaOk = politica.actualizada === true ? 100 : (politica.actualizada === false ? 0 : null);
@@ -328,14 +334,14 @@ class GestionIntegralHome {
                 ? 'Hay áreas que necesitan atención este mes.'
                 : 'Atención: hay actividades críticas pendientes.';
         // 📦754 · Tareas pendientes: incluye TODOS los pendientes del módulo
-        const tareasPendientes = (plan_trabajo.actividadesPendientes || 0) +
+        const tareasPendientes = (plan_trabajo.celdasPendientes || 0) +
             (cambios.pending || 0) +
             (rendicion.actas_realizadas > 0 ? 0 : 1) +
             (politica.actualizada === false ? 1 : 0);
         hero.innerHTML = ''
             + '<div class="kair-hero-eyebrow">Estado general</div>'
             + '<h2>' + heroMsg + '</h2>'
-            + '<p class="kair-hero-msg">Hay ' + tareasPendientes + ' actividades que necesitan atención este mes.</p>'
+            + '<p class="kair-hero-msg">Hay ' + tareasPendientes + ' pendientes que necesitan atención este mes.</p>'
             + '<div class="kair-hero-score">' + cumplimientoGeneral + '%<span>cumplimiento</span></div>';
         health.appendChild(hero);
 
@@ -346,7 +352,7 @@ class GestionIntegralHome {
         // reglas que usaba la barra (ok / warning / danger), asi que el color no
         // cambia: solo cambia donde se lee. Y si no hay dato, NO es un 0: el chip
         // dice "Sin datos" y la curva no se dibuja.
-        const planSinDatos = !(plan_trabajo.totalActividades > 0);
+        const planSinDatos = !(plan_trabajo.celdasProgramadas > 0);
         const objetivosSinDatos = !(objetivos.total > 0);
         const evaluacionSinDatos = !evaluacion.disponible;
         const planTone = planPct >= 70 ? '' : planPct >= 40 ? 'warning' : 'danger';
@@ -356,8 +362,8 @@ class GestionIntegralHome {
         health.appendChild(this.renderMetricCard({
             id: 'gi-card-plan',
             label: 'Plan de trabajo anual',
-            valueHTML: (plan_trabajo.actividadesEjecutadas || 0) + ' <small>/ ' + (plan_trabajo.totalActividades || 0) + '</small>',
-            desc: 'Actividades ejecutadas',
+            valueHTML: (plan_trabajo.celdasEjecutadas || 0) + ' <small>/ ' + (plan_trabajo.celdasProgramadas || 0) + '</small>',
+            desc: 'Celdas cumplidas del plan',
             chipHTML: this._chipHTML(planSinDatos ? 'slate' : planTone, planSinDatos ? 'Sin datos' : planPct + '% de avance'),
             sparkId: 'gi-spark-plan',
             foot: 'plan'
@@ -396,7 +402,7 @@ class GestionIntegralHome {
             + '<div class="kair-row-title">'
             + '  <div>'
             + '    <h3>Ejecución del Plan Anual</h3>'
-            + '    <div class="kair-card-hint">Avance anual · actividades programadas vs ejecutadas</div>'
+            + '    <div class="kair-card-hint">Avance anual · celdas cumplidas vs pendientes</div>'
             + '  </div>'
             + '</div>'
             + '<div class="kair-chart kair-chart--flow" id="kair-chart-plan"></div>';
@@ -696,12 +702,12 @@ class GestionIntegralHome {
         }
 
         var plan = stats.plan_trabajo || {};
-        if ((plan.actividadesPendientes || 0) > 0) {
+        if ((plan.celdasPendientes || 0) > 0) {
             _push({
                 icon: '◷', bg: '#eef7ee', color: '#2e7d32', critica: false,
                 title: 'Plan de Trabajo',
-                sub: plan.actividadesPendientes + ' actividades pendientes ('
-                    + (plan.porcentajeAvance || 0) + '% de avance)',
+                sub: plan.celdasPendientes + ' celdas pendientes ('
+                    + (plan.porcentajeAvanceCeldas || 0) + '% de avance)',
                 status: 'Pendiente', statusClass: 'kair-status-pill--warn'
             });
         }
@@ -777,11 +783,11 @@ class GestionIntegralHome {
         // deformaba y se montaba sobre las otras etiquetas ("36%" encima de "ejecutadas").
         // Una barra es una caja: con HTML se dibuja exacta, nunca deformada, y el alto
         // lo pone el contenido (jamás se sale de la tarjeta).
-        var pct = Number(data.porcentajeAvance) || 0;
+        var pct = Number(data.porcentajeAvanceCeldas) || 0;
         if (!isFinite(pct)) pct = 0;
-        var ejecutadas = Number(data.actividadesEjecutadas) || 0;
-        var pendientes = Number(data.actividadesPendientes) || 0;
-        var total = Number(data.totalActividades) || 0;
+        var ejecutadas = Number(data.celdasEjecutadas) || 0;
+        var pendientes = Number(data.celdasPendientes) || 0;
+        var total = Number(data.celdasProgramadas) || 0;
         var pctClamped = Math.max(0, Math.min(100, pct));
 
         function _n(v) { return String(Math.round(Number(v) || 0)); }
@@ -801,7 +807,7 @@ class GestionIntegralHome {
             + '    <span class="kair-bar-chart__big">' + _n(pct) + '%</span>'
             + '  </div>'
             + _bar('Avance ejecutado', pctClamped, _n(ejecutadas) + ' <small>/ ' + _n(total) + '</small>')
-            + _bar('Pendiente por ejecutar', 100 - pctClamped, _n(pendientes) + ' <small>actividades</small>')
+            + _bar('Pendiente por ejecutar', 100 - pctClamped, _n(pendientes) + ' <small>celdas</small>')
             + '  <div class="kair-bar-chart__foot">'
             + '    <span><strong>' + _n(ejecutadas) + '</strong> ejecutadas</span>'
             + '    <span><strong>' + _n(pendientes) + '</strong> pendientes</span>'

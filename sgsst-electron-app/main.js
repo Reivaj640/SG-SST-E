@@ -3542,7 +3542,7 @@ async function getDashboardAlertas(rootPath, companyName) {
     dashboard_data.kpis.compliance = planTrabajoStats.porcentajeAvance;
     // 📦1118 · La serie mensual del plan para la curva de la card.
     dashboard_data.kpis.plan_monthly = planTrabajoStats.avancePorMes;
-    sendLog(`[DASHBOARD] 📊 Plan de Trabajo: ${planTrabajoStats.porcentajeAvance}% (${planTrabajoStats.actividadesEjecutadas}/${planTrabajoStats.totalActividades})`, 'INFO');
+    sendLog(`[DASHBOARD] 📊 Plan de Trabajo: ${planTrabajoStats.porcentajeAvanceCeldas}% (${planTrabajoStats.celdasEjecutadas}/${planTrabajoStats.celdasProgramadas} celdas)`, 'INFO');
 
     // REGLA DE ORO ACTUALIZADA: Alertas de recursos = Vencidas + Pendientes de gestión
     // Esto asegura que el badge del home coincida con lo que el usuario ve dentro del módulo.
@@ -4220,12 +4220,12 @@ async function getDashboardAlertas(rootPath, companyName) {
     }
 
     // 2.4.1 Plan de Trabajo Anual (reusa planTrabajoStats, ya calculado)
-    const giPlanPend = (planTrabajoStats && planTrabajoStats.actividadesPendientes) || 0;
+    const giPlanPend = (planTrabajoStats && planTrabajoStats.celdasPendientes) || 0;
     if (giPlanPend > 0) {
       _giPush({
-        title: `${giPlanPend} actividades del Plan de Trabajo pendientes`,
-        desc: `Avance ${planTrabajoStats.porcentajeAvance}% · ${planTrabajoStats.actividadesEjecutadas} de ${planTrabajoStats.totalActividades} ejecutadas.`,
-        priority: (planTrabajoStats.porcentajeAvance || 0) < 50 ? 'warning' : 'info',
+        title: `${giPlanPend} celdas del Plan de Trabajo pendientes`,
+        desc: `Avance ${planTrabajoStats.porcentajeAvanceCeldas}% · ${planTrabajoStats.celdasEjecutadas} de ${planTrabajoStats.celdasProgramadas} celdas cumplidas.`,
+        priority: (planTrabajoStats.porcentajeAvanceCeldas || 0) < 50 ? 'warning' : 'info',
         module: 'plan-trabajo',
         icon: 'fas fa-calendar-day',
         submodule: '2.4.1 Plan de Trabajo Anual'
@@ -8590,12 +8590,12 @@ async function calculateAutoResultados(companyName) {
   }
 
   // ── 5. PLAN DE TRABAJO ─────────────────────────────────────────────────────
-  if (planStats && planStats.totalActividades > 0) {
-    const total = planStats.totalActividades;
-    const ejecutadas = planStats.actividadesEjecutadas;
-    const pct = planStats.porcentajeAvance;
+  if (planStats && planStats.celdasProgramadas > 0) {
+    const total = planStats.celdasProgramadas;
+    const ejecutadas = planStats.celdasEjecutadas;
+    const pct = planStats.porcentajeAvanceCeldas;
     resultado['plan'] = {
-      resultado: `${ejecutadas}/${total} actividades ejecutadas`,
+      resultado: `${ejecutadas}/${total} celdas del plan cumplidas`,
       porcentajeReal: pct,
       source: 'auto'
     };
@@ -18337,7 +18337,9 @@ async function calculatePlanTrabajoStats(basePath, currentYear) {
     totalActividades: 0,
     actividadesEjecutadas: 0,
     actividadesPendientes: 0,
-    actividadesProgramadas: 197,
+    /* 📦1182 · Era 197: un número escrito a mano que no salía de ningún lado.
+       Ahora se cuenta (las actividades con al menos una marca en el año). */
+    actividadesProgramadas: 0,
     porcentajeAvance: 0,
     ultimoMesRegistrado: null,
     estado: 'warning',
@@ -18353,6 +18355,9 @@ async function calculatePlanTrabajoStats(basePath, currentYear) {
   // "Plan de trabajo" sale de aqui y termina en el mismo % que el KPI.
   avancePorMes: new Array(12).fill(0),
   actividadesPorMes: new Array(12).fill(0),
+  /* 📦1182 · Las celdas cumplidas de cada mes: el avance acumulado sale de acá,
+     así que la curva de la tarjeta termina en el mismo % que el chip. */
+  celdasEjecutadasPorMes: new Array(12).fill(0),
   };
 
   const mesesNombres = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
@@ -18586,6 +18591,8 @@ async function calculatePlanTrabajoStats(basePath, currentYear) {
 
         // 9. Verificar si está ejecutada (tiene "C" en algún mes)
         let tieneCompletado = false;
+        /* 📦1182 · ¿Tiene alguna marca (C o P) en el año? */
+        let tieneMarca = false;
         // 📦1118 · El PRIMER mes con "C" de la actividad: es cuando se cumplio.
         let primerMesC = -1;
         const mesesCols = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
@@ -18597,7 +18604,9 @@ async function calculatePlanTrabajoStats(basePath, currentYear) {
                 const mesValor = String(row[mesCol]).trim().toLowerCase();
                 if (mesValor === 'c') {
                     tieneCompletado = true;
+                    tieneMarca = true;
                     if (primerMesC === -1) primerMesC = mIndex;
+                    stats.celdasEjecutadasPorMes[mIndex]++;
                     // 📦698 · FIX: contar CELDAS (no actividades)
                     stats.celdasEjecutadas++;
                     stats.celdasProgramadas++;
@@ -18607,6 +18616,7 @@ async function calculatePlanTrabajoStats(basePath, currentYear) {
                         stats.ultimoMesRegistrado = `${mesesNombres[mIndex].substring(0, 3)} ${currentYear}`;
                     }
                 } else if (mesValor === 'p') {
+                    tieneMarca = true;
                     // 📦698 · FIX: contar CELDAS 'P' y vencidas
                     stats.celdasPendientes++;
                     stats.celdasProgramadas++;
@@ -18617,6 +18627,7 @@ async function calculatePlanTrabajoStats(basePath, currentYear) {
             }
         }
 
+        if (tieneMarca) stats.actividadesProgramadas++;
         if (tieneCompletado) {
             stats.actividadesEjecutadas++;
         stats.actividadesPorMes[primerMesC]++;
@@ -18626,7 +18637,9 @@ async function calculatePlanTrabajoStats(basePath, currentYear) {
     // 10. Calcular pendientes y porcentaje
     stats.actividadesPendientes = stats.totalActividades - stats.actividadesEjecutadas;
 
-    if (stats.actividadesProgramadas > 0 && stats.totalActividades > 0) {
+    /* 📦1182 · El % por ACTIVIDADES se conserva en el objeto, pero ya no se
+       muestra en ningún lado: el home y el módulo cuentan CELDAS. */
+    if (stats.totalActividades > 0) {
         stats.porcentajeAvance = Math.round((stats.actividadesEjecutadas / stats.totalActividades) * 100);
     }
 
@@ -18634,9 +18647,9 @@ async function calculatePlanTrabajoStats(basePath, currentYear) {
 // asi que la curva no puede mentir sobre el numero grande.
 let acum = 0;
 for (let m = 0; m < 12; m++) {
-    acum += stats.actividadesPorMes[m];
-    stats.avancePorMes[m] = stats.totalActividades > 0
-        ? Math.round((acum / stats.totalActividades) * 100) : 0;
+    acum += stats.celdasEjecutadasPorMes[m];
+    stats.avancePorMes[m] = stats.celdasProgramadas > 0
+        ? Math.round((acum / stats.celdasProgramadas) * 100) : 0;
 }
 
     // 📦698 · FIX: calcular también el % por CELDAS (consistente con el dashboard)
@@ -18645,8 +18658,9 @@ for (let m = 0; m < 12; m++) {
     }
 
     // 11. Determinar estado
-    if (stats.porcentajeAvance >= 80) stats.estado = 'ok';
-    else if (stats.porcentajeAvance >= 50) stats.estado = 'warning';
+    /* 📦1182 · El semáforo mira el % que se MUESTRA (el de celdas). */
+    if (stats.porcentajeAvanceCeldas >= 80) stats.estado = 'ok';
+    else if (stats.porcentajeAvanceCeldas >= 50) stats.estado = 'warning';
     else stats.estado = 'danger';
 
     sendLog(`[Plan Trabajo] Total: ${stats.totalActividades}, Ejecutadas: ${stats.actividadesEjecutadas}, Avance: ${stats.porcentajeAvance}%`, 'INFO');

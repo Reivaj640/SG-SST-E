@@ -509,7 +509,7 @@ async function correr(plan, logic) {
             rA.els['kpi-chip-venc'].textContent === 'Requieren acci\u00f3n',
             rA.els['kpi-chip-venc'].textContent);
         ok('4) la bajada de vencidas nombra su desglose',
-            rA.els['kpi-desc-venc'].textContent === 'Vencidas por mes (meses ya cerrados)',
+            rA.els['kpi-desc-venc'].textContent === 'De las 135 pendientes \u00b7 meses ya cerrados',
             rA.els['kpi-desc-venc'].textContent);
 
         ok('4) cada curva toma el tono de su chip',
@@ -745,7 +745,7 @@ async function correr(plan, logic) {
         ['el literal de vencidas del dataset deja de cuadrar con su reparto mensual',
             f => { f.plan = f.plan.split('vencidas:87').join('vencidas:41'); }],
         ['la bajada de vencidas miente',
-            f => { f.plan = f.plan.split("'Vencidas por mes (meses ya cerrados)'").join("'Vencidas por mes'"); }],
+            f => { f.plan = f.plan.split("'De las ' + KPI.pendientes + ' pendientes \u00b7 meses ya cerrados'").join("'Vencidas por mes'"); }],
         ['una tarjeta cambia de rotulo',
             f => { f.plan = f.plan.split('<span class="kair-kpi__label">Vencidas</span>').join('<span class="kair-kpi__label">Vencidas viejas</span>'); }],
         ['los pies dejan de ser botones',
