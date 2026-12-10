@@ -3491,3 +3491,17 @@ Detalle histórico en `CHANGELOG.md` y en los commits del repo.
 **Batería global.** 223 tests, 219 en verde: los 4 rojos son de antes (el cache-bust de los anexos y el artefacto del runner con los "cards-v2", que corridos sueltos dan 17/17, 14/14 y 17/17 con exit 0). Los 4 que no dan resumen terminan sueltos en exit 0. Cero regresiones.
 
 **El commit y el push.** Las dos rondas quedaron en `58c28bfb` (`📦1180-1181`, 11 archivos). `origin/Dev` quedó en `58c28bfb` (fast-forward desde `0871771f`); `origin/Dev-Port` sigue en `34b11f29` (el owner pidió commit sin push).
+
+## 📦1182 · El Plan de Trabajo cuenta una sola historia
+
+**Lo que cambió.** (1) **La marca del Excel ya no se descarta**: la `c` minúscula, la `p` minúscula y la marca con espacios se leen (el módulo mostraba 273/237/36/10 y 87% cuando el archivo dice **278/238/40/13 y 86%**). (2) **El Inicio y el Panel de Control cuentan celdas**, como el módulo (antes contaban actividades: 53% contra 86%). (3) **"Actividades por Estado" cuenta actividades** y suma el total (23 sin programar + 26 pendientes + 56 cumplidas = 105), y cada barra dice en su tooltip qué cuenta. (4) Las leyendas ámbar dicen **"Pendientes"** (lo que grafican) y **"Vencidas" se dice como subconjunto** ("De las 40 pendientes · meses ya cerrados"). (5) Los **cinco ejes** se calculan con el dato: ninguno se queda corto ni desperdicia el alto. (6) El aviso de vencidas ya no lleva un 87 escrito a mano.
+
+**La regla que queda.** Un dato se cuenta en una unidad y la unidad se dice en todas partes; y lo que no es una actividad no se cuenta ni se destruye.
+
+**Verificación.** Test propio **52/52 + 16 mordidas** (16 muerden; 0 vacías): `main/test-plan-coherencia-1182.js`. La pantalla se **monta en jsdom** (de ahí se leen los ejes y los tooltips del DOM) y el cálculo del home se corre contra un **Excel sintético**, no contra el archivo del cliente. Los **cinco** tests del repo que codificaban lo viejo se re-apuntaron (no se borraron): `test-plan-kpi-cards-v2` (120/120 + 23 mordidas), `test-grafico-se-ve-bien` (43/43), `test-radar-gi-829` (24/24), `test-panel-cards-v2` (48/48 + 9 mordidas) y `test-gestion-integral-cards-v2` (38/38 + 14 mordidas). Sellos: `PLAN-20261210-v12-coherencia` (el iframe) y `PLAN-20261210-v11-coherencia` (el archivo de lógica).
+
+**Batería global.** 224 tests, 220 en verde: los 4 rojos son los de antes (el cache-bust de los anexos, que es real y de otra ronda, y el artefacto del runner con los "cards-v2", que corridos sueltos dan 38/38, 55/55 y 52/52 con exit 0). La línea base se midió contra `HEAD` (`git archive HEAD` a una carpeta aparte): **cero regresiones**.
+
+**Lo que queda para el owner.** La "P" de la fila de encabezado "Contratistas y Proveedores" (mayo) no se cuenta porque no es una actividad, y el guardado no la toca: si quiere el archivo del cliente limpio, es una decisión aparte.
+
+**El commit.** `86bd0bff` (`📦1182`, 11 archivos, +944 / −121) en `Dev-Port`. Sin push (el owner autorizó commit, no push) y sin bumpear la versión.
