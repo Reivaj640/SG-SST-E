@@ -35,6 +35,9 @@ const crypto = require('crypto');
 const ROOT = path.join(__dirname, '..');
 const F_MAIN = path.join(ROOT, 'main.js');
 const F_PLAN = path.join(ROOT, 'modules', 'gestion-integral', 'plan-trabajo', 'plan-view.html');
+/* 📦1190 · La deteccion de archivos (la que prefiere la copia .xlsx) vive en
+   el motor compartido (plan-datos.js), que ahora usan las DOS pantallas. */
+const F_DATOS = path.join(ROOT, 'modules', 'gestion-integral', 'plan-trabajo', 'plan-datos.js');
 const F_XLS = path.join(ROOT, 'utils', 'GI-FO-045 PLAN DE TRABAJO ANUAL 2025 SST.xls');
 
 const XLSX = require(path.join(ROOT, 'node_modules', 'xlsx'));
@@ -236,7 +239,7 @@ async function evaluar(f) {
   const c = [];
   const ok = (n, cond, extra) => c.push({ name: n, ok: !!cond, extra: extra });
 
-  const mainSrc = f.main, planSrc = f.plan;
+  const mainSrc = f.main, planSrc = f.plan, datosSrc = f.datos || '';
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'ka-1166-'));
 
   const { sandbox, handlers } = armarMain(mainSrc, XLSX);
@@ -401,7 +404,7 @@ async function evaluar(f) {
      planVm.toasts.length > 0,
      'mapa: ' + planVm.sandbox.REAL.availableFilesMap['2026'] + ' · avisos: ' + planVm.toasts.length);
   ok('E6 la interfaz prefiere la copia .xlsx al detectar los archivos',
-     /esCopia && !actualEsCopia/.test(planSrc));
+     /esCopia && !actualEsCopia/.test(datosSrc));
   ok('E7 la interfaz avisa que se guardó en la copia',
      /El plan se guardó en la copia/.test(planSrc));
 
@@ -413,7 +416,8 @@ async function evaluar(f) {
 (async function () {
   const base = {
     main: fs.readFileSync(F_MAIN, 'utf8').replace(/\r\n/g, '\n'),
-    plan: fs.readFileSync(F_PLAN, 'utf8').replace(/\r\n/g, '\n')
+    plan: fs.readFileSync(F_PLAN, 'utf8').replace(/\r\n/g, '\n'),
+    datos: fs.readFileSync(F_DATOS, 'utf8').replace(/\r\n/g, '\n')
   };
 
   const checks = await evaluar(base);
@@ -478,7 +482,7 @@ async function evaluar(f) {
       n: 'al detectar los archivos gana el .xls',
       quieto: 'E6',
       aplicar: function (f) {
-        f.plan = mutar(f.plan,
+        f.datos = mutar(f.datos,
           "        if (!actual || (esCopia && !actualEsCopia)) REAL.availableFilesMap[anio] = item.name;",
           "        if (!actual) REAL.availableFilesMap[anio] = item.name;");
       }
@@ -496,7 +500,7 @@ async function evaluar(f) {
 
   let mordidasVacias = 0, mordidasMuertas = 0;
   for (const m of MORDIDAS) {
-    const copia = { main: base.main, plan: base.plan };
+    const copia = { main: base.main, plan: base.plan, datos: base.datos };
     try {
       m.aplicar(copia);
     } catch (e) {

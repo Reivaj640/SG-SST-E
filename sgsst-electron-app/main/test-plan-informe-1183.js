@@ -1,14 +1,17 @@
 // main/test-plan-informe-1183.js
 // 📦1183 · El Informe Gerencial del Plan de Trabajo: un documento que se puede descargar.
+// 📦1190 · El informe tiene SU PROPIA PANTALLA (plan-informe.html). Antes era una
+// tercera pestana dentro de la vista del cronograma.
 //
 // -- Por qué este test existe --
 // La tarjeta "Informe Gerencial" del portal era un alert que no hacia nada: la
-// pantalla prometia un PDF que no existia. Ahora hay una TERCERA PESTANA dentro
-// de la vista del cronograma (no una pantalla aparte) que arma el documento con
-// el MISMO dato del dashboard, y un puente que lo baja en PDF.
+// pantalla prometia un PDF que no existia. Ahora hay una pantalla propia que
+// arma el documento con el MISMO dato del dashboard, y un puente que lo baja en PDF.
 //
 // Lo que este test fija:
-//   · La pestaña del informe existe, se puede abrir y MUESTRA el dato.
+//   · El informe tiene su propia pantalla y el tablero ya NO lo tiene dentro.
+//   · Las dos pantallas cargan el MISMO motor de datos (plan-datos.js): los
+//     numeros del informe son los del tablero, no una segunda cuenta.
 //   · El informe cuenta CELDAS (no actividades) y sus numeros son los del KPI.
 //   · La tabla mensual suma lo que dice el KPI; las lineas y los puntos
 //     criticos salen del dato, no de un texto escrito a mano.
@@ -34,6 +37,8 @@ const leer = rel => fs.readFileSync(path.join(APP, rel), 'utf8');
 
 const ORIGINAL = {
     vista: leer('modules/gestion-integral/plan-trabajo/plan-view.html'),
+    datos: leer('modules/gestion-integral/plan-trabajo/plan-datos.js'),
+    informe: leer('modules/gestion-integral/plan-trabajo/plan-informe.html'),
     logica: leer('modules/gestion-integral/plan-trabajo/plan-trabajo-logic.js'),
     homeHtml: leer('modules/gestion-integral/plan-trabajo/plan-home.html'),
     homeJs: leer('modules/gestion-integral/plan-trabajo/plan-home.js'),
@@ -41,6 +46,7 @@ const ORIGINAL = {
     renderer: leer('renderer.js'),
     main: leer('main.js'),
     idx: leer('index.html'),
+    modal: leer('modules/gestion-integral/plan-trabajo/plan-modal.css'),
     pdf: leer('main/plan-informe-pdf.js')
 };
 
@@ -75,6 +81,14 @@ function extraerDespues(src, marcador) {
     if (i < 0) throw new Error('no se encontro el bloque: ' + marcador);
     const j = src.indexOf('\n\n', i);
     return src.slice(i, j < 0 ? src.length : j);
+}
+
+// ── El <body> de una pantalla, sin los <script> (no se ejecutan solos) ────
+function cuerpoDe(html) {
+    const i = html.indexOf('<body>');
+    const j = html.lastIndexOf('</body>');
+    const cuerpo = (i >= 0 && j > i) ? html.slice(i + 6, j) : '';
+    return cuerpo.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
 }
 
 // ── Barrido de caracteres prohibidos ──────────────────────────────────────
@@ -171,20 +185,33 @@ const ESPERADO = {
 let JSDOM = null;
 try { JSDOM = require('jsdom').JSDOM; } catch (e) { JSDOM = null; }
 
-const FN_VISTA = [
-    'esc', 'buildArbol', 'computeDerived', 'escala', 'el', 'rowHtml', 'makeTip',
+/* 📦1190 · El codigo quedo repartido en tres archivos:
+   · plan-datos.js  -> el MOTOR (esc, buildArbol, computeDerived): lo comparten
+     las dos pantallas, asi que el KPI se calcula UNA vez.
+   · plan-view.html -> el TABLERO (graficas, dashboard, pestañas).
+   · plan-informe.html -> el INFORME (el documento). */
+const FN_MOTOR = ['esc', 'buildArbol', 'computeDerived'];
+const FN_TABLERO = [
+    'escala', 'el', 'rowHtml', 'makeTip',
     'renderEstado', 'renderAvance', 'renderTrim', 'renderMes', 'renderCat', 'renderRadar',
     'renderCharts', 'renderHero', 'refreshRadarCards', 'serieKpi', 'curvaPlanSVG',
     'setChipKpi', 'pintarCurvasKpi', 'pintarKpiCards', 'pintarSinProgramar', 'refreshDashboard',
+    'switchTab'
+];
+const FN_INFORME = [
     'actividadesDelPlan', 'rutasDeActividades', 'mesesCerradosInforme', 'actividadesPendientesInforme',
     'gruposDePendientesInforme', 'notaGrupoInforme',
     'pctLineaInforme', 'lineaConMenorAvanceInforme', 'textoResumenInforme',
-    'textoConclusionInforme', 'datosParaInforme', 'renderInforme', 'descargarInforme',
-    'switchTab'
+    'textoConclusionInforme', 'datosParaInforme', 'renderInforme', 'descargarInforme'
 ];
 
-function montar(src) {
+function montar(F) {
     if (!JSDOM) return { ok: false, detalle: 'jsdom no esta disponible' };
+    /* El DOM lleva las DOS pantallas: la del informe (el documento) y la del
+       tablero (las tarjetas que dicen cuantas actividades hay sin programar).
+       Los ids repetidos no molestan: cada check busca el suyo. */
+    const src = '<!DOCTYPE html><html><head></head><body>'
+        + cuerpoDe(F.informe) + cuerpoDe(F.vista) + '</body></html>';
     let dom = null;
     try {
         dom = new JSDOM(src, { runScripts: 'outside-only', url: 'http://localhost/' });
@@ -195,9 +222,11 @@ function montar(src) {
     const d = w.document;
     let codigo = '';
     try {
-        codigo = extraerFns(src, FN_VISTA) + '\n'
-            + extraerDespues(src, "tabDash.addEventListener('click'") + '\n'
-            + extraerDespues(src, 'var btnInformePdf = document.getElementById(');
+        codigo = extraerFns(F.datos, FN_MOTOR) + '\n'
+            + extraerFns(F.vista, FN_TABLERO) + '\n'
+            + extraerFns(F.informe, FN_INFORME) + '\n'
+            + extraerDespues(F.vista, "tabDash.addEventListener('click'") + '\n'
+            + extraerDespues(F.informe, "var btnInformePdf = document.getElementById('btn-informe-pdf');");
     } catch (e) {
         return { ok: false, detalle: 'no se pudo extraer el bloque: ' + e.message };
     }
@@ -224,11 +253,11 @@ function montar(src) {
     // Las referencias de las pestanas (en el codigo real son "var" sueltas):
     // se definen ANTES de correr el bloque, porque los listeners las usan.
     const camel = id => id.replace(/-([a-z])/g, function (m, c) { return c.toUpperCase(); });
-    ['tab-dash', 'tab-cron', 'tab-informe'].forEach(function (id) { sandbox[camel(id)] = d.getElementById(id); });
-    ['view-dash', 'view-cron', 'view-informe'].forEach(function (id) { sandbox[camel(id)] = d.getElementById(id); });
+    ['tab-dash', 'tab-cron'].forEach(function (id) { sandbox[camel(id)] = d.getElementById(id); });
+    ['view-dash', 'view-cron'].forEach(function (id) { sandbox[camel(id)] = d.getElementById(id); });
     vm.createContext(sandbox);
     try {
-        vm.runInContext(codigo, sandbox, { filename: 'plan-view.html' });
+        vm.runInContext(codigo, sandbox, { filename: 'plan-informe.html' });
     } catch (e) {
         return { ok: false, detalle: 'el bloque tiro: ' + (e && e.message) };
     }
@@ -238,6 +267,10 @@ function montar(src) {
     sandbox.REAL.availableFilesMap[String(ANIO)] = 'GI-FO-045 PLAN DE TRABAJO ANUAL ' + ANIO + ' SST.xlsx';
     sandbox.ARBOL = sandbox.buildArbol(items);
     sandbox.refreshDashboard();
+    /* 📦1190 · El informe ya no es una pestana del tablero: es su propia
+       pantalla, asi que el documento se arma con renderInforme() (no con
+       "switchTab('informe')" como antes). */
+    sandbox.renderInforme();
     return { ok: true, w: w, d: d, sandbox: sandbox, items: items };
 }
 
@@ -307,8 +340,8 @@ async function evaluar(F) {
         checks.push({ c: !!cond, n: nombre, e: extra === undefined ? '' : String(extra) });
     };
 
-    /* ══ 1 · LA PESTAÑA Y EL DOCUMENTO ══ */
-    const M = montar(F.vista);
+    /* ══ 1 · LA PANTALLA PROPIA Y EL DOCUMENTO ══ */
+    const M = montar(F);
     ok('1) la pantalla se monta con el plan del fixture', M.ok, M.detalle || '');
     if (!M.ok) {
         return { total: checks.length, checks: checks, rojos: checks.filter(c => !c.c).map(c => c.n + (c.e ? '  [' + c.e + ']' : '')) };
@@ -316,25 +349,52 @@ async function evaluar(F) {
     const S = M.sandbox;
     const d = M.d;
 
-    const tabInforme = d.getElementById('tab-informe');
-    ok('2) la pestana del Informe Gerencial existe', !!tabInforme);
+    /* 📦1190 · El informe tiene SU PROPIA pantalla: el tablero ya no lo trae. */
     const pestanas = d.querySelectorAll('.kair-tabs .kair-tab');
-    ok('2) el plan tiene tres pestanas (dashboard, cronograma, informe)', pestanas.length === 3, 'pestanas=' + pestanas.length);
-
-    S.switchTab('informe');
-    ok('3) al abrir la pestana del informe queda activa y se ve su vista',
-        !!tabInforme && tabInforme.getAttribute('aria-selected') === 'true' &&
-        d.getElementById('view-informe').hidden === false &&
-        d.getElementById('view-dash').hidden === true &&
-        d.getElementById('view-cron').hidden === true);
-
-    /* -- La pestaña se abre con un CLIC (no solo por la URL) -- */
-    S.switchTab('dash');
-    if (tabInforme) tabInforme.dispatchEvent(new M.w.MouseEvent('click', { bubbles: true }));
-    ok('3b) un clic en la pestaña del informe abre el documento',
-        d.getElementById('view-informe').hidden === false &&
-        d.getElementById('view-dash').hidden === true &&
-        d.getElementById('view-cron').hidden === true);
+    ok('2) el tablero ya NO tiene la pestana del informe (son dos)', pestanas.length === 2 && !d.getElementById('tab-informe'),
+        'pestanas=' + pestanas.length);
+    ok('3) el informe es una pantalla propia: encabezado, documento y boton de PDF',
+        !!d.getElementById('inf-titulo') && !!d.getElementById('inf-kpis') &&
+        !!d.getElementById('btn-informe-pdf') && !!d.getElementById('btn-ver-plan') &&
+        !d.getElementById('view-informe'));
+    ok('3b) el tablero NO vuelve a meter el informe dentro (ni la vista, ni el CSS, ni las funciones)',
+        F.vista.indexOf('view-informe') === -1 &&
+        F.vista.indexOf('renderInforme') === -1 &&
+        F.vista.indexOf('kair-informe__') === -1);
+    ok('42) la tarjeta del portal abre la pantalla nueva (no una pestana del tablero)',
+        F.logica.indexOf('enterInformeGerencial') !== -1 &&
+        F.logica.indexOf('plan-informe.html') !== -1 &&
+        F.logica.indexOf('&vista=informe') === -1);
+    /* 📦1190 · Las dos pantallas cargan el MISMO motor: por eso el informe
+       dice los MISMOS numeros que el tablero (si el KPI se calculara dos
+       veces, un dia los dos contarian distinto). */
+    const selloVista = (F.vista.match(/plan-datos\.js\?v=([^"']+)/) || [])[1];
+    const selloInforme = (F.informe.match(/plan-datos\.js\?v=([^"']+)/) || [])[1];
+    ok('43) las dos pantallas cargan el MISMO motor de datos',
+        !!selloVista && selloVista === selloInforme &&
+        F.vista.indexOf('./plan-datos.js?v=') !== -1 &&
+        F.informe.indexOf('./plan-datos.js?v=') !== -1,
+        'tablero=' + selloVista + ' informe=' + selloInforme);
+    ok('44) el KPI se calcula en UN solo lugar (plan-datos.js)',
+        F.datos.indexOf('function computeDerived') !== -1 &&
+        F.vista.indexOf('function computeDerived') === -1 &&
+        F.informe.indexOf('function computeDerived') === -1);
+    /* 📦1190 · El motor es global y llama a rebuildFromData(): cada pantalla
+       tiene que exponer la suya, o el motor no la encuentra. */
+    ok('45) cada pantalla expone su rebuildFromData (al motor compartido lo llama)',
+        /window\.rebuildFromData\s*=\s*rebuildFromData/.test(F.vista) &&
+        /window\.rebuildFromData\s*=\s*rebuildFromData/.test(F.informe));
+    ok('46) el boton "Ver Plan de Trabajo" le pide al portal abrir el tablero',
+        /btn-ver-plan[\s\S]{0,400}plan-trabajo-ver-plan/.test(F.informe) &&
+        F.renderer.indexOf("'plan-trabajo-ver-plan'") !== -1 &&
+        F.renderer.indexOf('window.planPortalComponent.enterCronograma()') !== -1);
+    /* 📦1190b · El encabezado de la interfaz NO se pega con la hoja del
+       informe (lo pidio el owner en la revision visual). */
+    const separaTopbar = (F.informe.match(/\.kair-topbar\{[^}]*margin-bottom:\s*(\d+)px/) || [])[1];
+    ok('47) el encabezado de la interfaz se despega del documento',
+        !!separaTopbar && Number(separaTopbar) >= 24 &&
+        /\.kair-informe\{padding:0 0/.test(F.informe),
+        'margen=' + separaTopbar + 'px');
 
     /* -- Las cifras del informe --
        📦1183 · Cada indicador es una tarjeta con etiqueta, valor y nota. El
@@ -632,13 +692,13 @@ async function evaluar(F) {
         'mensual=' + (tMensual && tMensual.className) + ' lineas=' + (tLineas && tLineas.className));
     /* La regla de CSS es la que hace el daño: una regla generica de
        "la ultima fila es el total" reaching a las DOS tablas del informe. */
-    const reglasGenericas = F.vista.match(/\.kair-informe__tabla\s+tr:last-child\s+td\s*\{[^}]*\}/g) || [];
+    const reglasGenericas = F.informe.match(/\.kair-informe__tabla\s+tr:last-child\s+td\s*\{[^}]*\}/g) || [];
     ok('33) no hay ninguna regla que resalte la ultima fila de TODAS las tablas del informe',
         reglasGenericas.length === 0,
         reglasGenericas.join(' | '));
     ok('34) la regla del total sigue, pero SOLO para la tabla que trae fila TOTAL',
-        /\.kair-informe__tabla--total\s+tr:last-child\s+td\s*\{[^}]*font-weight:\s*800[^}]*\}/.test(F.vista),
-        (F.vista.match(/\.kair-informe__tabla--total[^}]*\}/) || [''])[0].slice(0, 120));
+        /\.kair-informe__tabla--total\s+tr:last-child\s+td\s*\{[^}]*font-weight:\s*800[^}]*\}/.test(F.informe),
+        (F.informe.match(/\.kair-informe__tabla--total[^}]*\}/) || [''])[0].slice(0, 120));
 
     /* ══ 📦1188 · EL BOTON DE EXPORTAR ES FUNCIONAL ══ */
     const btnPdf = d.getElementById('btn-informe-pdf');
@@ -668,13 +728,13 @@ async function evaluar(F) {
         JSON.stringify(avisos));
     /* El documento es largo: si el boton se va con el scroll, el dueño no lo
        encuentra (por eso lo pidio de nuevo). El encabezado queda pegado. */
-    const reglaHead = (F.vista.match(/\.kair-informe__head\s*\{[^}]*\}/) || [''])[0];
+    const reglaHead = (F.informe.match(/\.kair-informe__head\s*\{[^}]*\}/) || [''])[0];
     ok('38) el encabezado del informe queda pegado al scroll: el boton esta siempre a la vista',
         /position:\s*sticky/.test(reglaHead),
         reglaHead.slice(0, 150));
 
     /* ══ 📦1188 · LA CADENA DEL INFORME, DE PUNTA A PUNTA ══ */
-    const tipo = (F.vista.match(/callParentAPI\('([^']+)'\s*,\s*\{\s*datos:\s*datosParaInforme\(\)/) || [])[1];
+    const tipo = (F.informe.match(/callParentAPI\('([^']+)'\s*,\s*\{\s*datos:\s*datosParaInforme\(\)/) || [])[1];
     const iCaso = tipo ? F.renderer.indexOf("case '" + tipo + "-request':") : -1;
     const bloqueCaso = iCaso >= 0 ? F.renderer.slice(iCaso, iCaso + 300) : '';
     const api = (bloqueCaso.match(/window\.electronAPI\.(\w+)/) || [])[1];
@@ -822,29 +882,122 @@ async function evaluar(F) {
         F.homeJs.indexOf('Función: Informe Gerencial') === -1);
     ok('25) la tarjeta dice lo que hace',
         F.homeHtml.indexOf('Ver el resumen ejecutivo del plan y descargarlo en PDF.') !== -1);
-    ok('26) la vista del informe se abre con ?vista=informe',
+    ok('26) el informe se abre con su PROPIA pantalla (no con ?vista=informe)',
         F.logica.indexOf('enterInformeGerencial') !== -1 &&
-        F.logica.indexOf('&vista=informe') !== -1);
+        F.logica.indexOf('plan-informe.html') !== -1 &&
+        F.logica.indexOf('&vista=informe') === -1);
     ok('27) el sello de la logica subio',
-        F.idx.indexOf('plan-trabajo-logic.js?v=PLAN-20261210-v18-informe') !== -1,
+        F.idx.indexOf('plan-trabajo-logic.js?v=PLAN-20261210-v23-informe') !== -1 &&
+        F.idx.indexOf('plan-trabajo-logic.js?v=PLAN-20261210-v22-informe') === -1,
         (F.idx.match(/plan-trabajo-logic\.js\?v=([^"']+)/) || [])[1]);
     /* 📦1183 · El sello del iframe se sube cada vez que cambia la vista: si
-       no, la app muestra la copia vieja del informe. */
-    var sellosIframe = F.logica.split('plan-view.html?v=PLAN-20261210-v20-informe').length - 1;
-    ok('28) el sello del iframe de la vista subio y esta en las dos URLs',
-        sellosIframe === 2,
-        'sellos=' + sellosIframe);
+       no, la app muestra la copia vieja del informe. 📦1190 · El tablero y
+       el informe son dos pantallas distintas: cada una con su sello. */
+    var sellosIframe = F.logica.split('plan-view.html?v=').length - 1;
+    var sellosInforme = F.logica.split('plan-informe.html?v=').length - 1;
+    ok('28) el tablero y el informe tienen su propio sello de cache',
+        sellosIframe === 1 && sellosInforme === 1 &&
+        F.logica.indexOf('plan-view.html?v=PLAN-20261210-v22-informe') === -1,
+        'tablero=' + sellosIframe + ' informe=' + sellosInforme);
+
+    /* 📦1193 · El modal de periodos del portal y el del tablero se ven IGUALES
+       porque comparten el CSS (plan-modal.css). Este check es el contrato: si
+       el tablero cambia una medida, el compartido tiene que cambiarla tambien
+       (si no, el portal se ve distinto al tablero). */
+    function valorDe(css, sel, prop) {
+        const esc = function (x) { return x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); };
+        const m = css.match(new RegExp('(?:^|[}\\n])\\s*' + esc(sel) + '\\s*\\{([^}]*)\\}'));
+        if (!m) return null;
+        const pm = m[1].match(new RegExp('(?:^|;)\\s*' + esc(prop) + '\\s*:\\s*([^;]+)'));
+        return pm ? pm[1].replace(/\\s+/g, ' ').trim() : null;
+    }
+    const PARES = [
+        ['.kair-years', 'grid-template-columns'], ['.kair-years', 'gap'],
+        ['.kair-year', 'border-radius'], ['.kair-year', 'padding'],
+        ['.kair-year.is-sel', 'border-color'], ['.kair-year.is-sel', 'box-shadow'],
+        ['.kair-year__ico', 'width'], ['.kair-year__ico', 'background'],
+        ['.kair-year b', 'font-size'], ['.kair-year b', 'font-weight'],
+        ['.kair-year__check', 'width'], ['.kair-year__check', 'background'],
+        ['.kair-year__check', 'border-radius'],
+        ['.kair-modal', 'max-width'], ['.kair-modal', 'padding'],
+        ['.kair-modal h3', 'font-size'], ['.kair-modal__sub', 'font-size'],
+        ['.kair-modal__x', 'top'], ['.kair-modal__x', 'right'],
+        ['.kair-modal__note', 'font-size']
+    ];
+    const diferencias = [];
+    for (const par of PARES) {
+        const a = valorDe(F.vista, par[0], par[1]);
+        const b = valorDe(F.modal, '#plan-portal-container ' + par[0], par[1]);
+        if (a !== b) diferencias.push(par[0] + '{' + par[1] + '} tablero=' + a + ' compartido=' + b);
+    }
+    ok('31) el CSS compartido del modal replica el del tablero (misma apariencia)',
+        diferencias.length === 0,
+        diferencias.join(' | '));
+    /* 📦1194 · Los grises del tablero NO pasaban AA (#748096 daba 3.98:1 y
+       #9AA4B8 daba 2.51:1 sobre blanco): el subtitulo y la nota del pie se
+       leian con dificultad. El CSS compartido fija unos que SI pasan, y este
+       check lo MIDE (no lo supone). */
+    function contraste(hex1, hex2) {
+        const lum = function (hex) {
+            const c = hex.replace('#', '');
+            const v = [0, 2, 4].map(function (i) {
+                const x = parseInt(c.substr(i, 2), 16) / 255;
+                return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+            });
+            return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+        };
+        const la = lum(hex1), lb = lum(hex2);
+        const hi = Math.max(la, lb), lo = Math.min(la, lb);
+        return (hi + 0.05) / (lo + 0.05);
+    }
+    const tokenDe = function (css, token) {
+        const m = css.match(new RegExp(token + '\\s*:\\s*(#[0-9A-Fa-f]{6})'));
+        return m ? m[1] : null;
+    };
+    const t2 = tokenDe(F.modal, '--kair-text-2');
+    const t3 = tokenDe(F.modal, '--kair-text-3');
+    const c2 = t2 ? contraste(t2, '#FFFFFF') : 0;
+    const c3 = t3 ? contraste(t3, '#FFFFFF') : 0;
+    ok('32) los textos del modal pasan el contraste AA (4.5:1) sobre blanco',
+        c2 >= 4.5 && c3 >= 4.5,
+        'text-2=' + t2 + ' (' + c2.toFixed(2) + ':1) · text-3=' + t3 + ' (' + c3.toFixed(2) + ':1)');
+    ok('33) el modal del tablero usa los MISMOS grises que el compartido (paridad y legibilidad)',
+        F.vista.indexOf('color:#5C6B85') !== -1 &&
+        F.vista.indexOf('color:#6B7689') !== -1,
+        'el tablero y el portal se verian con grises distintos');
+    ok('34) las tarjetas y la X del modal tienen anillo de foco (teclado)',
+        F.modal.indexOf('.kair-year:focus-visible') !== -1 &&
+        F.modal.indexOf('.kair-modal__x:focus-visible') !== -1,
+        'las tarjetas son botones y no muestran donde esta el foco');
 
     /* ══ 4 · EOL Y CARACTERES ══ */
     ok('29) cada archivo conserva su EOL',
-        eolDe(F.vista) === 'LF' && eolDe(F.logica) === 'CRLF' && eolDe(F.homeHtml) === 'LF' &&
+        eolDe(F.vista) === 'LF' && eolDe(F.datos) === 'LF' && eolDe(F.informe) === 'LF' &&
+        eolDe(F.logica) === 'CRLF' && eolDe(F.homeHtml) === 'LF' &&
         eolDe(F.homeJs) === 'LF' && eolDe(F.preload) === 'LF' && eolDe(F.renderer) === 'CRLF' &&
-        eolDe(F.main) === 'LF' && eolDe(F.idx) === 'LF' && eolDe(F.pdf) === 'LF',
-        [eolDe(F.vista), eolDe(F.logica), eolDe(F.homeHtml), eolDe(F.homeJs),
-         eolDe(F.preload), eolDe(F.renderer), eolDe(F.main), eolDe(F.idx), eolDe(F.pdf)].join(' | '));
-    const malas = barrido(F.vista).concat(barrido(F.logica), barrido(F.homeHtml), barrido(F.homeJs),
-        barrido(F.preload), barrido(F.renderer), barrido(F.main), barrido(F.idx), barrido(F.pdf));
+        eolDe(F.main) === 'LF' && eolDe(F.idx) === 'LF' && eolDe(F.pdf) === 'LF' &&
+        eolDe(F.modal) === 'LF',
+        [eolDe(F.vista), eolDe(F.datos), eolDe(F.informe), eolDe(F.logica), eolDe(F.homeHtml),
+         eolDe(F.homeJs), eolDe(F.preload), eolDe(F.renderer), eolDe(F.main), eolDe(F.idx), eolDe(F.pdf)].join(' | '));
+    const malas = barrido(F.vista).concat(barrido(F.datos), barrido(F.informe), barrido(F.logica),
+        barrido(F.homeHtml), barrido(F.homeJs), barrido(F.preload), barrido(F.renderer),
+        barrido(F.main), barrido(F.idx), barrido(F.pdf), barrido(F.modal));
     ok('30) sin CJK, cirilico ni hangul en lo que se toco', malas.length === 0, malas.join(','));
+
+    /* 📦1194 · La jerarquia de titulos NO salta niveles: h1 (la pantalla) →
+       h2 (el titulo del documento) → h3 (las secciones). Un salto rompe el
+       indice por pantalla y hace que un lector de pantalla salte de nivel. */
+    const niveles = [];
+    const reH = /<h([1-6])[\s>]/g;
+    let mH = reH.exec(F.informe);
+    while (mH !== null) { niveles.push(Number(mH[1])); mH = reH.exec(F.informe); }
+    let salto = '';
+    for (let i = 1; i < niveles.length; i++) {
+        if (niveles[i] > niveles[i - 1] + 1) { salto = 'h' + niveles[i - 1] + ' -> h' + niveles[i]; break; }
+    }
+    ok('48) la jerarquia de titulos no salta niveles (h1 → h2 → h3)',
+        niveles.length >= 3 && niveles[0] === 1 && !salto,
+        'niveles=' + niveles.join(',') + (salto ? ' · salto=' + salto : ''));
 
     return {
         total: checks.length,
@@ -861,7 +1014,7 @@ function construirMordidas() {
         {
             nombre: 'el informe cuenta actividades en vez de celdas',
             muta: function (A) {
-                A.vista = mutar(A.vista,
+                A.informe = mutar(A.informe,
                     '      programadas: k.programadas || 0,',
                     '      programadas: k.actividades || 0,');
             }
@@ -878,14 +1031,14 @@ function construirMordidas() {
             nombre: 'la tarjeta del portal vuelve al alert',
             muta: function (A) {
                 A.homeJs = mutar(A.homeJs,
-                    "function generateInforme() {\n    if (window.planPortalComponent && window.planPortalComponent.enterInformeGerencial) {\n        window.planPortalComponent.enterInformeGerencial();\n    } else {\n        alert('No se pudo abrir el Informe Gerencial.');\n    }\n}",
+                    "function generateInforme() {\n    if (window.planPortalComponent && window.planPortalComponent.enterInformeGerencial) {\n        window.planPortalComponent.enterInformeGerencial();\n    } else {\n        _aviso('No se pudo abrir el Informe Gerencial', 'El módulo no está disponible en esta ventana.', 'error');\n    }\n}",
                     "function generateInforme() {\n    alert('Función: Informe Gerencial\\n\\nEsta acción generará el informe gerencial del plan de trabajo anual.');\n}");
             }
         },
         {
             nombre: 'la conclusion inventa vencidas',
             muta: function (A) {
-                A.vista = mutar(A.vista,
+                A.informe = mutar(A.informe,
                     "    return 'El plan va en ' + k.pct + '% de ejecución. ' + prio + ' ' + resto;",
                     "    return 'El plan va en ' + k.pct + '% de ejecución. La prioridad inmediata son 9 celdas pendientes de meses ya cerrados.';");
             }
@@ -893,7 +1046,7 @@ function construirMordidas() {
         {
             nombre: 'las lineas vuelven a esconder las actividades sin programar',
             muta: function (A) {
-                A.vista = mutar(A.vista,
+                A.datos = mutar(A.datos,
                     "      else { actsSinProgramar++; sp++; }",
                     "      else { actsSinProgramar++; }");
             }
@@ -901,7 +1054,7 @@ function construirMordidas() {
         {
             nombre: 'las pendientes vuelven a esconder el grupo',
             muta: function (A) {
-                A.vista = mutar(A.vista,
+                A.informe = mutar(A.informe,
                     '        ruta: x.ruta || [],',
                     '        ruta: [],');
             }
@@ -909,7 +1062,7 @@ function construirMordidas() {
         {
             nombre: 'las pendientes vuelven a un solo grupo',
             muta: function (A) {
-                A.vista = mutar(A.vista,
+                A.informe = mutar(A.informe,
                     "    var padre = ruta[0] || 'SIN GRUPO PADRE';",
                     "    var padre = 'UN SOLO GRUPO';");
             }
@@ -917,7 +1070,7 @@ function construirMordidas() {
         {
             nombre: 'las pendientes vuelven a agruparse por la fase',
             muta: function (A) {
-                A.vista = mutar(A.vista,
+                A.informe = mutar(A.informe,
                     "    var prog = ruta.length > 1 ? ruta[1] : '';",
                     "    var prog = ruta.slice(1).join(' › ');");
             }
@@ -925,7 +1078,7 @@ function construirMordidas() {
         {
             nombre: 'el grupo padre deja de avisar cuantos programas tiene',
             muta: function (A) {
-                A.vista = mutar(A.vista,
+                A.informe = mutar(A.informe,
                     "    g.nota = notaGrupoInforme(g);",
                     "    g.nota = '';");
             }
@@ -933,7 +1086,7 @@ function construirMordidas() {
         {
             nombre: 'la lista vuelve a mostrar solo las de mes ya cerrado',
             muta: function (A) {
-                A.vista = mutar(A.vista,
+                A.informe = mutar(A.informe,
                     "      if (x.act.est[k] === 'P' && idx >= 0){",
                     "      if (x.act.est[k] === 'P' && idx >= 0 && idx < limite){");
             }
@@ -941,7 +1094,7 @@ function construirMordidas() {
         {
             nombre: 'la ultima fila de la tabla de lineas vuelve a salir como un total',
             muta: function (A) {
-                A.vista = mutar(A.vista,
+                A.informe = mutar(A.informe,
                     '.kair-informe__tabla--total tr:last-child td{font-weight:800;background:var(--kair-blue-soft);border-bottom:none}',
                     '.kair-informe__tabla tr:last-child td{font-weight:800;background:var(--kair-hover);border-bottom:none}\n.kair-informe__tabla--total tr:last-child td{font-weight:800;background:var(--kair-blue-soft);border-bottom:none}');
             }
@@ -949,7 +1102,7 @@ function construirMordidas() {
         {
             nombre: 'el boton de exportar deja de pedir el PDF',
             muta: function (A) {
-                A.vista = mutar(A.vista,
+                A.informe = mutar(A.informe,
                     "if (btnInformePdf) btnInformePdf.addEventListener('click', function(){ descargarInforme(); });",
                     "if (btnInformePdf) btnInformePdf.addEventListener('click', function(){ /* no hace nada */ });");
             }
@@ -957,7 +1110,7 @@ function construirMordidas() {
         {
             nombre: 'el boton pide el PDF sin datos (el archivo sale vacio)',
             muta: function (A) {
-                A.vista = mutar(A.vista,
+                A.informe = mutar(A.informe,
                     "var res = await callParentAPI('generar-informe-gerencial-pdf', { datos: datosParaInforme() });",
                     "var res = await callParentAPI('generar-informe-gerencial-pdf', { datos: {} });");
             }
@@ -965,7 +1118,7 @@ function construirMordidas() {
         {
             nombre: 'el encabezado del informe deja de quedar pegado (el boton se va con el scroll)',
             muta: function (A) {
-                A.vista = mutar(A.vista,
+                A.informe = mutar(A.informe,
                     'position:sticky;top:0;z-index:5;background:var(--kair-surface);',
                     'background:var(--kair-surface);');
             }
@@ -976,6 +1129,46 @@ function construirMordidas() {
                 A.renderer = mutar(A.renderer,
                     "      case 'generar-informe-gerencial-pdf-request':\r\n        apiCallFunction = window.electronAPI.generarInformeGerencialPdf;\r\n        apiCallArgs = [payload];\r\n        break;",
                     '      /* sin el caso del informe */');
+            }
+        },
+        {
+            nombre: 'el informe vuelve a meterse dentro del tablero',
+            muta: function (A) {
+                A.vista = mutar(A.vista,
+                    '<script src="./plan-datos.js?v=PLAN-20261210-v1-datos"></script>',
+                    '<script src="./plan-datos.js?v=PLAN-20261210-v1-datos"></script>\n<!-- el informe vuelve aca: <section id="view-informe" class="kair-informe__page"></section> -->');
+            }
+        },
+        {
+            nombre: 'las dos pantallas dejan de compartir el motor (el KPI se cuenta dos veces)',
+            muta: function (A) {
+                A.informe = mutar(A.informe,
+                    '<script src="./plan-datos.js?v=PLAN-20261210-v1-datos"></script>',
+                    '<script src="./plan-datos-otro.js?v=PLAN-20261210-v1-datos"></script>');
+            }
+        },
+        {
+            nombre: 'el tablero vuelve a una tercera pestana en vez de una pantalla propia',
+            muta: function (A) {
+                A.logica = mutar(A.logica,
+                    'plan-informe.html?v=PLAN-20261210-v5-informe',
+                    'plan-view.html?v=PLAN-20261210-v22-plan&vista=informe');
+            }
+        },
+        {
+            nombre: 'la jerarquia de titulos vuelve a saltarse un nivel',
+            muta: function (A) {
+                A.informe = mutar(A.informe,
+                    '<h3 class="kair-informe__sec-title">6 · Conclusión</h3>',
+                    '<h5 class="kair-informe__sec-title">6 · Conclusión</h5>');
+            }
+        },
+        {
+            nombre: 'el encabezado de la interfaz vuelve a pegarse al documento',
+            muta: function (A) {
+                A.informe = mutar(A.informe,
+                    '.kair-topbar{flex:0 0 auto;margin-bottom:36px}',
+                    '.kair-topbar{flex:0 0 auto;margin-bottom:0}');
             }
         }
     ];
@@ -1026,7 +1219,7 @@ function construirMordidas() {
         process.exit(1);
     }
     console.log('\n✅ El informe gerencial es un documento, no un alert:');
-    console.log('   · la tarjeta abre la pestana del informe con el dato real');
+    console.log('   · la tarjeta abre la pantalla PROPIA del informe, con el dato real');
     console.log('   · el documento cuenta celdas y su PDF dice los mismos numeros');
     console.log('   · lo que no esta en el dato, el informe no lo inventa');
     process.exit(0);

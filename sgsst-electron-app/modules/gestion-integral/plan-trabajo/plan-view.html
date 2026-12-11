@@ -432,7 +432,8 @@ svg{display:block;flex-shrink:0}
 .kair-modal__x{position:absolute;top:14px;right:14px;width:32px;height:32px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--kair-text-2);transition:background var(--kair-t)}
 .kair-modal__x:hover{background:#F1F4F8}
 .kair-modal h3{font-family:var(--kair-font-title);font-size:19px;font-weight:800;letter-spacing:-.015em}
-.kair-modal__sub{font-size:13px;color:var(--kair-text-2);margin-top:5px}
+/* 📦1194 · El gris del subtitulo no pasaba AA (3.98:1): este si pasa. */
+.kair-modal__sub{font-size:13px;color:#5C6B85;margin-top:5px}
 .kair-years{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px}
 .kair-year{
   border:1px solid var(--kair-border);border-radius:var(--kair-radius-md);background:var(--kair-surface);
@@ -449,7 +450,8 @@ svg{display:block;flex-shrink:0}
   opacity:0;transform:scale(.5);transition:opacity var(--kair-t),transform var(--kair-t);
 }
 .kair-year.is-sel .kair-year__check{opacity:1;transform:scale(1)}
-.kair-modal__note{text-align:center;font-size:11.5px;color:var(--kair-text-3);margin-top:10px}
+/* 📦1194 · La nota del pie con 2.51:1 no se leia: este gris si pasa AA. */
+.kair-modal__note{text-align:center;font-size:11.5px;color:#6B7689;margin-top:10px}
 .kair-field{margin-top:16px}
 .kair-field:first-of-type{margin-top:20px}
 .kair-err{display:none;margin-top:6px;font-size:12px;font-weight:500;color:var(--kair-red-text);align-items:center;gap:5px}
@@ -510,153 +512,6 @@ svg{display:block;flex-shrink:0}
 @media (prefers-reduced-motion:reduce){
   .kair-bar-anim,.kair-hbar-anim,.kair-line-anim,.kair-poly-anim{animation:none;stroke-dashoffset:0;opacity:1;transform:none}
 }
-/* ================= 16. INFORME GERENCIAL (📦1183) =================
-   El informe es un DOCUMENTO, no otra pantalla de control: por eso esta
-   columna tiene una medida angosta y centrada (a diferencia de las columnas
-   de pagina, que van al ancho disponible). Se ve como la hoja que se
-   descarga, que es justo lo que el owner pidio: un resumen ejecutivo. */
-.kair-informe{padding:4px 0 28px}
-.kair-informe__page{
-  max-width:980px;margin:0 auto;background:var(--kair-surface);
-  border:1px solid var(--kair-border);border-radius:var(--kair-radius-lg);
-  box-shadow:var(--kair-shadow);padding:clamp(22px,2.4vw,36px);
-}
-.kair-informe__head{
-  display:flex;align-items:flex-start;justify-content:space-between;gap:20px;flex-wrap:wrap;
-  padding-bottom:18px;border-bottom:2px solid var(--kair-blue);
-  /* 📦1188 · El encabezado se PEGA al scroll del modulo (#plan-scroll): el
-     boton de "Descargar PDF" queda siempre a la vista mientras se lee el
-     documento (el owner lo pidio de nuevo porque, con el documento largo,
-     el boton se iba con el scroll). El fondo opaco evita que el texto que
-     pasa por debajo se asome. El techo del modulo (895/898) no se toca:
-     sigue scrolleando solo #plan-scroll. */
-  position:sticky;top:0;z-index:5;background:var(--kair-surface);
-}
-.kair-informe__kicker{
-  display:block;font-size:10.5px;font-weight:800;letter-spacing:.14em;
-  text-transform:uppercase;color:var(--kair-blue-text);
-}
-.kair-informe__title{
-  margin:7px 0 0;font:800 clamp(21px,2.2vw,27px)/1.15 var(--kair-font-title);
-  letter-spacing:-.03em;color:var(--kair-text);
-}
-.kair-informe__meta{margin:9px 0 0;font-size:12.5px;line-height:1.5;color:var(--kair-text-2)}
-.kair-informe__acciones{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
-.kair-informe__acciones .kair-btn[disabled]{opacity:.6;cursor:progress}
-
-.kair-informe__sec{margin-top:28px}
-.kair-informe__sec-title{
-  display:flex;align-items:center;gap:10px;margin:0 0 13px;
-  font:800 11px var(--kair-font-title);letter-spacing:.1em;text-transform:uppercase;
-  color:var(--kair-blue-text);
-}
-.kair-informe__sec-title::after{content:'';flex:1;height:1px;background:var(--kair-border)}
-.kair-informe__texto{margin:0;font-size:13.5px;line-height:1.62;color:var(--kair-text)}
-
-/* 📦1183 · 3 por fila, igual que el PDF: el pantallazo y el documento se ven
-   iguales. Con "auto-fit" quedaban 5 arriba y 1 sola abajo, que se ve como un
-   error de maquetado en un informe de gerencia. */
-.kair-informe__kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.kair-informe__kpi{
-  position:relative;overflow:hidden;border:1px solid var(--kair-border);
-  border-radius:var(--kair-radius-md);padding:12px 14px 13px;background:var(--kair-surface);
-}
-.kair-informe__kpi::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--kair-blue)}
-.kair-informe__kpi--green::before{background:var(--kair-green)}
-.kair-informe__kpi--amber::before{background:var(--kair-amber)}
-.kair-informe__kpi--red::before{background:var(--kair-red)}
-.kair-informe__kpi--slate::before{background:var(--kair-slate)}
-.kair-informe__kpi-lbl{
-  display:block;font-size:10.5px;font-weight:700;letter-spacing:.06em;
-  text-transform:uppercase;color:var(--kair-text-3);
-}
-.kair-informe__kpi-val{
-  display:block;margin-top:7px;font:800 25px/1 var(--kair-font-title);
-  letter-spacing:-.02em;color:var(--kair-text);
-}
-.kair-informe__kpi-note{display:block;margin-top:5px;font-size:11px;line-height:1.4;color:var(--kair-text-2)}
-
-.kair-informe__tabla{width:100%;border-collapse:collapse;font-size:12.5px}
-.kair-informe__tabla th{
-  text-align:left;font-size:10.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;
-  color:var(--kair-text-3);padding:9px 10px;background:var(--kair-blue-soft);
-  border-bottom:1px solid var(--kair-border);
-}
-.kair-informe__tabla td{padding:8px 10px;border-bottom:1px solid var(--kair-border-soft);color:var(--kair-text)}
-.kair-informe__tabla th:nth-child(n+2),.kair-informe__tabla td:nth-child(n+2){
-  text-align:right;font-variant-numeric:tabular-nums;
-}
-/* 📦1188 · La ÚLTIMA fila de una tabla no es un total por definición: solo la
-   tabla que tiene fila TOTAL lo dice (clase --total). Antes esta regla era
-   genérica y la última línea del plan (VERIFICACIÓN Y MEJORAMIENTO) salía
-   en negrita y resaltada: se leía como si fuera el total. */
-.kair-informe__tabla--total tr:last-child td{font-weight:800;background:var(--kair-blue-soft);border-bottom:none}
-
-/* 📦1187 · Las pendientes van en TARJETAS POR GRUPO: la tarjeta dice a que
-   grupo pertenecen las actividades de adentro (grupo padre > subgrupo >
-   fase), en vez de repetir la ruta en cada actividad. La tarjeta que tiene
-   meses ya cerrados se marca en rojo. */
-.kair-informe__grupos{display:flex;flex-direction:column;gap:12px}
-.kair-informe__grupo{
-  border:1px solid var(--kair-border);border-left:3px solid var(--kair-slate);
-  border-radius:var(--kair-radius-sm);padding:13px 15px;background:var(--kair-surface);
-}
-.kair-informe__grupo--urgente{border-left-color:var(--kair-red)}
-/* 📦1189 · La tarjeta del PROGRAMA cuelga de la del grupo padre (por eso
-   va un poco metida), y la nota del padre avisa cuantos programas tiene. */
-.kair-informe__grupo--programa{margin-left:18px}
-.kair-informe__grupo-nota{margin:9px 0 0;font-size:11.5px;line-height:1.45;color:var(--kair-text-2)}
-.kair-informe__grupo-head{
-  display:flex;align-items:flex-start;justify-content:space-between;gap:12px;
-  padding-bottom:10px;border-bottom:1px solid var(--kair-border-soft);
-}
-.kair-informe__grupo-ruta{font-size:12.5px;font-weight:700;color:var(--kair-text);line-height:1.45}
-.kair-informe__grupo-prev{color:var(--kair-text-2);font-weight:600}
-.kair-informe__grupo-sep{color:var(--kair-text-3);font-style:normal;margin:0 5px}
-.kair-informe__grupo-n{
-  flex-shrink:0;display:inline-flex;align-items:center;padding:3px 9px;border-radius:7px;
-  background:var(--kair-slate-soft);color:var(--kair-slate);
-  font:700 10.5px/1.6 var(--kair-font-title);white-space:nowrap;
-}
-/* 📦1184 · La lista es de ACTIVIDADES PENDIENTES del cronograma. Las que
-   tienen pendiente en un mes ya cerrado llevan el aviso "mes ya cerrado";
-   las demas, en plazo. */
-.kair-informe__pendientes{list-style:none;margin:0;padding:0}
-.kair-informe__pendiente{
-  display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:9px 0 1px;
-}
-.kair-informe__pendiente + .kair-informe__pendiente{
-  border-top:1px solid var(--kair-border-soft);margin-top:9px;padding-top:10px;
-}
-.kair-informe__pendiente-nombre{font-size:12.5px;font-weight:600;color:var(--kair-text)}
-.kair-informe__pendiente-meta{font-size:11px;color:var(--kair-text-2);margin-top:3px}
-.kair-informe__pendiente-vencida{
-  display:inline-block;margin-left:7px;padding:1px 6px;border-radius:6px;
-  background:var(--kair-red-soft);color:var(--kair-red-text);
-  font:800 9.5px/1.6 var(--kair-font-title);letter-spacing:.05em;text-transform:uppercase;
-}
-.kair-informe__pendiente-n{
-  display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:26px;padding:0 9px;
-  border-radius:8px;background:var(--kair-red-soft);color:var(--kair-red-text);
-  font:800 12.5px var(--kair-font-title);white-space:nowrap;flex-shrink:0;
-}
-.kair-informe__pendiente--enplazo .kair-informe__pendiente-n{background:var(--kair-amber-soft);color:var(--kair-amber-text)}
-.kair-informe__vacio{font-size:12.5px;color:var(--kair-text-2);margin:0}
-.kair-informe__pie{
-  margin:30px 0 0;padding-top:14px;border-top:1px solid var(--kair-border);
-  font-size:10.5px;line-height:1.55;color:var(--kair-text-3);
-}
-@media (max-width:760px){
-  .kair-informe__kpis{grid-template-columns:repeat(2,1fr)}
-}
-@media (max-width:640px){
-  .kair-informe__page{padding:18px 16px}
-  .kair-informe__acciones{width:100%}
-}
-@media (max-width:460px){
-  .kair-informe__kpis{grid-template-columns:1fr}
-}
-
 </style>
 </head>
 <body>
@@ -703,10 +558,6 @@ svg{display:block;flex-shrink:0}
     <button type="button" class="kair-tab" id="tab-cron" role="tab" aria-selected="false" aria-controls="view-cron">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10"/><path d="M4 12h16"/><path d="M4 18h7"/></svg>
       <span>Cronograma</span>
-    </button>
-    <button type="button" class="kair-tab" id="tab-informe" role="tab" aria-selected="false" aria-controls="view-informe">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h4"/></svg>
-      <span>Informe Gerencial</span>
     </button>
   </nav>
 
@@ -1006,68 +857,6 @@ svg{display:block;flex-shrink:0}
       </aside>
     </div>
   </section>
-
-  <!-- ============================================================
-       VISTA 3 · INFORME GERENCIAL
-       ============================================================ -->
-  <section id="view-informe" role="tabpanel" aria-label="Informe gerencial" hidden>
-    <div class="kair-informe">
-      <article class="kair-informe__page">
-
-        <header class="kair-informe__head">
-          <div>
-            <span class="kair-informe__kicker">Informe gerencial</span>
-            <h2 class="kair-informe__title" id="inf-titulo">Plan de Trabajo Anual SST</h2>
-            <p class="kair-informe__meta" id="inf-meta">—</p>
-          </div>
-          <div class="kair-informe__acciones">
-            <button type="button" class="kair-btn kair-btn-ghost" id="btn-informe-dash">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7.5" height="7.5" rx="1.5"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="1.5"/><rect x="3.5" y="13" width="7.5" height="7.5" rx="1.5"/><rect x="13" y="13" width="7.5" height="7.5" rx="1.5"/></svg>
-              Ver dashboard
-            </button>
-            <button type="button" class="kair-btn kair-btn-primary" id="btn-informe-pdf">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 12v6"/><path d="M9.5 14.5 12 17l2.5-2.5"/></svg>
-              Descargar PDF
-            </button>
-          </div>
-        </header>
-
-        <section class="kair-informe__sec">
-          <h3 class="kair-informe__sec-title">1 · Resumen ejecutivo</h3>
-          <p class="kair-informe__texto" id="inf-resumen">—</p>
-        </section>
-
-        <section class="kair-informe__sec">
-          <h3 class="kair-informe__sec-title">2 · Indicadores del plan</h3>
-          <div class="kair-informe__kpis" id="inf-kpis"></div>
-        </section>
-
-        <section class="kair-informe__sec">
-          <h3 class="kair-informe__sec-title">3 · Comportamiento mes a mes</h3>
-          <table class="kair-informe__tabla kair-informe__tabla--total" id="inf-mensual"></table>
-        </section>
-
-        <section class="kair-informe__sec">
-          <h3 class="kair-informe__sec-title">4 · Cumplimiento por línea del plan</h3>
-          <table class="kair-informe__tabla" id="inf-lineas"></table>
-        </section>
-
-        <section class="kair-informe__sec">
-          <h3 class="kair-informe__sec-title">5 · Actividades pendientes</h3>
-          <p class="kair-informe__texto" id="inf-pendientes-nota">—</p>
-          <div id="inf-pendientes"></div>
-        </section>
-
-        <section class="kair-informe__sec">
-          <h3 class="kair-informe__sec-title">6 · Conclusión</h3>
-          <p class="kair-informe__texto" id="inf-conclusion">—</p>
-        </section>
-
-        <p class="kair-informe__pie" id="inf-pie">—</p>
-
-      </article>
-    </div>
-  </section>
   </div>
 </div>
 
@@ -1139,6 +928,9 @@ svg{display:block;flex-shrink:0}
 <!-- Toasts -->
 <div class="kair-toast-zone" id="toast-zone" aria-live="polite"></div>
 
+<!-- 📦1190 · El motor de datos vive en plan-datos.js: lo comparte con la
+     pantalla del Informe Gerencial, para que los dos digan los MISMOS numeros. -->
+<script src="./plan-datos.js?v=PLAN-20261210-v1-datos"></script>
 <script>
 /* ============================================================================
    K+AIR · Plan de Trabajo Anual SST — Datos demo coherentes + gráficas SVG
@@ -1155,12 +947,6 @@ svg{display:block;flex-shrink:0}
 (function(){
 'use strict';
 
-var LOG = '[K+AIRPLAN]';
-function log(mod, acc, st, detail){
-  var line = LOG + '[' + mod + '][' + acc + '][' + st + ']';
-  if (detail) line += ' ' + detail;
-  console.log(line);
-}
 function $(s, c){ return (c || document).querySelector(s); }
 function $all(s, c){ return Array.prototype.slice.call((c || document).querySelectorAll(s)); }
 
@@ -1168,267 +954,12 @@ function $all(s, c){ return Array.prototype.slice.call((c || document).querySele
    El archivo habla con el proceso principal por mensajes (mismo contrato que el
    viewer hist\u00f3rico plan-viewer.js). Si no hay ventana padre (previsualizaci\u00f3n
    aut\u00f3noma), se activa el juego de datos de muestra. */
-var MESES = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
-
 /* Estructuras activas: se llenan desde el Excel real del plan (o demo si no hay padre) */
-var POR_MES = [];
-var ESTADOS_BARRAS = [
-  {n:'Sin programar', v:0, t:'slate', def:'Ningún mes marcado en el año'},
-  {n:'Pendientes',    v:0, t:'amber', def:'Solo tienen meses por cumplir'},
-  {n:'Cumplidas',     v:0, t:'green', def:'Tienen al menos un mes cumplido'}
-];
-var CATEGORIAS = [];
-var KPI = { programadas:0, realizadas:0, pendientes:0, vencidas:0, pct:0, actividades:0, conAvance:0, soloPendientes:0, sinProgramar:0 };
-var ARBOL = [];
-var ANIOS = [];
-var anioSel = new Date().getFullYear();
 var actSel = null;
 var mesVisualizado = new Date().getMonth() + 1;
 var proximoId = 1;
 
-/* ------- Datos demo (fallback aut\u00f3nomo / previsualizaci\u00f3n) ------- */
-var DEMO_POR_MES = [ /* e: ejecutadas \u00b7 p: planificadas (pendientes) */
-  {e:15,p:1},{e:22,p:1},{e:24,p:0},{e:19,p:0},{e:18,p:2},{e:9,p:13},
-  {e:10,p:9},{e:2,p:19},{e:0,p:21},{e:0,p:21},{e:0,p:24},{e:0,p:24}
-];
-/* 📦1182 · La demo también cuenta ACTIVIDADES (las 16 del árbol de muestra):
-   12 con al menos un mes cumplido, 4 solo con meses por cumplir, 0 sin marcar. */
-var DEMO_ESTADOS_BARRAS = [
-  {n:'Sin programar', v:0,  t:'slate', def:'Ningún mes marcado en el año'},
-  {n:'Pendientes',    v:4,  t:'amber', def:'Solo tienen meses por cumplir'},
-  {n:'Cumplidas',     v:12, t:'green', def:'Tienen al menos un mes cumplido'}
-];
-var DEMO_CATEGORIAS = [
-  {n:'Medicina Preventiva y del Trabajo', e:95, p:110},
-  {n:'Seguridad Industrial',              e:20, p:15},
-  {n:'Higiene Industrial',                e:1,  p:3},
-  {n:'Verificaci\u00f3n y Mejoramiento',      e:3,  p:7}
-];
-var DEMO_KPI = { programadas:254, realizadas:119, pendientes:135, vencidas:87, pct:47, actividades:16, conAvance:12, soloPendientes:4, sinProgramar:0 };
-var DEMO_ARBOL = [
-  { tipo:'folder', nombre:'Medicina Preventiva y del Trabajo', abierto:true, hijos:[
-    { id:1,  nombre:'Revisi\u00f3n y actualizaci\u00f3n de procedimientos', resp:'Profesional SST', obs:'', est:{2:'C',4:'C'} },
-    { id:2,  nombre:'Actualizaci\u00f3n de formatos de gesti\u00f3n',       resp:'Profesional SST', obs:'', est:{3:'C'} },
-    { id:4,  nombre:'Actualizaci\u00f3n de profesigrama',              resp:'Profesional SST', obs:'', est:{3:'C'} },
-    { id:5,  nombre:'Actualizaci\u00f3n de matriz de ausentismo',      resp:'Profesional SST', obs:'', est:{1:'C',2:'C',3:'C',4:'C',5:'C',6:'C',7:'C',8:'C',9:'P',10:'P',11:'P',12:'P'} },
-    { id:6,  nombre:'Actualizaci\u00f3n de pol\u00edtica de seguridad',     resp:'Profesional SST', obs:'', est:{1:'C'} },
-    { id:7,  nombre:'Actualizaci\u00f3n de programa de seguridad',     resp:'Profesional SST', obs:'', est:{5:'C'} },
-    { id:8,  nombre:'Aplicaci\u00f3n y tabulaci\u00f3n de pruebas',         resp:'Profesional SST', obs:'', est:{11:'P'} },
-    { id:9,  nombre:'Ejecuci\u00f3n de planes de acci\u00f3n',              resp:'Profesional SST', obs:'', est:{10:'P'} },
-    { id:10, nombre:'Divulgaci\u00f3n de la pol\u00edtica de seguridad',    resp:'Profesional SST', obs:'', est:{1:'C',2:'C',3:'C',4:'C',5:'C',6:'C',7:'C',8:'C',9:'P',10:'P',11:'P',12:'P'} }
-  ]},
-  { tipo:'folder', nombre:'SVE - Desorden M\u00fasculo Esquel\u00e9tico', abierto:true, grupos:[
-    { nombre:'PLANEAR', hijos:[
-      { id:11, nombre:'Revisi\u00f3n de resultados de ex\u00e1menes m\u00e9dicos', resp:'Profesional SST', obs:'', est:{1:'C',2:'C',3:'C',4:'C',5:'C',6:'C',7:'C',8:'C',9:'P',10:'P',11:'P',12:'P'} },
-      { id:12, nombre:'An\u00e1lisis de estad\u00edsticas de morbilidad',     resp:'Profesional SST', obs:'', est:{1:'C',2:'C',3:'C',4:'C',5:'C',6:'C',7:'C',8:'C',9:'P',10:'P',11:'P',12:'P'} },
-      { id:13, nombre:'Revisi\u00f3n de matriz de peligros y riesgos',   resp:'Profesional SST', obs:'', est:{6:'P'} },
-      { id:14, nombre:'Revisi\u00f3n de diagn\u00f3stico de salud',           resp:'Profesional SST', obs:'', est:{3:'C'} },
-      { id:15, nombre:'Actualizaci\u00f3n de base de personal',          resp:'Profesional SST', obs:'', est:{1:'C',2:'C',3:'C',4:'C',5:'C',6:'C',7:'C',8:'C',9:'P',10:'P',11:'P',12:'P'} },
-      { id:16, nombre:'Reuniones con grupo asesor para el SVE',          resp:'Profesional SST', obs:'', est:{3:'C',5:'C',7:'C',9:'P',11:'P'} }
-    ]},
-    { nombre:'HACER', hijos:[
-      { id:17, nombre:'Realizar el diagn\u00f3stico del Sistema de gesti\u00f3n', resp:'Profesional SST', obs:'', est:{9:'P'} }
-    ]}
-  ]}
-];
-var DEMO_ANIOS = [2026, 2025];
-
 /* ------- Estado de integraci\u00f3n real ------- */
-var REAL = {
-  company: '',
-  submodulePath: null,
-  periodsData: {},
-  availableFilesMap: {},
-  isSaving: false,
-  saveTimer: null,
-  demo: false
-};
-
-function esc(s){
-  return String(s == null ? '' : s)
-    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
-    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
-}
-
-/* ------- Comunicaci\u00f3n con el proceso principal (mismo contrato que plan-viewer.js) ------- */
-function callParentAPI(type, payload){
-  return new Promise(function(resolve, reject){
-    var requestId = 'req-' + Date.now() + '-' + Math.random();
-    function handleResponse(event){
-      if (event.origin !== 'file://' || event.source !== window.parent) return;
-      var response = event.data;
-      if (response && response.type === type + '-response' && response.requestId === requestId){
-        window.removeEventListener('message', handleResponse);
-        if (response.payload && response.payload.success) resolve(response.payload);
-        else reject(new Error((response.payload && response.payload.error) || 'Error desde el proceso principal'));
-      }
-    }
-    window.addEventListener('message', handleResponse);
-    window.parent.postMessage({ type: type + '-request', payload: payload, requestId: requestId }, 'file://');
-  });
-}
-
-async function detectarPeriodos(){
-  var sub = await callParentAPI('find-submodule-path', {
-    company: REAL.company,
-    module: 'Gesti\u00f3n Integral',
-    submodule: '2.4.1 Plan de Trabajo Anual'
-  });
-  if (!sub.success) throw new Error('No se encontr\u00f3 la carpeta del subm\u00f3dulo');
-  REAL.submodulePath = sub.path;
-  var result = await callParentAPI('get-documents-in-folder', sub.path);
-  REAL.availableFilesMap = {};
-  if (result.success && result.files && Array.isArray(result.files)){
-    var exts = ['.xls', '.xlsx', '.xlsm'];
-    result.files.forEach(function(item){
-      var ext = item.name.substring(item.name.lastIndexOf('.')).toLowerCase();
-      if (exts.indexOf(ext) !== -1 && item.name.indexOf('~$') !== 0){
-        var m = item.name.match(/20\d{2}/);
-        /* 📦1166 · Si están los dos (el .xls del cliente y la copia .xlsx en la
-           que la app trabaja), se apunta a la COPIA: es la que tiene los cambios
-           guardados. Si se apuntara al .xls, el usuario vería el plan viejo. */
-        var anio = m[0];
-        var actual = REAL.availableFilesMap[anio];
-        var esCopia = /\.xlsx$/i.test(item.name);
-        var actualEsCopia = actual && /\.xlsx$/i.test(actual);
-        if (!actual || (esCopia && !actualEsCopia)) REAL.availableFilesMap[anio] = item.name;
-      }
-    });
-  }
-  ANIOS = Object.keys(REAL.availableFilesMap).sort(function(a, b){ return b - a; })
-    .map(function(y){ return parseInt(y, 10); });
-}
-
-async function processExcelBuffer(buffer, year){
-  try {
-    if (buffer && buffer.length > 0){
-      var result = await callParentAPI('process-excel-data', { buffer: buffer, company: REAL.company, period: year });
-      if (result.success){
-        var out = {};
-        out[year] = (result.data && result.data[year]) || [];
-        return out;
-      }
-    }
-  } catch(e){ console.warn('[PLAN] process-excel-data:', e.message); }
-  return {};
-}
-
-async function cargarAnio(year){
-  var fileName = REAL.availableFilesMap[year];
-  if (fileName){
-    var fp = await callParentAPI('get-file-path', { directory: REAL.submodulePath, fileName: fileName });
-    if (!fp.success) throw new Error('No se encontr\u00f3 el archivo del plan ' + year);
-    /* 📦1161 · La reparación solo aplica a los .xlsx (deshace los merges B:C que
-       dejó un guardado anterior). Con un .xls el proceso principal no lo puede leer y
-       devolvía 'No se encontró hoja en el archivo': un aviso que asustaba sin
-       motivo, porque el archivo se acababa de leer bien. */
-    if (/\.xlsx$/i.test(fileName)){
-      try {
-        var repair = await callParentAPI('repair-plan-trabajo-excel', { filePath: fp.path });
-        if (repair.success && (repair.unmergedCount > 0 || repair.restoredCount > 0)){
-          console.log('[PLAN] Auto-repair: ' + repair.unmergedCount + ' merges, ' + repair.restoredCount + ' valores restaurados');
-        }
-      } catch(e){ console.warn('[PLAN] Auto-repair omitido:', e.message); }
-    }
-    var result = await callParentAPI('read-excel-file', { filePath: fp.path });
-    if (!result.success) throw new Error('No se pudo leer el archivo del plan ' + year);
-    var processed = await processExcelBuffer(result.data, year);
-    REAL.periodsData[year] = processed[year] || [];
-  } else {
-    REAL.periodsData[year] = [
-      { id: Date.now(), name: 'PLAN ANUAL ' + year, level: 1, type: 'header', expanded: true, months: [], responsible: 'Profesional SST' }
-    ];
-  }
-  rebuildFromData(year);
-}
-
-/* ------- Modelo de datos: jerarqu\u00eda real (niveles 1-4) -> \u00e1rbol de carpetas ------- */
-function buildArbol(items){
-  var arbol = [], folder = null, grupo = null;
-  (items || []).forEach(function(it){
-    if (it.type === 'activity' || it.level === 4){
-      var act = { id: it.id, nombre: esc(it.name), resp: it.responsible || '', obs: it.observations || '', est: {}, _ref: it };
-      /* 📦1182 · La marca del Excel puede venir en minúscula o con espacios
-         ('p', 'c', ' C '): el módulo las descartaba y contaba 5 celdas menos,
-         y además 5 actividades figuraban como "sin programar" teniendo marca.
-         Se normaliza UNA vez, acá, y todo lo demás trabaja con 'C' / 'P'. */
-      (it.months || []).forEach(function(v, i){
-        var marca = String(v == null ? '' : v).trim().toUpperCase();
-        if (marca === 'C' || marca === 'P') act.est[i + 1] = marca;
-      });
-      if (grupo) grupo.hijos.push(act);
-      else if (folder) (folder.hijos = folder.hijos || []).push(act);
-      return;
-    }
-    if (it.level === 1){
-      folder = { tipo: 'folder', nombre: esc(it.name), abierto: it.expanded !== false, _ref: it, grupos: [] };
-      grupo = null;
-      arbol.push(folder);
-      return;
-    }
-    if (folder){
-      grupo = { nombre: esc(it.name), _ref: it, hijos: [] };
-      folder.grupos.push(grupo);
-    }
-  });
-  arbol.forEach(function(f){ if (f.grupos && f.grupos.length === 0) delete f.grupos; });
-  return arbol;
-}
-
-/* ------- Indicadores y gr\u00e1ficas derivadas de los datos reales ------- */
-function computeDerived(){
-  var year = String(anioSel);
-  var now = new Date();
-  var useOverdue = parseInt(year, 10) === now.getFullYear();
-  var completed = 0, pending = 0, overdue = 0, marked = 0;
-  /* 📦1182 · Los tres estados de una ACTIVIDAD (no de una celda). */
-  var actsTotal = 0, actsConAvance = 0, actsSoloPendientes = 0, actsSinProgramar = 0;
-  POR_MES = MESES.map(function(){ return { e: 0, p: 0 }; });
-  CATEGORIAS = [];
-  ARBOL.forEach(function(f){
-    var ce = 0, cp = 0, sp = 0;
-    function countAct(a){
-      var tieneC = false, tieneP = false;
-      Object.keys(a.est).forEach(function(k){
-        var v = a.est[k], idx = parseInt(k, 10) - 1;
-        if (idx < 0 || idx > 11) return;
-        if (v === 'C'){ completed++; marked++; POR_MES[idx].e++; ce++; tieneC = true; }
-        else if (v === 'P'){
-          pending++; marked++; POR_MES[idx].p++; cp++; tieneP = true;
-          if (useOverdue && idx < now.getMonth()) overdue++;
-        }
-      });
-      actsTotal++;
-      if (tieneC) actsConAvance++;
-      else if (tieneP) actsSoloPendientes++;
-      else { actsSinProgramar++; sp++; }
-    }
-    (f.hijos || []).forEach(countAct);
-    (f.grupos || []).forEach(function(g){ g.hijos.forEach(countAct); });
-    /* 📦1185 · sp = actividades SIN PROGRAMAR de esta línea (no celdas). */
-    CATEGORIAS.push({ n: f.nombre, e: ce, p: cp, sp: sp });
-  });
-  KPI = {
-    programadas: marked,
-    realizadas: completed,
-    pendientes: pending,
-    vencidas: overdue,
-    pct: marked > 0 ? Math.round(completed / marked * 100) : 0,
-    /* 📦1182 · El KPI es por CELDAS (cada mes de cada actividad cuenta 1).
-       Los tres de abajo son por ACTIVIDAD y suman el total del plan: son
-       los que pintan "Actividades por Estado". */
-    actividades: actsTotal,
-    conAvance: actsConAvance,
-    soloPendientes: actsSoloPendientes,
-    sinProgramar: actsSinProgramar
-  };
-  ESTADOS_BARRAS = [
-    { n: 'Sin programar', v: actsSinProgramar, t: 'slate', def: 'Ningún mes marcado en el año' },
-    { n: 'Pendientes', v: actsSoloPendientes, t: 'amber', def: 'Solo tienen meses por cumplir' },
-    { n: 'Cumplidas', v: actsConAvance, t: 'green', def: 'Tienen al menos un mes cumplido' }
-  ];
-}
-
 function refreshRadarCards(){
   var q4 = 0;
   [9, 10, 11].forEach(function(i){ q4 += POR_MES[i] ? POR_MES[i].p : 0; });
@@ -1530,6 +1061,10 @@ function rebuildFromData(year){
     }
   }
 }
+/* 📦1190 · El motor de datos vive en plan-datos.js (ambito global) y desde
+   alla se llama a rebuildFromData(): por eso la funcion se expone en window.
+   Si se queda metida en este IIFE, el motor no la encuentra. */
+window.rebuildFromData = rebuildFromData;
 
 /* 📦1179 · La firma de los meses de un plan: 'C', 'P' o '.' (nada). Sirve
    para comparar lo que se leyó del Excel con lo que ya estaba en memoria. */
@@ -1829,19 +1364,6 @@ async function clonarPlanReal(){
   }
 }
 
-/* ------- Datos demo (fallback) ------- */
-function applyDemoFallback(){
-  REAL.demo = true;
-  POR_MES = DEMO_POR_MES.map(function(d){ return { e: d.e, p: d.p }; });
-  ESTADOS_BARRAS = DEMO_ESTADOS_BARRAS.map(function(d){ return { n: d.n, v: d.v, t: d.t, def: d.def }; });
-  CATEGORIAS = DEMO_CATEGORIAS.map(function(d){ return { n: d.n, e: d.e, p: d.p, sp: d.sp || 0 }; });
-  KPI = { programadas: DEMO_KPI.programadas, realizadas: DEMO_KPI.realizadas, pendientes: DEMO_KPI.pendientes, vencidas: DEMO_KPI.vencidas, pct: DEMO_KPI.pct, actividades: DEMO_KPI.actividades, conAvance: DEMO_KPI.conAvance, soloPendientes: DEMO_KPI.soloPendientes, sinProgramar: DEMO_KPI.sinProgramar };
-  ARBOL = DEMO_ARBOL;
-  ANIOS = DEMO_ANIOS.slice();
-  anioSel = ANIOS[0];
-  REAL.periodsData[String(anioSel)] = [];
-}
-
 /* ------- Arranque ------- */
 async function boot(){
   var urlParams = new URLSearchParams(window.location.search);
@@ -1882,10 +1404,6 @@ async function boot(){
   initKpiFoots();
   refreshDashboard();
   renderGantt();
-  /* 📦1183 · La tarjeta "Informe Gerencial" del portal abre esta MISMA
-     vista (con los datos ya calculados) en la pestaña del informe. */
-  var vistaPedida = new URLSearchParams(window.location.search).get('vista');
-  if (vistaPedida === 'informe') switchTab('informe');
   log('PLAN', 'INIT', 'OK', 'KPIs ' + KPI.programadas + '/' + KPI.realizadas + '/' + KPI.pendientes + '/' + KPI.vencidas + ' \u00b7 ' + KPI.pct + '%');
   var first = allActs()[0];
   if (first) selectAct(first.act.id, false);
@@ -2239,438 +1757,26 @@ function renderHero(){
 }
 
 /* ---------------- Pestañas ---------------- */
-var tabDash = $('#tab-dash'), tabCron = $('#tab-cron'), tabInforme = $('#tab-informe');
-var viewDash = $('#view-dash'), viewCron = $('#view-cron'), viewInforme = $('#view-informe');
+var tabDash = $('#tab-dash'), tabCron = $('#tab-cron');
+var viewDash = $('#view-dash'), viewCron = $('#view-cron');
 function switchTab(which){
   var isDash = which === 'dash';
-  var isInforme = which === 'informe';
   tabDash.classList.toggle('is-active', isDash);
-  tabCron.classList.toggle('is-active', !isDash && !isInforme);
-  tabInforme.classList.toggle('is-active', isInforme);
+  tabCron.classList.toggle('is-active', !isDash);
   tabDash.setAttribute('aria-selected', String(isDash));
-  tabCron.setAttribute('aria-selected', String(!isDash && !isInforme));
-  tabInforme.setAttribute('aria-selected', String(isInforme));
+  tabCron.setAttribute('aria-selected', String(!isDash));
   viewDash.hidden = !isDash;
-  viewCron.hidden = isDash || isInforme;
-  viewInforme.hidden = !isInforme;
+  viewCron.hidden = isDash;
   /* 📦1179 · Si el dashboard quedó pendiente (el owner tocó un mes del
      cronograma), se actualiza ahora que se va a ver. */
   if (isDash && dashboardPendiente){
     dashboardPendiente = false;
     refreshDashboard();
   }
-  /* 📦1183 · El informe se arma cuando se va a ver (no antes): si el
-     owner toca un mes, el documento sale con el dato de ahora. */
-  if (isInforme) renderInforme();
-  log('FLOW', 'TAB_SHOWN', 'OK', isDash ? 'dashboard' : (isInforme ? 'informe' : 'cronograma'));
+  log('FLOW', 'TAB_SHOWN', 'OK', isDash ? 'dashboard' : 'cronograma');
 }
 tabDash.addEventListener('click', function(){ switchTab('dash'); });
 tabCron.addEventListener('click', function(){ switchTab('cron'); });
-/* 📦1183 · La tercera pestaña: sin este clic la pestana se ve pero no hace
-   nada (el comentario se habia comido la linea). */
-tabInforme.addEventListener('click', function(){ switchTab('informe'); });
-
-/* ---------------- 📦1183 · El Informe Gerencial ----------------
-   Es el MISMO dato del dashboard: no hay una segunda cuenta ni un segundo
-   calculo (KPI, POR_MES, CATEGORIAS y ARBOL ya estan). Lo que cambia es la
-   FORMA (un documento) y el destino (un PDF que se descarga).
-   Regla: lo que no esta no se inventa. Si el plan no tiene celdas marcadas,
-   el informe lo dice; si no hay vencidas, lo dice. */
-/* 📦1186 · La RUTA de cada actividad: grupo padre (nivel 1) > subgrupo
-   (nivel 2) > fase (nivel 3). El árbol de la vista APLANA los grupos (las
-   fases Planear/Hacer/Verificar quedan al lado del subgrupo), asi que la
-   ruta se arma con la lista plana de items, que si trae el nivel de cada
-   fila. El criterio de niveles es el del parser (main.js).
-   Los nombres van CRUDOS: los escapa quien los dibuja (la pantalla o el
-   PDF), para que un "&" del Excel no se coma el HTML. */
-function rutasDeActividades(){
-  var mapa = {};
-  var padre = "", sub = "", fase = "";
-  (REAL.periodsData[String(anioSel)] || []).forEach(function(it){
-    if (it.type === 'activity' || it.level === 4){ mapa[it.id] = [padre, sub, fase]; return; }
-    if (it.level === 1){ padre = it.name || ""; sub = ""; fase = ""; return; }
-    if (it.level === 2){ sub = it.name || ""; fase = ""; return; }
-    if (it.level === 3){ fase = it.name || ""; return; }
-  });
-  return mapa;
-}
-
-function actividadesDelPlan(){
-  var out = [];
-  var rutas = rutasDeActividades();
-  function rutaDe(a, linea, grupo){
-    var r = (rutas[a.id] || []).filter(function(x){ return !!x; });
-    return r.length ? r : [linea, grupo].filter(function(x){ return !!x; });
-  }
-  (ARBOL || []).forEach(function(f){
-    var linea = (f._ref && f._ref.name) ? f._ref.name : f.nombre;
-    (f.hijos || []).forEach(function(a){ out.push({ act: a, linea: linea, grupo: "", ruta: rutaDe(a, linea, "") }); });
-    (f.grupos || []).forEach(function(g){
-      var grupo = (g._ref && g._ref.name) ? g._ref.name : g.nombre;
-      (g.hijos || []).forEach(function(a){ out.push({ act: a, linea: linea, grupo: grupo, ruta: rutaDe(a, linea, grupo) }); });
-    });
-  });
-  return out;
-}
-
-/* Los meses ya cerrados: el MISMO criterio que computeDerived (solo el ano en
-   curso cuenta vencidas; un plan de otro ano no trae). */
-function mesesCerradosInforme(){
-  var now = new Date();
-  if (parseInt(anioSel, 10) !== now.getFullYear()) return 0;
-  return now.getMonth();
-}
-
-/* 📦1184 · TODAS las actividades pendientes del cronograma (las que tienen
-   celdas "P"), no solo las de meses ya cerrados: el owner quiere ver lo que
-   falta por hacer. Las que tienen pendiente en un mes YA CERRADO van
-   primero (ya podían cumplirse) y se marcan; el resto va despues, en plazo. */
-function actividadesPendientesInforme(){
-  var limite = mesesCerradosInforme();
-  var out = [];
-  actividadesDelPlan().forEach(function(x){
-    var n = 0, meses = [], cerradas = 0;
-    Object.keys(x.act.est || {}).forEach(function(k){
-      var idx = parseInt(k, 10) - 1;
-      if (x.act.est[k] === 'P' && idx >= 0){
-        n++;
-        meses.push(MESES[idx]);
-        if (idx < limite) cerradas++;
-      }
-    });
-    if (n > 0){
-      out.push({
-        nombre: (x.act._ref && x.act._ref.name) ? x.act._ref.name : x.act.nombre,
-        resp: x.act.resp || 'Sin responsable',
-        linea: x.linea || '',
-        grupo: x.grupo || '',
-        ruta: x.ruta || [],
-        n: n,
-        meses: meses,
-        cerradas: cerradas
-      });
-    }
-  });
-  out.sort(function(a, b){
-    if (a.cerradas !== b.cerradas) return b.cerradas - a.cerradas;
-    if (a.n !== b.n) return b.n - a.n;
-    return String(a.nombre).localeCompare(String(b.nombre));
-  });
-  return out;
-}
-
-function pctLineaInforme(l){
-  var e = Number(l && l.e) || 0, p = Number(l && l.p) || 0;
-  return (e + p) > 0 ? Math.round(e / (e + p) * 100) : 0;
-}
-
-function lineaConMenorAvanceInforme(){
-  var peor = null;
-  (CATEGORIAS || []).forEach(function(l){
-    var e = Number(l.e) || 0, p = Number(l.p) || 0;
-    if ((e + p) <= 0) return;
-    var pct = pctLineaInforme(l);
-    if (!peor || pct < peor.pct) peor = { n: l.n, pct: pct, e: e, p: p };
-  });
-  return peor;
-}
-
-function textoResumenInforme(){
-  var k = KPI || {};
-  if (!k.programadas){
-    return 'El Plan de Trabajo Anual ' + anioSel + ' no tiene celdas marcadas: no hay estado que informar.';
-  }
-  var partes = [];
-  partes.push('El Plan de Trabajo Anual ' + anioSel + ' tiene ' + k.programadas + ' celdas con marca: ' + k.realizadas + ' ejecutadas (' + k.pct + '%) y ' + k.pendientes + ' pendientes.');
-  if (k.vencidas > 0){
-    partes.push(k.vencidas === 1
-      ? 'De la celda pendiente, 1 está en un mes ya cerrado y requiere atención prioritaria.'
-      : 'De las pendientes, ' + k.vencidas + ' están en meses ya cerrados y requieren atención prioritaria.');
-  } else {
-    partes.push('Ninguna celda pendiente está en un mes ya cerrado.');
-  }
-  partes.push('De ' + k.actividades + ' actividades, ' + k.conAvance + ' tienen al menos un mes cumplido, ' + k.soloPendientes + ' solo tienen meses por cumplir y ' + k.sinProgramar + ' no tienen ningún mes marcado todavía.');
-  var peor = lineaConMenorAvanceInforme();
-  if (peor) partes.push('La línea con menor avance es ' + peor.n + ', con ' + peor.pct + '% de ejecución.');
-  return partes.join(' ');
-}
-
-function textoConclusionInforme(){
-  var k = KPI || {};
-  if (!k.programadas) return 'Sin datos: el plan no tiene celdas marcadas.';
-  if (k.vencidas > 0){
-    var otras = k.pendientes - k.vencidas;
-    var prio = k.vencidas === 1
-      ? 'La prioridad inmediata es 1 celda pendiente en un mes ya cerrado: ya podía cumplirse.'
-      : 'La prioridad inmediata son ' + k.vencidas + ' celdas pendientes en meses ya cerrados: ya podían cumplirse.';
-    var resto = otras > 0
-      ? (otras === 1 ? 'La otra celda pendiente sigue dentro del periodo vigente.'
-        : 'Las otras ' + otras + ' celdas pendientes siguen dentro del periodo vigente.')
-      : 'No hay otras celdas pendientes dentro del periodo vigente.';
-    return 'El plan va en ' + k.pct + '% de ejecución. ' + prio + ' ' + resto;
-  }
-  if (k.pendientes > 0){
-    return 'El plan va en ' + k.pct + '% de ejecución y ninguna celda pendiente está en un mes ya cerrado. Quedan ' + k.pendientes + ' celdas por ejecutar, dentro del periodo vigente.';
-  }
-  return 'El plan del ' + anioSel + ' está completo: las ' + k.programadas + ' celdas con marca están ejecutadas (' + k.pct + '%).';
-}
-
-/* 📦1189 · Las pendientes se agrupan por el GRUPO PADRE (nivel 1). Si ese
-   padre tiene PROGRAMAS (nivel 2) con pendientes, cada programa es su
-   propia tarjeta: el padre avisa cuantos programas tiene. La fase (nivel 3)
-   ya no es un nivel de tarjeta: baja a la linea de cada actividad.
-   Cada pendiente sale UNA vez (la del padre, o la del programa).
-   El orden es el de las pendientes (primero las de meses ya cerrados).
-   Acepta la lista ya armada para no calcularla dos veces. */
-function gruposDePendientesInforme(pendientes){
-  var lista = pendientes || actividadesPendientesInforme();
-  var mapa = {}, padres = [], progs = {};
-  lista.forEach(function(p){
-    var ruta = (p.ruta || []).filter(function(r){ return !!r; });
-    var padre = ruta[0] || 'SIN GRUPO PADRE';
-    var prog = ruta.length > 1 ? ruta[1] : '';
-    var claveP = 'P|' + padre;
-    if (!mapa[claveP]){
-      mapa[claveP] = { ruta: [padre], nivel: 'padre', items: [], nAct: 0, nCeldas: 0, urgentes: 0, programas: 0, nota: '' };
-      padres.push(padre);
-    }
-    var destino = mapa[claveP];
-    if (prog){
-      var claveG = claveP + '|' + prog;
-      if (!mapa[claveG]){
-        mapa[claveG] = { ruta: [padre, prog], nivel: 'programa', items: [], nAct: 0, nCeldas: 0, urgentes: 0, programas: 0, nota: '' };
-        if (!progs[padre]) progs[padre] = [];
-        progs[padre].push(prog);
-      }
-      destino = mapa[claveG];
-    }
-    destino.items.push(p);
-    destino.nAct++;
-    destino.nCeldas += Number(p.n) || 0;
-    if (p.cerradas > 0) destino.urgentes++;
-  });
-  var grupos = [];
-  padres.forEach(function(padre){
-    var g = mapa['P|' + padre];
-    g.programas = (progs[padre] || []).length;
-    g.nota = notaGrupoInforme(g);
-    grupos.push(g);
-    (progs[padre] || []).forEach(function(prog){
-      var gp = mapa['P|' + padre + '|' + prog];
-      gp.nota = '';
-      grupos.push(gp);
-    });
-  });
-  return grupos;
-}
-
-/* 📦1189 · La NOTA del grupo padre: avisa cuantos programas tiene con
-   pendientes. El texto se arma UNA vez, aqui, para que la pantalla y el PDF
-   digan exactamente lo mismo. */
-function notaGrupoInforme(g){
-  if (!g || g.nivel !== 'padre' || !g.programas) return '';
-  var p = g.programas === 1 ? '1 programa con pendientes' : g.programas + ' programas con pendientes';
-  return g.nAct ? p : 'Sin actividad propia pendiente · ' + p;
-}
-
-/* El objeto que viaja al proceso principal para armar el PDF. */
-function datosParaInforme(){
-  var k = KPI || {};
-  var mensual = (POR_MES || []).map(function(d, i){
-    var e = Number(d.e) || 0, p = Number(d.p) || 0;
-    return { mes: MESES[i], e: e, p: p, pct: (e + p) > 0 ? Math.round(e / (e + p) * 100) : 0 };
-  });
-  var lineas = (CATEGORIAS || []).map(function(l){
-    return { n: l.n, e: Number(l.e) || 0, p: Number(l.p) || 0, pct: pctLineaInforme(l) };
-  });
-  var pendientes = actividadesPendientesInforme();
-  return {
-    empresa: REAL.company || '',
-    anio: String(anioSel),
-    generado: new Date().toLocaleDateString('es-CO'),
-    archivo: (REAL.availableFilesMap && REAL.availableFilesMap[String(anioSel)]) || '',
-    kpi: {
-      programadas: k.programadas || 0,
-      realizadas: k.realizadas || 0,
-      pendientes: k.pendientes || 0,
-      vencidas: k.vencidas || 0,
-      pct: k.pct || 0,
-      actividades: k.actividades || 0,
-      conAvance: k.conAvance || 0,
-      soloPendientes: k.soloPendientes || 0,
-      sinProgramar: k.sinProgramar || 0
-    },
-    resumen: textoResumenInforme(),
-    conclusion: textoConclusionInforme(),
-    mensual: mensual,
-    lineas: lineas,
-    pendientes: pendientes,
-    grupos: gruposDePendientesInforme(pendientes),
-    pendientesCeldas: pendientes.reduce(function(a, p){ return a + p.n; }, 0)
-  };
-}
-
-/* El documento en pantalla. */
-function renderInforme(){
-  var d = datosParaInforme();
-  var k = d.kpi;
-
-  var titulo = document.getElementById('inf-titulo');
-  if (titulo) titulo.textContent = 'Plan de Trabajo Anual SST — ' + d.anio;
-
-  var meta = document.getElementById('inf-meta');
-  if (meta){
-    var m = [];
-    if (d.empresa) m.push(d.empresa);
-    m.push('Corte: ' + d.generado);
-    if (d.archivo) m.push('Fuente: ' + d.archivo);
-    meta.textContent = m.join('  ·  ');
-  }
-
-  var resumen = document.getElementById('inf-resumen');
-  if (resumen) resumen.textContent = d.resumen;
-
-  var kpis = document.getElementById('inf-kpis');
-  if (kpis){
-    var items = [
-      { l: 'Celdas programadas', v: k.programadas, n: 'con marca en el Excel', c: '' },
-      { l: 'Celdas ejecutadas', v: k.realizadas, n: 'marcadas como cumplidas', c: 'green' },
-      { l: 'Celdas pendientes', v: k.pendientes, n: 'marcadas como pendientes', c: 'amber' },
-      { l: 'Celdas vencidas', v: k.vencidas, n: 'en meses ya cerrados', c: 'red' },
-      { l: '% de ejecución', v: k.pct + '%', n: 'sobre las celdas con marca', c: '' },
-      { l: 'Actividades', v: k.actividades, n: k.conAvance + ' con avance · ' + k.soloPendientes + ' por cumplir · ' + k.sinProgramar + ' sin marcar', c: 'slate' }
-    ];
-    kpis.innerHTML = items.map(function(it){
-      return '<div class="kair-informe__kpi' + (it.c ? ' kair-informe__kpi--' + it.c : '') + '">'
-        + '<span class="kair-informe__kpi-lbl">' + it.l + '</span>'
-        + '<span class="kair-informe__kpi-val">' + it.v + '</span>'
-        + '<span class="kair-informe__kpi-note">' + it.n + '</span>'
-        + '</div>';
-    }).join('');
-  }
-
-  var tM = document.getElementById('inf-mensual');
-  if (tM){
-    var totE = 0, totP = 0;
-    d.mensual.forEach(function(m){ totE += m.e; totP += m.p; });
-    var totPct = (totE + totP) > 0 ? Math.round(totE / (totE + totP) * 100) : 0;
-    var hM = '<thead><tr><th>Mes</th><th>Ejecutadas</th><th>Pendientes</th><th>% ejecución</th></tr></thead><tbody>';
-    d.mensual.forEach(function(m){
-      hM += '<tr><td>' + m.mes + '</td><td>' + m.e + '</td><td>' + m.p + '</td><td>' + m.pct + '%</td></tr>';
-    });
-    hM += '<tr><td>TOTAL</td><td>' + totE + '</td><td>' + totP + '</td><td>' + totPct + '%</td></tr></tbody>';
-    tM.innerHTML = hM;
-  }
-
-  var tL = document.getElementById('inf-lineas');
-  if (tL){
-    if (!d.lineas.length){
-      tL.innerHTML = '<tbody><tr><td class="kair-informe__vacio">El plan no tiene líneas con celdas marcadas.</td></tr></tbody>';
-    } else {
-      var hL = '<thead><tr><th>Línea del plan</th><th>Ejecutadas</th><th>Pendientes</th><th>% ejecución</th></tr></thead><tbody>';
-      d.lineas.forEach(function(l){
-        hL += '<tr><td>' + l.n + '</td><td>' + l.e + '</td><td>' + l.p + '</td><td>' + l.pct + '%</td></tr>';
-      });
-      hL += '</tbody>';
-      tL.innerHTML = hL;
-    }
-  }
-
-  /* 📦1184 · La lista es de TODAS las actividades pendientes del cronograma.
-     Las de mes ya cerrado van primero y se marcan; las demas, en plazo. */
-  var notaPend = document.getElementById('inf-pendientes-nota');
-  if (notaPend){
-    var nAct = d.pendientes.length;
-    notaPend.textContent = nAct
-      ? (nAct + (nAct === 1 ? ' actividad pendiente · ' : ' actividades pendientes · ')
-         + d.pendientesCeldas + (d.pendientesCeldas === 1 ? ' celda por ejecutar.' : ' celdas por ejecutar.')
-         + ' Primero los grupos con meses ya cerrados.')
-      : '';
-  }
-  var listaPend = document.getElementById('inf-pendientes');
-  if (listaPend){
-    if (!d.pendientes.length){
-      listaPend.innerHTML = '<p class="kair-informe__vacio">No hay actividades pendientes: lo programado esta en marcha o cumplido.</p>';
-    } else {
-      /* 📦1187 · Una TARJETA por grupo: la tarjeta dice a que grupo
-         pertenecen las actividades de adentro, en vez de repetir la ruta
-         en cada actividad. */
-      var hC = '<div class="kair-informe__grupos">';
-      (d.grupos || []).forEach(function(g){
-        var ruta = (g.ruta || []).filter(function(r){ return !!r; });
-        var cabeza = '<div class="kair-informe__grupo-ruta">'
-          + ruta.map(function(r, i){
-              return (i > 0 ? '<i class="kair-informe__grupo-sep">›</i>' : '')
-                + '<span class="' + (i === ruta.length - 1 ? 'kair-informe__grupo-final' : 'kair-informe__grupo-prev') + '">' + esc(r) + '</span>';
-            }).join('')
-          + '</div>';
-        /* 📦1189 · La cuenta SOLO si la tarjeta tiene actividades: un grupo
-           padre sin actividad propia no puede decir "0 act. · 0 celdas"
-           (suena a que no tiene nada pendiente): su nota lo explica. */
-        var cuenta = g.nAct
-          ? '<span class="kair-informe__grupo-n">' + g.nAct + ' act. · '
-            + g.nCeldas + (g.nCeldas === 1 ? ' celda' : ' celdas') + '</span>'
-          : '';
-        hC += '<section class="kair-informe__grupo' + (g.urgentes > 0 ? ' kair-informe__grupo--urgente' : '')
-          + (g.nivel === 'programa' ? ' kair-informe__grupo--programa' : '') + '">'
-          + '<header class="kair-informe__grupo-head">' + cabeza + cuenta + '</header>'
-          + (g.nota ? '<p class="kair-informe__grupo-nota">' + esc(g.nota) + '</p>' : '')
-          + '<ul class="kair-informe__pendientes">';
-        (g.items || []).forEach(function(x){
-          /* 📦1189 · La fase (nivel 3) ya no es un nivel de tarjeta: se dice
-             en la linea de la actividad, para no perderla. */
-          var fase = (x.ruta || [])[2] || '';
-          var meta = esc(x.resp) + (fase ? ' · ' + esc(fase) : '')
-            + (x.meses.length ? ' · ' + x.meses.join(', ') : '');
-          var tag = x.cerradas > 0 ? '<span class="kair-informe__pendiente-vencida">mes ya cerrado</span>' : '';
-          hC += '<li class="kair-informe__pendiente' + (x.cerradas > 0 ? '' : ' kair-informe__pendiente--enplazo') + '">'
-            + '<div><div class="kair-informe__pendiente-nombre">' + esc(x.nombre) + '</div>'
-            + '<div class="kair-informe__pendiente-meta">' + meta + tag + '</div></div>'
-            + '<span class="kair-informe__pendiente-n">' + x.n + ' pend.</span></li>';
-        });
-        hC += '</ul></section>';
-      });
-      hC += '</div>';
-      listaPend.innerHTML = hC;
-    }
-  }
-
-  var conc = document.getElementById('inf-conclusion');
-  if (conc) conc.textContent = d.conclusion;
-
-  var pie = document.getElementById('inf-pie');
-  if (pie){
-    pie.textContent = 'Documento generado automáticamente por K+AIR el ' + d.generado
-      + (d.archivo ? ' a partir del archivo ' + d.archivo : '')
-      + '. Las cifras corresponden a las celdas con marca del plan de trabajo.';
-  }
-}
-
-/* La descarga: el PDF lo arma el proceso principal (pdf-lib). */
-async function descargarInforme(){
-  var btn = document.getElementById('btn-informe-pdf');
-  var htmlOriginal = btn ? btn.innerHTML : '';
-  if (btn){ btn.disabled = true; btn.textContent = 'Generando...'; }
-  try {
-    var res = await callParentAPI('generar-informe-gerencial-pdf', { datos: datosParaInforme() });
-    if (res && res.success){
-      toast('Informe guardado: ' + ((res.data && res.data.nombre) || 'el PDF'), 'ok');
-    } else {
-      toast('No se pudo generar el informe.', 'warn');
-    }
-  } catch (e) {
-    console.error('[PLAN] Error generando el informe:', e);
-    toast('No se pudo generar el informe: ' + ((e && e.message) || 'error desconocido'), 'warn');
-  } finally {
-    if (btn){ btn.disabled = false; btn.innerHTML = htmlOriginal; }
-  }
-}
-
-var btnInformePdf = document.getElementById('btn-informe-pdf');
-if (btnInformePdf) btnInformePdf.addEventListener('click', function(){ descargarInforme(); });
-var btnInformeDash = document.getElementById('btn-informe-dash');
-if (btnInformeDash) btnInformeDash.addEventListener('click', function(){ switchTab('dash'); });
-
 
 $('#btn-ver-vencidas').addEventListener('click', function(){
   switchTab('cron');

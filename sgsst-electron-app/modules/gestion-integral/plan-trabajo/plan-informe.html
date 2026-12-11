@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<!--
+  ============================================================================
+  K+AIR — Informe Gerencial · Plan de Trabajo Anual SST (pantalla propia)
+  ---------------------------------------------------------------------------
+  📦1190 · El Informe Gerencial antes vivia DENTRO de la vista del Plan de
+  Trabajo Anual (tercera pestana) y el owner pidio que "viva solo". Esta
+  pantalla es esa mudanza:
+    - su propia interfaz (encabezado, empresa, ano y botones de volver)
+    - su propio documento (el mismo que baja en PDF)
+    - su boton "Ver Plan de Trabajo" para volver al tablero
+  - El CALCULO no esta aqui: vive en plan-datos.js, que las dos pantallas
+    cargan. Por eso el informe dice LOS MISMOS numeros que el tablero: si el
+    KPI se calculara dos veces, un dia los dos contarian distinto.
+  - El PDF lo arma el proceso principal (pdf-lib), igual que antes.
+  ============================================================================
+-->
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>K+AIR · Informe Gerencial · Plan de Trabajo Anual SST</title>
+  <link rel="stylesheet" href="../../../assets/css/google-fonts.css">
+  <style>
+/* ================= 1. DESIGN TOKENS · PREMIUM v2 ================= */
+:root{
+  --kair-bg:#FBFCFB;
+  --kair-surface:#FFFFFF;
+  --kair-text:#14213D;
+  --kair-text-2:#748096;
+  --kair-text-3:#9AA4B8;
+  --kair-border:#E8EBEE;
+  --kair-border-soft:#F0F2F4;
+  --kair-hover:#F7F9FB;
+  --kair-track:#EEF1F4;
+  --kair-blue:#2057B8;
+  --kair-blue-hover:#1A4A9E;
+  --kair-blue-soft:#EDF3FC;
+  --kair-blue-text:#1D4FA6;
+  --kair-blue-light:#A9C6F2;
+  --kair-green:#1BB888;      --kair-green-soft:#E4F7F0; --kair-green-text:#0E8A63;
+  --kair-amber:#E7A224;      --kair-amber-soft:#FBF1DD; --kair-amber-text:#9A6B0F;
+  --kair-red:#DA5563;        --kair-red-soft:#FBEAEC;   --kair-red-text:#B23A48;
+  --kair-slate:#5B6B8C;      --kair-slate-soft:#EEF1F6;
+  --kair-navy:#14213D;
+  --kair-radius-lg:22px;
+  --kair-radius-md:12px;
+  --kair-radius-sm:10px;
+  --kair-shadow:0 1px 2px rgba(20,33,61,.03);
+  --kair-shadow-pop:0 16px 40px rgba(20,33,61,.16);
+  --kair-t:180ms cubic-bezier(.4,0,.2,1);
+  --kair-font-title:'Manrope','Inter','Segoe UI',system-ui,-apple-system,sans-serif;
+  --kair-font-ui:'Inter','Segoe UI',system-ui,-apple-system,sans-serif;
+}
+
+/* ================= 2. BASE ================= */
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;height:100%}
+body{
+  font-family:var(--kair-font-ui);
+  background:var(--kair-bg);color:var(--kair-text);
+  font-size:14px;font-weight:400;line-height:1.5;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+  height:100%;   /* 898 · sin esto el height:100% de .kair-page no tiene base */
+  overflow:hidden;   /* 898 · el scroll lo lleva .kair-plan-scroll, no el documento */
+}
+button{font-family:inherit;font-size:inherit;cursor:pointer;border:none;background:none;color:inherit}
+input,select,textarea{font-family:inherit;color:var(--kair-text)}
+ul,ol{list-style:none}
+[hidden]{display:none!important}
+.is-hidden{display:none!important}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+:focus-visible{outline:2px solid var(--kair-blue);outline-offset:2px;border-radius:4px}
+svg{display:block;flex-shrink:0}
+::selection{background:var(--kair-blue-soft)}
+
+/* ================= 3. PÁGINA ================= */
+.kair-page{max-width:none;margin:0 auto;padding:22px 28px 0;height:100%;min-height:0;display:flex;flex-direction:column}
+
+/* ================= 4. TOPBAR DEL MÓDULO ================= */
+.kair-topbar{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.kair-module-id{display:flex;align-items:center;gap:14px;min-width:0}
+.kair-module-id__icon{width:44px;height:44px;border-radius:13px;background:var(--kair-blue-soft);color:var(--kair-blue);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.kair-module-id__title{font-family:var(--kair-font-title);font-size:25px;font-weight:800;letter-spacing:-.02em;line-height:1.15;color:var(--kair-text)}
+.kair-module-id__desc{font-size:13px;color:var(--kair-text-2);margin-top:3px}
+.kair-topbar__actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+/* ================= 5. CHIPS Y BOTONES ================= */
+.kair-chip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:999px;background:var(--kair-slate-soft);color:var(--kair-slate);font-size:12px;font-weight:600;white-space:nowrap}
+.kair-chip svg{opacity:.7}
+.kair-chip--blue{background:var(--kair-blue-soft);color:var(--kair-blue-text)}
+.kair-chip--soft-green{background:var(--kair-green-soft);color:var(--kair-green-text)}
+.kair-chip--soft-amber{background:var(--kair-amber-soft);color:var(--kair-amber-text)}
+.kair-chip--soft-red{background:var(--kair-red-soft);color:var(--kair-red-text)}
+.kair-chip--sm{height:22px;padding:0 9px;font-size:10.5px;gap:4px}
+.kair-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:38px;padding:0 15px;border-radius:var(--kair-radius-sm);font-size:13px;font-weight:600;white-space:nowrap;transition:background var(--kair-t),color var(--kair-t),border-color var(--kair-t),box-shadow var(--kair-t),transform var(--kair-t)}
+.kair-btn:active{transform:translateY(.5px)}
+.kair-btn--ghost{color:var(--kair-text-2)}
+.kair-btn--ghost:hover{background:#F1F4F8;color:var(--kair-text)}
+.kair-btn--outline{background:var(--kair-surface);border:1px solid var(--kair-border);color:var(--kair-text)}
+.kair-btn--outline:hover{border-color:#D5DBE2;background:var(--kair-hover)}
+.kair-btn--primary{background:var(--kair-blue);color:#fff}
+.kair-btn--primary:hover{background:var(--kair-blue-hover)}
+.kair-btn--primary:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(32,87,184,.25)}
+.kair-btn--danger-outline{background:var(--kair-surface);border:1px solid var(--kair-red);color:var(--kair-red-text)}
+.kair-btn--danger-outline:hover{background:var(--kair-red-soft)}
+
+/* 📦1190 · El scroll lo lleva el contenedor, no el documento (igual que en
+   el tablero): asi el encabezado del informe puede quedar pegado arriba y
+   el boton de "Descargar PDF" sigue a la vista mientras se lee.
+   📦1190b · Y el margen de abajo DESPEGA el encabezado de la interfaz de la
+   hoja del informe: antes se tocaban (el owner: "esta muy pegado"). */
+.kair-topbar{flex:0 0 auto;margin-bottom:36px}
+.kair-plan-scroll{flex:1 1 auto;min-height:0;overflow:auto;padding-bottom:56px}
+@media (max-width:760px){
+  .kair-page{padding:16px 14px 48px}
+  .kair-topbar{margin-bottom:20px}
+  .kair-module-id__title{font-size:20px}
+}
+
+/* ================= 13. TOASTS ================= */
+.kair-toast-zone{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:90;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
+.kair-toast{
+  display:flex;align-items:center;gap:9px;max-width:min(92vw,500px);
+  background:var(--kair-navy);color:#fff;font-size:13px;font-weight:500;line-height:1.4;
+  padding:11px 16px;border-radius:var(--kair-radius-md);box-shadow:0 16px 40px rgba(20,33,61,.25);
+  animation:kair-toast-in .22s cubic-bezier(.4,0,.2,1);
+}
+.kair-toast svg{color:#8FB8F0}
+.kair-toast.is-ok svg{color:#5EDDB4}
+.kair-toast.is-warn svg{color:#F0C36B}
+@keyframes kair-toast-in{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+.kair-toast.is-out{animation:kair-toast-out .2s forwards}
+@keyframes kair-toast-out{to{opacity:0;transform:translateY(6px)}}
+
+/* ================= 16. INFORME GERENCIAL (📦1183) =================
+   El informe es un DOCUMENTO, no otra pantalla de control: por eso esta
+   columna tiene una medida angosta y centrada (a diferencia de las columnas
+   de pagina, que van al ancho disponible). Se ve como la hoja que se
+   descarga, que es justo lo que el owner pidio: un resumen ejecutivo. */
+.kair-informe{padding:0 0 28px}
+.kair-informe__page{
+  max-width:980px;margin:0 auto;background:var(--kair-surface);
+  border:1px solid var(--kair-border);border-radius:var(--kair-radius-lg);
+  box-shadow:var(--kair-shadow);padding:clamp(22px,2.4vw,36px);
+}
+.kair-informe__head{
+  display:flex;align-items:flex-start;justify-content:space-between;gap:20px;flex-wrap:wrap;
+  padding-bottom:18px;border-bottom:2px solid var(--kair-blue);
+  /* 📦1188 · El encabezado se PEGA al scroll del modulo (#plan-scroll): el
+     boton de "Descargar PDF" queda siempre a la vista mientras se lee el
+     documento (el owner lo pidio de nuevo porque, con el documento largo,
+     el boton se iba con el scroll). El fondo opaco evita que el texto que
+     pasa por debajo se asome. El techo del modulo (895/898) no se toca:
+     sigue scrolleando solo #plan-scroll. */
+  position:sticky;top:0;z-index:5;background:var(--kair-surface);
+}
+.kair-informe__kicker{
+  display:block;font-size:10.5px;font-weight:800;letter-spacing:.14em;
+  text-transform:uppercase;color:var(--kair-blue-text);
+}
+.kair-informe__title{
+  margin:7px 0 0;font:800 clamp(21px,2.2vw,27px)/1.15 var(--kair-font-title);
+  letter-spacing:-.03em;color:var(--kair-text);
+}
+.kair-informe__meta{margin:9px 0 0;font-size:12.5px;line-height:1.5;color:var(--kair-text-2)}
+.kair-informe__acciones{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+.kair-informe__acciones .kair-btn[disabled]{opacity:.6;cursor:progress}
+
+.kair-informe__sec{margin-top:28px}
+.kair-informe__sec-title{
+  display:flex;align-items:center;gap:10px;margin:0 0 13px;
+  font:800 11px var(--kair-font-title);letter-spacing:.1em;text-transform:uppercase;
+  color:var(--kair-blue-text);
+}
+.kair-informe__sec-title::after{content:'';flex:1;height:1px;background:var(--kair-border)}
+.kair-informe__texto{margin:0;font-size:13.5px;line-height:1.62;color:var(--kair-text);max-width:74ch}
+
+/* 📦1183 · 3 por fila, igual que el PDF: el pantallazo y el documento se ven
+   iguales. Con "auto-fit" quedaban 5 arriba y 1 sola abajo, que se ve como un
+   error de maquetado en un informe de gerencia. */
+.kair-informe__kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.kair-informe__kpi{
+  position:relative;overflow:hidden;border:1px solid var(--kair-border);
+  border-radius:var(--kair-radius-md);padding:12px 14px 13px;background:var(--kair-surface);
+}
+.kair-informe__kpi::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--kair-blue)}
+.kair-informe__kpi--green::before{background:var(--kair-green)}
+.kair-informe__kpi--amber::before{background:var(--kair-amber)}
+.kair-informe__kpi--red::before{background:var(--kair-red)}
+.kair-informe__kpi--slate::before{background:var(--kair-slate)}
+.kair-informe__kpi-lbl{
+  display:block;font-size:10.5px;font-weight:700;letter-spacing:.06em;
+  text-transform:uppercase;color:var(--kair-text-3);
+}
+.kair-informe__kpi-val{
+  display:block;margin-top:7px;font:800 25px/1 var(--kair-font-title);
+  letter-spacing:-.02em;color:var(--kair-text);
+}
+.kair-informe__kpi-note{display:block;margin-top:5px;font-size:11px;line-height:1.4;color:var(--kair-text-2)}
+
+.kair-informe__tabla{width:100%;border-collapse:collapse;font-size:12.5px}
+.kair-informe__tabla th{
+  text-align:left;font-size:10.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;
+  color:var(--kair-text-3);padding:9px 10px;background:var(--kair-blue-soft);
+  border-bottom:1px solid var(--kair-border);
+}
+.kair-informe__tabla td{padding:8px 10px;border-bottom:1px solid var(--kair-border-soft);color:var(--kair-text)}
+.kair-informe__tabla th:nth-child(n+2),.kair-informe__tabla td:nth-child(n+2){
+  text-align:right;font-variant-numeric:tabular-nums;
+}
+/* 📦1188 · La ÚLTIMA fila de una tabla no es un total por definición: solo la
+   tabla que tiene fila TOTAL lo dice (clase --total). Antes esta regla era
+   genérica y la última línea del plan (VERIFICACIÓN Y MEJORAMIENTO) salía
+   en negrita y resaltada: se leía como si fuera el total. */
+.kair-informe__tabla--total tr:last-child td{font-weight:800;background:var(--kair-blue-soft);border-bottom:none}
+
+/* 📦1187 · Las pendientes van en TARJETAS POR GRUPO: la tarjeta dice a que
+   grupo pertenecen las actividades de adentro (grupo padre > subgrupo >
+   fase), en vez de repetir la ruta en cada actividad. La tarjeta que tiene
+   meses ya cerrados se marca en rojo. */
+.kair-informe__grupos{display:flex;flex-direction:column;gap:12px}
+.kair-informe__grupo{
+  border:1px solid var(--kair-border);border-left:3px solid var(--kair-slate);
+  border-radius:var(--kair-radius-sm);padding:13px 15px;background:var(--kair-surface);
+}
+.kair-informe__grupo--urgente{border-left-color:var(--kair-red)}
+/* 📦1189 · La tarjeta del PROGRAMA cuelga de la del grupo padre (por eso
+   va un poco metida), y la nota del padre avisa cuantos programas tiene. */
+.kair-informe__grupo--programa{margin-left:18px}
+.kair-informe__grupo-nota{margin:9px 0 0;font-size:11.5px;line-height:1.45;color:var(--kair-text-2)}
+.kair-informe__grupo-head{
+  display:flex;align-items:flex-start;justify-content:space-between;gap:12px;
+  padding-bottom:10px;border-bottom:1px solid var(--kair-border-soft);
+}
+.kair-informe__grupo-ruta{font-size:12.5px;font-weight:700;color:var(--kair-text);line-height:1.45}
+.kair-informe__grupo-prev{color:var(--kair-text-2);font-weight:600}
+.kair-informe__grupo-sep{color:var(--kair-text-3);font-style:normal;margin:0 5px}
+.kair-informe__grupo-n{
+  flex-shrink:0;display:inline-flex;align-items:center;padding:3px 9px;border-radius:7px;
+  background:var(--kair-slate-soft);color:var(--kair-slate);
+  font:700 10.5px/1.6 var(--kair-font-title);white-space:nowrap;
+}
+/* 📦1184 · La lista es de ACTIVIDADES PENDIENTES del cronograma. Las que
+   tienen pendiente en un mes ya cerrado llevan el aviso "mes ya cerrado";
+   las demas, en plazo. */
+.kair-informe__pendientes{list-style:none;margin:0;padding:0}
+.kair-informe__pendiente{
+  display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:9px 0 1px;
+}
+.kair-informe__pendiente + .kair-informe__pendiente{
+  border-top:1px solid var(--kair-border-soft);margin-top:9px;padding-top:10px;
+}
+.kair-informe__pendiente-nombre{font-size:12.5px;font-weight:600;color:var(--kair-text)}
+.kair-informe__pendiente-meta{font-size:11px;color:var(--kair-text-2);margin-top:3px}
+.kair-informe__pendiente-vencida{
+  display:inline-block;margin-left:7px;padding:1px 6px;border-radius:6px;
+  background:var(--kair-red-soft);color:var(--kair-red-text);
+  font:800 9.5px/1.6 var(--kair-font-title);letter-spacing:.05em;text-transform:uppercase;
+}
+.kair-informe__pendiente-n{
+  display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:26px;padding:0 9px;
+  border-radius:8px;background:var(--kair-red-soft);color:var(--kair-red-text);
+  font:800 12.5px var(--kair-font-title);white-space:nowrap;flex-shrink:0;
+}
+.kair-informe__pendiente--enplazo .kair-informe__pendiente-n{background:var(--kair-amber-soft);color:var(--kair-amber-text)}
+.kair-informe__vacio{font-size:12.5px;color:var(--kair-text-2);margin:0}
+.kair-informe__pie{
+  margin:30px 0 0;padding-top:14px;border-top:1px solid var(--kair-border);
+  font-size:10.5px;line-height:1.55;color:var(--kair-text-3);
+}
+@media (max-width:760px){
+  .kair-informe__kpis{grid-template-columns:repeat(2,1fr)}
+}
+@media (max-width:640px){
+  .kair-informe__page{padding:18px 16px}
+  .kair-informe__acciones{width:100%}
+}
+@media (max-width:460px){
+  .kair-informe__kpis{grid-template-columns:1fr}
+}
+
+</style>
+</head>
+<body>
+<div class="kair-page">
+
+  <!-- ================= ENCABEZADO DE LA PANTALLA ================= -->
+  <header class="kair-topbar">
+    <div class="kair-module-id">
+      <span class="kair-module-id__icon">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h4"/></svg>
+      </span>
+      <div>
+        <h1 class="kair-module-id__title">Informe Gerencial</h1>
+        <p class="kair-module-id__desc">Resumen ejecutivo del Plan de Trabajo Anual SG-SST.</p>
+      </div>
+    </div>
+    <div class="kair-topbar__actions">
+      <span class="kair-chip kair-chip--blue">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M9 8h.01M15 8h.01M9 12h.01M15 12h.01M9 16h6"/></svg>
+        <span id="topbar-company">—</span>
+      </span>
+      <span class="kair-chip">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17"/><path d="M8 3v4M16 3v4"/></svg>
+        <span id="lbl-anio">—</span>
+      </span>
+      <button type="button" class="kair-btn kair-btn--outline" id="btn-ver-plan">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10"/><path d="M4 12h16"/><path d="M4 18h7"/></svg>
+        Ver Plan de Trabajo
+      </button>
+      <button type="button" class="kair-btn kair-btn--ghost" id="btn-volver">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m11 18-6-6 6-6"/></svg>
+        Volver
+      </button>
+    </div>
+  </header>
+
+  <div class="kair-plan-scroll" id="plan-scroll">
+    <div class="kair-informe">
+      <article class="kair-informe__page">
+
+        <header class="kair-informe__head">
+          <div>
+            <span class="kair-informe__kicker">Informe gerencial</span>
+            <h2 class="kair-informe__title" id="inf-titulo">Plan de Trabajo Anual SST</h2>
+            <p class="kair-informe__meta" id="inf-meta">—</p>
+          </div>
+          <div class="kair-informe__acciones">
+
+            <button type="button" class="kair-btn kair-btn-primary" id="btn-informe-pdf">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 12v6"/><path d="M9.5 14.5 12 17l2.5-2.5"/></svg>
+              Descargar PDF
+            </button>
+          </div>
+        </header>
+
+        <section class="kair-informe__sec">
+          <h3 class="kair-informe__sec-title">1 · Resumen ejecutivo</h3>
+          <p class="kair-informe__texto" id="inf-resumen">—</p>
+        </section>
+
+        <section class="kair-informe__sec">
+          <h3 class="kair-informe__sec-title">2 · Indicadores del plan</h3>
+          <div class="kair-informe__kpis" id="inf-kpis"></div>
+        </section>
+
+        <section class="kair-informe__sec">
+          <h3 class="kair-informe__sec-title">3 · Comportamiento mes a mes</h3>
+          <table class="kair-informe__tabla kair-informe__tabla--total" id="inf-mensual"></table>
+        </section>
+
+        <section class="kair-informe__sec">
+          <h3 class="kair-informe__sec-title">4 · Cumplimiento por línea del plan</h3>
+          <table class="kair-informe__tabla" id="inf-lineas"></table>
+        </section>
+
+        <section class="kair-informe__sec">
+          <h3 class="kair-informe__sec-title">5 · Actividades pendientes</h3>
+          <p class="kair-informe__texto" id="inf-pendientes-nota">—</p>
+          <div id="inf-pendientes"></div>
+        </section>
+
+        <section class="kair-informe__sec">
+          <h3 class="kair-informe__sec-title">6 · Conclusión</h3>
+          <p class="kair-informe__texto" id="inf-conclusion">—</p>
+        </section>
+
+        <p class="kair-informe__pie" id="inf-pie">—</p>
+
+      </article>
+    </div>
+  </div>
+</div>
+
+<!-- Toasts -->
+<div class="kair-toast-zone" id="toast-zone" aria-live="polite"></div>
+
+<!-- 📦1190 · El motor de datos es el MISMO que usa el tablero: por eso los
+     dos dicen los mismos numeros. -->
+<script src="./plan-datos.js?v=PLAN-20261210-v1-datos"></script>
+<script>
+/* ============================================================================
+   K+AIR · Informe Gerencial (pantalla propia) · 📦1190
+   El dato no se calcula aqui: plan-datos.js (motor compartido) ya lo deja
+   listo. Esta pantalla solo le da FORMA (el documento) y DESTINO (el PDF).
+   ========================================================================== */
+(function(){
+'use strict';
+
+function $(s, c){ return (c || document).querySelector(s); }
+
+/* ---------------- Toasts (mismo look que el modulo) ---------------- */
+var ICONS = {
+  ok:   '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.8-4.8"/></svg>',
+  info: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg>',
+  warn: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5 21 19.5H3Z"/><path d="M12 10v4"/><path d="M12 16.8h.01"/></svg>'
+};
+function toast(msg, kind){
+  var zone = $('#toast-zone');
+  if (!zone) return;
+  var el2 = document.createElement('div');
+  el2.className = 'kair-toast' + (kind ? ' is-' + kind : '');
+  el2.innerHTML = (ICONS[kind] || ICONS.info) + '<span></span>';
+  el2.querySelector('span').textContent = msg;
+  zone.appendChild(el2);
+  log('UI', 'TOAST', 'OK', (kind || 'info') + ' · ' + msg);
+  setTimeout(function(){
+    el2.classList.add('is-out');
+    setTimeout(function(){ el2.remove(); }, 220);
+  }, 3200);
+}
+
+/* ---------------- 📦1183 · El Informe Gerencial ----------------
+   Es el MISMO dato del dashboard: no hay una segunda cuenta ni un segundo
+   calculo (KPI, POR_MES, CATEGORIAS y ARBOL ya estan). Lo que cambia es la
+   FORMA (un documento) y el destino (un PDF que se descarga).
+   Regla: lo que no esta no se inventa. Si el plan no tiene celdas marcadas,
+   el informe lo dice; si no hay vencidas, lo dice. */
+/* 📦1186 · La RUTA de cada actividad: grupo padre (nivel 1) > subgrupo
+   (nivel 2) > fase (nivel 3). El árbol de la vista APLANA los grupos (las
+   fases Planear/Hacer/Verificar quedan al lado del subgrupo), asi que la
+   ruta se arma con la lista plana de items, que si trae el nivel de cada
+   fila. El criterio de niveles es el del parser (main.js).
+   Los nombres van CRUDOS: los escapa quien los dibuja (la pantalla o el
+   PDF), para que un "&" del Excel no se coma el HTML. */
+function rutasDeActividades(){
+  var mapa = {};
+  var padre = "", sub = "", fase = "";
+  (REAL.periodsData[String(anioSel)] || []).forEach(function(it){
+    if (it.type === 'activity' || it.level === 4){ mapa[it.id] = [padre, sub, fase]; return; }
+    if (it.level === 1){ padre = it.name || ""; sub = ""; fase = ""; return; }
+    if (it.level === 2){ sub = it.name || ""; fase = ""; return; }
+    if (it.level === 3){ fase = it.name || ""; return; }
+  });
+  return mapa;
+}
+
+function actividadesDelPlan(){
+  var out = [];
+  var rutas = rutasDeActividades();
+  function rutaDe(a, linea, grupo){
+    var r = (rutas[a.id] || []).filter(function(x){ return !!x; });
+    return r.length ? r : [linea, grupo].filter(function(x){ return !!x; });
+  }
+  (ARBOL || []).forEach(function(f){
+    var linea = (f._ref && f._ref.name) ? f._ref.name : f.nombre;
+    (f.hijos || []).forEach(function(a){ out.push({ act: a, linea: linea, grupo: "", ruta: rutaDe(a, linea, "") }); });
+    (f.grupos || []).forEach(function(g){
+      var grupo = (g._ref && g._ref.name) ? g._ref.name : g.nombre;
+      (g.hijos || []).forEach(function(a){ out.push({ act: a, linea: linea, grupo: grupo, ruta: rutaDe(a, linea, grupo) }); });
+    });
+  });
+  return out;
+}
+
+/* Los meses ya cerrados: el MISMO criterio que computeDerived (solo el ano en
+   curso cuenta vencidas; un plan de otro ano no trae). */
+function mesesCerradosInforme(){
+  var now = new Date();
+  if (parseInt(anioSel, 10) !== now.getFullYear()) return 0;
+  return now.getMonth();
+}
+
+/* 📦1184 · TODAS las actividades pendientes del cronograma (las que tienen
+   celdas "P"), no solo las de meses ya cerrados: el owner quiere ver lo que
+   falta por hacer. Las que tienen pendiente en un mes YA CERRADO van
+   primero (ya podían cumplirse) y se marcan; el resto va despues, en plazo. */
+function actividadesPendientesInforme(){
+  var limite = mesesCerradosInforme();
+  var out = [];
+  actividadesDelPlan().forEach(function(x){
+    var n = 0, meses = [], cerradas = 0;
+    Object.keys(x.act.est || {}).forEach(function(k){
+      var idx = parseInt(k, 10) - 1;
+      if (x.act.est[k] === 'P' && idx >= 0){
+        n++;
+        meses.push(MESES[idx]);
+        if (idx < limite) cerradas++;
+      }
+    });
+    if (n > 0){
+      out.push({
+        nombre: (x.act._ref && x.act._ref.name) ? x.act._ref.name : x.act.nombre,
+        resp: x.act.resp || 'Sin responsable',
+        linea: x.linea || '',
+        grupo: x.grupo || '',
+        ruta: x.ruta || [],
+        n: n,
+        meses: meses,
+        cerradas: cerradas
+      });
+    }
+  });
+  out.sort(function(a, b){
+    if (a.cerradas !== b.cerradas) return b.cerradas - a.cerradas;
+    if (a.n !== b.n) return b.n - a.n;
+    return String(a.nombre).localeCompare(String(b.nombre));
+  });
+  return out;
+}
+
+function pctLineaInforme(l){
+  var e = Number(l && l.e) || 0, p = Number(l && l.p) || 0;
+  return (e + p) > 0 ? Math.round(e / (e + p) * 100) : 0;
+}
+
+function lineaConMenorAvanceInforme(){
+  var peor = null;
+  (CATEGORIAS || []).forEach(function(l){
+    var e = Number(l.e) || 0, p = Number(l.p) || 0;
+    if ((e + p) <= 0) return;
+    var pct = pctLineaInforme(l);
+    if (!peor || pct < peor.pct) peor = { n: l.n, pct: pct, e: e, p: p };
+  });
+  return peor;
+}
+
+function textoResumenInforme(){
+  var k = KPI || {};
+  if (!k.programadas){
+    return 'El Plan de Trabajo Anual ' + anioSel + ' no tiene celdas marcadas: no hay estado que informar.';
+  }
+  var partes = [];
+  partes.push('El Plan de Trabajo Anual ' + anioSel + ' tiene ' + k.programadas + ' celdas con marca: ' + k.realizadas + ' ejecutadas (' + k.pct + '%) y ' + k.pendientes + ' pendientes.');
+  if (k.vencidas > 0){
+    partes.push(k.vencidas === 1
+      ? 'De la celda pendiente, 1 está en un mes ya cerrado y requiere atención prioritaria.'
+      : 'De las pendientes, ' + k.vencidas + ' están en meses ya cerrados y requieren atención prioritaria.');
+  } else {
+    partes.push('Ninguna celda pendiente está en un mes ya cerrado.');
+  }
+  partes.push('De ' + k.actividades + ' actividades, ' + k.conAvance + ' tienen al menos un mes cumplido, ' + k.soloPendientes + ' solo tienen meses por cumplir y ' + k.sinProgramar + ' no tienen ningún mes marcado todavía.');
+  var peor = lineaConMenorAvanceInforme();
+  if (peor) partes.push('La línea con menor avance es ' + peor.n + ', con ' + peor.pct + '% de ejecución.');
+  return partes.join(' ');
+}
+
+function textoConclusionInforme(){
+  var k = KPI || {};
+  if (!k.programadas) return 'Sin datos: el plan no tiene celdas marcadas.';
+  if (k.vencidas > 0){
+    var otras = k.pendientes - k.vencidas;
+    var prio = k.vencidas === 1
+      ? 'La prioridad inmediata es 1 celda pendiente en un mes ya cerrado: ya podía cumplirse.'
+      : 'La prioridad inmediata son ' + k.vencidas + ' celdas pendientes en meses ya cerrados: ya podían cumplirse.';
+    var resto = otras > 0
+      ? (otras === 1 ? 'La otra celda pendiente sigue dentro del periodo vigente.'
+        : 'Las otras ' + otras + ' celdas pendientes siguen dentro del periodo vigente.')
+      : 'No hay otras celdas pendientes dentro del periodo vigente.';
+    return 'El plan va en ' + k.pct + '% de ejecución. ' + prio + ' ' + resto;
+  }
+  if (k.pendientes > 0){
+    return 'El plan va en ' + k.pct + '% de ejecución y ninguna celda pendiente está en un mes ya cerrado. Quedan ' + k.pendientes + ' celdas por ejecutar, dentro del periodo vigente.';
+  }
+  return 'El plan del ' + anioSel + ' está completo: las ' + k.programadas + ' celdas con marca están ejecutadas (' + k.pct + '%).';
+}
+
+/* 📦1189 · Las pendientes se agrupan por el GRUPO PADRE (nivel 1). Si ese
+   padre tiene PROGRAMAS (nivel 2) con pendientes, cada programa es su
+   propia tarjeta: el padre avisa cuantos programas tiene. La fase (nivel 3)
+   ya no es un nivel de tarjeta: baja a la linea de cada actividad.
+   Cada pendiente sale UNA vez (la del padre, o la del programa).
+   El orden es el de las pendientes (primero las de meses ya cerrados).
+   Acepta la lista ya armada para no calcularla dos veces. */
+function gruposDePendientesInforme(pendientes){
+  var lista = pendientes || actividadesPendientesInforme();
+  var mapa = {}, padres = [], progs = {};
+  lista.forEach(function(p){
+    var ruta = (p.ruta || []).filter(function(r){ return !!r; });
+    var padre = ruta[0] || 'SIN GRUPO PADRE';
+    var prog = ruta.length > 1 ? ruta[1] : '';
+    var claveP = 'P|' + padre;
+    if (!mapa[claveP]){
+      mapa[claveP] = { ruta: [padre], nivel: 'padre', items: [], nAct: 0, nCeldas: 0, urgentes: 0, programas: 0, nota: '' };
+      padres.push(padre);
+    }
+    var destino = mapa[claveP];
+    if (prog){
+      var claveG = claveP + '|' + prog;
+      if (!mapa[claveG]){
+        mapa[claveG] = { ruta: [padre, prog], nivel: 'programa', items: [], nAct: 0, nCeldas: 0, urgentes: 0, programas: 0, nota: '' };
+        if (!progs[padre]) progs[padre] = [];
+        progs[padre].push(prog);
+      }
+      destino = mapa[claveG];
+    }
+    destino.items.push(p);
+    destino.nAct++;
+    destino.nCeldas += Number(p.n) || 0;
+    if (p.cerradas > 0) destino.urgentes++;
+  });
+  var grupos = [];
+  padres.forEach(function(padre){
+    var g = mapa['P|' + padre];
+    g.programas = (progs[padre] || []).length;
+    g.nota = notaGrupoInforme(g);
+    grupos.push(g);
+    (progs[padre] || []).forEach(function(prog){
+      var gp = mapa['P|' + padre + '|' + prog];
+      gp.nota = '';
+      grupos.push(gp);
+    });
+  });
+  return grupos;
+}
+
+/* 📦1189 · La NOTA del grupo padre: avisa cuantos programas tiene con
+   pendientes. El texto se arma UNA vez, aqui, para que la pantalla y el PDF
+   digan exactamente lo mismo. */
+function notaGrupoInforme(g){
+  if (!g || g.nivel !== 'padre' || !g.programas) return '';
+  var p = g.programas === 1 ? '1 programa con pendientes' : g.programas + ' programas con pendientes';
+  return g.nAct ? p : 'Sin actividad propia pendiente · ' + p;
+}
+
+/* El objeto que viaja al proceso principal para armar el PDF. */
+function datosParaInforme(){
+  var k = KPI || {};
+  var mensual = (POR_MES || []).map(function(d, i){
+    var e = Number(d.e) || 0, p = Number(d.p) || 0;
+    return { mes: MESES[i], e: e, p: p, pct: (e + p) > 0 ? Math.round(e / (e + p) * 100) : 0 };
+  });
+  var lineas = (CATEGORIAS || []).map(function(l){
+    return { n: l.n, e: Number(l.e) || 0, p: Number(l.p) || 0, pct: pctLineaInforme(l) };
+  });
+  var pendientes = actividadesPendientesInforme();
+  return {
+    empresa: REAL.company || '',
+    anio: String(anioSel),
+    generado: new Date().toLocaleDateString('es-CO'),
+    archivo: (REAL.availableFilesMap && REAL.availableFilesMap[String(anioSel)]) || '',
+    kpi: {
+      programadas: k.programadas || 0,
+      realizadas: k.realizadas || 0,
+      pendientes: k.pendientes || 0,
+      vencidas: k.vencidas || 0,
+      pct: k.pct || 0,
+      actividades: k.actividades || 0,
+      conAvance: k.conAvance || 0,
+      soloPendientes: k.soloPendientes || 0,
+      sinProgramar: k.sinProgramar || 0
+    },
+    resumen: textoResumenInforme(),
+    conclusion: textoConclusionInforme(),
+    mensual: mensual,
+    lineas: lineas,
+    pendientes: pendientes,
+    grupos: gruposDePendientesInforme(pendientes),
+    pendientesCeldas: pendientes.reduce(function(a, p){ return a + p.n; }, 0)
+  };
+}
+
+/* El documento en pantalla. */
+function renderInforme(){
+  var d = datosParaInforme();
+  var k = d.kpi;
+
+  var titulo = document.getElementById('inf-titulo');
+  if (titulo) titulo.textContent = 'Plan de Trabajo Anual SST — ' + d.anio;
+
+  var meta = document.getElementById('inf-meta');
+  if (meta){
+    var m = [];
+    if (d.empresa) m.push(d.empresa);
+    m.push('Corte: ' + d.generado);
+    if (d.archivo) m.push('Fuente: ' + d.archivo);
+    meta.textContent = m.join('  ·  ');
+  }
+
+  var resumen = document.getElementById('inf-resumen');
+  if (resumen) resumen.textContent = d.resumen;
+
+  var kpis = document.getElementById('inf-kpis');
+  if (kpis){
+    var items = [
+      { l: 'Celdas programadas', v: k.programadas, n: 'con marca en el Excel', c: '' },
+      { l: 'Celdas ejecutadas', v: k.realizadas, n: 'marcadas como cumplidas', c: 'green' },
+      { l: 'Celdas pendientes', v: k.pendientes, n: 'marcadas como pendientes', c: 'amber' },
+      { l: 'Celdas vencidas', v: k.vencidas, n: 'en meses ya cerrados', c: 'red' },
+      { l: '% de ejecución', v: k.pct + '%', n: 'sobre las celdas con marca', c: '' },
+      { l: 'Actividades', v: k.actividades, n: k.conAvance + ' con avance · ' + k.soloPendientes + ' por cumplir · ' + k.sinProgramar + ' sin marcar', c: 'slate' }
+    ];
+    kpis.innerHTML = items.map(function(it){
+      return '<div class="kair-informe__kpi' + (it.c ? ' kair-informe__kpi--' + it.c : '') + '">'
+        + '<span class="kair-informe__kpi-lbl">' + it.l + '</span>'
+        + '<span class="kair-informe__kpi-val">' + it.v + '</span>'
+        + '<span class="kair-informe__kpi-note">' + it.n + '</span>'
+        + '</div>';
+    }).join('');
+  }
+
+  var tM = document.getElementById('inf-mensual');
+  if (tM){
+    var totE = 0, totP = 0;
+    d.mensual.forEach(function(m){ totE += m.e; totP += m.p; });
+    var totPct = (totE + totP) > 0 ? Math.round(totE / (totE + totP) * 100) : 0;
+    var hM = '<thead><tr><th>Mes</th><th>Ejecutadas</th><th>Pendientes</th><th>% ejecución</th></tr></thead><tbody>';
+    d.mensual.forEach(function(m){
+      hM += '<tr><td>' + m.mes + '</td><td>' + m.e + '</td><td>' + m.p + '</td><td>' + m.pct + '%</td></tr>';
+    });
+    hM += '<tr><td>TOTAL</td><td>' + totE + '</td><td>' + totP + '</td><td>' + totPct + '%</td></tr></tbody>';
+    tM.innerHTML = hM;
+  }
+
+  var tL = document.getElementById('inf-lineas');
+  if (tL){
+    if (!d.lineas.length){
+      tL.innerHTML = '<tbody><tr><td class="kair-informe__vacio">El plan no tiene líneas con celdas marcadas.</td></tr></tbody>';
+    } else {
+      var hL = '<thead><tr><th>Línea del plan</th><th>Ejecutadas</th><th>Pendientes</th><th>% ejecución</th></tr></thead><tbody>';
+      d.lineas.forEach(function(l){
+        hL += '<tr><td>' + l.n + '</td><td>' + l.e + '</td><td>' + l.p + '</td><td>' + l.pct + '%</td></tr>';
+      });
+      hL += '</tbody>';
+      tL.innerHTML = hL;
+    }
+  }
+
+  /* 📦1184 · La lista es de TODAS las actividades pendientes del cronograma.
+     Las de mes ya cerrado van primero y se marcan; las demas, en plazo. */
+  var notaPend = document.getElementById('inf-pendientes-nota');
+  if (notaPend){
+    var nAct = d.pendientes.length;
+    notaPend.textContent = nAct
+      ? (nAct + (nAct === 1 ? ' actividad pendiente · ' : ' actividades pendientes · ')
+         + d.pendientesCeldas + (d.pendientesCeldas === 1 ? ' celda por ejecutar.' : ' celdas por ejecutar.')
+         + ' Primero los grupos con meses ya cerrados.')
+      : '';
+  }
+  var listaPend = document.getElementById('inf-pendientes');
+  if (listaPend){
+    if (!d.pendientes.length){
+      listaPend.innerHTML = '<p class="kair-informe__vacio">No hay actividades pendientes: lo programado esta en marcha o cumplido.</p>';
+    } else {
+      /* 📦1187 · Una TARJETA por grupo: la tarjeta dice a que grupo
+         pertenecen las actividades de adentro, en vez de repetir la ruta
+         en cada actividad. */
+      var hC = '<div class="kair-informe__grupos">';
+      (d.grupos || []).forEach(function(g){
+        var ruta = (g.ruta || []).filter(function(r){ return !!r; });
+        var cabeza = '<div class="kair-informe__grupo-ruta">'
+          + ruta.map(function(r, i){
+              return (i > 0 ? '<i class="kair-informe__grupo-sep">›</i>' : '')
+                + '<span class="' + (i === ruta.length - 1 ? 'kair-informe__grupo-final' : 'kair-informe__grupo-prev') + '">' + esc(r) + '</span>';
+            }).join('')
+          + '</div>';
+        /* 📦1189 · La cuenta SOLO si la tarjeta tiene actividades: un grupo
+           padre sin actividad propia no puede decir "0 act. · 0 celdas"
+           (suena a que no tiene nada pendiente): su nota lo explica. */
+        var cuenta = g.nAct
+          ? '<span class="kair-informe__grupo-n">' + g.nAct + ' act. · '
+            + g.nCeldas + (g.nCeldas === 1 ? ' celda' : ' celdas') + '</span>'
+          : '';
+        hC += '<section class="kair-informe__grupo' + (g.urgentes > 0 ? ' kair-informe__grupo--urgente' : '')
+          + (g.nivel === 'programa' ? ' kair-informe__grupo--programa' : '') + '">'
+          + '<header class="kair-informe__grupo-head">' + cabeza + cuenta + '</header>'
+          + (g.nota ? '<p class="kair-informe__grupo-nota">' + esc(g.nota) + '</p>' : '')
+          + '<ul class="kair-informe__pendientes">';
+        (g.items || []).forEach(function(x){
+          /* 📦1189 · La fase (nivel 3) ya no es un nivel de tarjeta: se dice
+             en la linea de la actividad, para no perderla. */
+          var fase = (x.ruta || [])[2] || '';
+          var meta = esc(x.resp) + (fase ? ' · ' + esc(fase) : '')
+            + (x.meses.length ? ' · ' + x.meses.join(', ') : '');
+          var tag = x.cerradas > 0 ? '<span class="kair-informe__pendiente-vencida">mes ya cerrado</span>' : '';
+          hC += '<li class="kair-informe__pendiente' + (x.cerradas > 0 ? '' : ' kair-informe__pendiente--enplazo') + '">'
+            + '<div><div class="kair-informe__pendiente-nombre">' + esc(x.nombre) + '</div>'
+            + '<div class="kair-informe__pendiente-meta">' + meta + tag + '</div></div>'
+            + '<span class="kair-informe__pendiente-n">' + x.n + ' pend.</span></li>';
+        });
+        hC += '</ul></section>';
+      });
+      hC += '</div>';
+      listaPend.innerHTML = hC;
+    }
+  }
+
+  var conc = document.getElementById('inf-conclusion');
+  if (conc) conc.textContent = d.conclusion;
+
+  var pie = document.getElementById('inf-pie');
+  if (pie){
+    pie.textContent = 'Documento generado automáticamente por K+AIR el ' + d.generado
+      + (d.archivo ? ' a partir del archivo ' + d.archivo : '')
+      + '. Las cifras corresponden a las celdas con marca del plan de trabajo.';
+  }
+}
+
+/* La descarga: el PDF lo arma el proceso principal (pdf-lib). */
+async function descargarInforme(){
+  var btn = document.getElementById('btn-informe-pdf');
+  var htmlOriginal = btn ? btn.innerHTML : '';
+  if (btn){ btn.disabled = true; btn.textContent = 'Generando...'; }
+  try {
+    var res = await callParentAPI('generar-informe-gerencial-pdf', { datos: datosParaInforme() });
+    if (res && res.success){
+      toast('Informe guardado: ' + ((res.data && res.data.nombre) || 'el PDF'), 'ok');
+      return true;
+    }
+    if (res && res.error && String(res.error).toLowerCase().indexOf('cancelado') !== -1){
+      /* 📦1192 · Cancelar el guardado NO es un fallo (puede exportar varios). */
+      toast('Guardado cancelado.', 'info');
+      return false;
+    }
+    toast('No se pudo generar el informe.', 'warn');
+    return false;
+  } catch (e) {
+    console.error('[PLAN] Error generando el informe:', e);
+    var msg = (e && e.message) || 'error desconocido';
+    /* 📦1192 · El proceso principal responde success:false cuando el owner
+       cancela el dialogo de guardado: eso es una DECISION, no un fallo. */
+    if (String(msg).toLowerCase().indexOf('cancelado') !== -1){
+      toast('Guardado cancelado.', 'info');
+    } else {
+      toast('No se pudo generar el informe: ' + msg, 'warn');
+    }
+    return false;
+  } finally {
+    if (btn){ btn.disabled = false; btn.innerHTML = htmlOriginal; }
+  }
+}
+
+/* ---------------- Cada pantalla redibuja a su manera ----------------
+   El motor compartido (plan-datos.js) llama a rebuildFromData() cuando ya
+   tiene el ano cargado. Aqui se arma el DOCUMENTO. */
+function rebuildFromData(year){
+  ARBOL = buildArbol(REAL.periodsData[year] || []);
+  computeDerived();
+  renderInforme();
+}
+/* 📦1190 · El motor es global y llama a rebuildFromData(): por eso la
+   funcion se expone en window (si no, el motor no la encontraria). */
+window.rebuildFromData = rebuildFromData;
+
+/* ---------------- Arranque ---------------- */
+async function boot(){
+  var urlParams = new URLSearchParams(window.location.search);
+  REAL.company = urlParams.get('company') || 'Empresa';
+  var companyChip = document.getElementById('topbar-company');
+  if (companyChip) companyChip.textContent = REAL.company;
+
+  try {
+    if (window.parent && window.parent !== window){
+      await detectarPeriodos();
+    } else {
+      throw new Error('Sin ventana padre');
+    }
+  } catch(e){
+    console.warn('[PLAN-INFORME] Modo demostracion (sin datos reales):', e.message);
+    applyDemoFallback();
+  }
+
+  if (!REAL.demo){
+    if (ANIOS.length === 0){
+      var cy = new Date().getFullYear();
+      ANIOS = [cy];
+    }
+    anioSel = ANIOS[0];
+    try {
+      await cargarAnio(String(anioSel));
+    } catch(e){
+      console.error('[PLAN-INFORME] Error cargando el plan:', e);
+      REAL.periodsData[String(anioSel)] = [];
+      rebuildFromData(String(anioSel));
+      toast('No se pudo cargar el plan ' + anioSel + '.', 'warn');
+    }
+  } else {
+    renderInforme();
+  }
+  var lbl = document.getElementById('lbl-anio');
+  if (lbl) lbl.textContent = String(anioSel);
+  log('PLAN', 'INFORME_INIT', 'OK', 'KPIs ' + KPI.programadas + '/' + KPI.realizadas + '/' + KPI.pendientes + '/' + KPI.vencidas + ' · ' + KPI.pct + '%');
+
+  /* 📦1192 · Exportacion por periodos: el portal pide uno o varios anos y esta
+     pantalla arma un PDF por cada uno. Para eso cambia de ano (cargarAnio
+     vuelve a leer el Excel y a calcular), igual que cuando se cambia de ano a
+     mano. */
+  var pedir = (urlParams.get('exportar') || '').split(',').map(function(s){ return s.trim(); }).filter(Boolean);
+  if (pedir.length) await exportarPeriodos(pedir);
+}
+
+/* 📦1192 · Un PDF por cada periodo pedido. El dato se carga y se vuelve a
+   calcular antes de cada PDF: el PDF de un año NUNCA es el de otro. */
+async function exportarPeriodos(anios){
+  var hechos = 0;
+  for (var i = 0; i < anios.length; i++){
+    var y = anios[i];
+    toast('Exportando el informe de ' + y + '...', 'info');
+    try {
+      anioSel = parseInt(y, 10);
+      await cargarAnio(String(anioSel));
+      /* 📦1192 · Si el archivo se lee pero NO se puede calcular, el PDF
+         saldria en blanco (0 actividades) y el owner creeria que el plan
+         esta vacio. Se avisa y se sigue con el otro periodo. */
+      var datos = REAL.periodsData[String(anioSel)] || [];
+      if (!datos.length){
+        toast('No se pudo calcular el informe de ' + y + ': el archivo no tiene actividades.', 'warn');
+        continue;
+      }
+      var lbl = document.getElementById('lbl-anio');
+      if (lbl) lbl.textContent = String(anioSel);
+      if (await descargarInforme()) hechos++;
+    } catch(e){
+      console.error('[PLAN-INFORME] Error exportando ' + y + ':', e);
+      toast('No se pudo exportar el informe de ' + y + '.', 'warn');
+    }
+  }
+  /* 📦1192 · "Exportacion terminada" solo si de verdad salio algo. */
+  if (hechos > 0){
+    toast('Exportacion terminada: ' + hechos + (hechos === 1 ? ' informe.' : ' informes.'), 'ok');
+  } else {
+    toast('No se genero ningun informe.', 'warn');
+  }
+}
+
+/* ---------------- Botones ---------------- */
+var btnInformePdf = document.getElementById('btn-informe-pdf');
+if (btnInformePdf) btnInformePdf.addEventListener('click', function(){ descargarInforme(); });
+
+/* 📦1190 · "Ver Plan de Trabajo": el informe es otra pantalla, asi que
+   volver al tablero es un mensaje al portal (no un cambio de pestana). */
+var btnVerPlan = document.getElementById('btn-ver-plan');
+if (btnVerPlan) btnVerPlan.addEventListener('click', function(){
+  if (window.parent && window.parent !== window && window.parent.postMessage){
+    window.parent.postMessage({ type: 'plan-trabajo-ver-plan' }, '*');
+  }
+});
+/* "Volver": al portal del Plan de Trabajo (lo mismo que hace el tablero). */
+var btnVolver = document.getElementById('btn-volver');
+if (btnVolver) btnVolver.addEventListener('click', function(){
+  if (window.parent && window.parent !== window && window.parent.postMessage){
+    window.parent.postMessage({ type: 'back-to-module-request' }, '*');
+  }
+});
+
+boot();
+})();
+</script>
+</body>
+</html>

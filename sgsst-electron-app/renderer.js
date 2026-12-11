@@ -1403,6 +1403,16 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
       }
     }
+    // 📦1190 · El Informe Gerencial es su PROPIA pantalla: desde ahi se
+    // vuelve al Plan de Trabajo (el tablero). Va en este listener DEDICADO
+    // (y no en el general) para que el mensaje no caiga en el switch de las
+    // peticiones, que espera una respuesta con requestId.
+    else if (event.data.type === 'plan-trabajo-ver-plan') {
+      event.stopImmediatePropagation();
+      if (window.planPortalComponent && window.planPortalComponent.enterCronograma) {
+        window.planPortalComponent.enterCronograma();
+      }
+    }
   });
 
   if (bandejaIntegradaButton) {

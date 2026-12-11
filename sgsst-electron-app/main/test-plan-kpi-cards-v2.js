@@ -48,10 +48,16 @@ const vm = require('vm');
 const RAIZ = path.join(__dirname, '..');
 const PLAN = path.join(RAIZ, 'modules', 'gestion-integral', 'plan-trabajo', 'plan-view.html');
 const LOGIC = path.join(RAIZ, 'modules', 'gestion-integral', 'plan-trabajo', 'plan-trabajo-logic.js');
+/* 📦1190 · El modulo son TRES archivos: el tablero (plan-view.html), el motor
+   compartido (plan-datos.js) y la pantalla del informe (plan-informe.html). */
+const DATOS = path.join(RAIZ, 'modules', 'gestion-integral', 'plan-trabajo', 'plan-datos.js');
+const INFORME = path.join(RAIZ, 'modules', 'gestion-integral', 'plan-trabajo', 'plan-informe.html');
 
 const ORIGINAL = {
     plan: fs.readFileSync(PLAN, 'utf8'),
-    logic: fs.readFileSync(LOGIC, 'utf8')
+    logic: fs.readFileSync(LOGIC, 'utf8'),
+    datos: fs.readFileSync(DATOS, 'utf8'),
+    informe: fs.readFileSync(INFORME, 'utf8')
 };
 
 // Las 4 tarjetas: clave, rotulo, y los ids de sus piezas.
@@ -113,6 +119,19 @@ function sinComentarios(codigo) {
         }
     }
     return salida;
+}
+
+/* 📦1190 · El codigo JavaScript de una pantalla (los bloques <script> SIN src).
+   El stripper de comentarios es una maquina de estados: si se le pasa el HTML
+   entero, un apostrofo del texto lo desbalancea y deja de quitar los
+   comentarios (por eso el texto decia que el modulo usaba scrollIntoView
+   cuando lo unico que habia era un comentario que lo explicaba). */
+function jsDe(html) {
+    const out = [];
+    const re = /<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi;
+    let m;
+    while ((m = re.exec(html)) !== null) out.push(m[1]);
+    return out.join('\n');
 }
 
 // Saca una funcion completa del fuente (balance de llaves, ignorando cadenas
@@ -369,7 +388,7 @@ function sumar(serie) {
     return t;
 }
 
-async function correr(plan, logic) {
+async function correr(plan, logic, datos, informe) {
     checks.length = 0;
     const src = plan;
     const css = bloqueCssKpi(src);
@@ -630,8 +649,9 @@ async function correr(plan, logic) {
     const codigoPies = sinComentarios(extraerFuncion(src, 'initKpiFoots') + extraerFuncion(src, 'irAKpi'));
     ok('6) el codigo de los pies no habla con el padre',
         codigoPies.indexOf('postMessage') === -1);
+    const codigoModulo = sinComentarios(jsDe(src) + '\n' + jsDe(datos || '') + '\n' + jsDe(informe || ''));
     ok('6) el modulo NO usa scrollIntoView (el techo: el scroll lo lleva #plan-scroll)',
-        sinComentarios(src).indexOf('scrollIntoView') === -1);
+        codigoModulo.indexOf('scrollIntoView') === -1);
     ok('6) el pie mueve el contenedor #plan-scroll del modulo',
         codigoPies.indexOf('#plan-scroll') !== -1);
 
@@ -664,18 +684,18 @@ async function correr(plan, logic) {
     // desglose". El check es independiente de la fecha: exige que el
     // literal sea SOME prefijo de las P (los meses cerrados de algun mes).
     const demoMes = (function () {
-        const i = src.indexOf('var DEMO_POR_MES');
+        const i = (datos || src).indexOf('var DEMO_POR_MES');
         if (i < 0) return null;
         const j = src.indexOf('];', i);
         if (j < 0) return null;
         const out = [];
         const re = /\{e:(\d+),p:(\d+)\}/g;
         let m;
-        while ((m = re.exec(src.slice(i, j))) !== null) out.push({ e: Number(m[1]), p: Number(m[2]) });
+        while ((m = re.exec((datos || src).slice(i, j))) !== null) out.push({ e: Number(m[1]), p: Number(m[2]) });
         return out;
     })();
     const demoVenc = (function () {
-        const m = /var DEMO_KPI\s*=\s*\{[^}]*vencidas:(\d+)/.exec(src);
+        const m = /var DEMO_KPI\s*=\s*\{[^}]*vencidas:(\d+)/.exec(datos || src);
         return m ? Number(m[1]) : null;
     })();
     const prefijos = [];
@@ -696,7 +716,7 @@ async function correr(plan, logic) {
 
 // -- Corrida normal ----------------------------------------------------------
 (async function main() {
-    const res = await correr(ORIGINAL.plan, ORIGINAL.logic);
+    const res = await correr(ORIGINAL.plan, ORIGINAL.logic, ORIGINAL.datos, ORIGINAL.informe);
     const greens = res.filter(c => c.ok).length;
     res.forEach(c => { if (!c.ok) console.log('FALLA  ' + c.nombre + (c.extra ? '  [' + c.extra + ']' : '')); });
     console.log(greens + '/' + res.length + ' OK (checks)');
@@ -743,7 +763,7 @@ async function correr(plan, logic) {
         ['el chip de vencidas miente',
             f => { f.plan = f.plan.split("setChipKpi('kpi-chip-venc', '', 'Sin desglose');").join("setChipKpi('kpi-chip-venc', '', 'Requieren acci\\u00f3n');"); }],
         ['el literal de vencidas del dataset deja de cuadrar con su reparto mensual',
-            f => { f.plan = f.plan.split('vencidas:87').join('vencidas:41'); }],
+            f => { f.datos = f.datos.split('vencidas:87').join('vencidas:41'); }],
         ['la bajada de vencidas miente',
             f => { f.plan = f.plan.split("'De las ' + KPI.pendientes + ' pendientes \u00b7 meses ya cerrados'").join("'Vencidas por mes'"); }],
         ['una tarjeta cambia de rotulo',
@@ -755,13 +775,14 @@ async function correr(plan, logic) {
     let mordidasOk = 0;
     for (const par of MUT) {
         const nombre = par[0], mut = par[1];
-        const copia = { plan: ORIGINAL.plan, logic: ORIGINAL.logic };
+        const copia = { plan: ORIGINAL.plan, logic: ORIGINAL.logic, datos: ORIGINAL.datos, informe: ORIGINAL.informe };
         mut(copia);
-        if (copia.plan === ORIGINAL.plan && copia.logic === ORIGINAL.logic) {
+        if (copia.plan === ORIGINAL.plan && copia.logic === ORIGINAL.logic &&
+            copia.datos === ORIGINAL.datos && copia.informe === ORIGINAL.informe) {
             console.log('MORDIDA "' + nombre + '" NO MUTA NADA (el texto no existe)');
             process.exit(1);
         }
-        const res2 = await correr(copia.plan, copia.logic);
+        const res2 = await correr(copia.plan, copia.logic, copia.datos, copia.informe);
         const rojos = res2.filter(c => !c.ok).length;
         if (rojos > 0) {
             mordidasOk++;

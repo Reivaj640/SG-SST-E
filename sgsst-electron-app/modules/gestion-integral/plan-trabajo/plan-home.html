@@ -6,6 +6,11 @@
     <title>K+AIR | Portal Plan de Trabajo</title>
     <!-- Iconos -->
     <link rel="stylesheet" href="assets/css/font-awesome.min.css">
+    <!-- 📦1193 · El modal de periodos es el MISMO del tablero (misma apariencia):
+         el CSS vive en un archivo compartido, no duplicado en cada pantalla.
+         Este HTML se inyecta en el documento principal, así que la ruta es
+         relativa a la RAÍZ de la app (trampa 312). -->
+    <link rel="stylesheet" href="modules/gestion-integral/plan-trabajo/plan-modal.css?v=PLAN-20261210-v2-modal">
     <!-- 📦747 · Los tokens/componentes K+AIR los carga index.html globalmente (líneas 52-53).
          Antes se referenciaban con ../../../shared/... pero este HTML se inyecta con innerHTML
          en el documento principal, así que la ruta resolvía a /C:/shared/ (ERR_FILE_NOT_FOUND). -->
@@ -158,6 +163,7 @@
             .plan-portal__main-actions { grid-template-columns: 1fr; }
             .plan-portal__top { flex-direction: column; }
         }
+
     </style>
 </head>
 <body>
@@ -220,7 +226,7 @@
             <div class="plan-portal__action-card" onclick="exportPlan()">
                 <div class="plan-portal__action-icon plan-portal__action-icon--success"><i class="fas fa-file-export"></i></div>
                 <div class="plan-portal__action-title">Exportar Plan</div>
-                <div class="plan-portal__action-desc">Generar archivo Excel o PDF del plan de trabajo vigente.</div>
+                <div class="plan-portal__action-desc">Exportar uno o varios periodos en Excel o PDF.</div>
             </div>
 
             <!-- PRESUPUESTO -->
@@ -234,7 +240,7 @@
             <div class="plan-portal__action-card" onclick="clonePlan()">
                 <div class="plan-portal__action-icon"><i class="fas fa-copy"></i></div>
                 <div class="plan-portal__action-title">Clonar Plan</div>
-                <div class="plan-portal__action-desc">Crear un nuevo año tomando como base el plan actual.</div>
+                <div class="plan-portal__action-desc">Crear una copia de un año del Plan de Trabajo.</div>
             </div>
 
             <!-- CONFIGURACIÓN DE PERÍODO -->
@@ -261,6 +267,48 @@
         </div>
     </div>
 
+</div>
+
+<!-- 📦1193 · Modal de clonar: el MISMO selector de periodos del tablero -->
+<div class="kair-overlay" id="plan-clonar" role="dialog" aria-modal="true" aria-labelledby="t-plan-clonar">
+    <div class="kair-modal">
+        <button type="button" class="kair-modal__x" id="plan-clonar-x" aria-label="Cerrar">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+        <h3 id="t-plan-clonar">Clonar Plan</h3>
+        <p class="kair-modal__sub">Escoja el año del Plan de Trabajo que desea clonar.</p>
+        <div class="kair-years" id="plan-clonar-years"></div>
+        <div class="kair-modal__foot kair-modal__foot--center" style="flex-direction:column;align-items:center">
+            <button type="button" class="kair-btn kair-btn--primary kair-btn--full" id="plan-clonar-ok" style="max-width:300px">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M5 15.5H4.5c-.8 0-1.5-.7-1.5-1.5V4.5C3 3.7 3.7 3 4.5 3h9.5c.8 0 1.5.7 1.5 1.5V5"/></svg>
+                Clonar Plan Actual a Nuevo Año
+            </button>
+            <p class="kair-modal__note" id="plan-clonar-note">Esto creará una copia del plan actual con el año siguiente.</p>
+        </div>
+    </div>
+</div>
+
+<!-- 📦1193 · Modal de exportar: la misma estructura (tarjetas de periodo y de
+     formato), con la diferencia de que aquí los periodos son multi-selección. -->
+<div class="kair-overlay" id="plan-export" role="dialog" aria-modal="true" aria-labelledby="t-plan-export">
+    <div class="kair-modal">
+        <button type="button" class="kair-modal__x" id="plan-export-x" aria-label="Cerrar">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+        <h3 id="t-plan-export">Exportar Plan</h3>
+        <p class="kair-modal__sub">Escoja los periodos que desea exportar y el formato de salida.</p>
+        <div class="kair-modal__label">Periodos</div>
+        <div class="kair-years" id="plan-export-years" style="margin-top:0"></div>
+        <div class="kair-modal__label">Formato</div>
+        <div class="kair-years" id="plan-export-formatos" style="margin-top:0"></div>
+        <div class="kair-modal__foot kair-modal__foot--center" style="flex-direction:column;align-items:center">
+            <button type="button" class="kair-btn kair-btn--primary kair-btn--full" id="plan-export-ok" style="max-width:300px">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="m7.5 7.5 4.5-4.5 4.5 4.5"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/></svg>
+                Exportar
+            </button>
+            <p class="kair-modal__note" id="plan-export-note">Se crea una copia del archivo del periodo. El plan no se toca.</p>
+        </div>
+    </div>
 </div>
 
 <script src="plan-home.js"></script>

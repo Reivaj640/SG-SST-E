@@ -1,0 +1,115 @@
+/* 📦1193 · El modal de periodos del Plan de Trabajo: UNA sola fuente de la
+ * apariencia.
+ *
+ * Antes estas reglas vivian dentro del <style> del tablero (plan-view.html) y
+ * el portal no tenia ningun modal con esa estructura: el de clonar salia con
+ * el dialogo de la app (KairConfirm) y el de exportar con un modal propio que
+ * se veia distinto. El owner pidio que ambos se vieran IGUALES al selector
+ * de periodos del tablero.
+ *
+ * Por que el prefijo #plan-portal-container: estas clases (.kair-overlay,
+ * .kair-modal) tambien las usan OTROS modulos de la app. Acotarlas al
+ * contenedor del portal evita pisar el modal de otro modulo (trampa: el CSS
+ * se queda cargado en el documento principal).
+ *
+ * Por que los valores van aqui y no como var(--kair-*): los tokens del
+ * portal y los del tablero NO son los mismos (--kair-text-2 es #4d5b75 en el
+ * portal y #748096 en el tablero). Fijarlos aqui es lo que hace que el modal
+ * se vea EXACTAMENTE igual en los dos mundos.
+ */
+#plan-portal-container .kair-overlay{
+  /* 📦1194 · Los grises del tablero NO pasaban el estandar AA (#748096 daba
+     3.98:1 y #9AA4B8 daba 2.51:1 sobre blanco: el subtitulo y la nota del pie
+     se leian con dificultad). Estos dos si pasan (5.39:1 y 4.59:1). */
+  --kair-text-2:#5C6B85;
+  --kair-text-3:#6B7689;
+  --kair-border:#E8EBEE;
+  --kair-radius-lg:22px;
+  --kair-radius-md:12px;
+  --kair-radius-sm:10px;
+  --kair-shadow-pop:0 16px 40px rgba(20,33,61,.16);
+  --kair-blue:#2057B8;
+  --kair-blue-hover:#1A4A9E;
+  --kair-green-soft:#E4F7F0;
+  --kair-green-text:#0E8A63;
+  --kair-t:180ms cubic-bezier(.4,0,.2,1);
+  --kair-font-title:'Manrope','Inter','Segoe UI',system-ui,-apple-system,sans-serif;
+  position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;
+  background:rgba(20,33,61,.42);backdrop-filter:blur(3px);
+  opacity:0;pointer-events:none;transition:opacity .18s ease;padding:20px;
+}
+#plan-portal-container .kair-overlay.is-open{opacity:1;pointer-events:auto}
+#plan-portal-container .kair-modal{
+  width:100%;max-width:440px;background:#FFFFFF;border-radius:var(--kair-radius-lg);
+  padding:26px 26px 22px;box-shadow:var(--kair-shadow-pop);position:relative;
+  transform:translateY(8px) scale(.98);transition:transform .18s cubic-bezier(.4,0,.2,1);
+  max-height:calc(100vh - 40px);overflow:auto;
+}
+#plan-portal-container .kair-overlay.is-open .kair-modal{transform:none}
+#plan-portal-container .kair-modal__x{
+  position:absolute;top:14px;right:14px;width:32px;height:32px;border-radius:10px;
+  display:flex;align-items:center;justify-content:center;color:var(--kair-text-2);
+  transition:background var(--kair-t);background:none;border:0;cursor:pointer;
+}
+#plan-portal-container .kair-modal__x:hover{background:#F1F4F8}
+#plan-portal-container .kair-modal__x:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(32,87,184,.25)}
+#plan-portal-container .kair-modal h3{
+  font-family:var(--kair-font-title);font-size:19px;font-weight:800;letter-spacing:-.015em;
+}
+#plan-portal-container .kair-modal__sub{font-size:13px;color:var(--kair-text-2);margin-top:5px}
+
+/* Las tarjetas de periodo (las del tablero, con el anio en grande) */
+#plan-portal-container .kair-years{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px}
+#plan-portal-container .kair-year{
+  border:1px solid var(--kair-border);border-radius:var(--kair-radius-md);background:#FFFFFF;
+  padding:18px 14px;display:flex;flex-direction:column;align-items:center;gap:7px;position:relative;
+  transition:border-color var(--kair-t),background var(--kair-t),box-shadow var(--kair-t);
+  font:inherit;color:inherit;cursor:pointer;text-align:center;width:100%;
+  /* 📦1193 · min-width:0 para que la tarjetaPUEDA encogerse: sin esto, el
+     nombre del archivo (que no lleva saltos) ensancha la columna del grid y
+     el modal sale con scroll horizontal. */
+  min-width:0;
+}
+#plan-portal-container .kair-year:hover{border-color:#C9D4E4}
+/* 📦1194 · Las tarjetas son botones: sin anillo de foco el teclado no
+   mostraba dónde estaba. */
+#plan-portal-container .kair-year:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(32,87,184,.28)}
+#plan-portal-container .kair-year.is-sel{border-color:var(--kair-blue);background:#F7FAFE;box-shadow:0 0 0 1px var(--kair-blue)}
+#plan-portal-container .kair-year__ico{
+  width:38px;height:38px;border-radius:11px;background:var(--kair-green-soft);color:var(--kair-green-text);
+  display:flex;align-items:center;justify-content:center;
+}
+#plan-portal-container .kair-year b{font-family:var(--kair-font-title);font-size:20px;font-weight:800;letter-spacing:-.01em}
+#plan-portal-container .kair-year small{
+  font-size:11.5px;color:var(--kair-text-3);line-height:1.35;max-width:100%;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;
+}
+#plan-portal-container .kair-year__check{
+  position:absolute;top:9px;right:9px;width:19px;height:19px;border-radius:50%;
+  background:var(--kair-blue);color:#fff;display:flex;align-items:center;justify-content:center;
+  opacity:0;transform:scale(.5);transition:opacity var(--kair-t),transform var(--kair-t);
+}
+#plan-portal-container .kair-year.is-sel .kair-year__check{opacity:1;transform:scale(1)}
+#plan-portal-container .kair-modal__note{text-align:center;font-size:11.5px;color:var(--kair-text-3);margin-top:10px}
+
+/* El boton: las mismas reglas del tablero, acotadas al modal */
+#plan-portal-container .kair-modal .kair-btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;height:38px;padding:0 15px;
+  border-radius:var(--kair-radius-sm);font-size:13px;font-weight:600;white-space:nowrap;
+  transition:background var(--kair-t),color var(--kair-t),border-color var(--kair-t),box-shadow var(--kair-t),transform var(--kair-t);
+}
+#plan-portal-container .kair-modal .kair-btn:active{transform:translateY(.5px)}
+#plan-portal-container .kair-modal .kair-btn--primary{background:var(--kair-blue);color:#fff}
+#plan-portal-container .kair-modal .kair-btn--primary:hover{background:var(--kair-blue-hover)}
+#plan-portal-container .kair-modal .kair-btn--primary:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(32,87,184,.25)}
+#plan-portal-container .kair-modal .kair-btn--full{width:100%;height:44px;border-radius:var(--kair-radius-md);font-size:14px}
+
+/* El titulo de la seccion (Periodos / Formato) dentro del modal */
+#plan-portal-container .kair-modal__label{
+  font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--kair-text-3);margin:18px 0 8px;
+}
+
+@media (max-width:560px){
+  #plan-portal-container .kair-years{grid-template-columns:1fr}
+}

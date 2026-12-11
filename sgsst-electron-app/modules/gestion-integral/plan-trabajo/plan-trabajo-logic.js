@@ -25,7 +25,7 @@ class PlanTrabajoComponent {
 
         // Cargar el HTML del portal
         try {
-            const response = await fetch(`./modules/gestion-integral/plan-trabajo/plan-home.html?v=PLAN-20261210-v2-informe`);
+            const response = await fetch(`./modules/gestion-integral/plan-trabajo/plan-home.html?v=PLAN-20261210-v5-informe`);
             if (response.ok) {
                 const html = await response.text();
                 portalContainer.innerHTML = html;
@@ -49,7 +49,7 @@ class PlanTrabajoComponent {
 
     // Cargar el JS del portal dinámicamente
     const script = document.createElement('script');
-    script.src = './modules/gestion-integral/plan-trabajo/plan-home.js?v=PLAN-20261210-v3-informe';
+    script.src = './modules/gestion-integral/plan-trabajo/plan-home.js?v=PLAN-20261210-v9-informe';
     script.onload = () => {
       console.log('[PlanTrabajoComponent] plan-home.js cargado');
     };
@@ -74,25 +74,32 @@ class PlanTrabajoComponent {
     iframe.style.height = '100vh';
     iframe.style.border = 'none';
 
-    const viewerUrl = `./modules/gestion-integral/plan-trabajo/plan-view.html?v=PLAN-20261210-v20-informe&company=${encodeURIComponent(this.companyName)}&module=${encodeURIComponent(this.moduleName)}&submodule=${encodeURIComponent(this.submoduleName)}`;
+    const viewerUrl = `./modules/gestion-integral/plan-trabajo/plan-view.html?v=PLAN-20261210-v22-plan&company=${encodeURIComponent(this.companyName)}&module=${encodeURIComponent(this.moduleName)}&submodule=${encodeURIComponent(this.submoduleName)}`;
     iframe.src = viewerUrl;
 
     this.container.appendChild(iframe);
   }
 
   /**
-   * 📦1183 · El Informe Gerencial: la MISMA vista del cronograma, abierta
-   * en la pestaña del informe (los datos ya estan calculados alla; una
-   * segunda pantalla volveria a contarlos y podria contradecirla).
+   * 📦1190 · El Informe Gerencial tiene SU PROPIA pantalla (plan-informe.html).
+   * Antes era una pestana dentro de la vista del cronograma; el owner pidio
+   * que "viva solo". El dato NO se calcula dos veces: las dos pantallas
+   * cargan el mismo motor (plan-datos.js), asi que los numeros coinciden.
    */
-  async enterInformeGerencial() {
+  async enterInformeGerencial(aniosExport) {
     this.container.innerHTML = '';
     window.planPortalComponent = this;
     const iframe = document.createElement('iframe');
     iframe.style.width = '100%';
     iframe.style.height = '100vh';
     iframe.style.border = 'none';
-    const viewerUrl = `./modules/gestion-integral/plan-trabajo/plan-view.html?v=PLAN-20261210-v20-informe&company=${encodeURIComponent(this.companyName)}&module=${encodeURIComponent(this.moduleName)}&submodule=${encodeURIComponent(this.submoduleName)}&vista=informe`;
+    let viewerUrl = `./modules/gestion-integral/plan-trabajo/plan-informe.html?v=PLAN-20261210-v5-informe&company=${encodeURIComponent(this.companyName)}&module=${encodeURIComponent(this.moduleName)}&submodule=${encodeURIComponent(this.submoduleName)}`;
+    /* 📦1192 · El portal puede pedir la exportacion de VARIOS periodos: la
+       pantalla del Informe arma un PDF por cada ano (es la que tiene el dato
+       y el calculo, no el portal). */
+    if (aniosExport && aniosExport.length) {
+      viewerUrl += '&exportar=' + encodeURIComponent(aniosExport.join(','));
+    }
     iframe.src = viewerUrl;
     this.container.appendChild(iframe);
   }

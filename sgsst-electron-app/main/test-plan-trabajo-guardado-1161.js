@@ -45,6 +45,8 @@ const vm = require('vm');
 
 const ROOT = path.join(__dirname, '..');
 const F_PLAN = path.join(ROOT, 'modules', 'gestion-integral', 'plan-trabajo', 'plan-view.html');
+/* 📦1190 · cargarAnio vive en el motor compartido (plan-datos.js). */
+const F_DATOS = path.join(ROOT, 'modules', 'gestion-integral', 'plan-trabajo', 'plan-datos.js');
 const F_MAIN = path.join(ROOT, 'main.js');
 const F_RENDERER = path.join(ROOT, 'renderer.js');
 const HTMLS = {
@@ -82,9 +84,13 @@ function extraerBloque(src, nombre) {
   return '';
 }
 
-function bloquesDelPlan(src) {
-  return ['saveToExcel', 'persistEstadoMes', 'cargarAnio']
-    .map(n => extraerBloque(src, n)).filter(Boolean).join('\n');
+/* 📦1190 · El guardado y el persistido son de la vista; cargarAnio es del
+   motor compartido (plan-datos.js), que ahora usan las DOS pantallas. */
+function bloquesDelPlan(srcVista, srcDatos) {
+  const deLaVista = ['saveToExcel', 'persistEstadoMes']
+    .map(n => extraerBloque(srcVista, n)).filter(Boolean).join('\n');
+  const delMotor = extraerBloque(srcDatos, 'cargarAnio');
+  return deLaVista + '\n' + delMotor;
 }
 
 function armarVm(bloques, fx) {
@@ -120,11 +126,11 @@ function realBase(nombreArchivo) {
 
 /* ── La evaluación (corre sobre cualquier par de fuentes: la real o la mutada) ── */
 
-async function evaluar(planSrc, mainSrc, htmls, rendererSrc) {
+async function evaluar(planSrc, mainSrc, htmls, rendererSrc, datosSrc) {
   const checks = [];
   const ok = (name, cond, extra) => checks.push({ name: name, ok: !!cond, extra: extra });
 
-  const bloques = bloquesDelPlan(planSrc);
+  const bloques = bloquesDelPlan(planSrc, datosSrc);
   ok('A0 se encontraron las 3 funciones del modulo', bloques.split('\n').length > 40, 'bloques: ' + bloques.length);
 
   /* ── A y B: el nombre real del archivo y el fallo sin promesa suelta ── */
@@ -295,6 +301,7 @@ function mutar(texto, de, a) {
 
 (async function () {
   const planSrc = fs.readFileSync(F_PLAN, 'utf8');
+  const datosSrc = fs.readFileSync(F_DATOS, 'utf8');
   const mainSrc = fs.readFileSync(F_MAIN, 'utf8');
   const rendererSrc = fs.readFileSync(F_RENDERER, 'utf8');
   const htmls = {
@@ -305,7 +312,7 @@ function mutar(texto, de, a) {
     inducciones: fs.readFileSync(HTMLS.inducciones, 'utf8')
   };
 
-  const checks = await evaluar(planSrc, mainSrc, htmls, rendererSrc);
+  const checks = await evaluar(planSrc, mainSrc, htmls, rendererSrc, datosSrc);
 
   /* ── G: las mordidas ──────────────────────────────────────────────────── */
   const MORDIDAS = [
@@ -340,14 +347,14 @@ function mutar(texto, de, a) {
       n: 'la reparación se vuelve a intentar con cualquier archivo',
       quieto: 'D1',
       aplicar: function (f) {
-        f.plan = mutar(f.plan, "if (/\\.xlsx$/i.test(fileName)){", "if (true){");
+        f.datos = mutar(f.datos, "if (/\\.xlsx$/i.test(fileName)){", "if (true){");
       }
     },
     {
       n: 'la reparación deja de correr con los .xlsx',
       quieto: 'D3',
       aplicar: function (f) {
-        f.plan = mutar(f.plan, "if (/\\.xlsx$/i.test(fileName)){", "if (false){");
+        f.datos = mutar(f.datos, "if (/\\.xlsx$/i.test(fileName)){", "if (false){");
       }
     },
     {
@@ -405,7 +412,7 @@ function mutar(texto, de, a) {
 
   let mordidasVacias = 0, mordidasMuertas = 0;
   for (const m of MORDIDAS) {
-    const copia = { plan: planSrc, main: mainSrc, renderer: rendererSrc, htmls: Object.assign({}, htmls) };
+    const copia = { plan: planSrc, datos: datosSrc, main: mainSrc, renderer: rendererSrc, htmls: Object.assign({}, htmls) };
     try {
       m.aplicar(copia);
     } catch (e) {
@@ -415,7 +422,7 @@ function mutar(texto, de, a) {
     }
     let ev;
     try {
-      ev = await evaluar(copia.plan, copia.main, copia.htmls, copia.renderer);
+      ev = await evaluar(copia.plan, copia.main, copia.htmls, copia.renderer, copia.datos);
     } catch (e) {
       console.log('FAIL MORDIDA NO MUERDE (no se pudo evaluar: ' + m.n + '): ' + e.message);
       continue;

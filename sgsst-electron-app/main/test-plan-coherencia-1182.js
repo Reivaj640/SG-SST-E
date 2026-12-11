@@ -48,6 +48,8 @@ const leer = rel => fs.readFileSync(path.join(APP, rel), 'utf8');
 
 const ORIGINAL = {
     vista: leer('modules/gestion-integral/plan-trabajo/plan-view.html'),
+    datos: leer('modules/gestion-integral/plan-trabajo/plan-datos.js'),
+    informe: leer('modules/gestion-integral/plan-trabajo/plan-informe.html'),
     logica: leer('modules/gestion-integral/plan-trabajo/plan-trabajo-logic.js'),
     idx: leer('index.html'),
     main: leer('main.js'),
@@ -121,8 +123,12 @@ const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'O
 const ANIO = new Date().getFullYear();
 const MES_ACTUAL = new Date().getMonth();
 
+/* 📦1190 · El motor (esc, buildArbol, computeDerived) vive en plan-datos.js:
+   lo comparten el tablero y el informe, para que el KPI se calcule UNA vez.
+   El resto de las funciones son del tablero. */
+const FN_MOTOR = ['esc', 'buildArbol', 'computeDerived'];
 const FN_VISTA = [
-    'esc', 'buildArbol', 'computeDerived', 'escala', 'el', 'rowHtml', 'makeTip',
+    'escala', 'el', 'rowHtml', 'makeTip',
     'renderEstado', 'renderAvance', 'renderTrim', 'renderMes', 'renderCat', 'renderRadar',
     'renderCharts', 'renderHero', 'refreshRadarCards', 'serieKpi', 'curvaPlanSVG',
     'setChipKpi', 'pintarCurvasKpi', 'pintarKpiCards', 'pintarSinProgramar', 'refreshDashboard'
@@ -186,11 +192,11 @@ const ESPERADO = {
     ]
 };
 
-function montar(src) {
+function montar(F) {
     if (!JSDOM) return { ok: false, detalle: 'jsdom no esta disponible' };
     let dom = null;
     try {
-        dom = new JSDOM(src, { runScripts: 'outside-only', url: 'http://localhost/' });
+        dom = new JSDOM(F.vista, { runScripts: 'outside-only', url: 'http://localhost/' });
     } catch (e) {
         return { ok: false, detalle: 'jsdom no pudo crear el DOM: ' + (e && e.message) };
     }
@@ -198,7 +204,7 @@ function montar(src) {
     const d = w.document;
     let codigo = '';
     try {
-        codigo = extraerFns(src, FN_VISTA);
+        codigo = extraerFns(F.datos, FN_MOTOR) + '\n' + extraerFns(F.vista, FN_VISTA);
     } catch (e) {
         return { ok: false, detalle: 'no se pudo extraer el bloque: ' + e.message };
     }
@@ -316,7 +322,7 @@ async function evaluar(F) {
     };
 
     /* ══ 1 · EL DATO: la pantalla montada con el fixture ══ */
-    const M = montar(F.vista);
+    const M = montar(F);
     ok('1) la pantalla se monta con el plan del fixture', M.ok, M.detalle || '');
     if (!M.ok) {
         return { total: checks.length, checks: checks, rojos: checks.filter(c => !c.c).map(c => c.n + (c.e ? '  [' + c.e + ']' : '')) };
@@ -487,7 +493,7 @@ async function evaluar(F) {
         v.indexOf("toast('El filtro de vencidas (87)") === -1 &&
         v.indexOf("toast(KPI.vencidas + ' celdas vencidas") !== -1);
     ok('34) la marca se normaliza en buildArbol (una sola vez)',
-        v.indexOf("var marca = String(v == null ? '' : v).trim().toUpperCase();") !== -1);
+        F.datos.indexOf("var marca = String(v == null ? '' : v).trim().toUpperCase();") !== -1);
     ok('35) los cinco ejes salen de escala() y no de un numero fijo',
         (v.match(/var eje = escala\(/g) || []).length === 5 &&
         v.indexOf('var max = 72, step = 8;') === -1 &&
@@ -544,11 +550,28 @@ async function evaluar(F) {
     ok('48) el sello del index no retrocede',
         /^PLAN-\d{8}-/.test(selloLogica) && Number(selloLogica.slice(5, 13)) >= 20261210, selloLogica);
     ok('49) cada archivo conserva su EOL',
-        eolDe(F.vista) === 'LF' && eolDe(F.logica) === 'CRLF' && eolDe(F.idx) === 'LF' &&
+        eolDe(F.vista) === 'LF' && eolDe(F.datos) === 'LF' && eolDe(F.informe) === 'LF' &&
+        eolDe(F.logica) === 'CRLF' && eolDe(F.idx) === 'LF' &&
         eolDe(F.main) === 'LF' && eolDe(F.home) === 'LF',
-        [eolDe(F.vista), eolDe(F.logica), eolDe(F.idx), eolDe(F.main), eolDe(F.home)].join(' | '));
-    const malas = barrido(F.vista).concat(barrido(F.main), barrido(F.home), barrido(F.logica), barrido(F.idx));
+        [eolDe(F.vista), eolDe(F.datos), eolDe(F.informe), eolDe(F.logica), eolDe(F.idx), eolDe(F.main), eolDe(F.home)].join(' | '));
+    const malas = barrido(F.vista).concat(barrido(F.datos), barrido(F.informe), barrido(F.main), barrido(F.home), barrido(F.logica), barrido(F.idx));
     ok('50) sin CJK, cirilico ni hangul en lo que se toco', malas.length === 0, malas.join(','));
+
+    /* ══ 6 · 📦1190 · EL INFORME CUENTA LO MISMO QUE EL TABLERO ══ */
+    /* El informe es otra pantalla, pero el DATO es el mismo: las dos cargan
+       el motor compartido (plan-datos.js). Si el KPI se calculara dos veces,
+       un dia los dos contarian distinto. */
+    const selloVista = (F.vista.match(/plan-datos\.js\?v=([^"']+)/) || [])[1] || '';
+    const selloInforme = (F.informe.match(/plan-datos\.js\?v=([^"']+)/) || [])[1] || '';
+    ok('51) el tablero y el informe cargan el MISMO motor de datos',
+        !!selloVista && selloVista === selloInforme &&
+        F.vista.indexOf('./plan-datos.js?v=') !== -1 &&
+        F.informe.indexOf('./plan-datos.js?v=') !== -1,
+        'tablero=' + selloVista + ' informe=' + selloInforme);
+    ok('52) el KPI se calcula en UN solo lugar (plan-datos.js)',
+        F.datos.indexOf('function computeDerived') !== -1 &&
+        F.vista.indexOf('function computeDerived') === -1 &&
+        F.informe.indexOf('function computeDerived') === -1);
 
     return {
         total: checks.length,
@@ -565,7 +588,7 @@ function construirMordidas() {
         {
             nombre: 'buildArbol vuelve a descartar la marca en minuscula',
             muta: function (A) {
-                A.vista = mutar(A.vista,
+                A.datos = mutar(A.datos,
                     "        var marca = String(v == null ? '' : v).trim().toUpperCase();\n" +
                     "        if (marca === 'C' || marca === 'P') act.est[i + 1] = marca;",
                     "        if (v === 'C' || v === 'P') act.est[i + 1] = v;");
@@ -574,7 +597,7 @@ function construirMordidas() {
         {
             nombre: 'la fila de encabezado se cuenta como actividad',
             muta: function (A) {
-                A.vista = mutar(A.vista,
+                A.datos = mutar(A.datos,
                     /* 📦1186 · El ancla apunta al bloque de buildArbol CON SU
                        SIGUIENTE linea: la condicion "it.type === 'activity'"
                        ahora tambien existe en rutasDeActividades(), y un ancla
@@ -589,13 +612,13 @@ function construirMordidas() {
         {
             nombre: 'las barras dejan de sumar el total de actividades',
             muta: function (A) {
-                A.vista = mutar(A.vista, '      actsTotal++;', '      /* nada */');
+                A.datos = mutar(A.datos, '      actsTotal++;', '      /* nada */');
             }
         },
         {
             nombre: 'la barra de cumplidas cuenta cualquier marca',
             muta: function (A) {
-                A.vista = mutar(A.vista,
+                A.datos = mutar(A.datos,
                     '      if (tieneC) actsConAvance++;',
                     '      if (tieneC || tieneP) actsConAvance++;');
             }
