@@ -262,9 +262,14 @@ FakeDate.prototype.toString = function () { return '2026-11-28'; };
 // -- El JS REAL, ejecutado en un vm -----------------------------------------
 const FUNCIONES = ['serieKpi', 'curvaPlanSVG', 'setChipKpi', 'pintarCurvasKpi', 'pintarKpiCards', 'initKpiFoots', 'irAKpi'];
 
-function jsParaVm(src) {
+function jsParaVm(src, motor) {
     let out = '';
     const faltan = [];
+    /* 📦1199 · La regla de los meses ya cerrados vive en el motor compartido
+       (plan-datos.js) y el tablero la usa: el vm la trae del codigo REAL. */
+    const regla = extraerFuncion(motor || '', 'mesesCerradosDe');
+    if (!regla) return { error: 'no se encontro mesesCerradosDe en el motor' };
+    out += regla + '\n';
     FUNCIONES.forEach(function (n) {
         const f = extraerFuncion(src, n);
         if (!f) { faltan.push(n); return; }
@@ -274,9 +279,9 @@ function jsParaVm(src) {
     return { js: out };
 }
 
-function ejecutarVm(src, fixture) {
+function ejecutarVm(src, fixture, motor) {
     const f = fixture || {};
-    const armado = jsParaVm(src);
+    const armado = jsParaVm(src, motor);
     if (armado.error) return { error: armado.error };
 
     const ids = ['kpi-chip-anio', 'kpi-chip-pct', 'kpi-chip-rest', 'kpi-chip-venc', 'kpi-desc-venc',
@@ -499,7 +504,7 @@ async function correr(plan, logic, datos, informe) {
     const coherente = {
         kpi: { programadas: 254, realizadas: 119, pendientes: 135, vencidas: 87, pct: 47 }
     };
-    const rA = ejecutarVm(src, coherente);
+    const rA = ejecutarVm(src, coherente, datos);
     ok('4) el JS real se ejecuta sin errores', !rA.error, rA.error || '');
     if (!rA.error) {
         ok('4) la serie de programadas SUMA el numero de su tarjeta',
@@ -572,7 +577,7 @@ async function correr(plan, logic, datos, informe) {
     const incoherente = {
         kpi: { programadas: 254, realizadas: 119, pendientes: 135, vencidas: 41, pct: 47 }
     };
-    const rB = ejecutarVm(src, incoherente);
+    const rB = ejecutarVm(src, incoherente, datos);
     ok('5) el JS real se ejecuta con el dato incoherente', !rB.error, rB.error || '');
     if (!rB.error) {
         ok('5) si la serie no suma el numero, NO se declara desglose',

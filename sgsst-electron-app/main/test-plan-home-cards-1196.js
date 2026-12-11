@@ -263,8 +263,10 @@ function evaluar(F) {
     ok('22) los sellos de cache subieron',
         F.logic.indexOf('plan-home.html?v=PLAN-20261210-v8-informe') !== -1 &&
         F.homeHtml.indexOf('plan-modal.css?v=PLAN-20261210-v4-modal') !== -1 &&
-        F.logic.indexOf('plan-view.html?v=PLAN-20261210-v23-plan') !== -1 &&
-        F.idx.indexOf('plan-trabajo-logic.js?v=PLAN-20261210-v26-informe') !== -1,
+        /* 📦1199 · Los sellos de los iframes y del index subieron con la
+           ronda del corte (el tablero v23 -> v24, la logica v26 -> v27). */
+        F.logic.indexOf('plan-view.html?v=PLAN-20261210-v24-plan') !== -1 &&
+        F.idx.indexOf('plan-trabajo-logic.js?v=PLAN-20261210-v27-informe') !== -1,
         'home=' + ((F.logic.match(/plan-home\.html\?v=([^&"']+)/) || [])[1]) +
         ' modal=' + ((F.homeHtml.match(/plan-modal\.css\?v=([^"']+)/) || [])[1]) +
         ' tablero=' + ((F.logic.match(/plan-view\.html\?v=([^&"']+)/) || [])[1]) +

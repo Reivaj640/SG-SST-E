@@ -381,6 +381,9 @@ function pieFinal(doc, fuentes) {
 async function construirInformePdf(datos) {
   var d = datos || {};
   var k = d.kpi || {};
+  /* 📦1199 · El corte (lo que ya debía estar hecho a esta fecha): el PDF
+     lo DIBUJA, no lo calcula. */
+  var a = d.aLaFecha || { aplica: false, pct: null, celdas: 0, ejecutadas: 0, pendientes: 0 };
 
   var doc = await PDFDocument.create();
   var normal = await doc.embedFont(StandardFonts.Helvetica);
@@ -433,6 +436,8 @@ async function construirInformePdf(datos) {
     { label: 'Celdas pendientes', valor: String(k.pendientes || 0), nota: 'marcadas como pendientes', color: COLOR.ambar },
     { label: 'Celdas vencidas', valor: String(k.vencidas || 0), nota: 'en meses ya cerrados', color: COLOR.rojo },
     { label: '% de ejecución', valor: String(k.pct || 0) + '%', nota: 'sobre las celdas con marca', color: COLOR.azul },
+    /* 📦1199 · El corte: de lo que ya debía estar hecho a esta fecha. */
+    { label: 'Cumplimiento a la fecha', valor: a.aplica ? (a.pct + '%') : '—', nota: a.aplica ? ('de ' + a.ejecutadas + ' de ' + a.celdas + ' celdas debidas') : 'todavía no había celdas debidas', color: a.aplica ? COLOR.verde : COLOR.gris },
     { label: 'Actividades', valor: String(k.actividades || 0), nota: (k.conAvance || 0) + ' con avance, ' + (k.soloPendientes || 0) + ' por cumplir, ' + (k.sinProgramar || 0) + ' sin marcar', color: COLOR.gris }
   ];
   indicadores(flujo, linea);
@@ -446,6 +451,11 @@ async function construirInformePdf(datos) {
   var totE = 0, totP = 0;
   (d.mensual || []).forEach(function (m) { totE += Number(m.e) || 0; totP += Number(m.p) || 0; });
   var totPct = (totE + totP) > 0 ? Math.round(totE / (totE + totP) * 100) : 0;
+  /* 📦1199 · El acumulado a la fecha va ANTES del TOTAL (el total del año
+     sigue siendo la última fila). */
+  if (a.aplica){
+    filasMes.push(['ACUMULADO A LA FECHA', String(a.ejecutadas), String(a.pendientes), String(a.pct) + '%']);
+  }
   filasMes.push(['TOTAL', String(totE), String(totP), String(totPct) + '%']);
   tabla(flujo, ['Mes', 'Ejecutadas', 'Pendientes', '% ejecución'],
     filasMes, [140, 130, 130, 120]);
@@ -487,6 +497,12 @@ async function construirInformePdf(datos) {
   /* ── 6 · Conclusion ── */
   seccion(flujo, '6 · Conclusión');
   parrafo(flujo, d.conclusion || '', 9.5);
+  /* 📦1199 · La NOTA DE CORTE: el PDF dice qué meses cuentan como
+     cerrados (la pantalla dice lo mismo: el texto viaja armado). */
+  if (d.corte && d.corte.texto){
+    flujo.y -= 6;
+    parrafo(flujo, d.corte.texto, 8.5);
+  }
 
   pieFinal(doc, fuentes);
 

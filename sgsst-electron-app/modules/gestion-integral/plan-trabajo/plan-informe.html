@@ -174,7 +174,13 @@ svg{display:block;flex-shrink:0}
   color:var(--kair-blue-text);
 }
 .kair-informe__sec-title::after{content:'';flex:1;height:1px;background:var(--kair-border)}
-.kair-informe__texto{margin:0;font-size:13.5px;line-height:1.62;color:var(--kair-text);max-width:74ch}
+/* 📦1199 · El texto del documento usa TODO el ancho de la columna, como las
+   tablas, las tarjetas y el pie (y como el PDF, cuyo texto ocupa todo el area
+   de la pagina). Con un tope de 74ch el parrafo se quedaba en 538 px dentro de
+   una columna de 918: el vacio de la derecha se leia como "aun le cabe mas
+   texto" (lo senalo el owner) y hacia que el texto quedara mas angosto que
+   todo lo demas del documento. */
+.kair-informe__texto{margin:0;font-size:13.5px;line-height:1.62;color:var(--kair-text)}
 
 /* 📦1183 · 3 por fila, igual que el PDF: el pantallazo y el documento se ven
    iguales. Con "auto-fit" quedaban 5 arriba y 1 sola abajo, que se ve como un
@@ -214,6 +220,10 @@ svg{display:block;flex-shrink:0}
    genérica y la última línea del plan (VERIFICACIÓN Y MEJORAMIENTO) salía
    en negrita y resaltada: se leía como si fuera el total. */
 .kair-informe__tabla--total tr:last-child td{font-weight:800;background:var(--kair-blue-soft);border-bottom:none}
+/* 📦1199 · La fila del ACUMULADO A LA FECHA: el corte de los meses ya
+   cerrados. NO es el total (ese es la última fila, con su regla): por eso
+   lleva su propia clase y no se confunde con él. */
+.kair-informe__tabla--total tr.kair-informe__fila-corte td{background:var(--kair-slate-soft);font-weight:700}
 
 /* 📦1187 · Las pendientes van en TARJETAS POR GRUPO: la tarjeta dice a que
    grupo pertenecen las actividades de adentro (grupo padre > subgrupo >
@@ -378,7 +388,7 @@ svg{display:block;flex-shrink:0}
 
 <!-- 📦1190 · El motor de datos es el MISMO que usa el tablero: por eso los
      dos dicen los mismos numeros. -->
-<script src="./plan-datos.js?v=PLAN-20261210-v1-datos"></script>
+<script src="./plan-datos.js?v=PLAN-20261210-v2-datos"></script>
 <script>
 /* ============================================================================
    K+AIR · Informe Gerencial (pantalla propia) · 📦1190
@@ -454,12 +464,48 @@ function actividadesDelPlan(){
   return out;
 }
 
-/* Los meses ya cerrados: el MISMO criterio que computeDerived (solo el ano en
-   curso cuenta vencidas; un plan de otro ano no trae). */
+/* 📦1199 · Los meses ya cerrados: la MISMA regla del motor compartido
+   (mesesCerradosDe). Antes esta pantalla tenía su PROPIA copia y solo
+   miraba "el plan es del año en curso": para un plan de un año ya
+   cerrado devolvía 0 y el informe decía que no había nada vencido,
+   cuando todas las pendientes de ese año lo están. */
 function mesesCerradosInforme(){
-  var now = new Date();
-  if (parseInt(anioSel, 10) !== now.getFullYear()) return 0;
-  return now.getMonth();
+  return mesesCerradosDe(anioSel);
+}
+
+/* 📦1199 · LA NOTA DE CORTE: el lector tiene que saber qué meses cuentan
+   como cerrados, o va a leer mal las pendientes del mes en curso (que
+   parecen incumplidas y no lo son). El texto se arma UNA vez y viaja al
+   PDF: la pantalla y el PDF tienen que decir lo mismo. */
+/* 📦1199 · Los meses cerrados DEL CORTE que se está reportando:
+   · En el dato real: la regla del motor (mesesCerradosDe).
+   · En la DEMO: la FOTO (su dataset es de un mes concreto y su literal de
+     "vencidas" lo dice). Si la nota usara el reloj, en diciembre diria
+     "11 meses" mientras la tarjeta dice 206 celdas de las cuales 87
+     pendientes: dos verdades que no encajan. */
+function mesesCerradosDelCorte(){
+  var k = KPI || {};
+  var a = k.aLaFecha || {};
+  if (REAL && REAL.demo && a.mesesCerrados !== undefined && a.mesesCerrados !== null){
+    return a.mesesCerrados;
+  }
+  return mesesCerradosInforme();
+}
+function textoCorteInforme(){
+  var y = parseInt(anioSel, 10);
+  var ahora = new Date();
+  if (y > ahora.getFullYear()){
+    return 'Este plan todavía no empieza: no hay meses cerrados y ninguna actividad está vencida.';
+  }
+  if (y < ahora.getFullYear()){
+    return 'El ' + y + ' ya terminó: sus ' + mesesCerradosDe(y) + ' meses están cerrados, así que TODAS las celdas pendientes de ese plan cuentan como vencidas.';
+  }
+  var n = mesesCerradosDelCorte();
+  var mes = MESES[n] || 'mes en curso';
+  if (n === 0){
+    return 'Estamos en ' + mes + ', el primer mes del plan: no hay meses cerrados y ninguna actividad está vencida.';
+  }
+  return 'El corte es el ' + mes + ': los ' + n + ' meses anteriores están cerrados y sus pendientes cuentan como vencidas. Las del mes en curso (' + mes + ') NO cuentan: todavía hay tiempo dentro del mes para cumplir.';
 }
 
 /* 📦1184 · TODAS las actividades pendientes del cronograma (las que tienen
@@ -531,6 +577,12 @@ function textoResumenInforme(){
     partes.push('Ninguna celda pendiente está en un mes ya cerrado.');
   }
   partes.push('De ' + k.actividades + ' actividades, ' + k.conAvance + ' tienen al menos un mes cumplido, ' + k.soloPendientes + ' solo tienen meses por cumplir y ' + k.sinProgramar + ' no tienen ningún mes marcado todavía.');
+  /* 📦1199 · El CORTE: de lo que ya debía estar hecho a esta fecha, ¿cuánto
+     se cumplió? Es el número que no castiga al plan que va bien. */
+  var a = k.aLaFecha || {};
+  if (a.aplica){
+    partes.push('De las ' + a.celdas + ' celdas que ya debían estar hechas, se cumplieron ' + a.ejecutadas + ' (' + a.pct + '%).');
+  }
   var peor = lineaConMenorAvanceInforme();
   if (peor) partes.push('La línea con menor avance es ' + peor.n + ', con ' + peor.pct + '% de ejecución.');
   return partes.join(' ');
@@ -538,8 +590,10 @@ function textoResumenInforme(){
 
 function textoConclusionInforme(){
   var k = KPI || {};
-  if (!k.programadas) return 'Sin datos: el plan no tiene celdas marcadas.';
-  if (k.vencidas > 0){
+  var txt = '';
+  if (!k.programadas){
+    txt = 'Sin datos: el plan no tiene celdas marcadas.';
+  } else if (k.vencidas > 0){
     var otras = k.pendientes - k.vencidas;
     var prio = k.vencidas === 1
       ? 'La prioridad inmediata es 1 celda pendiente en un mes ya cerrado: ya podía cumplirse.'
@@ -548,12 +602,20 @@ function textoConclusionInforme(){
       ? (otras === 1 ? 'La otra celda pendiente sigue dentro del periodo vigente.'
         : 'Las otras ' + otras + ' celdas pendientes siguen dentro del periodo vigente.')
       : 'No hay otras celdas pendientes dentro del periodo vigente.';
-    return 'El plan va en ' + k.pct + '% de ejecución. ' + prio + ' ' + resto;
+    txt = 'El plan va en ' + k.pct + '% de ejecución. ' + prio + ' ' + resto;
+  } else if (k.pendientes > 0){
+    txt = 'El plan va en ' + k.pct + '% de ejecución y ninguna celda pendiente está en un mes ya cerrado. Quedan ' + k.pendientes + ' celdas por ejecutar, dentro del periodo vigente.';
+  } else {
+    txt = 'El plan del ' + anioSel + ' está completo: las ' + k.programadas + ' celdas con marca están ejecutadas (' + k.pct + '%).';
   }
-  if (k.pendientes > 0){
-    return 'El plan va en ' + k.pct + '% de ejecución y ninguna celda pendiente está en un mes ya cerrado. Quedan ' + k.pendientes + ' celdas por ejecutar, dentro del periodo vigente.';
+  /* 📦1199 · El cumplimiento A LA FECHA: el número que no castiga al plan
+     que va bien (en diciembre, lo de diciembre todavía no debía estar
+     hecho). */
+  var a = k.aLaFecha || {};
+  if (a.aplica){
+    txt += ' A la fecha, el cumplimiento es de ' + a.pct + '% (' + a.ejecutadas + ' de ' + a.celdas + ' celdas que ya debían estar hechas).';
   }
-  return 'El plan del ' + anioSel + ' está completo: las ' + k.programadas + ' celdas con marca están ejecutadas (' + k.pct + '%).';
+  return txt;
 }
 
 /* 📦1189 · Las pendientes se agrupan por el GRUPO PADRE (nivel 1). Si ese
@@ -643,6 +705,9 @@ function datosParaInforme(){
     },
     resumen: textoResumenInforme(),
     conclusion: textoConclusionInforme(),
+    /* 📦1199 · El corte viaja al PDF: el PDF dibuja, no calcula. */
+    aLaFecha: (KPI && KPI.aLaFecha) || { mesesCerrados: 0, celdas: 0, ejecutadas: 0, pendientes: 0, pct: null, aplica: false },
+    corte: { mesesCerrados: mesesCerradosDelCorte(), texto: textoCorteInforme() },
     mensual: mensual,
     lineas: lineas,
     pendientes: pendientes,
@@ -655,6 +720,8 @@ function datosParaInforme(){
 function renderInforme(){
   var d = datosParaInforme();
   var k = d.kpi;
+  /* 📦1199 · El corte (lo que ya debía estar hecho a esta fecha). */
+  var a = d.aLaFecha || { aplica: false, pct: null, celdas: 0, ejecutadas: 0, pendientes: 0, mesesCerrados: 0 };
 
   var titulo = document.getElementById('inf-titulo');
   if (titulo) titulo.textContent = 'Plan de Trabajo Anual SST — ' + d.anio;
@@ -679,6 +746,8 @@ function renderInforme(){
       { l: 'Celdas pendientes', v: k.pendientes, n: 'marcadas como pendientes', c: 'amber' },
       { l: 'Celdas vencidas', v: k.vencidas, n: 'en meses ya cerrados', c: 'red' },
       { l: '% de ejecución', v: k.pct + '%', n: 'sobre las celdas con marca', c: '' },
+      /* 📦1199 · El corte: de lo que ya debía estar hecho a esta fecha. */
+      { l: 'Cumplimiento a la fecha', v: a.aplica ? a.pct + '%' : '—', n: a.aplica ? 'de lo que ya debía estar hecho (' + a.ejecutadas + ' de ' + a.celdas + ' celdas)' : 'todavía no había celdas debidas', c: a.aplica ? 'green' : 'slate' },
       { l: 'Actividades', v: k.actividades, n: k.conAvance + ' con avance · ' + k.soloPendientes + ' por cumplir · ' + k.sinProgramar + ' sin marcar', c: 'slate' }
     ];
     kpis.innerHTML = items.map(function(it){
@@ -699,6 +768,12 @@ function renderInforme(){
     d.mensual.forEach(function(m){
       hM += '<tr><td>' + m.mes + '</td><td>' + m.e + '</td><td>' + m.p + '</td><td>' + m.pct + '%</td></tr>';
     });
+    /* 📦1199 · El ACUMULADO A LA FECHA va ANTES del TOTAL: el total del
+       año sigue siendo la última fila (su regla de CSS), y el corte es
+       otra fila, con su propia clase. */
+    if (a.aplica){
+      hM += '<tr class="kair-informe__fila-corte"><td>ACUMULADO A LA FECHA</td><td>' + a.ejecutadas + '</td><td>' + a.pendientes + '</td><td>' + a.pct + '%</td></tr>';
+    }
     hM += '<tr><td>TOTAL</td><td>' + totE + '</td><td>' + totP + '</td><td>' + totPct + '%</td></tr></tbody>';
     tM.innerHTML = hM;
   }
@@ -783,7 +858,8 @@ function renderInforme(){
   if (pie){
     pie.textContent = 'Documento generado automáticamente por K+AIR el ' + d.generado
       + (d.archivo ? ' a partir del archivo ' + d.archivo : '')
-      + '. Las cifras corresponden a las celdas con marca del plan de trabajo.';
+      + '. Las cifras corresponden a las celdas con marca del plan de trabajo.'
+      + (d.corte && d.corte.texto ? ' ' + d.corte.texto : '');
   }
 }
 

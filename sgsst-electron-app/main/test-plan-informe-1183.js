@@ -190,7 +190,9 @@ try { JSDOM = require('jsdom').JSDOM; } catch (e) { JSDOM = null; }
      las dos pantallas, asi que el KPI se calcula UNA vez.
    · plan-view.html -> el TABLERO (graficas, dashboard, pestañas).
    · plan-informe.html -> el INFORME (el documento). */
-const FN_MOTOR = ['esc', 'buildArbol', 'computeDerived'];
+/* 📦1199 · La regla de los meses ya cerrados (mesesCerradosDe) es del motor:
+   el informe la usa, asi que el sandbox la tiene que tener. */
+const FN_MOTOR = ['esc', 'buildArbol', 'mesesCerradosDe', 'computeDerived'];
 const FN_TABLERO = [
     'escala', 'el', 'rowHtml', 'makeTip',
     'renderEstado', 'renderAvance', 'renderTrim', 'renderMes', 'renderCat', 'renderRadar',
@@ -199,7 +201,11 @@ const FN_TABLERO = [
     'switchTab'
 ];
 const FN_INFORME = [
-    'actividadesDelPlan', 'rutasDeActividades', 'mesesCerradosInforme', 'actividadesPendientesInforme',
+    'actividadesDelPlan', 'rutasDeActividades', 'mesesCerradosInforme',
+    /* 📦1199 · La NOTA DE CORTE (la arma una vez y viaja al PDF) y el corte
+       que ella usa (la foto en la demo, la regla del motor en el dato real). */
+    'mesesCerradosDelCorte', 'textoCorteInforme',
+    'actividadesPendientesInforme',
     'gruposDePendientesInforme', 'notaGrupoInforme',
     'pctLineaInforme', 'lineaConMenorAvanceInforme', 'textoResumenInforme',
     'textoConclusionInforme', 'datosParaInforme', 'renderInforme', 'descargarInforme'
@@ -430,7 +436,11 @@ async function evaluar(F) {
 
     /* -- La tabla mensual -- */
     const filasMes = d.querySelectorAll('#inf-mensual tbody tr');
-    ok('7) la tabla mensual tiene los 12 meses mas el TOTAL', filasMes.length === 13, 'filas=' + filasMes.length);
+    /* 📦1199 · La tabla mensual tiene los 12 meses + el ACUMULADO A LA FECHA
+       (el corte) + el TOTAL. El TOTAL sigue siendo la ultima fila. */
+    const aplicaCorte = !!(S.KPI && S.KPI.aLaFecha && S.KPI.aLaFecha.aplica);
+    ok('7) la tabla mensual tiene los 12 meses, mas el acumulado y mas el TOTAL',
+        filasMes.length === (aplicaCorte ? 14 : 13), 'filas=' + filasMes.length);
     let sumaE = 0, sumaP = 0;
     filasMes.forEach(function (f, i) {
         if (i < 12) {
@@ -441,7 +451,8 @@ async function evaluar(F) {
     });
     ok('8) los meses suman las celdas del plan (124 ejecutadas y 4 pendientes)',
         sumaE === ESPERADO.celdasC && sumaP === ESPERADO.celdasP, 'suma=' + sumaE + '/' + sumaP);
-    const totalRow = filasMes[12];
+    /* 📦1199 · El TOTAL es la ULTIMA fila: la del acumulado va antes. */
+    const totalRow = filasMes[filasMes.length - 1];
     const celdasTotal = totalRow ? totalRow.querySelectorAll('td') : [];
     ok('9) la fila TOTAL dice las mismas celdas que los meses',
         celdasTotal.length === 4 && Number(celdasTotal[1].textContent) === ESPERADO.celdasC &&
@@ -887,7 +898,8 @@ async function evaluar(F) {
         F.logica.indexOf('plan-informe.html') !== -1 &&
         F.logica.indexOf('&vista=informe') === -1);
     ok('27) el sello de la logica subio',
-        F.idx.indexOf('plan-trabajo-logic.js?v=PLAN-20261210-v26-informe') !== -1 &&
+        /* 📦1199 · El sello del index subio con la ronda del corte. */
+        F.idx.indexOf('plan-trabajo-logic.js?v=PLAN-20261210-v27-informe') !== -1 &&
         F.idx.indexOf('plan-trabajo-logic.js?v=PLAN-20261210-v25-informe') === -1,
         (F.idx.match(/plan-trabajo-logic\.js\?v=([^"']+)/) || [])[1]);
     /* 📦1183 · El sello del iframe se sube cada vez que cambia la vista: si
@@ -1047,7 +1059,7 @@ function construirMordidas() {
             nombre: 'la conclusion inventa vencidas',
             muta: function (A) {
                 A.informe = mutar(A.informe,
-                    "    return 'El plan va en ' + k.pct + '% de ejecución. ' + prio + ' ' + resto;",
+                    "    txt = 'El plan va en ' + k.pct + '% de ejecución. ' + prio + ' ' + resto;",
                     "    return 'El plan va en ' + k.pct + '% de ejecución. La prioridad inmediata son 9 celdas pendientes de meses ya cerrados.';");
             }
         },
@@ -1143,23 +1155,23 @@ function construirMordidas() {
             nombre: 'el informe vuelve a meterse dentro del tablero',
             muta: function (A) {
                 A.vista = mutar(A.vista,
-                    '<script src="./plan-datos.js?v=PLAN-20261210-v1-datos"></script>',
-                    '<script src="./plan-datos.js?v=PLAN-20261210-v1-datos"></script>\n<!-- el informe vuelve aca: <section id="view-informe" class="kair-informe__page"></section> -->');
+                    '<script src="./plan-datos.js?v=PLAN-20261210-v2-datos"></script>',
+                    '<script src="./plan-datos.js?v=PLAN-20261210-v2-datos"></script>\n<!-- el informe vuelve aca: <section id="view-informe" class="kair-informe__page"></section> -->');
             }
         },
         {
             nombre: 'las dos pantallas dejan de compartir el motor (el KPI se cuenta dos veces)',
             muta: function (A) {
                 A.informe = mutar(A.informe,
-                    '<script src="./plan-datos.js?v=PLAN-20261210-v1-datos"></script>',
-                    '<script src="./plan-datos-otro.js?v=PLAN-20261210-v1-datos"></script>');
+                    '<script src="./plan-datos.js?v=PLAN-20261210-v2-datos"></script>',
+                    '<script src="./plan-datos-otro.js?v=PLAN-20261210-v2-datos"></script>');
             }
         },
         {
             nombre: 'el tablero vuelve a una tercera pestana en vez de una pantalla propia',
             muta: function (A) {
                 A.logica = mutar(A.logica,
-                    'plan-informe.html?v=PLAN-20261210-v5-informe',
+                    'plan-informe.html?v=PLAN-20261210-v6-informe',
                     'plan-view.html?v=PLAN-20261210-v23-plan&vista=informe');
             }
         },

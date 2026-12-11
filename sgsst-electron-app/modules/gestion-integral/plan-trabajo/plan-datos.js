@@ -175,11 +175,37 @@ function buildArbol(items){
 
 /* ------- Indicadores y gr\u00e1ficas derivadas de los datos reales ------- */
 
+/* 📦1199 · LA REGLA DE LOS MESES YA CERRADOS. Una sola, y vive en el
+   motor COMPARTIDO: la usan el tablero y el informe. Si cada pantalla
+   tuviera la suya, un día dirían cosas distintas.
+     · Año EN CURSO: están cerrados los meses que YA PASARON. El mes en
+       curso NO está cerrado: todavía hay tiempo dentro del mes para
+       cumplir (trampa 374: un 0 inventado aquí sería una mentira).
+     · Año PASADO: los DOCE meses están cerrados (el año ya terminó).
+     · Año FUTURO: ninguno (todavía no empieza).
+   Antes la regla solo miraba "el plan es del año en curso": para un
+   plan de un año ya cerrado devolvía 0 meses cerrados, y el informe de
+   diciembre generado en enero decía que no había nada vencido, cuando
+   TODAS las pendientes de ese año lo están. */
+function mesesCerradosDe(anio){
+  var y = parseInt(anio, 10);
+  if (!y || isNaN(y)) return 0;
+  var actual = new Date().getFullYear();
+  if (y > actual) return 0;
+  if (y < actual) return 12;
+  return new Date().getMonth();
+}
+
 function computeDerived(){
   var year = String(anioSel);
-  var now = new Date();
-  var useOverdue = parseInt(year, 10) === now.getFullYear();
+  /* 📦1199 · La regla es UNA (mesesCerradosDe): el tablero y el informe
+     usan la misma, así que no pueden discrepar. */
+  var cerrados = mesesCerradosDe(year);
   var completed = 0, pending = 0, overdue = 0, marked = 0;
+  /* 📦1199 · El CORTE: lo que ya debía estar hecho a esta fecha (los
+     meses cerrados). Es el número que NO castiga al plan que va bien:
+     en diciembre, lo de diciembre todavía no tenía que estar hecho. */
+  var corteE = 0, corteP = 0;
   /* 📦1182 · Los tres estados de una ACTIVIDAD (no de una celda). */
   var actsTotal = 0, actsConAvance = 0, actsSoloPendientes = 0, actsSinProgramar = 0;
   POR_MES = MESES.map(function(){ return { e: 0, p: 0 }; });
@@ -191,10 +217,13 @@ function computeDerived(){
       Object.keys(a.est).forEach(function(k){
         var v = a.est[k], idx = parseInt(k, 10) - 1;
         if (idx < 0 || idx > 11) return;
-        if (v === 'C'){ completed++; marked++; POR_MES[idx].e++; ce++; tieneC = true; }
+        if (v === 'C'){
+          completed++; marked++; POR_MES[idx].e++; ce++; tieneC = true;
+          if (idx < cerrados) corteE++;
+        }
         else if (v === 'P'){
           pending++; marked++; POR_MES[idx].p++; cp++; tieneP = true;
-          if (useOverdue && idx < now.getMonth()) overdue++;
+          if (idx < cerrados){ overdue++; corteP++; }
         }
       });
       actsTotal++;
@@ -213,6 +242,20 @@ function computeDerived(){
     pendientes: pending,
     vencidas: overdue,
     pct: marked > 0 ? Math.round(completed / marked * 100) : 0,
+    /* 📦1199 · EL CORTE: de lo que ya debía estar hecho a esta fecha,
+       ¿cuánto se cumplió? El "% de ejecución" del año completo
+       incluye los meses que todavía no han terminado (en diciembre,
+       lo de diciembre todavía no debía estar hecho). "aplica: false" =
+       no hay nada que debiera estar hecho todavía (un plan que empieza,
+       o un año que no empieza): se DICE, no se inventa un 0. */
+    aLaFecha: {
+      mesesCerrados: cerrados,
+      celdas: corteE + corteP,
+      ejecutadas: corteE,
+      pendientes: corteP,
+      pct: (corteE + corteP) > 0 ? Math.round(corteE / (corteE + corteP) * 100) : null,
+      aplica: (corteE + corteP) > 0
+    },
     /* 📦1182 · El KPI es por CELDAS (cada mes de cada actividad cuenta 1).
        Los tres de abajo son por ACTIVIDAD y suman el total del plan: son
        los que pintan "Actividades por Estado". */
@@ -250,7 +293,13 @@ var DEMO_CATEGORIAS = [
   {n:'Higiene Industrial',                e:1,  p:3},
   {n:'Verificaci\u00f3n y Mejoramiento',      e:3,  p:7}
 ];
-var DEMO_KPI = { programadas:254, realizadas:119, pendientes:135, vencidas:87, pct:47, actividades:16, conAvance:12, soloPendientes:4, sinProgramar:0 };
+/* 📦1199 · La demo es una foto fija: sus "vencidas" (87) son las P de los
+   meses ya cerrados de ESE plan (Ene-Oct: el prefijo de las P del dataset,
+   lo fija el test 1194). Su CORTE es el de la foto: 119 C + 87 P = 206
+   celdas = 58%. La nota de corte lee el CORTE, no el reloj, para que la
+   tarjeta y la nota nunca se contradigan. */
+var DEMO_KPI = { programadas:254, realizadas:119, pendientes:135, vencidas:87, pct:47, actividades:16, conAvance:12, soloPendientes:4, sinProgramar:0,
+  aLaFecha: { mesesCerrados:10, celdas:206, ejecutadas:119, pendientes:87, pct:58, aplica:true } };
 var DEMO_ARBOL = [
   { tipo:'folder', nombre:'Medicina Preventiva y del Trabajo', abierto:true, hijos:[
     { id:1,  nombre:'Revisi\u00f3n y actualizaci\u00f3n de procedimientos', resp:'Profesional SST', obs:'', est:{2:'C',4:'C'} },
@@ -284,7 +333,8 @@ function applyDemoFallback(){
   POR_MES = DEMO_POR_MES.map(function(d){ return { e: d.e, p: d.p }; });
   ESTADOS_BARRAS = DEMO_ESTADOS_BARRAS.map(function(d){ return { n: d.n, v: d.v, t: d.t, def: d.def }; });
   CATEGORIAS = DEMO_CATEGORIAS.map(function(d){ return { n: d.n, e: d.e, p: d.p, sp: d.sp || 0 }; });
-  KPI = { programadas: DEMO_KPI.programadas, realizadas: DEMO_KPI.realizadas, pendientes: DEMO_KPI.pendientes, vencidas: DEMO_KPI.vencidas, pct: DEMO_KPI.pct, actividades: DEMO_KPI.actividades, conAvance: DEMO_KPI.conAvance, soloPendientes: DEMO_KPI.soloPendientes, sinProgramar: DEMO_KPI.sinProgramar };
+  KPI = { programadas: DEMO_KPI.programadas, realizadas: DEMO_KPI.realizadas, pendientes: DEMO_KPI.pendientes, vencidas: DEMO_KPI.vencidas, pct: DEMO_KPI.pct, actividades: DEMO_KPI.actividades, conAvance: DEMO_KPI.conAvance, soloPendientes: DEMO_KPI.soloPendientes, sinProgramar: DEMO_KPI.sinProgramar,
+    aLaFecha: DEMO_KPI.aLaFecha };
   ARBOL = DEMO_ARBOL;
   ANIOS = DEMO_ANIOS.slice();
   anioSel = ANIOS[0];

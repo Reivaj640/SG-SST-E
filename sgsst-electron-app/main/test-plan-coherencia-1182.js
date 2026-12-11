@@ -126,7 +126,9 @@ const MES_ACTUAL = new Date().getMonth();
 /* 📦1190 · El motor (esc, buildArbol, computeDerived) vive en plan-datos.js:
    lo comparten el tablero y el informe, para que el KPI se calcule UNA vez.
    El resto de las funciones son del tablero. */
-const FN_MOTOR = ['esc', 'buildArbol', 'computeDerived'];
+/* 📦1199 · La regla de los meses ya cerrados (mesesCerradosDe) es del motor:
+   la usa el tablero, asi que el sandbox la tiene que tener. */
+const FN_MOTOR = ['esc', 'buildArbol', 'mesesCerradosDe', 'computeDerived'];
 const FN_VISTA = [
     'escala', 'el', 'rowHtml', 'makeTip',
     'renderEstado', 'renderAvance', 'renderTrim', 'renderMes', 'renderCat', 'renderRadar',

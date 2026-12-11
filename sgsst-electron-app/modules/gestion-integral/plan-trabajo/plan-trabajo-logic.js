@@ -74,7 +74,7 @@ class PlanTrabajoComponent {
     iframe.style.height = '100vh';
     iframe.style.border = 'none';
 
-    const viewerUrl = `./modules/gestion-integral/plan-trabajo/plan-view.html?v=PLAN-20261210-v23-plan&company=${encodeURIComponent(this.companyName)}&module=${encodeURIComponent(this.moduleName)}&submodule=${encodeURIComponent(this.submoduleName)}`;
+    const viewerUrl = `./modules/gestion-integral/plan-trabajo/plan-view.html?v=PLAN-20261210-v24-plan&company=${encodeURIComponent(this.companyName)}&module=${encodeURIComponent(this.moduleName)}&submodule=${encodeURIComponent(this.submoduleName)}`;
     iframe.src = viewerUrl;
 
     this.container.appendChild(iframe);
@@ -93,7 +93,7 @@ class PlanTrabajoComponent {
     iframe.style.width = '100%';
     iframe.style.height = '100vh';
     iframe.style.border = 'none';
-    let viewerUrl = `./modules/gestion-integral/plan-trabajo/plan-informe.html?v=PLAN-20261210-v5-informe&company=${encodeURIComponent(this.companyName)}&module=${encodeURIComponent(this.moduleName)}&submodule=${encodeURIComponent(this.submoduleName)}`;
+    let viewerUrl = `./modules/gestion-integral/plan-trabajo/plan-informe.html?v=PLAN-20261210-v6-informe&company=${encodeURIComponent(this.companyName)}&module=${encodeURIComponent(this.moduleName)}&submodule=${encodeURIComponent(this.submoduleName)}`;
     /* 📦1192 · El portal puede pedir la exportacion de VARIOS periodos: la
        pantalla del Informe arma un PDF por cada ano (es la que tiene el dato
        y el calculo, no el portal). */

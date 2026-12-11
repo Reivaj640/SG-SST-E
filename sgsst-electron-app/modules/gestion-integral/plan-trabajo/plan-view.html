@@ -937,7 +937,7 @@ svg{display:block;flex-shrink:0}
 
 <!-- 📦1190 · El motor de datos vive en plan-datos.js: lo comparte con la
      pantalla del Informe Gerencial, para que los dos digan los MISMOS numeros. -->
-<script src="./plan-datos.js?v=PLAN-20261210-v1-datos"></script>
+<script src="./plan-datos.js?v=PLAN-20261210-v2-datos"></script>
 <script>
 /* ============================================================================
    K+AIR · Plan de Trabajo Anual SST — Datos demo coherentes + gráficas SVG
@@ -1828,11 +1828,13 @@ function serieKpi(){
     pend.push(p);
   }
   var venc = [];
-  var now = new Date();
-  if (parseInt(anioSel, 10) === now.getFullYear()){
-    var limite = now.getMonth();
-    for (var j = 0; j < limite && j < pend.length; j++) venc.push(pend[j]);
-  }
+  /* 📦1199 · LA REGLA DE LOS MESES YA CERRADOS es UNA y vive en el motor
+     compartido (mesesCerradosDe). Esta pantalla tenia su PROPIA copia y solo
+     miraba "el plan es del año en curso": para un plan de un año ya cerrado
+     la curva de vencidas se quedaba vacia mientras el KPI de arriba SI mostraba
+     las vencidas (los dos ya no pueden discrepar). */
+  var limite = mesesCerradosDe(anioSel);
+  for (var j = 0; j < limite && j < pend.length; j++) venc.push(pend[j]);
   var total = 0;
   for (var k = 0; k < venc.length; k++) total += venc[k];
   return {
