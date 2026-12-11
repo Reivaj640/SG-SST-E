@@ -524,6 +524,13 @@ svg{display:block;flex-shrink:0}
 .kair-informe__head{
   display:flex;align-items:flex-start;justify-content:space-between;gap:20px;flex-wrap:wrap;
   padding-bottom:18px;border-bottom:2px solid var(--kair-blue);
+  /* 📦1188 · El encabezado se PEGA al scroll del modulo (#plan-scroll): el
+     boton de "Descargar PDF" queda siempre a la vista mientras se lee el
+     documento (el owner lo pidio de nuevo porque, con el documento largo,
+     el boton se iba con el scroll). El fondo opaco evita que el texto que
+     pasa por debajo se asome. El techo del modulo (895/898) no se toca:
+     sigue scrolleando solo #plan-scroll. */
+  position:sticky;top:0;z-index:5;background:var(--kair-surface);
 }
 .kair-informe__kicker{
   display:block;font-size:10.5px;font-weight:800;letter-spacing:.14em;
@@ -579,8 +586,11 @@ svg{display:block;flex-shrink:0}
 .kair-informe__tabla th:nth-child(n+2),.kair-informe__tabla td:nth-child(n+2){
   text-align:right;font-variant-numeric:tabular-nums;
 }
-.kair-informe__tabla tr:last-child td{font-weight:800;background:var(--kair-hover);border-bottom:none}
-.kair-informe__tabla--total tr:last-child td{background:var(--kair-blue-soft)}
+/* 📦1188 · La ÚLTIMA fila de una tabla no es un total por definición: solo la
+   tabla que tiene fila TOTAL lo dice (clase --total). Antes esta regla era
+   genérica y la última línea del plan (VERIFICACIÓN Y MEJORAMIENTO) salía
+   en negrita y resaltada: se leía como si fuera el total. */
+.kair-informe__tabla--total tr:last-child td{font-weight:800;background:var(--kair-blue-soft);border-bottom:none}
 
 /* 📦1187 · Las pendientes van en TARJETAS POR GRUPO: la tarjeta dice a que
    grupo pertenecen las actividades de adentro (grupo padre > subgrupo >
@@ -592,6 +602,10 @@ svg{display:block;flex-shrink:0}
   border-radius:var(--kair-radius-sm);padding:13px 15px;background:var(--kair-surface);
 }
 .kair-informe__grupo--urgente{border-left-color:var(--kair-red)}
+/* 📦1189 · La tarjeta del PROGRAMA cuelga de la del grupo padre (por eso
+   va un poco metida), y la nota del padre avisa cuantos programas tiene. */
+.kair-informe__grupo--programa{margin-left:18px}
+.kair-informe__grupo-nota{margin:9px 0 0;font-size:11.5px;line-height:1.45;color:var(--kair-text-2)}
 .kair-informe__grupo-head{
   display:flex;align-items:flex-start;justify-content:space-between;gap:12px;
   padding-bottom:10px;border-bottom:1px solid var(--kair-border-soft);
@@ -1030,7 +1044,7 @@ svg{display:block;flex-shrink:0}
 
         <section class="kair-informe__sec">
           <h3 class="kair-informe__sec-title">3 · Comportamiento mes a mes</h3>
-          <table class="kair-informe__tabla" id="inf-mensual"></table>
+          <table class="kair-informe__tabla kair-informe__tabla--total" id="inf-mensual"></table>
         </section>
 
         <section class="kair-informe__sec">
@@ -2401,27 +2415,62 @@ function textoConclusionInforme(){
   return 'El plan del ' + anioSel + ' está completo: las ' + k.programadas + ' celdas con marca están ejecutadas (' + k.pct + '%).';
 }
 
-/* 📦1187 · Las pendientes se agrupan por su ruta (grupo padre > subgrupo >
-   fase): una TARJETA por grupo, con las actividades de adentro. El orden es
-   el de las pendientes (primero las que tienen meses ya cerrados).
+/* 📦1189 · Las pendientes se agrupan por el GRUPO PADRE (nivel 1). Si ese
+   padre tiene PROGRAMAS (nivel 2) con pendientes, cada programa es su
+   propia tarjeta: el padre avisa cuantos programas tiene. La fase (nivel 3)
+   ya no es un nivel de tarjeta: baja a la linea de cada actividad.
+   Cada pendiente sale UNA vez (la del padre, o la del programa).
+   El orden es el de las pendientes (primero las de meses ya cerrados).
    Acepta la lista ya armada para no calcularla dos veces. */
 function gruposDePendientesInforme(pendientes){
   var lista = pendientes || actividadesPendientesInforme();
-  var grupos = [], mapa = {};
+  var mapa = {}, padres = [], progs = {};
   lista.forEach(function(p){
     var ruta = (p.ruta || []).filter(function(r){ return !!r; });
-    var clave = ruta.join(' › ');
-    if (!mapa[clave]){
-      mapa[clave] = { ruta: ruta, clave: clave, items: [], nAct: 0, nCeldas: 0, urgentes: 0 };
-      grupos.push(mapa[clave]);
+    var padre = ruta[0] || 'SIN GRUPO PADRE';
+    var prog = ruta.length > 1 ? ruta[1] : '';
+    var claveP = 'P|' + padre;
+    if (!mapa[claveP]){
+      mapa[claveP] = { ruta: [padre], nivel: 'padre', items: [], nAct: 0, nCeldas: 0, urgentes: 0, programas: 0, nota: '' };
+      padres.push(padre);
     }
-    var g = mapa[clave];
-    g.items.push(p);
-    g.nAct++;
-    g.nCeldas += Number(p.n) || 0;
-    if (p.cerradas > 0) g.urgentes++;
+    var destino = mapa[claveP];
+    if (prog){
+      var claveG = claveP + '|' + prog;
+      if (!mapa[claveG]){
+        mapa[claveG] = { ruta: [padre, prog], nivel: 'programa', items: [], nAct: 0, nCeldas: 0, urgentes: 0, programas: 0, nota: '' };
+        if (!progs[padre]) progs[padre] = [];
+        progs[padre].push(prog);
+      }
+      destino = mapa[claveG];
+    }
+    destino.items.push(p);
+    destino.nAct++;
+    destino.nCeldas += Number(p.n) || 0;
+    if (p.cerradas > 0) destino.urgentes++;
+  });
+  var grupos = [];
+  padres.forEach(function(padre){
+    var g = mapa['P|' + padre];
+    g.programas = (progs[padre] || []).length;
+    g.nota = notaGrupoInforme(g);
+    grupos.push(g);
+    (progs[padre] || []).forEach(function(prog){
+      var gp = mapa['P|' + padre + '|' + prog];
+      gp.nota = '';
+      grupos.push(gp);
+    });
   });
   return grupos;
+}
+
+/* 📦1189 · La NOTA del grupo padre: avisa cuantos programas tiene con
+   pendientes. El texto se arma UNA vez, aqui, para que la pantalla y el PDF
+   digan exactamente lo mismo. */
+function notaGrupoInforme(g){
+  if (!g || g.nivel !== 'padre' || !g.programas) return '';
+  var p = g.programas === 1 ? '1 programa con pendientes' : g.programas + ' programas con pendientes';
+  return g.nAct ? p : 'Sin actividad propia pendiente · ' + p;
 }
 
 /* El objeto que viaja al proceso principal para armar el PDF. */
@@ -2555,13 +2604,24 @@ function renderInforme(){
                 + '<span class="' + (i === ruta.length - 1 ? 'kair-informe__grupo-final' : 'kair-informe__grupo-prev') + '">' + esc(r) + '</span>';
             }).join('')
           + '</div>';
-        var cuenta = '<span class="kair-informe__grupo-n">' + g.nAct + ' act. · '
-          + g.nCeldas + (g.nCeldas === 1 ? ' celda' : ' celdas') + '</span>';
-        hC += '<section class="kair-informe__grupo' + (g.urgentes > 0 ? ' kair-informe__grupo--urgente' : '') + '">'
+        /* 📦1189 · La cuenta SOLO si la tarjeta tiene actividades: un grupo
+           padre sin actividad propia no puede decir "0 act. · 0 celdas"
+           (suena a que no tiene nada pendiente): su nota lo explica. */
+        var cuenta = g.nAct
+          ? '<span class="kair-informe__grupo-n">' + g.nAct + ' act. · '
+            + g.nCeldas + (g.nCeldas === 1 ? ' celda' : ' celdas') + '</span>'
+          : '';
+        hC += '<section class="kair-informe__grupo' + (g.urgentes > 0 ? ' kair-informe__grupo--urgente' : '')
+          + (g.nivel === 'programa' ? ' kair-informe__grupo--programa' : '') + '">'
           + '<header class="kair-informe__grupo-head">' + cabeza + cuenta + '</header>'
+          + (g.nota ? '<p class="kair-informe__grupo-nota">' + esc(g.nota) + '</p>' : '')
           + '<ul class="kair-informe__pendientes">';
         (g.items || []).forEach(function(x){
-          var meta = esc(x.resp) + (x.meses.length ? ' · ' + x.meses.join(', ') : '');
+          /* 📦1189 · La fase (nivel 3) ya no es un nivel de tarjeta: se dice
+             en la linea de la actividad, para no perderla. */
+          var fase = (x.ruta || [])[2] || '';
+          var meta = esc(x.resp) + (fase ? ' · ' + esc(fase) : '')
+            + (x.meses.length ? ' · ' + x.meses.join(', ') : '');
           var tag = x.cerradas > 0 ? '<span class="kair-informe__pendiente-vencida">mes ya cerrado</span>' : '';
           hC += '<li class="kair-informe__pendiente' + (x.cerradas > 0 ? '' : ' kair-informe__pendiente--enplazo') + '">'
             + '<div><div class="kair-informe__pendiente-nombre">' + esc(x.nombre) + '</div>'

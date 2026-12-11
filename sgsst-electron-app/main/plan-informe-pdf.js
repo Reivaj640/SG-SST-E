@@ -239,22 +239,42 @@ function gruposDePendientes(flujo, grupos) {
   (grupos || []).forEach(function (g) {
     var ruta = (g.ruta || []).filter(function (r) { return !!r; });
     var nCeldas = Number(g.nCeldas) || 0;
-    var cuenta = (Number(g.nAct) || (g.items || []).length) + ' act. · '
-      + nCeldas + (nCeldas === 1 ? ' celda' : ' celdas');
-    var anchoCuenta = flujo.fuentes.bold.widthOfTextAtSize(cuenta, 8);
-    var titulos = ruta.length
-      ? envolver(ruta.join('  ›  '), flujo.fuentes.bold, 9.5, Math.max(160, anchoTotal - anchoCuenta - 14))
-      : [];
+    var nAct = Number(g.nAct) || (g.items || []).length;
+    /* 📦1189 · Un grupo sin actividad propia NO dice "0 act. · 0 celdas":
+       suena a que no tiene nada pendiente. Su NOTA lo explica. */
+    var cuenta = nAct > 0
+      ? nAct + ' act. · ' + nCeldas + (nCeldas === 1 ? ' celda' : ' celdas')
+      : '';
+    var anchoCuenta = cuenta ? flujo.fuentes.bold.widthOfTextAtSize(cuenta, 8) : 0;
+    var anchoDisp = Math.max(160, anchoTotal - anchoCuenta - 14);
+    var titulos = ruta.length ? envolver(ruta.join('  ›  '), flujo.fuentes.bold, 9.5, anchoDisp) : [];
     asegurar(flujo, titulos.length * 12 + 30);
     /* La cuenta va al LADO del titulo del grupo, nunca debajo. */
     if (titulos.length){
-      flujo.pagina.drawText(titulos[0], {
-        x: PAGINA.margen, y: flujo.y, size: 9.5, font: flujo.fuentes.bold, color: COLOR.tinta
-      });
-      flujo.pagina.drawText(cuenta, {
-        x: PAGINA.w - PAGINA.margen - anchoCuenta, y: flujo.y, size: 8,
-        font: flujo.fuentes.bold, color: COLOR.gris
-      });
+      /* El grupo padre en gris y el programa en negrita: se ve de quien es. */
+      var sep = '  ›  ';
+      var anchoPrevio = ruta.length === 2
+        ? flujo.fuentes.normal.widthOfTextAtSize(ruta[0] + sep, 9.5)
+        : 0;
+      if (ruta.length === 2 && titulos.length === 1
+          && anchoPrevio + flujo.fuentes.bold.widthOfTextAtSize(ruta[1], 9.5) <= anchoDisp){
+        flujo.pagina.drawText(ruta[0] + sep, {
+          x: PAGINA.margen, y: flujo.y, size: 9.5, font: flujo.fuentes.normal, color: COLOR.gris
+        });
+        flujo.pagina.drawText(ruta[1], {
+          x: PAGINA.margen + anchoPrevio, y: flujo.y, size: 9.5, font: flujo.fuentes.bold, color: COLOR.tinta
+        });
+      } else {
+        flujo.pagina.drawText(titulos[0], {
+          x: PAGINA.margen, y: flujo.y, size: 9.5, font: flujo.fuentes.bold, color: COLOR.tinta
+        });
+      }
+      if (cuenta){
+        flujo.pagina.drawText(cuenta, {
+          x: PAGINA.w - PAGINA.margen - anchoCuenta, y: flujo.y, size: 8,
+          font: flujo.fuentes.bold, color: COLOR.gris
+        });
+      }
       flujo.y -= 12;
       for (var t = 1; t < titulos.length; t++){
         flujo.pagina.drawText(titulos[t], {
@@ -268,12 +288,23 @@ function gruposDePendientes(flujo, grupos) {
         thickness: 0.6, color: COLOR.linea
       });
       flujo.y -= 9;
-    } else {
+    } else if (cuenta){
       flujo.pagina.drawText(cuenta, {
         x: PAGINA.w - PAGINA.margen - anchoCuenta, y: flujo.y, size: 8,
         font: flujo.fuentes.bold, color: COLOR.gris
       });
       flujo.y -= 12;
+    }
+    /* 📦1189 · La NOTA del grupo padre (cuantos programas tiene). */
+    if (g.nota){
+      asegurar(flujo, 26);
+      envolver(String(g.nota), flujo.fuentes.normal, 8.5, anchoTotal).forEach(function (lineaNota){
+        flujo.pagina.drawText(lineaNota, {
+          x: PAGINA.margen, y: flujo.y, size: 8.5, font: flujo.fuentes.normal, color: COLOR.gris
+        });
+        flujo.y -= 11;
+      });
+      flujo.y -= 2;
     }
     (g.items || []).forEach(function (c) { pendiente(flujo, c, anchoTotal); });
     flujo.y -= 8;
@@ -294,7 +325,11 @@ function pendiente(flujo, c, anchoTotal) {
     // y el título se envuelve en el espacio que sobra.
     var anchoDet = flujo.fuentes.bold.widthOfTextAtSize(detalle, 8.5);
     var anchoTexto = Math.max(140, anchoTotal - anchoDet - 14 - sangria);
-    var titulo = String(c.nombre || '') + (c.resp ? '  ·  ' + c.resp : '');
+    /* 📦1189 · La fase (nivel 3) ya no es un nivel de tarjeta: se dice en la
+       linea de la actividad, para no perderla. */
+    var fase = (c.ruta || [])[2] || '';
+    var titulo = String(c.nombre || '') + (c.resp ? '  ·  ' + c.resp : '')
+      + (fase ? '  ·  ' + fase : '');
     var partes = envolver(titulo, flujo.fuentes.normal, 9, anchoTexto);
     asegurar(flujo, partes.length * 12 + 6);
     flujo.pagina.drawText(partes[0] || '', {

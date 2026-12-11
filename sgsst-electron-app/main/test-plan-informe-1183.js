@@ -25,6 +25,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 const vm = require('vm');
 const url = require('url');
 
@@ -120,7 +121,11 @@ function fixture() {
     const items = [];
     let id = 1;
     items.push(item(id++, 'MEDICINA PREVENTIVA Y DEL TRABAJO', 1, 'header', m12({})));
-    items.push(item(id++, 'PLANEAR', 2, 'header', m12({ 4: 'P' })));
+    /* 📦1189 · El fixture tiene los TRES niveles del plan real: grupo padre
+       (nivel 1) > programa (nivel 2) > fase (nivel 3). Con dos niveles no se
+       puede probar que la agrupacion para en el PROGRAMA y no baja a la fase. */
+    items.push(item(id++, 'SVE', 2, 'header', m12({ 4: 'P' })));
+    items.push(item(id++, 'PLANEAR', 3, 'header', m12({})));
     for (let i = 0; i < 40; i++) {
         items.push(item(id++, 'Actividad trimestral ' + (i + 1), 4, 'activity', m12({ 0: 'C', 1: 'C', 2: 'C' })));
     }
@@ -172,7 +177,7 @@ const FN_VISTA = [
     'renderCharts', 'renderHero', 'refreshRadarCards', 'serieKpi', 'curvaPlanSVG',
     'setChipKpi', 'pintarCurvasKpi', 'pintarKpiCards', 'pintarSinProgramar', 'refreshDashboard',
     'actividadesDelPlan', 'rutasDeActividades', 'mesesCerradosInforme', 'actividadesPendientesInforme',
-    'gruposDePendientesInforme',
+    'gruposDePendientesInforme', 'notaGrupoInforme',
     'pctLineaInforme', 'lineaConMenorAvanceInforme', 'textoResumenInforme',
     'textoConclusionInforme', 'datosParaInforme', 'renderInforme', 'descargarInforme',
     'switchTab'
@@ -252,9 +257,9 @@ function builderDelPdf(src) {
     return salida.construirInformePdf;
 }
 
-async function textoDelPdf(srcPdf, datos) {
-    const construir = builderDelPdf(srcPdf);
-    const bytes = await construir(datos);
+/* 📦1188 · Leer un PDF YA ARMADO (bytes sueltos): asi se puede leer el
+   archivo que se guardo en disco, no solo el que devuelve el modulo. */
+async function leerPdfBytes(bytes) {
     const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
     /* 📦1183 · En Windows la ruta de las fuentes NO sirve: pdf.js la exige
        como URL (medido: "Invalid factory url ... must include trailing slash").
@@ -278,12 +283,19 @@ async function textoDelPdf(srcPdf, datos) {
             const content = await page.getTextContent();
             texto += content.items.map(function (it) { return it.str; }).join(' ') + '\n';
         }
-        return { bytes: bytes, texto: texto, paginas: doc.numPages };
+        return { texto: texto, paginas: doc.numPages };
     } finally {
         console.warn = silencio.warn;
         console.error = silencio.error;
         console.log = silencio.log;
     }
+}
+
+async function textoDelPdf(srcPdf, datos) {
+    const construir = builderDelPdf(srcPdf);
+    const bytes = await construir(datos);
+    const leido = await leerPdfBytes(bytes);
+    return { bytes: bytes, texto: leido.texto, paginas: leido.paginas };
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -437,25 +449,35 @@ async function evaluar(F) {
     };
     const rMed = rutaDe('Actividad con p minuscula');
     const rSeg = rutaDe('Actividad octubre');
-    ok('13d) cada pendiente lleva su ruta (grupo padre > subgrupo > fase)',
-        !!rMed && rMed.length === 2 &&
-        rMed[0] === 'MEDICINA PREVENTIVA Y DEL TRABAJO' && rMed[1] === 'PLANEAR' &&
+    ok('13d) cada pendiente lleva su ruta (grupo padre > programa > fase)',
+        !!rMed && rMed.length === 3 &&
+        rMed[0] === 'MEDICINA PREVENTIVA Y DEL TRABAJO' && rMed[1] === 'SVE' && rMed[2] === 'PLANEAR' &&
         !!rSeg && rSeg.length === 1 && rSeg[0] === 'SEGURIDAD INDUSTRIAL',
         'med=' + JSON.stringify(rMed) + ' seg=' + JSON.stringify(rSeg));
     const htmlPend = (d.getElementById('inf-pendientes') || {}).innerHTML || '';
-    ok('13e) la ruta va en la TARJETA del grupo, no repetida en cada actividad',
-        htmlPend.indexOf('kair-informe__grupo-ruta') !== -1 &&
-        htmlPend.indexOf('kair-informe__pendiente-ruta') === -1 &&
-        htmlPend.indexOf('MEDICINA PREVENTIVA Y DEL TRABAJO') !== -1 &&
-        htmlPend.indexOf('PLANEAR') !== -1 &&
-        htmlPend.indexOf('SEGURIDAD INDUSTRIAL') !== -1,
-        htmlPend.slice(0, 200));
-
     /* -- 📦1187 · Las pendientes van en una TARJETA POR GRUPO -- */
     const datosPantalla = S.datosParaInforme();
     const gruposPantalla = datosPantalla.grupos || [];
     const tarjetasGrupo = d.querySelectorAll('#inf-pendientes .kair-informe__grupo');
-    ok('13f) hay una tarjeta por grupo y cada tarjeta dice su ruta',
+
+    /* 📦1189 · La ruta (grupo padre + programa) va en la TARJETA: ninguna
+       actividad repite el grupo al que pertenece. */
+    const nombresDeRuta = [];
+    gruposPantalla.forEach(function (g) { g.ruta.forEach(function (r) { if (r) nombresDeRuta.push(r); }); });
+    const filasPendiente = d.querySelectorAll('#inf-pendientes .kair-informe__pendiente');
+    ok('13e) la ruta va en la TARJETA del grupo, no repetida en cada actividad',
+        htmlPend.indexOf('kair-informe__grupo-ruta') !== -1 &&
+        htmlPend.indexOf('kair-informe__pendiente-ruta') === -1 &&
+        htmlPend.indexOf('MEDICINA PREVENTIVA Y DEL TRABAJO') !== -1 &&
+        htmlPend.indexOf('SVE') !== -1 &&
+        htmlPend.indexOf('SEGURIDAD INDUSTRIAL') !== -1 &&
+        filasPendiente.length > 0 &&
+        !Array.prototype.some.call(filasPendiente, function (f) {
+            const txt = f.textContent;
+            return nombresDeRuta.some(function (r) { return txt.indexOf(r) !== -1; });
+        }),
+        htmlPend.slice(0, 200));
+    ok('13f) hay una tarjeta por grupo padre y una por cada programa, y cada tarjeta dice su ruta',
         gruposPantalla.length > 0 &&
         tarjetasGrupo.length === gruposPantalla.length &&
         Array.prototype.every.call(tarjetasGrupo, function (t, i) {
@@ -465,6 +487,72 @@ async function evaluar(F) {
         }),
         'tarjetas=' + tarjetasGrupo.length + ' grupos=' + gruposPantalla.length +
         ' rutas=' + JSON.stringify(gruposPantalla.map(function (g) { return g.ruta; })));
+
+    /* 📦1189 · Las tarjetas son el GRUPO PADRE y sus PROGRAMAS: la fase
+       (nivel 3) ya no es un nivel de tarjeta. */
+    const rutasDeTarjeta = gruposPantalla.map(function (g) { return g.ruta; });
+    const padresDeTarjeta = gruposPantalla.filter(function (g) { return g.nivel === 'padre'; });
+    const programasDeTarjeta = gruposPantalla.filter(function (g) { return g.nivel === 'programa'; });
+    ok('13i) las tarjetas son el grupo padre y su programa: ninguna baja a la fase',
+        padresDeTarjeta.length > 0 &&
+        rutasDeTarjeta.every(function (r) { return r.length === 1 || r.length === 2; }) &&
+        padresDeTarjeta.length === new Set(gruposPantalla.map(function (g) { return g.ruta[0]; })).size &&
+        programasDeTarjeta.every(function (g) { return g.ruta.length === 2 && g.ruta[1]; }) &&
+        /* El nivel de la tarjeta es un PREFIJO EXACTO de la ruta de sus
+           actividades: si bajara a la fase, la tarjeta no calzaria. */
+        gruposPantalla.every(function (g) {
+            return (g.items || []).every(function (it) {
+                const r = (it.ruta || []).filter(function (x) { return !!x; });
+                return r.slice(0, g.ruta.length).join('|') === g.ruta.join('|');
+            });
+        }),
+        'rutas=' + JSON.stringify(rutasDeTarjeta));
+    /* 📦1189 · Cada pendiente sale UNA vez: la del padre si es del padre, la
+       del programa si esta dentro de un programa. */
+    const veces = {};
+    gruposPantalla.forEach(function (g) {
+        (g.items || []).forEach(function (it) { veces[it.nombre] = (veces[it.nombre] || 0) + 1; });
+    });
+    const totalEnTarjetas = gruposPantalla.reduce(function (a, g) { return a + (g.nAct || 0); }, 0);
+    ok('13j) cada pendiente sale una sola vez (y todas estan en alguna tarjeta)',
+        totalEnTarjetas === pendientes.length &&
+        Object.keys(veces).every(function (k) { return veces[k] === 1; }),
+        'en tarjetas=' + totalEnTarjetas + ' pendientes=' + pendientes.length +
+        ' repetidas=' + JSON.stringify(Object.keys(veces).filter(function (k) { return veces[k] > 1; })));
+    /* 📦1189 · El grupo padre AVISA cuantos programas tiene: esa es la
+       "otra tarjeta" que pidio el owner. */
+    const padresConProgramas = padresDeTarjeta.filter(function (g) { return (g.programas || 0) > 0; });
+    ok('13k) el grupo padre avisa cuantos programas tiene',
+        padresConProgramas.length > 0 &&
+        padresConProgramas.every(function (g) {
+            const t2 = tarjetasGrupo[gruposPantalla.indexOf(g)];
+            const nota = t2 && t2.querySelector('.kair-informe__grupo-nota');
+            return !!nota && nota.textContent.indexOf(String(g.programas) +
+                (g.programas === 1 ? ' programa' : ' programas')) !== -1;
+        }),
+        'padres con programas=' + padresConProgramas.length + ' de ' + padresDeTarjeta.length);
+    /* 📦1189 · Un padre SIN actividad propia no dice "0 act. · 0 celdas":
+       suena a que no tiene nada pendiente. Su nota lo explica. */
+    const padreSinPropias = padresDeTarjeta.filter(function (g) { return (g.nAct || 0) === 0; });
+    ok('13l) un grupo padre sin actividad propia no inventa una cuenta de 0: lo dice en la nota',
+        padreSinPropias.length > 0 &&
+        padreSinPropias.every(function (g) {
+            const t2 = tarjetasGrupo[gruposPantalla.indexOf(g)];
+            const cuenta = t2 && t2.querySelector('.kair-informe__grupo-n');
+            const nota = t2 && t2.querySelector('.kair-informe__grupo-nota');
+            return !cuenta && !!nota && nota.textContent.indexOf('Sin actividad propia') !== -1;
+        }),
+        'padres sin actividad propia=' + padreSinPropias.length);
+    /* 📦1189 · Un padre SIN pendientes (ni propias ni de programas) no tiene
+       tarjeta: se pregunta por un subconjunto que no lo incluye. */
+    const soloUnPadre = S.gruposDePendientesInforme(pendientes.filter(function (p) {
+        return (p.ruta || [])[0] === 'MEDICINA PREVENTIVA Y DEL TRABAJO';
+    }));
+    ok('13m) un grupo padre sin pendientes no tiene tarjeta',
+        soloUnPadre.length > 0 &&
+        soloUnPadre.every(function (g) { return g.ruta[0] === 'MEDICINA PREVENTIVA Y DEL TRABAJO'; }) &&
+        !soloUnPadre.some(function (g) { return g.ruta[0] === 'SEGURIDAD INDUSTRIAL'; }),
+        'tarjetas del subconjunto=' + JSON.stringify(soloUnPadre.map(function (g) { return g.ruta; })));
     /* 📦1187 · La tarjeta de un grupo con meses ya cerrados se marca en rojo. */
     const urgentes = gruposPantalla.filter(function (g) { return (g.urgentes || 0) > 0; });
     ok('13h) la tarjeta de un grupo con meses ya cerrados se marca en rojo',
@@ -518,8 +606,108 @@ async function evaluar(F) {
     await new Promise(function (r) { setTimeout(r, 30); });
     ok('16) el boton pide el PDF al proceso principal con el resumen del plan',
         !!pedido && pedido.tipo === 'generar-informe-gerencial-pdf' &&
-        pedido.payload && pedido.payload.datos && pedido.payload.datos.kpi.programadas === ESPERADO.programadas,
+        pedido.payload && pedido.payload.datos && pedido.payload.datos.kpi &&
+        pedido.payload.datos.kpi.programadas === ESPERADO.programadas,
         pedido ? pedido.tipo : 'no pidio nada');
+
+    /* ══ 📦1188 · LA TABLA DE LINEAS NO ES UN TOTAL ══ */
+    /* El dueño vio la ultima fila (VERIFICACIÓN Y MEJORAMIENTO) en negrita
+       y resaltada y leyo que el total del plan era esa linea. La tabla de
+       lineas solo recounts lo que ya sabemos: NO tiene fila de total. */
+    const filasLineasTodas = d.querySelectorAll('#inf-lineas tbody tr');
+    const nLineasDato = (datosPantalla.lineas || []).length;
+    ok('31) la tabla de lineas NO inventa una fila de total (la ultima linea es una linea mas)',
+        filasLineasTodas.length === nLineasDato && nLineasDato > 0 &&
+        !Array.prototype.some.call(filasLineasTodas, function (f) {
+            const c = f.querySelector('td');
+            return !!c && c.textContent.trim().toUpperCase() === 'TOTAL';
+        }),
+        'filas=' + filasLineasTodas.length + ' lineas=' + nLineasDato);
+    const tMensual = d.getElementById('inf-mensual');
+    const tLineas = d.getElementById('inf-lineas');
+    ok('32) la tabla mensual es la UNICA que lleva el estilo de total',
+        !!tMensual && !!tLineas &&
+        /(^|\s)kair-informe__tabla--total(\s|$)/.test(tMensual.className) &&
+        !/(^|\s)kair-informe__tabla--total(\s|$)/.test(tLineas.className),
+        'mensual=' + (tMensual && tMensual.className) + ' lineas=' + (tLineas && tLineas.className));
+    /* La regla de CSS es la que hace el daño: una regla generica de
+       "la ultima fila es el total" reaching a las DOS tablas del informe. */
+    const reglasGenericas = F.vista.match(/\.kair-informe__tabla\s+tr:last-child\s+td\s*\{[^}]*\}/g) || [];
+    ok('33) no hay ninguna regla que resalte la ultima fila de TODAS las tablas del informe',
+        reglasGenericas.length === 0,
+        reglasGenericas.join(' | '));
+    ok('34) la regla del total sigue, pero SOLO para la tabla que trae fila TOTAL',
+        /\.kair-informe__tabla--total\s+tr:last-child\s+td\s*\{[^}]*font-weight:\s*800[^}]*\}/.test(F.vista),
+        (F.vista.match(/\.kair-informe__tabla--total[^}]*\}/) || [''])[0].slice(0, 120));
+
+    /* ══ 📦1188 · EL BOTON DE EXPORTAR ES FUNCIONAL ══ */
+    const btnPdf = d.getElementById('btn-informe-pdf');
+    ok('35) el informe trae su boton de exportar en PDF',
+        !!btnPdf && /pdf/i.test(btnPdf.textContent || ''),
+        btnPdf ? btnPdf.textContent.replace(/\s+/g, ' ').trim() : 'sin boton');
+    /* El boton se bloquea mientras arma el PDF y se rehabilita cuando el
+       proceso principal responde: si no, el segundo clic no hace nada. */
+    let avisos = [];
+    S.toast = function (msg, kind) { avisos.push({ msg: String(msg), kind: kind }); };
+    let liberar = null;
+    S.callParentAPI = function (tipo, payload) {
+        pedido = { tipo: tipo, payload: payload };
+        return new Promise(function (r) { liberar = r; });
+    };
+    if (btnPdf) btnPdf.dispatchEvent(new M.w.MouseEvent('click', { bubbles: true }));
+    await new Promise(function (r) { setTimeout(r, 25); });
+    const durante = { off: !!btnPdf && btnPdf.disabled === true, txt: btnPdf ? btnPdf.textContent : '' };
+    if (liberar) liberar({ success: true, data: { nombre: 'informe.pdf' } });
+    await new Promise(function (r) { setTimeout(r, 25); });
+    ok('36) el boton se bloquea mientras arma el PDF y vuelve a la vida despues',
+        durante.off && /generando/i.test(durante.txt) && !!btnPdf && btnPdf.disabled === false &&
+        !/generando/i.test(btnPdf.textContent),
+        'durante=' + JSON.stringify(durante) + ' despues=' + (btnPdf ? btnPdf.textContent : ''));
+    ok('37) el boton avisa donde quedo el informe',
+        avisos.length === 1 && avisos[0].kind === 'ok' && avisos[0].msg.indexOf('informe.pdf') !== -1,
+        JSON.stringify(avisos));
+    /* El documento es largo: si el boton se va con el scroll, el dueño no lo
+       encuentra (por eso lo pidio de nuevo). El encabezado queda pegado. */
+    const reglaHead = (F.vista.match(/\.kair-informe__head\s*\{[^}]*\}/) || [''])[0];
+    ok('38) el encabezado del informe queda pegado al scroll: el boton esta siempre a la vista',
+        /position:\s*sticky/.test(reglaHead),
+        reglaHead.slice(0, 150));
+
+    /* ══ 📦1188 · LA CADENA DEL INFORME, DE PUNTA A PUNTA ══ */
+    const tipo = (F.vista.match(/callParentAPI\('([^']+)'\s*,\s*\{\s*datos:\s*datosParaInforme\(\)/) || [])[1];
+    const iCaso = tipo ? F.renderer.indexOf("case '" + tipo + "-request':") : -1;
+    const bloqueCaso = iCaso >= 0 ? F.renderer.slice(iCaso, iCaso + 300) : '';
+    const api = (bloqueCaso.match(/window\.electronAPI\.(\w+)/) || [])[1];
+    const canalPreload = api ? (((F.preload.split(api + ':')[1] || '').match(/ipcRenderer\.invoke\('([^']+)'/) || [])[1]) : null;
+    ok('39) la cadena del informe es la MISMA en las cuatro capas (vista -> renderer -> preload -> main)',
+        tipo === 'generar-informe-gerencial-pdf' && iCaso >= 0 &&
+        api === 'generarInformeGerencialPdf' &&
+        canalPreload === 'generar-informe-gerencial-pdf' &&
+        F.main.indexOf("ipcMain.handle('" + canalPreload + "'") !== -1 &&
+        F.main.indexOf('fs.writeFileSync(filePath, bytes)') !== -1,
+        'tipo=' + tipo + ' api=' + api + ' canal=' + canalPreload);
+
+    /* El PDF que pide el boton se GUARDA de verdad: se arma con el codigo
+       real, se escribe en un archivo y se lee el archivo. */
+    let archivo = null;
+    try {
+        const construir = builderDelPdf(F.pdf);
+        const bytes = await construir(pedido.payload.datos);
+        const destino = path.join(os.tmpdir(), 'ka-1188-informe-prueba.pdf');
+        fs.writeFileSync(destino, bytes);
+        const leido = fs.readFileSync(destino);
+        const textoLeido = await leerPdfBytes(leido);
+        archivo = { bytes: leido.length, magic: leido.slice(0, 4).toString('latin1'), texto: textoLeido.texto };
+    } catch (e) {
+        archivo = { error: e && e.message };
+    }
+    ok('40) el PDF que pide el boton se puede guardar en disco y es un PDF de verdad',
+        !!archivo && !archivo.error && archivo.magic === '%PDF' && archivo.bytes > 500,
+        archivo && archivo.error ? archivo.error : 'bytes=' + (archivo && archivo.bytes) + ' magic=' + (archivo && archivo.magic));
+    ok('41) el PDF guardado dice los numeros reales del plan',
+        !!archivo && !archivo.error && typeof archivo.texto === 'string' &&
+        archivo.texto.replace(/\s+/g, ' ').indexOf('Celdas programadas 128') !== -1,
+        archivo && archivo.texto ? archivo.texto.replace(/\s+/g, ' ').slice(0, 180) : (archivo && archivo.error) || '');
 
     /* ══ 2 · EL PDF: SE ARMA Y DICE LOS NUMEROS ══ */
     const datos = S.datosParaInforme();
@@ -554,6 +742,12 @@ async function evaluar(F) {
             t.indexOf('PLANEAR') !== -1 &&
             t.indexOf(' act. · ') !== -1,
             t.slice(0, 230));
+        /* 📦1189 · El PDF dice la MISMA agrupacion que la pantalla: el grupo
+           padre, sus programas y la nota de cuantos programas tiene. */
+        ok('20f) el PDF dice lo mismo que la pantalla (el padre avisa sus programas)',
+            t.indexOf('1 programa con pendientes') !== -1 &&
+            t.indexOf('Sin actividad propia pendiente') !== -1,
+            t.slice(0, 260));
 
         /* -- Un plan grande NO se corta: el PDF pagina -- */
         /* 📦1187 · El PDF sin grupos (un resumen viejo) no se rompe: dibuja
@@ -632,11 +826,11 @@ async function evaluar(F) {
         F.logica.indexOf('enterInformeGerencial') !== -1 &&
         F.logica.indexOf('&vista=informe') !== -1);
     ok('27) el sello de la logica subio',
-        F.idx.indexOf('plan-trabajo-logic.js?v=PLAN-20261210-v16-informe') !== -1,
+        F.idx.indexOf('plan-trabajo-logic.js?v=PLAN-20261210-v18-informe') !== -1,
         (F.idx.match(/plan-trabajo-logic\.js\?v=([^"']+)/) || [])[1]);
     /* 📦1183 · El sello del iframe se sube cada vez que cambia la vista: si
        no, la app muestra la copia vieja del informe. */
-    var sellosIframe = F.logica.split('plan-view.html?v=PLAN-20261210-v18-informe').length - 1;
+    var sellosIframe = F.logica.split('plan-view.html?v=PLAN-20261210-v20-informe').length - 1;
     ok('28) el sello del iframe de la vista subio y esta en las dos URLs',
         sellosIframe === 2,
         'sellos=' + sellosIframe);
@@ -716,8 +910,24 @@ function construirMordidas() {
             nombre: 'las pendientes vuelven a un solo grupo',
             muta: function (A) {
                 A.vista = mutar(A.vista,
-                    "    var clave = ruta.join(' › ');",
-                    "    var clave = 'UN SOLO GRUPO';");
+                    "    var padre = ruta[0] || 'SIN GRUPO PADRE';",
+                    "    var padre = 'UN SOLO GRUPO';");
+            }
+        },
+        {
+            nombre: 'las pendientes vuelven a agruparse por la fase',
+            muta: function (A) {
+                A.vista = mutar(A.vista,
+                    "    var prog = ruta.length > 1 ? ruta[1] : '';",
+                    "    var prog = ruta.slice(1).join(' › ');");
+            }
+        },
+        {
+            nombre: 'el grupo padre deja de avisar cuantos programas tiene',
+            muta: function (A) {
+                A.vista = mutar(A.vista,
+                    "    g.nota = notaGrupoInforme(g);",
+                    "    g.nota = '';");
             }
         },
         {
@@ -726,6 +936,38 @@ function construirMordidas() {
                 A.vista = mutar(A.vista,
                     "      if (x.act.est[k] === 'P' && idx >= 0){",
                     "      if (x.act.est[k] === 'P' && idx >= 0 && idx < limite){");
+            }
+        },
+        {
+            nombre: 'la ultima fila de la tabla de lineas vuelve a salir como un total',
+            muta: function (A) {
+                A.vista = mutar(A.vista,
+                    '.kair-informe__tabla--total tr:last-child td{font-weight:800;background:var(--kair-blue-soft);border-bottom:none}',
+                    '.kair-informe__tabla tr:last-child td{font-weight:800;background:var(--kair-hover);border-bottom:none}\n.kair-informe__tabla--total tr:last-child td{font-weight:800;background:var(--kair-blue-soft);border-bottom:none}');
+            }
+        },
+        {
+            nombre: 'el boton de exportar deja de pedir el PDF',
+            muta: function (A) {
+                A.vista = mutar(A.vista,
+                    "if (btnInformePdf) btnInformePdf.addEventListener('click', function(){ descargarInforme(); });",
+                    "if (btnInformePdf) btnInformePdf.addEventListener('click', function(){ /* no hace nada */ });");
+            }
+        },
+        {
+            nombre: 'el boton pide el PDF sin datos (el archivo sale vacio)',
+            muta: function (A) {
+                A.vista = mutar(A.vista,
+                    "var res = await callParentAPI('generar-informe-gerencial-pdf', { datos: datosParaInforme() });",
+                    "var res = await callParentAPI('generar-informe-gerencial-pdf', { datos: {} });");
+            }
+        },
+        {
+            nombre: 'el encabezado del informe deja de quedar pegado (el boton se va con el scroll)',
+            muta: function (A) {
+                A.vista = mutar(A.vista,
+                    'position:sticky;top:0;z-index:5;background:var(--kair-surface);',
+                    'background:var(--kair-surface);');
             }
         },
         {
