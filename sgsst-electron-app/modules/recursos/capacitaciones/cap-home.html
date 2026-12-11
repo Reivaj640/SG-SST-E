@@ -1,6 +1,11 @@
-<link rel="stylesheet" href="./modules/recursos/capacitaciones/cap-home.css?v=20260927-cap-home-premium-v2">
-<link rel="stylesheet" href="./shared/kair-design-tokens.css?v=20260927-cap-home-premium-v2">
-<link rel="stylesheet" href="./shared/kair-components.css?v=20260927-cap-home-premium-v2">
+<link rel="stylesheet" href="./modules/recursos/capacitaciones/cap-home.css?v=CAP-20261211-v1-bloques">
+<!-- 📦1198 · Los dos <link> compartidos tienen que pedir EXACTAMENTE el mismo
+     sello que index.html. Este fragmento no es un iframe: se inyecta en el
+     documento principal, o sea DESPUÉS de los <link> del shell. Si acá va un
+     archivo viejo, gana por orden de cascada y pisa los tokens oscuros de
+     📦887 (mismo recurso, dos URLs = dos hojas). -->
+<link rel="stylesheet" href="./shared/kair-design-tokens.css?v=20261014-recursos887-fix1">
+<link rel="stylesheet" href="./shared/kair-components.css?v=20261014-recursos887">
 
 <div class="portal-container cap-home">
 
@@ -36,37 +41,133 @@
     </div>
   </div>
 
-  <!-- MAIN ACTIONS — 2 cards: primaria gradient + secundaria blanca -->
-  <div class="cap-home__main-actions">
-
-    <div class="main-action-card primary" onclick="enterCronograma()">
-      <div class="main-action-icon">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <!-- 📦1198 · BLOQUE 1 · CRONOGRAMA (bloque con marco, el mismo patrón del
+       home de Presupuesto y del home de Plan de Trabajo): encabezado AFUERA y
+       panel DENTRO. El marco NO se redefine acá: vive en
+       shared/kair-components.css, que index.html carga globalmente, para que
+       las pantallas hermanas midan igual (design_system.md §4.2). -->
+  <div class="kair-block">
+    <div class="kair-block__head">
+      <div class="kair-block__chip">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
           <line x1="16" y1="2" x2="16" y2="6"/>
           <line x1="8" y1="2" x2="8" y2="6"/>
           <line x1="3" y1="10" x2="21" y2="10"/>
         </svg>
       </div>
-      <div class="main-action-content">
-        <div class="action-title">Ver Cronograma de Capacitaciones</div>
-        <div class="action-desc">Abrir el cronograma del año activo con detalle de actividades programadas y ejecutadas, asistencia e instructores.</div>
+      <div class="kair-block__text">
+        <div class="kair-block__title">Cronograma de capacitaciones</div>
+        <div class="kair-block__sub">Abra el programa del año activo o cree la hoja del próximo año.</div>
       </div>
     </div>
 
-    <div class="main-action-card" onclick="cloneCronograma()">
-      <div class="main-action-icon" style="background:#fff3e0;color:#ff9800;">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
-          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+    <div class="kair-block__panel">
+      <div class="cap-home__main-actions kair-block__grid">
+
+        <div class="main-action-card primary" onclick="enterCronograma()">
+          <div class="main-action-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+              <line x1="16" y1="2" x2="16" y2="6"/>
+              <line x1="8" y1="2" x2="8" y2="6"/>
+              <line x1="3" y1="10" x2="21" y2="10"/>
+            </svg>
+          </div>
+          <div class="main-action-content">
+            <div class="action-title">Ver Cronograma de Capacitaciones</div>
+            <div class="action-desc">Abrir el cronograma del año activo con detalle de actividades programadas y ejecutadas, asistencia e instructores.</div>
+          </div>
+        </div>
+
+        <div class="main-action-card" onclick="cloneCronograma()">
+          <div class="main-action-icon main-action-icon--amber">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+            </svg>
+          </div>
+          <div class="main-action-content">
+            <div class="action-title">Clonar Cronograma</div>
+            <div class="action-desc">Crear la hoja del próximo año (Año Activo + 1) tomando como base el cronograma vigente, conservando actividades e instructores.</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- 📦1198 · BLOQUE 2 · HERRAMIENTAS (mismo bloque con marco del home de
+       Presupuesto). Las cuatro tarjetas conservan los manejadores que ya
+       existían en cap-home.js. -->
+  <div class="kair-block">
+    <div class="kair-block__head">
+      <div class="kair-block__chip cap-home__chip--muted">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
         </svg>
       </div>
-      <div class="main-action-content">
-        <div class="action-title">Clonar Cronograma</div>
-        <div class="action-desc">Crear la hoja del próximo año (Año Activo + 1) tomando como base el cronograma vigente, conservando actividades e instructores.</div>
+      <div class="kair-block__text">
+        <div class="kair-block__title">Herramientas de capacitación</div>
+        <div class="kair-block__sub">Acciones rápidas sobre el programa del período.</div>
       </div>
     </div>
 
+    <div class="kair-block__panel">
+      <div class="cap-home__actions-grid kair-block__grid">
+
+        <div class="action-card" onclick="importFromExcel()">
+          <div class="action-icon action-icon--success">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+          </div>
+          <div class="action-title">Importar desde Excel</div>
+          <div class="action-desc">Cargar el cronograma desde una plantilla Excel compatible.</div>
+        </div>
+
+        <div class="action-card" onclick="exportCronograma()">
+          <div class="action-icon action-icon--info">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+          </div>
+          <div class="action-title">Exportar Cronograma</div>
+          <div class="action-desc">Generar el cronograma del año activo en Excel o PDF.</div>
+        </div>
+
+        <div class="action-card" onclick="openMatrizFormacion()">
+          <div class="action-icon action-icon--warning">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="7" height="7" rx="1"/>
+              <rect x="14" y="3" width="7" height="7" rx="1"/>
+              <rect x="14" y="14" width="7" height="7" rx="1"/>
+              <rect x="3" y="14" width="7" height="7" rx="1"/>
+            </svg>
+          </div>
+          <div class="action-title">Matriz de Formación</div>
+          <div class="action-desc">Gestionar la matriz de formación por cargos y áreas.</div>
+        </div>
+
+        <div class="action-card" onclick="openRegistroAsistencia()">
+          <div class="action-icon action-icon--danger">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+              <circle cx="9" cy="7" r="4"/>
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+            </svg>
+          </div>
+          <div class="action-title">Registro de Asistencia</div>
+          <div class="action-desc">Llevar las listas de asistencia y el seguimiento de participantes.</div>
+        </div>
+
+      </div>
+    </div>
   </div>
 
 </div>

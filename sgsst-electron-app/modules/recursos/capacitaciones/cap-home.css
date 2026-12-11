@@ -1,32 +1,31 @@
 /* =========================================
-   Portal Capacitaciones — Premium v2 (K+AIR)
-   Patrón replicado de Presupuesto (pres-home)
-   Prefijo: .cap-home + reuse de .main-action-card
+   Portal Capacitaciones — Premium v3 (K+AIR)
+   📦1198 · Dos bloques con marco (.kair-block):
+   encabezado AFUERA y panel DENTRO, el mismo
+   patrón del home de Presupuesto y del home de
+   Plan de Trabajo. El marco NO se define acá:
+   vive en shared/kair-components.css (index.html
+   lo carga globalmente).
+
+   Todo el CSS propio va scopeado a `.cap-home`
+   porque este fragmento NO es un iframe: se
+   inyecta en el documento principal. Sin scope,
+   `.main-action-card` / `.action-card` / `.action-title`
+   se filtrarían a las demás vistas (misma fuga
+   que 📦759, 📦766 y 📦810 corrigieron).
+
+   Colores: solo tokens --kair-*. Tienen variante
+   clara, dark y dark-legacy (📦887), así que el
+   tema oscuro ya no se escribe a mano.
    ========================================= */
 
-/* Scoped vars (mismas que pres-home para consistencia) */
 .cap-home {
-    --primary: #174ea6;
-    --primary-hover: #185abd;
-    --primary-light: #e8f0fe;
-    --success: #28a745;
-    --warning: #ffc107;
-    --danger: #dc3545;
-    --info: #17a2b8;
-    --text-dark: #212529;
-    --text-muted: #6c757d;
-    --bg-body: #f0f2f5;
-    --bg-card: #ffffff;
-    --border: #dee2e6;
-    --radius: 0.5rem;
-    --shadow-lg: 0 10px 25px rgba(0,0,0,0.05);
-
     flex: 1;
     display: flex;
     flex-direction: column;
-    align-items: stretch;             /* premium v2: hijos a todo el ancho */
+    align-items: stretch;             /* hijos a todo el ancho */
     justify-content: flex-start;
-    padding: clamp(16px, 2vw, 28px); /* padding fluido premium v2 */
+    padding: clamp(16px, 2vw, 28px); /* padding fluido */
     overflow-y: auto;
     background: var(--kair-canvas, #fbfcfb);
 }
@@ -57,7 +56,7 @@
     width: 44px;
     height: 44px;
     border-radius: 12px;
-    background: #e3ecfb;
+    background: var(--kair-blue-soft, #e3ecfb);
     color: var(--kair-blue, #2057b8);
     display: flex;
     align-items: center;
@@ -97,7 +96,7 @@
     font-weight: 700;
     padding: 8px 14px;
     border-radius: 10px;
-    background: #e3ecfb;
+    background: var(--kair-blue-soft, #e3ecfb);
     color: var(--kair-blue, #2057b8);
     white-space: nowrap;
 }
@@ -108,11 +107,11 @@
     padding: 9px 16px;
     font-size: 0.8125rem;
     font-weight: 600;
-    color: #536177;
+    color: var(--kair-text-2, #536177);
     cursor: pointer;
     border-radius: 10px;
     transition: all 0.18s;
-    background: #fff;
+    background: var(--kair-card, #fff);
     border: 1px solid var(--kair-line, #e8ebee);
     text-decoration: none;
 }
@@ -122,138 +121,176 @@
 }
 
 /* ─────────────────────────────────────────
-   MAIN ACTIONS — 2 cards grandes (patrón compartido)
+   BLOQUES — solo lo que es de ESTA pantalla.
+   El chip "muted" del bloque de herramientas
+   (el azul lo pone el chip compartido).
+   ───────────────────────────────────────── */
+.cap-home__chip--muted {
+    background: var(--kair-soft, #f3f6f6);
+    color: var(--kair-muted, #748096);
+}
+
+/* ─────────────────────────────────────────
+   REJILLAS — el `display: grid` y el `gap` los
+   pone `.kair-block__grid` (compartido). Acá va
+   solo el piso de ancho de cada rejilla, con
+   `auto-fit` para que en ventana angosta las
+   columnas se colapsen en vez de apretarse.
    ───────────────────────────────────────── */
 .cap-home__main-actions {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 1.5rem;
-    margin-bottom: 2rem;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
 }
-.main-action-card {
+.cap-home__actions-grid {
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+
+/* ─────────────────────────────────────────
+   TARJETAS GRANDES (Ver / Clonar)
+   ───────────────────────────────────────── */
+.cap-home .main-action-card {
+    position: relative;
     background: var(--kair-card, #fff);
     border: 1px solid var(--kair-line, #e8ebee);
     border-radius: var(--kair-radius-card, 20px);
     box-shadow: 0 2px 7px rgba(37, 56, 82, 0.05);
-    padding: 2rem;
+    /* El relleno derecho deja el sitio de la flecha: la tarjeta avisa
+       que se abre algo, sin pedirle un botón aparte. */
+    padding: 1.6rem 3.25rem 1.6rem 1.6rem;
     cursor: pointer;
-    transition: all 0.3s;
+    transition: transform 0.25s, box-shadow 0.25s, border-color 0.25s;
     display: flex;
     align-items: center;
-    gap: 1.25rem;
+    gap: 1.1rem;
     text-align: left;
 }
-.main-action-card:hover {
+.cap-home .main-action-card::after {
+    content: '';
+    position: absolute;
+    right: 22px;
+    top: 50%;
+    width: 9px;
+    height: 9px;
+    border-top: 2px solid var(--kair-slate, #748096);
+    border-right: 2px solid var(--kair-slate, #748096);
+    transform: translateY(-50%) rotate(45deg);
+    transition: border-color 0.2s, transform 0.2s;
+}
+.cap-home .main-action-card:hover {
     transform: translateY(-3px);
     box-shadow: 0 10px 24px rgba(28, 49, 92, 0.10);
-    border-color: #c8d7ef;
+    border-color: var(--kair-blue-light, #c8d7ef);
 }
-.main-action-card.primary {
+.cap-home .main-action-card:hover::after {
+    border-color: var(--kair-blue, #2057b8);
+    transform: translateY(-50%) translateX(3px) rotate(45deg);
+}
+.cap-home .main-action-card.primary {
     background: linear-gradient(135deg, var(--kair-blue, #2057b8) 0%, var(--kair-blue-ink, #172c4c) 100%);
     border-color: transparent;
-    color: white;
 }
-.main-action-card.primary:hover {
+.cap-home .main-action-card.primary:hover {
     border-color: transparent;
     box-shadow: 0 10px 24px rgba(23, 44, 76, 0.28);
 }
-.main-action-card.primary .action-title,
-.main-action-card.primary .action-desc { color: white; }
-.main-action-card.primary .main-action-icon {
-    background: rgba(255,255,255,0.2);
-    color: white;
-}
+/* Sobre la tarjeta oscura la flecha va en blanco roto: el gris del token
+   se perdería contra el azul. */
+.cap-home .main-action-card.primary::after { border-color: rgba(255,255,255,.78); }
+.cap-home .main-action-card.primary:hover::after { border-color: #fff; }
 
-.main-action-icon {
+.cap-home .main-action-icon {
     width: 50px;
     height: 50px;
     border-radius: 10px;
-    background: #f1f3f5;
-    color: var(--primary);
+    background: var(--kair-soft, #f3f6f6);
+    color: var(--kair-blue, #2057b8);
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 1.4rem;
     flex-shrink: 0;
 }
-
-.action-title {
-    font-weight: 600;
-    font-size: 1.05rem;
-    margin-bottom: 0.35rem;
+.cap-home .main-action-card.primary .main-action-icon {
+    background: rgba(255, 255, 255, 0.2);
+    color: #fff;
 }
-.action-desc {
-    font-size: 0.85rem;
-    color: var(--text-muted);
-    line-height: 1.4;
+.cap-home .main-action-icon--amber {
+    background: var(--kair-amber-soft, #fbf0db);
+    color: var(--kair-amber-text, #b07c1a);
 }
 
 /* ─────────────────────────────────────────
-   RESPONSIVE
+   TEXTOS DE TARJETA (sirven a las grandes y a
+   las de herramienta; `.action-card` achica el
+   título más abajo)
+   ───────────────────────────────────────── */
+.cap-home .action-title {
+    font-weight: 600;
+    font-size: 1rem;
+    margin-bottom: 0.35rem;
+    color: var(--kair-ink, #14213d);
+}
+.cap-home .action-desc {
+    font-size: 0.85rem;
+    color: var(--kair-muted, #748096);
+    line-height: 1.45;
+}
+.cap-home .main-action-card.primary .action-title,
+.cap-home .main-action-card.primary .action-desc { color: #fff; }
+
+/* ─────────────────────────────────────────
+   TARJETAS DE HERRAMIENTA (4)
+   ───────────────────────────────────────── */
+.cap-home .action-card {
+    background: var(--kair-card, #fff);
+    border: 1px solid var(--kair-line, #e8ebee);
+    border-radius: 16px;
+    box-shadow: 0 2px 7px rgba(37, 56, 82, 0.04);
+    padding: 1.5rem;
+    cursor: pointer;
+    transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+}
+.cap-home .action-card:hover {
+    border-color: var(--kair-blue-light, #c8d7ef);
+    box-shadow: 0 8px 20px rgba(28, 49, 92, 0.07);
+    transform: translateY(-3px);
+}
+.cap-home .action-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 10px;
+    background: var(--kair-soft, #f3f6f6);
+    color: var(--kair-blue, #2057b8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 0.85rem;
+}
+.cap-home .action-icon--success {
+    background: var(--kair-green-soft, #e4f7f0);
+    color: var(--kair-green-text, #16805f);
+}
+.cap-home .action-icon--info {
+    background: var(--kair-blue-soft, #e3ecfb);
+    color: var(--kair-blue, #2057b8);
+}
+.cap-home .action-icon--warning {
+    background: var(--kair-amber-soft, #fdf3e0);
+    color: var(--kair-amber-text, #d99a1f);
+}
+.cap-home .action-icon--danger {
+    background: var(--kair-red-soft, #fdeaea);
+    color: var(--kair-red-text, #d84c4c);
+}
+.cap-home .action-card .action-title { font-size: 0.9rem; }
+
+/* ─────────────────────────────────────────
+   RESPONSIVE — las rejillas se adaptan solas
+   (auto-fit). Solo el header necesita ayuda.
    ───────────────────────────────────────── */
 @media (max-width: 768px) {
-    .cap-home__main-actions {
-        grid-template-columns: 1fr;
-    }
-    .cap-home__title {
-        font-size: 1.8rem;
-    }
-    .cap-home__header {
-        gap: 0.75rem;
-    }
+    .cap-home__title { font-size: 1.8rem; }
+    .cap-home__header { gap: 0.75rem; }
 }
-
-/* ─────────────────────────────────────────
-   TEMA OSCURO — dark + dark-legacy
-   ───────────────────────────────────────── */
-[data-theme^="dark"] .cap-home {
-    --primary: #4da6ff;
-    --primary-hover: #66b3ff;
-    --primary-light: rgba(77, 166, 255, 0.15);
-    --success: #5cb85c;
-    --warning: #f0ad4e;
-    --danger: #d9534f;
-    --info: #5bc0de;
-    --text-dark: #e9ecef;
-    --text-muted: #adb5bd;
-    --bg-body: #1a202c;
-    --bg-card: #2d3748;
-    --border: #4a5568;
-    background: var(--kair-canvas, #15192b);
-}
-
-[data-theme^="dark"] .cap-home__icon {
-    background: rgba(77, 166, 255, 0.18);
-    color: #8ab9ff;
-}
-[data-theme^="dark"] .cap-home__crumb { color: #7c8597; }
-[data-theme^="dark"] .cap-home__title { color: #f1f3f5; }
-[data-theme^="dark"] .cap-home__sub { color: #aab1bd; }
-[data-theme^="dark"] .cap-home__pill {
-    background: rgba(77, 166, 255, 0.15);
-    color: #8ab9ff;
-}
-[data-theme^="dark"] .cap-home__back {
-    background: #2d3748;
-    border-color: #4a5568;
-    color: #cbd5e0;
-}
-[data-theme^="dark"] .cap-home__back:hover {
-    background: #2d3748;
-    color: #8ab9ff;
-    border-color: #4da6ff;
-}
-[data-theme^="dark"] .main-action-card {
-    background: #2d3748;
-    border-color: #4a5568;
-}
-[data-theme^="dark"] .main-action-card:hover {
-    background: #2d3748;
-    border-color: #4da6ff;
-}
-[data-theme^="dark"] .main-action-icon {
-    background: #1a202c;
-    color: #8ab9ff;
-}
-[data-theme^="dark"] .action-title { color: #f1f3f5; }
-[data-theme^="dark"] .action-desc { color: #aab1bd; }

@@ -196,7 +196,7 @@
 | `.kair-block__grid` | Grid base del panel (`auto-fit`, `gap: clamp(12px, 1.3vw, 18px)`) | la pantalla pone el `minmax` |
 
 **Patrón "bloque con marco" (📦824-ui):** encabezado **fuera** + panel **dentro**. Hoy lo usan
-`presupuesto-home.html` y `presupuesto-selector.html`.
+`presupuesto-home.html`, `presupuesto-selector.html`, `plan-home.html` y `cap-home.html`.
 
 ```html
 <div class="kair-block">

@@ -27,7 +27,9 @@ class CapacitacionesPortalComponent {
 
         // Cargar el HTML del portal
         try {
-            const response = await fetch(`./modules/recursos/capacitaciones/cap-home.html`);
+            // 📦1198 · El `?v=` es obligatorio: sin él Electron puede servir el
+            // fragmento anterior desde caché y el rediseño "no aparece".
+            const response = await fetch(`./modules/recursos/capacitaciones/cap-home.html?v=CAP-20261211-v1-bloques`);
             if (response.ok) {
                 const html = await response.text();
                 portalContainer.innerHTML = html;
