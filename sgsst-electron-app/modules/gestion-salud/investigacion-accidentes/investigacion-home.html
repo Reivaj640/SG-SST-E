@@ -27,6 +27,14 @@
             --invp-amber-soft: #fbf0db;
             --invp-violet: #7c4dbe;
             --invp-violet-soft: #f1eafb;
+            /* 📦1197 · Tokens de la card dentro de card: el tono suave de la
+               EXTERNA y el texto secundario que pasa AA (4,5:1) sobre
+               blanco. El --invp-muted (#748096, 3,98:1) se queda como estaba
+               para lo que ya lo usaba. */
+            --invp-track: #f1f4f8;
+            --invp-text-2: #5b6b8c;
+            --invp-amber-ink: #8a5a00;
+            --invp-green-ink: #0b6b4d;
             --invp-radius: 20px;
             --invp-font: 'DM Sans', system-ui, -apple-system, sans-serif;
             --invp-font-display: 'Manrope', 'DM Sans', sans-serif;
@@ -61,6 +69,12 @@
             --invp-amber-soft: rgba(240, 180, 90, .16);
             --invp-violet: #a98bf0;
             --invp-violet-soft: rgba(169, 139, 240, .16);
+            /* 📦1197 · Los mismos tokens, del otro lado: el tono suave se
+               apaga un poco y el texto secundario sube de tono. */
+            --invp-track: #141d2e;
+            --invp-text-2: #a9b4c6;
+            --invp-amber-ink: #f0b45a;
+            --invp-green-ink: #3ecf9a;
             --invp-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .4);
         }
 
@@ -101,25 +115,78 @@
         .inv-portal-scope .invp-back svg { width: 15px; height: 15px; }
         .inv-portal-scope .invp-back:hover { background: var(--invp-blue-soft); border-color: var(--invp-blue); }
 
-        /* ── KPIs ── */
+        /* ── KPIs · card dentro de card (📦1197) ──
+           El patrón ya aprobado en el resto de la app (Panel de Control
+           📦1118, Plan de Trabajo 📦1124, Archivo de Retención 📦1126): la
+           EXTERNA lleva el tono suave y el pie; la INTERNA (clara) lleva el
+           rótulo, el valor + chip, la bajada y la curva. Todo con los
+           tokens de ESTE módulo: ni un color fijo, y el modo oscuro se
+           invierte solo (trampa: no se inventa una isla de paleta). */
         .inv-portal-scope .invp-kpis {
             display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 14px; margin-bottom: 24px;
+            gap: 16px; margin-bottom: 10px;
         }
         .inv-portal-scope .invp-kpi {
-            display: flex; align-items: center; gap: 13px;
+            --invp-kpi-gap: 6px;
+            --invp-kpi-pad-x: 16px;
+            display: flex; flex-direction: column; align-items: stretch; gap: 0;
+            padding: var(--invp-kpi-gap) var(--invp-kpi-gap) 0;
+            min-height: clamp(176px, 15vw, 200px);
+            background: var(--invp-track); border: 1px solid var(--invp-line);
+            border-radius: var(--invp-radius); box-shadow: var(--invp-shadow);
+            overflow: hidden; width: 100%; text-align: left;
+            transition: transform var(--invp-t), box-shadow var(--invp-t);
+        }
+        .inv-portal-scope .invp-kpi:hover { transform: translateY(-1px); }
+        .inv-portal-scope .invp-kpi__inner {
+            flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column;
             background: var(--invp-card); border: 1px solid var(--invp-line);
-            border-radius: var(--invp-radius); box-shadow: var(--invp-shadow); padding: 16px 18px;
+            border-radius: 14px; padding: 14px var(--invp-kpi-pad-x) 12px;
+        }
+        .inv-portal-scope .invp-kpi__top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+        .inv-portal-scope .invp-kpi__label {
+            font-size: 10.5px; font-weight: 700; letter-spacing: .09em;
+            text-transform: uppercase; color: var(--invp-text-2); line-height: 1.35;
         }
         .inv-portal-scope .invp-kpi__icon {
-            width: 42px; height: 42px; border-radius: 12px; flex: 0 0 auto;
+            width: 34px; height: 34px; border-radius: 10px; flex: 0 0 auto;
             display: flex; align-items: center; justify-content: center;
-            background: var(--invp-amber-soft); color: var(--invp-amber);
+            background: var(--invp-amber-soft); color: var(--invp-amber-ink);
         }
-        .inv-portal-scope .invp-kpi--green .invp-kpi__icon { background: var(--invp-green-soft); color: var(--invp-green); }
-        .inv-portal-scope .invp-kpi__icon svg { width: 21px; height: 21px; }
-        .inv-portal-scope .invp-kpi__value { font-family: var(--invp-font-display); font-size: 26px; font-weight: 800; line-height: 1.05; letter-spacing: -.03em; }
-        .inv-portal-scope .invp-kpi__label { font-size: 11.5px; color: var(--invp-muted); text-transform: uppercase; letter-spacing: .05em; font-weight: 700; margin-top: 2px; }
+        .inv-portal-scope .invp-kpi--green .invp-kpi__icon { background: var(--invp-green-soft); color: var(--invp-green-ink); }
+        .inv-portal-scope .invp-kpi__icon svg { width: 18px; height: 18px; }
+        .inv-portal-scope .invp-kpi__valuerow { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+        .inv-portal-scope .invp-kpi__value {
+            font-family: var(--invp-font-display); font-size: 30px; font-weight: 800;
+            letter-spacing: -.02em; line-height: 1.05; color: var(--invp-ink);
+            font-variant-numeric: tabular-nums;
+        }
+        .inv-portal-scope .invp-kpi__chip {
+            font: 700 10.5px/1.1 var(--invp-font); letter-spacing: .2px;
+            padding: 4px 8px; border-radius: 999px; white-space: nowrap;
+            background: var(--invp-amber-soft); color: var(--invp-amber-ink);
+        }
+        .inv-portal-scope .invp-kpi__chip--green { background: var(--invp-green-soft); color: var(--invp-green-ink); }
+        .inv-portal-scope .invp-kpi__sub { margin: 6px 0 0; font-size: 12px; line-height: 1.45; color: var(--invp-text-2); }
+        .inv-portal-scope .invp-kpi__spark { margin-top: auto; padding-top: 10px; color: var(--invp-amber-ink); }
+        .inv-portal-scope .invp-kpi--green .invp-kpi__spark { color: var(--invp-green-ink); }
+        .inv-portal-scope .invp-kpi__spark__svg { display: block; width: 100%; height: auto; overflow: visible; }
+        .inv-portal-scope .invp-kpi__foot {
+            margin: 0 calc(var(--invp-kpi-gap) * -1);
+            padding: 10px calc(var(--invp-kpi-gap) + var(--invp-kpi-pad-x)) 11px;
+            width: 100%; box-sizing: border-box; display: flex; align-items: center;
+            justify-content: space-between; gap: 8px; background: none; border: 0;
+            border-top: 1px solid var(--invp-line); color: var(--invp-text-2);
+            font: 600 12px var(--invp-font); text-align: left; cursor: pointer;
+            transition: color var(--invp-t);
+        }
+        .inv-portal-scope .invp-kpi__foot:hover { color: var(--invp-blue); }
+        .inv-portal-scope .invp-kpi__foot:focus-visible { outline: 2px solid var(--invp-blue); outline-offset: -2px; }
+        .inv-portal-scope .invp-kpi__foot__arrow { transition: transform var(--invp-t); }
+        .inv-portal-scope .invp-kpi__foot:hover .invp-kpi__foot__arrow { transform: translateX(3px); }
+        /* La nota explica la curva en línea de puntos: sin ella el Dueño
+           puede leerla como un cero (una curva inventada). */
+        .inv-portal-scope .invp-kpi-note { margin: 0 0 26px; font-size: 11.5px; line-height: 1.45; color: var(--invp-text-2); }
 
         /* ── Acciones principales ── */
         .inv-portal-scope .invp-actions {
@@ -211,16 +278,56 @@
             </button>
         </div>
 
-        <div class="invp-kpis">
-            <div class="invp-kpi">
-                <span class="invp-kpi__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></span>
-                <div><div class="invp-kpi__value" id="investigacionesPendientes">0</div><div class="invp-kpi__label">Pendientes</div></div>
-            </div>
-            <div class="invp-kpi invp-kpi--green">
-                <span class="invp-kpi__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
-                <div><div class="invp-kpi__value" id="investigacionesCompletadas">0</div><div class="invp-kpi__label">Completadas</div></div>
-            </div>
+        <!-- 📦1197 · "Card dentro de card" (el diseño ya aprobado en el Panel
+             de Control 📦1118, el Plan de Trabajo 📦1124 y el Archivo de
+             Retención 📦1126): la EXTERNA con el tono suave y el pie, la INTERNA
+             (clara) con el rótulo, el valor + chip, la bajada y la curva. La
+             curva va en LÍNEA DE PUNTOS porque este KPI no trae desglose por
+             mes: un cero dibujado sería una curva inventada. -->
+        <div class="invp-kpis" role="list" aria-label="Indicadores de investigaciones">
+            <article class="invp-kpi" role="listitem">
+                <div class="invp-kpi__inner">
+                    <div class="invp-kpi__top">
+                        <span class="invp-kpi__label">Pendientes</span>
+                        <span class="invp-kpi__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></span>
+                    </div>
+                    <div class="invp-kpi__valuerow">
+                        <span class="invp-kpi__value" id="investigacionesPendientes">&mdash;</span>
+                        <span class="invp-kpi__chip" id="chipInvestigacionesPendientes">&mdash;</span>
+                    </div>
+                    <p class="invp-kpi__sub" id="subInvestigacionesPendientes">Cargando las estad&iacute;sticas&hellip;</p>
+                    <div class="invp-kpi__spark" aria-hidden="true">
+                        <svg viewBox="0 0 600 34" class="invp-kpi__spark__svg"><line x1="0" y1="29" x2="600" y2="29" stroke="var(--invp-line)" stroke-width="1.5" stroke-dasharray="3 4"/></svg>
+                    </div>
+                </div>
+                <button type="button" class="invp-kpi__foot" onclick="verInvestigaciones('pendiente')">
+                    <span>Ver las pendientes</span>
+                    <span class="invp-kpi__foot__arrow" aria-hidden="true">&rarr;</span>
+                </button>
+            </article>
+
+            <article class="invp-kpi invp-kpi--green" role="listitem">
+                <div class="invp-kpi__inner">
+                    <div class="invp-kpi__top">
+                        <span class="invp-kpi__label">Completadas</span>
+                        <span class="invp-kpi__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+                    </div>
+                    <div class="invp-kpi__valuerow">
+                        <span class="invp-kpi__value" id="investigacionesCompletadas">&mdash;</span>
+                        <span class="invp-kpi__chip invp-kpi__chip--green" id="chipInvestigacionesCompletadas">&mdash;</span>
+                    </div>
+                    <p class="invp-kpi__sub" id="subInvestigacionesCompletadas">Cargando las estad&iacute;sticas&hellip;</p>
+                    <div class="invp-kpi__spark" aria-hidden="true">
+                        <svg viewBox="0 0 600 34" class="invp-kpi__spark__svg"><line x1="0" y1="29" x2="600" y2="29" stroke="var(--invp-line)" stroke-width="1.5" stroke-dasharray="3 4"/></svg>
+                    </div>
+                </div>
+                <button type="button" class="invp-kpi__foot" onclick="verInvestigaciones('completada')">
+                    <span>Ver las completadas</span>
+                    <span class="invp-kpi__foot__arrow" aria-hidden="true">&rarr;</span>
+                </button>
+            </article>
         </div>
+        <p class="invp-kpi-note">La curva de estos dos indicadores va en l&iacute;nea de puntos: el KPI no trae desglose por mes, as&iacute; que se dibuja as&iacute; y no un cero.</p>
 
         <div class="invp-actions">
             <button class="invp-action invp-action--primary" type="button" onclick="realizarInvestigacion()">
@@ -276,6 +383,6 @@
     </div>
 </div>
 
-<script src="investigacion-home.js?v=INV-20260924-hf-config"></script>
+<script src="investigacion-home.js?v=INV-20261211-v2-cards"></script>
 </body>
 </html>

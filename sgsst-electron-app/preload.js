@@ -989,6 +989,10 @@ ipcRenderer.invoke('get-indicadores-salud-stats', companyName),
  // --- Diálogo de guardado ---
   showSaveDialog: (options) => ipcRenderer.invoke('save-file-dialog', options),
 
+  // 📦1195 · Rastro del portal del Plan de Trabajo en el log de la app: si la
+  // exportacion vuelve a fallar, el log dice hasta donde llego.
+  planLog: (mensaje) => ipcRenderer.invoke('plan-log', mensaje),
+
   // --- Seguimiento de Incapacidades ---
   saveFollowUp: (followUpData, companyName) => ipcRenderer.invoke('save-follow-up', followUpData, companyName),
   exportIncapacityData: (companyName) => ipcRenderer.invoke('export-incapacity-data', companyName),

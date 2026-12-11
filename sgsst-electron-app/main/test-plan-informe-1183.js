@@ -887,8 +887,8 @@ async function evaluar(F) {
         F.logica.indexOf('plan-informe.html') !== -1 &&
         F.logica.indexOf('&vista=informe') === -1);
     ok('27) el sello de la logica subio',
-        F.idx.indexOf('plan-trabajo-logic.js?v=PLAN-20261210-v23-informe') !== -1 &&
-        F.idx.indexOf('plan-trabajo-logic.js?v=PLAN-20261210-v22-informe') === -1,
+        F.idx.indexOf('plan-trabajo-logic.js?v=PLAN-20261210-v26-informe') !== -1 &&
+        F.idx.indexOf('plan-trabajo-logic.js?v=PLAN-20261210-v25-informe') === -1,
         (F.idx.match(/plan-trabajo-logic\.js\?v=([^"']+)/) || [])[1]);
     /* 📦1183 · El sello del iframe se sube cada vez que cambia la vista: si
        no, la app muestra la copia vieja del informe. 📦1190 · El tablero y
@@ -897,7 +897,7 @@ async function evaluar(F) {
     var sellosInforme = F.logica.split('plan-informe.html?v=').length - 1;
     ok('28) el tablero y el informe tienen su propio sello de cache',
         sellosIframe === 1 && sellosInforme === 1 &&
-        F.logica.indexOf('plan-view.html?v=PLAN-20261210-v22-informe') === -1,
+        F.logica.indexOf('plan-view.html?v=PLAN-20261210-v22-plan') === -1,
         'tablero=' + sellosIframe + ' informe=' + sellosInforme);
 
     /* 📦1193 · El modal de periodos del portal y el del tablero se ven IGUALES
@@ -922,7 +922,15 @@ async function evaluar(F) {
         ['.kair-modal', 'max-width'], ['.kair-modal', 'padding'],
         ['.kair-modal h3', 'font-size'], ['.kair-modal__sub', 'font-size'],
         ['.kair-modal__x', 'top'], ['.kair-modal__x', 'right'],
-        ['.kair-modal__note', 'font-size']
+        ['.kair-modal__note', 'font-size'],
+        /* 📦1195 · El pie del modal (donde vive el boton): el margen es lo que
+           separa las tarjetas del boton. Sin esto, el boton queda pegado. */
+        ['.kair-modal__foot', 'display'], ['.kair-modal__foot', 'margin-top'],
+        ['.kair-modal__foot', 'gap'],
+        /* 📦1196 · El overlay CERRADO: si los dos no coinciden, el modal se ve
+           igual abierto pero el fondo NO (en uno el velo tapa la pantalla y en
+           el otro no). */
+        ['.kair-overlay', 'visibility'], ['.kair-overlay', 'backdrop-filter']
     ];
     const diferencias = [];
     for (const par of PARES) {
@@ -1152,7 +1160,7 @@ function construirMordidas() {
             muta: function (A) {
                 A.logica = mutar(A.logica,
                     'plan-informe.html?v=PLAN-20261210-v5-informe',
-                    'plan-view.html?v=PLAN-20261210-v22-plan&vista=informe');
+                    'plan-view.html?v=PLAN-20261210-v23-plan&vista=informe');
             }
         },
         {

@@ -410,7 +410,7 @@ async function evaluar(F) {
        ESTILO (se ve como texto pelado). Este check ata el contrato. */
     ok('18) el CSS del modal encuentra el contenedor que crea el renderer',
         F.logic.indexOf("portalContainer.id = 'plan-portal-container'") !== -1 &&
-        F.homeHtml.indexOf('plan-modal.css?v=PLAN-20261210-v2-modal') !== -1,
+        F.homeHtml.indexOf('plan-modal.css?v=PLAN-20261210-v4-modal') !== -1,
         'el CSS del modal no encontraria su contenedor');
 
     /* 📦1194 · Expectations nativas: Escape cierra cualquier dialogo. El modal

@@ -1646,14 +1646,24 @@ ipcMain.handle('select-directory', async () => {
 ipcMain.handle('save-file-dialog', async (event, options = {}) => {
   console.log('Handling save-file-dialog request');
 
-  const result = await dialog.showSaveDialog({
+  const opcion = {
     title: options.title || 'Guardar archivo',
     defaultPath: options.defaultPath || undefined,
     filters: options.filters || [
       { name: 'Archivos de Excel', extensions: ['xlsx', 'xls'] },
       { name: 'Todos los archivos', extensions: ['*'] }
     ]
-  });
+  };
+
+  /* 📦1195 · El dialogo se abre POR DELANTE de la ventana: sin la ventana
+     padre, en Windows el dialogo puede quedar DETRAS de la app y el Dueño
+     ve que "no pasa nada". */
+  const ventana = BrowserWindow.getFocusedWindow()
+    || (event && event.sender ? BrowserWindow.fromWebContents(event.sender) : null)
+    || mainWindow;
+  const result = ventana
+    ? await dialog.showSaveDialog(ventana, opcion)
+    : await dialog.showSaveDialog(opcion);
 
   if (result.canceled) {
     console.log('File save dialog canceled');
@@ -10141,6 +10151,14 @@ ipcMain.handle('download-document', async (event, filePath) => {
 });
 
 // ===============================
+// 📦1195 · El rastro del portal del Plan de Trabajo (el log de la app).
+ipcMain.handle('plan-log', (event, mensaje) => {
+  try {
+    sendLog('[PLAN-HOME] ' + String(mensaje || ''), 'INFO');
+  } catch (e) { /* el log nunca debe romper nada */ }
+  return true;
+});
+
 // Manejador para subir documentos (Drag & Drop)
 // ===============================
 ipcMain.handle('upload-document', async (event, payload) => {

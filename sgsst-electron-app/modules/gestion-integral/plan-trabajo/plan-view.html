@@ -418,9 +418,16 @@ svg{display:block;flex-shrink:0}
 .kair-overlay{
   position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;
   background:rgba(20,33,61,.42);backdrop-filter:blur(3px);
-  opacity:0;pointer-events:none;transition:opacity .18s ease;padding:20px;
+  /* 📦1196 · Mismo arreglo que el CSS compartido: un overlay CERRADO no se
+     pinta. Con solo `opacity:0` el backdrop-filter vela y desenfoca la
+     pantalla entera. */
+  opacity:0;pointer-events:none;visibility:hidden;
+  transition:opacity .18s ease, visibility 0s linear .18s;padding:20px;
 }
-.kair-overlay.is-open{opacity:1;pointer-events:auto}
+.kair-overlay.is-open{
+  opacity:1;pointer-events:auto;visibility:visible;
+  transition:opacity .18s ease, visibility 0s linear 0s;
+}
 .kair-modal{
   width:100%;max-width:440px;background:var(--kair-surface);border-radius:var(--kair-radius-lg);
   padding:26px 26px 22px;box-shadow:var(--kair-shadow-pop);position:relative;

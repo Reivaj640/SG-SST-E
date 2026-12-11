@@ -128,6 +128,18 @@ companyName = urlParams.get('company') || '';
 moduleName = urlParams.get('module') || '';
 submoduleName = urlParams.get('submodule') || '';
 
+// 📦1197 · El pie de la card del home puede abrir el listado YA filtrado
+// (pendiente / completada). Solo se aceptan esos dos: cualquier otra cosa
+// deja el listado como estaba (todas).
+var filtroInicial = urlParams.get('filtro');
+if (filtroInicial === 'pendiente' || filtroInicial === 'completada') {
+currentFilter = filtroInicial;
+document.querySelectorAll('.inv-filter-btn[data-filter]').forEach(function(btn) {
+btn.classList.toggle('active', btn.dataset.filter === filtroInicial);
+});
+console.log('[INV-MGR] Filtro inicial:', filtroInicial);
+}
+
 console.log('[INV-MGR] Iniciando. Company:', companyName);
 
 setupEventListeners();

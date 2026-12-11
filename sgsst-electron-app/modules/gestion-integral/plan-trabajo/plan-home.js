@@ -236,6 +236,11 @@ function _abrirModalExportar(planes) {
     const formatos = document.getElementById('plan-export-formatos');
     if (!modal || !lista || !formatos) return;
 
+    /* 📦1195 · Los botones se enganchan CADA vez que el modal se abre: si el
+       HTML del portal se vuelve a inyectar, el nodo viejo (con su manejador)
+       desaparece y el nuevo se queda sin onclick -> el clic no hace NADA. */
+    _enlazarBotonesExportar();
+
     /* 📦1193 · Las tarjetas son las del tablero: el anio en grande, el icono
        de documento y el archivo debajo. El mas reciente viene marcado. */
     lista.innerHTML = '';
@@ -288,6 +293,69 @@ function _abrirModalExportar(planes) {
 }
 
 /**
+ * 📦1195 · Los botones del modal de exportar (y los del de clonar) se
+ * enganchan aqui, al abrir el modal. addEventListener con la MISMA funcion es
+ * idempotente: enganchar dos veces no dispara el clic dos veces.
+ */
+function _enlazarBotonesExportar() {
+    const btnOk = document.getElementById('plan-export-ok');
+    const btnX = document.getElementById('plan-export-x');
+    const modal = document.getElementById('plan-export');
+    if (btnOk) btnOk.addEventListener('click', _exportarSeleccion);
+    if (btnX) btnX.addEventListener('click', _cerrarModalExportar);
+    if (modal) modal.addEventListener('click', _cerrarSiClicFuera);
+}
+
+function _enlazarBotonesClonar() {
+    const btnOk = document.getElementById('plan-clonar-ok');
+    const btnX = document.getElementById('plan-clonar-x');
+    const modal = document.getElementById('plan-clonar');
+    if (btnOk) btnOk.addEventListener('click', _clonarSeleccion);
+    if (btnX) btnX.addEventListener('click', _cerrarModalClonar);
+    if (modal) modal.addEventListener('click', _cerrarSiClicFuera);
+}
+
+/** El clic FUERA del modal (en el velo) lo cierra. */
+function _cerrarSiClicFuera(e) {
+    if (e.target !== e.currentTarget) return;
+    if (e.currentTarget && e.currentTarget.id === 'plan-clonar') _cerrarModalClonar();
+    else _cerrarModalExportar();
+}
+
+/**
+ * 📦1195 · El boton dice que esta trabajando: un clic que no se ve es un
+ * clic que el Dueño cree que fallo (trampa 374).
+ */
+var _htmlBotonExportar = null;
+function _botonExportar(estado) {
+    const btn = document.getElementById('plan-export-ok');
+    if (!btn) return;
+    if (!_htmlBotonExportar) _htmlBotonExportar = btn.innerHTML;
+    if (estado === 'ocupado') {
+        btn.disabled = true;
+        btn.setAttribute('aria-busy', 'true');
+        btn.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg> Exportando\u2026';
+    } else {
+        btn.disabled = false;
+        btn.removeAttribute('aria-busy');
+        btn.innerHTML = _htmlBotonExportar;
+    }
+}
+
+/**
+ * 📦1195 · Rastro en el log de la app: para saber hasta donde llegó la
+ * exportación (si vuelve a fallar, el log lo dice).
+ */
+function _log(mensaje) {
+    console.log('[plan-home] ' + mensaje);
+    try {
+        if (window.electronAPI && typeof window.electronAPI.planLog === 'function') {
+            window.electronAPI.planLog(mensaje);
+        }
+    } catch (e) { /* el log nunca debe romper la exportación */ }
+}
+
+/**
  * 📦1194 · La nota del pie dice LO QUE VA A PASAR segun el formato: con Excel
  * se copia el archivo del periodo, con PDF se genera un informe. Antes decia
  * "se crea una copia" para los dos casos (y con PDF no es una copia).
@@ -295,9 +363,11 @@ function _abrirModalExportar(planes) {
 function _notaExportar(formato) {
     const nota = document.getElementById('plan-export-note');
     if (!nota) return;
+    /* 📦1195 · La nota dice DONDE queda el archivo: el Dueño tiene que saber
+       que el archivo se guarda donde EL elija (no en un sitio escondido). */
     nota.textContent = (formato === 'pdf')
-        ? 'Se genera un informe en PDF por cada periodo elegido.'
-        : 'Se crea una copia del archivo del periodo. El plan no se toca.';
+        ? 'Se genera un informe en PDF por cada periodo elegido y te deja elegir dónde guardarlo.'
+        : 'Se crea una COPIA del archivo del periodo y te deja elegir dónde guardarla. El plan original no se toca.';
 }
 
 /**
@@ -345,13 +415,23 @@ async function _exportarSeleccion() {
         _kairToast('Elige al menos un periodo para exportar.', 'warning');
         return;
     }
+    _log('exportar: periodos=' + sel.anios.join(',') + ' formato=' + sel.formato);
     _cerrarModalExportar();
-
-    if (sel.formato === 'pdf') {
-        await _exportarInformePdf(sel.anios);
-        return;
+    _botonExportar('ocupado');
+    try {
+        if (sel.formato === 'pdf') {
+            await _exportarInformePdf(sel.anios);
+            return;
+        }
+        await _exportarExcel(_planes, sel.anios);
+    } catch (error) {
+        _log('exportar: error -> ' + (error && error.message));
+        await _aviso('No se pudo exportar',
+            (error && error.message) || 'Ocurrió un error inesperado.',
+            'error');
+    } finally {
+        _botonExportar('libre');
     }
-    await _exportarExcel(_planes, sel.anios);
 }
 
 /**
@@ -372,11 +452,18 @@ async function _exportarExcel(planes, anios) {
     let exportados = 0;
     for (const anio of anios) {
         try {
-            const fp = await callParentAPI('get-file-path', {
+            /* 📦1195 · La ruta se pide por el PUENTE DIRECTO (api.getFilePath):
+               el postMessage depende de que otro lo atienda y de que el
+               requestId coincida; si eso falla, el await queda colgado y el
+               clic se queda mudo (trampa 407). */
+            const fp = await api.getFilePath({
                 directory: planes.subPath,
                 fileName: planes.archivos[anio]
             });
-            if (!fp.success) throw new Error('No se encontró el archivo del plan ' + anio + '.');
+            if (!fp || !fp.success || !fp.path) {
+                throw new Error('No se encontró el archivo del plan ' + anio + '.');
+            }
+            _log('exportar: leyendo ' + fp.path);
 
             const leido = await api.downloadDocument(fp.path);
             if (!leido || !leido.success) {
@@ -389,6 +476,7 @@ async function _exportarExcel(planes, anios) {
                 filters: [{ name: 'Excel', extensions: ['xlsx', 'xls'] }]
             });
             if (!destino) {
+                _log('exportar: ' + anio + ' cancelado por el usuario');
                 _kairToast('Exportación del plan ' + anio + ' cancelada.', 'info');
                 continue;
             }
@@ -410,7 +498,8 @@ async function _exportarExcel(planes, anios) {
                 throw new Error((escrito && escrito.error) || 'No se pudo guardar el archivo.');
             }
             exportados++;
-            _kairToast('Plan ' + anio + ' exportado.', 'success');
+            _log('exportar: ' + anio + ' guardado en ' + destino);
+            _kairToast('Plan ' + anio + ' exportado en ' + carpeta, 'success');
         } catch (error) {
             console.error('[plan-home] Error exportando el plan ' + anio + ':', error);
             await _aviso('No se pudo exportar el plan ' + anio,
@@ -575,6 +664,7 @@ function _abrirModalClonar(planes) {
 
     _notaClonar(planes, planes.anios[0]);
     _abrirOverlay(modal);
+    _enlazarBotonesClonar();
     document.addEventListener('keydown', _escapeClonar);
     const btn = document.getElementById('plan-clonar-ok');
     if (btn) btn.focus();
@@ -671,21 +761,9 @@ function hideLoading() {
  */
 /* 📦1193 · Los botones de los dos modales (el HTML del portal ya está en el
    documento cuando este script se carga). */
-(function () {
-    const btnOk = document.getElementById('plan-export-ok');
-    const btnX = document.getElementById('plan-export-x');
-    const modal = document.getElementById('plan-export');
-    if (btnOk) btnOk.addEventListener('click', _exportarSeleccion);
-    if (btnX) btnX.addEventListener('click', _cerrarModalExportar);
-    if (modal) modal.addEventListener('click', function (e) { if (e.target === modal) _cerrarModalExportar(); });
-
-    const btnClonar = document.getElementById('plan-clonar-ok');
-    const btnXClonar = document.getElementById('plan-clonar-x');
-    const modalClonar = document.getElementById('plan-clonar');
-    if (btnClonar) btnClonar.addEventListener('click', _clonarSeleccion);
-    if (btnXClonar) btnXClonar.addEventListener('click', _cerrarModalClonar);
-    if (modalClonar) modalClonar.addEventListener('click', function (e) { if (e.target === modalClonar) _cerrarModalClonar(); });
-})();
+/* 📦1195 · Los manejadores de los dos modales se enganchan al ABRIRLOS
+   (_enlazarBotonesExportar / _enlazarBotonesClonar): engancharlos solo aqui,
+   al cargar el script, dejaba al botón sin clic si el HTML se reinyectaba. */
 
 /**
  * Comunicarse con API del padre

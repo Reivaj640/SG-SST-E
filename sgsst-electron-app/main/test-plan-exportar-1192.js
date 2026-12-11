@@ -154,7 +154,33 @@ async function montar(F, opts) {
 
     // El puente que copia el Excel (download + dialogo de guardado + escritura).
     w.electronAPI = {
+        /* 📦1195 · La ruta del archivo se pide por el puente DIRECTO (no por
+           el postMessage): si el mensaje se pierde, el await queda colgado y
+           el clic se queda mudo (trampa 407). */
+        getFilePath: function (payload) {
+            registro.rutas = (registro.rutas || []).concat([payload]);
+            /* 📦1195 · Se captura el boton EN EL MOMENTO en que la exportacion
+               esta en curso (sin carreras de tiempo). */
+            const boton = d.getElementById('plan-export-ok');
+            registro.botonDurante = boton
+                ? { disabled: !!boton.disabled, texto: String(boton.textContent || '') }
+                : null;
+            const listo = function () {
+                return Promise.resolve({
+                    success: true,
+                    path: CARPETA + '/' + (payload && payload.fileName ? payload.fileName : ''),
+                    exists: true
+                });
+            };
+            if (!opts.esperar) return listo();
+            return new Promise(function (r) { setTimeout(function () { listo().then(r); }, opts.esperar); });
+        },
+        planLog: function (mensaje) {
+            registro.logs = (registro.logs || []).concat([String(mensaje)]);
+            return Promise.resolve(true);
+        },
         downloadDocument: function (filePath) {
+            if (opts.fallarDescarga) return Promise.resolve({ success: false, error: 'No se pudo leer el archivo.' });
             registro.copiados.push({ op: 'download', filePath: filePath });
             return Promise.resolve({ success: true, fileName: 'plan.xlsx', base64Data: 'BASE64' });
         },
@@ -471,10 +497,62 @@ async function evaluar(F) {
         notaExcel = 'ERROR: ' + (e && e.message);
     }
     ok('24) la nota del pie dice lo que va a pasar segun el formato (Excel copia, PDF informe)',
-        notaExcel.indexOf('copia') !== -1 &&
+        notaExcel.indexOf('COPIA') !== -1 &&
+        notaExcel.indexOf('no se toca') !== -1 &&
         notaPdf.indexOf('PDF') !== -1 &&
         notaExcel !== notaPdf,
         'excel="' + notaExcel + '" · pdf="' + notaPdf + '"');
+
+    // ── 6 · 📦1195 · el clic TIENE que llegar al botón ──
+    // Lo que el Dueño reportó: al pulsar "Exportar" no pasaba nada. Con el
+    // botón enganchado al ABRIR el modal, el clic llega siempre.
+    const Z = await montar(F, { archivos: [{ name: ARCHIVO_2026 }] });
+    if (!Z.ok) return { total: total + 1, rojos: rojos.concat('no se pudo montar el portal (clic) -> ' + Z.detalle) };
+    let falloZ = null;
+    try {
+        await Z.s.exportPlan();
+        await clicEn(Z, '#plan-export-ok');
+    } catch (e) {
+        falloZ = e && e.message;
+    }
+    ok('25) al pulsar Exportar el clic LLEGA al boton (la exportacion arranca)',
+        !falloZ && Z.registro.guardados.length === 1 && Z.registro.copiados.length >= 1,
+        'fallo=' + falloZ + ' · guardados=' + Z.registro.guardados.length + ' · copiados=' + Z.registro.copiados.length);
+
+    // ── 7 · 📦1195 · el botón dice que está trabajando ──
+    const durante = Z.registro.botonDurante;
+    ok('26) mientras exporta, el boton dice "Exportando" y no se puede volver a pulsar',
+        !!durante && durante.disabled === true && durante.texto.indexOf('Exportando') !== -1,
+        'estado del boton=' + JSON.stringify(durante));
+
+    // ── 8 · 📦1195 · el aviso dice DÓNDE quedó el archivo ──
+    const okDestino = Z.registro.toasts.some(function (t) {
+        return t.tipo === 'success' && t.msg.indexOf('exportado en') !== -1 && t.msg.indexOf(CARPETA) !== -1;
+    });
+    ok('27) el aviso de exito dice DONDE quedo el archivo',
+        okDestino,
+        JSON.stringify(Z.registro.toasts));
+
+    // ── 9 · 📦1195 · un fallo SIEMPRE se ve (nunca un clic mudo) ──
+    const F2 = await montar(F, { archivos: [{ name: ARCHIVO_2026 }], fallarDescarga: true });
+    if (!F2.ok) return { total: total + 1, rojos: rojos.concat('no se pudo montar el portal (fallo) -> ' + F2.detalle) };
+    let falloF2 = null;
+    try {
+        await F2.s.exportPlan();
+        await clicEn(F2, '#plan-export-ok');
+        await new Promise(function (r) { setTimeout(r, 30); });
+    } catch (e) {
+        falloF2 = e && e.message;
+    }
+    ok('28) si la exportacion falla, el Dueño ve el aviso (no queda mudo)',
+        !falloF2 && F2.registro.alertas.length >= 1 &&
+        String(F2.registro.alertas[0].message || '').indexOf('No se pudo leer') !== -1,
+        'fallo=' + falloF2 + ' · alertas=' + JSON.stringify(F2.registro.alertas));
+
+    // ── 10 · 📦1195 · la nota dice que el archivo se guarda donde él elija ──
+    ok('29) la nota del modal dice DONDE se guarda el archivo',
+        String(Z.d.getElementById('plan-export-note').textContent).indexOf('elegir dónde guardarla') !== -1,
+        (Z.d.getElementById('plan-export-note') || {}).textContent);
 
     return { total: total, rojos: rojos };
 }
@@ -574,8 +652,24 @@ function construirMordidas() {
             nombre: 'la nota del pie deja de decir lo que pasa segun el formato',
             muta: function (A) {
                 A.homeJs = mutar(A.homeJs,
-                    "    nota.textContent = (formato === 'pdf')\n        ? 'Se genera un informe en PDF por cada periodo elegido.'\n        : 'Se crea una copia del archivo del periodo. El plan no se toca.';",
+                    "    nota.textContent = (formato === 'pdf')\n        ? 'Se genera un informe en PDF por cada periodo elegido y te deja elegir dónde guardarlo.'\n        : 'Se crea una COPIA del archivo del periodo y te deja elegir dónde guardarla. El plan original no se toca.';",
                     "    nota.textContent = 'Se crea una copia del archivo del periodo. El plan no se toca.';");
+            }
+        },
+        {
+            nombre: 'el boton deja de decir que esta trabajando',
+            muta: function (A) {
+                A.homeJs = mutar(A.homeJs,
+                    "        btn.innerHTML = '<svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\"><path d=\"M21 12a9 9 0 1 1-6.2-8.6\"/></svg> Exportando\\u2026';",
+                    "        btn.innerHTML = _htmlBotonExportar;");
+            }
+        },
+        {
+            nombre: 'el aviso de exito deja de decir donde quedo el archivo',
+            muta: function (A) {
+                A.homeJs = mutar(A.homeJs,
+                    "_kairToast('Plan ' + anio + ' exportado en ' + carpeta, 'success');",
+                    "_kairToast('Plan ' + anio + ' exportado.', 'success');");
             }
         },
         {

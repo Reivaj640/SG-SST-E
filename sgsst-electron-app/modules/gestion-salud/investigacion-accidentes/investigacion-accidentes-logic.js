@@ -66,7 +66,7 @@ class InvestigacionAccidentesComponent {
         container.innerHTML = '';
 
         const iframe = document.createElement('iframe');
-        iframe.src = `./modules/gestion-salud/investigacion-accidentes/investigacion-home.html?company=${encodeURIComponent(this.currentCompany)}&v=INV-20260924-hf-config`;
+        iframe.src = `./modules/gestion-salud/investigacion-accidentes/investigacion-home.html?company=${encodeURIComponent(this.currentCompany)}&v=INV-20261211-v2-cards`;
         iframe.style.width = '100%';
         iframe.style.height = '100%';
         iframe.style.border = 'none';
@@ -99,7 +99,10 @@ class InvestigacionAccidentesComponent {
                 if (action === 'realizar-investigacion') {
                     this.handlePerformInvestigation();
                 } else if (action === 'ver-investigaciones') {
-                    this.handleViewInvestigation();
+                    // 📦1197 · El pie de la card puede pedir un filtro: el
+                    // listado ya tiene botones (todas / pendientes / completadas)
+                    // y se abre con ese filtro puesto.
+                    this.handleViewInvestigation(event.data.filtro);
                 } else if (action === 'abrir-configuracion') {
                     this.openConfigIaTab();
                 }
@@ -219,16 +222,20 @@ class InvestigacionAccidentesComponent {
         return card;
     }
 
-    handleViewInvestigation() {
+    handleViewInvestigation(filtro) {
         // Redirigir a la interfaz moderna de visualización de investigaciones
-        this.showModernDocumentViewer();
+        this.showModernDocumentViewer(filtro);
     }
 
-    showModernDocumentViewer() {
+    showModernDocumentViewer(filtro) {
         this.container.innerHTML = '';
 
+        // 📦1197 · Solo viajan 'pendiente' y 'completada': cualquier otra cosa
+        // abre el listado completo (un filtro que no existe no se inventa).
+        const filtroValido = (filtro === 'pendiente' || filtro === 'completada') ? '&filtro=' + filtro : '';
+
         const iframe = document.createElement('iframe');
-        iframe.src = `./modules/gestion-salud/investigacion-accidentes/investigaciones-view.html?company=${encodeURIComponent(this.currentCompany)}&module=${encodeURIComponent(this.moduleName)}&submodule=${encodeURIComponent(this.submoduleName)}&v=INV-20260919-2col`;
+        iframe.src = `./modules/gestion-salud/investigacion-accidentes/investigaciones-view.html?company=${encodeURIComponent(this.currentCompany)}&module=${encodeURIComponent(this.moduleName)}&submodule=${encodeURIComponent(this.submoduleName)}&v=INV-20261211-v2-filtro${filtroValido}`;
         iframe.style.width = '100%';
         iframe.style.height = '100%';
         iframe.style.border = 'none';
@@ -644,7 +651,7 @@ InvestigacionAccidentesComponent.prototype.showNewDocumentViewer = function() {
     iframe.style.border = 'none';
 
     // Pasar parámetros a la nueva interfaz a través de la URL
-    const viewerUrl = `./modules/gestion-salud/investigacion-accidentes/investigaciones-view.html?company=${encodeURIComponent(this.currentCompany)}&module=${encodeURIComponent(this.moduleName)}&submodule=${encodeURIComponent(this.submoduleName)}&v=INV-20260919-2col`;
+    const viewerUrl = `./modules/gestion-salud/investigacion-accidentes/investigaciones-view.html?company=${encodeURIComponent(this.currentCompany)}&module=${encodeURIComponent(this.moduleName)}&submodule=${encodeURIComponent(this.submoduleName)}&v=INV-20261211-v2-filtro`;
     iframe.src = viewerUrl;
 
   this.container.appendChild(header);
