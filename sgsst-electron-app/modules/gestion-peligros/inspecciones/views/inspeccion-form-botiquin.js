@@ -15,17 +15,23 @@
     var editing = ctx.mode === "editar" && ctx.inspectionId;
 
     var state = {
-      date: new Date().toISOString().slice(0, 10),
+      date: T.hoyISO(),
       performedBy: "",
       role: "",
       site: "",
       observations: "",
       data: T.emptyBotiquinData(),
       savedId: editing ? ctx.inspectionId : null,
-      saving: false
+      saving: false,
+      loadError: ""
     };
 
-    var wrap = tpl.el("div", { className: "kair-app", style: "min-height:100vh;display:flex;flex-direction:column;" });
+    /* 📦1201 · El contador de ids vive en el closure de la vista y se
+       inicializa ANTES del primer render: si se declarara despues, el
+       primer render ya dibujaria los ids como "NaN". */
+    var campoSeq = 0;
+
+    var wrap = tpl.el("div", { className: "kair-app", style: "height:100%;display:flex;flex-direction:column;min-height:0;" });
     var main = tpl.el("main", { className: "kair-main", style: "max-width:1400px;" });
 
     wrap.appendChild(buildHeader());
@@ -56,9 +62,13 @@
 
     function load() {
       api.getInspection(ctx.inspectionId).then(function (res) {
-        if (!res.success) return;
+        /* 📦1200 · Si la carga falla NO se sigue como si nada: el formulario
+           quedaba en blanco y, como savedId ya venia informado, "Guardar"
+           terminaba ACTUALIZANDO el registro con contenido vacio (se perdia
+           lo que el consultor ya habia diligenciado). */
+        if (!res.success) { falloCarga((res.error && res.error.message) || "No se pudo cargar la inspeccion"); return; }
         var i = res.data.inspection;
-        state.date = new Date(i.date).toISOString().slice(0, 10);
+        state.date = T.isoDeFecha(i.date);
         state.performedBy = i.performedBy;
         state.role = i.role || "";
         state.site = i.site || "";
@@ -66,11 +76,36 @@
         state.data = i.data || T.emptyBotiquinData();
         state.savedId = i.id;
         renderAll();
-      }).catch(function (e) { tpl.toast("Error", e.message, "error"); });
+      }).catch(function (e) { falloCarga(e.message); });
     }
 
+    /* 📦1200 · LA CARGA FALLO: el formulario queda en blanco y el guardado
+       se BLOQUEA. Antes "Guardar" actualizaba el registro con contenido
+       vacio y se perdia lo diligenciado. */
+    function falloCarga(msg) {
+      state.loadError = msg || "No se pudo cargar la inspeccion";
+      renderAll();
+      tpl.toast("Error al cargar", state.loadError + ". Vuelve al historial e intentalo de nuevo; no se guardo nada.", "error");
+    }
+
+    /* 📦1201 · Cada control lleva id y su <label> lo apunta con "for": sin
+       esa asociacion el lector de pantalla anuncia un campo sin nombre.
+       El id lleva el prefijo del formulario y un contador que vive en el
+       closure de la vista (asi no colisiona con otra pantalla). */
+    function campoId() { campoSeq += 1; return "kmi-f-botiquin-" + campoSeq; }
+
     function field(label, input) {
-      return tpl.el("div", {}, [tpl.el("label", { className: "kair-form-label", textContent: label }), input]);
+      var id = input.getAttribute("id") || campoId();
+      input.setAttribute("id", id);
+      return tpl.el("div", {}, [tpl.el("label", { className: "kair-form-label", for: id, textContent: label }), input]);
+    }
+
+    /* 📦1201 · Un control dentro de una tabla no puede depender del <th>:
+       son miles de filas y el lector necesita saber a cual pertenece. */
+    function campoDeFila(input, etiqueta) {
+      input.setAttribute("id", campoId());
+      input.setAttribute("aria-label", etiqueta);
+      return input;
     }
 
     function updateItem(idx, f, value) { state.data.items[idx][f] = value; }
@@ -99,41 +134,58 @@
       commonBody.appendChild(field("Realizada por *", tpl.el("input", { type: "text", className: "kair-input", placeholder: "Nombre del responsable", value: state.performedBy, oninput: function (e) { state.performedBy = e.target.value; } })));
       commonBody.appendChild(field("Cargo", tpl.el("input", { type: "text", className: "kair-input", placeholder: "Cargo del responsable", value: state.role, oninput: function (e) { state.role = e.target.value; } })));
       commonBody.appendChild(field("Sede / Sitio", tpl.el("input", { type: "text", className: "kair-input", placeholder: "Lugar de la inspección", value: state.site, oninput: function (e) { state.site = e.target.value; } })));
+      /* 📦1200 · Si la carga fallo se dice EN PANTALLA: el formulario esta
+         vacio y el guardado esta bloqueado. */
+      if (state.loadError) {
+        main.appendChild(tpl.el("div", {
+          style: "padding:12px 16px;margin-bottom:16px;border:1px solid var(--kair-red);border-radius:10px;background:var(--kair-red-soft);color:var(--kair-red);font-size:0.875rem;line-height:1.5;",
+          textContent: "No se pudo cargar esta inspeccion (" + state.loadError + "). El formulario esta vacio y el guardado esta bloqueado: vuelve al historial e intentalo de nuevo."
+        }));
+      }
       main.appendChild(tpl.buildCard("Datos de la Inspección", commonBody));
 
-      var itemsHeader = tpl.el("div", { className: "kair-flex kair-flex--between" }, [
-        tpl.el("h2", { className: "kair-card__title", textContent: "Insumos Básicos del Botiquín" }),
-        tpl.el("button", { type: "button", className: "kair-header__action kair-header__action--secondary", onclick: addItem }, [tpl.icon("plus", 14), tpl.el("span", { textContent: "Agregar item" })])
+      /* 📦1201 · La seccion pasa al bloque con marco del shared: el titulo
+         queda FUERA del marco (chip + texto) y el contenido vive en el
+         panel. El boton de la derecha es la accion del encabezado. */
+      var itemsHead = tpl.el("div", { className: "kair-block__head" }, [
+        tpl.el("div", { className: "kair-block__chip" }, [tpl.icon("clipboard-list", 15)]),
+        tpl.el("div", { className: "kair-block__text" }, [
+          tpl.el("div", { className: "kair-block__title", textContent: "Insumos Básicos del Botiquín" })
+        ]),
+        tpl.el("button", { type: "button", className: "kair-btn kair-btn-ghost kmi-btn--sm", style: "margin-left:auto;", onclick: addItem }, [tpl.icon("plus", 14), tpl.el("span", { textContent: "Agregar item" })])
       ]);
-      var itemsCard = tpl.el("div", { className: "kair-card" });
-      itemsCard.appendChild(tpl.el("div", { className: "kair-card__header" }, [itemsHeader]));
+      var itemsCard = tpl.el("section", { className: "kair-block" });
+      itemsCard.appendChild(itemsHead);
 
       var tableWrap = tpl.el("div", { className: "kair-table-wrap" });
       var table = tpl.el("table", { className: "kair-table" });
       table.appendChild(tpl.el("thead", {}, [tpl.el("tr", {}, [
-        tpl.el("th", { textContent: "Item", style: "width:60px;" }),
-        tpl.el("th", { textContent: "Elementos" }),
-        tpl.el("th", { textContent: "Cantidad", style: "width:110px;" }),
-        tpl.el("th", { textContent: "Fecha Vencimiento", style: "width:160px;" }),
-        tpl.el("th", { textContent: "Estado / Observación", style: "width:280px;" }),
-        tpl.el("th", { style: "width:50px;" })
+        tpl.el("th", { textContent: "Item", style: "width:8%;" }),
+        tpl.el("th", { textContent: "Elementos", style: "width:32%;" }),
+        tpl.el("th", { textContent: "Cantidad", style: "width:12%;" }),
+        tpl.el("th", { textContent: "Fecha Vencimiento", style: "width:18%;" }),
+        tpl.el("th", { textContent: "Estado / Observación", style: "width:25%;" }),
+        tpl.el("th", { style: "width:5%;" })
       ])]));
 
       var tbody = tpl.el("tbody");
       state.data.items.forEach(function (it, idx) {
         var tr = tpl.el("tr");
-        tr.appendChild(tpl.el("td", {}, [tpl.el("input", { type: "text", className: "kair-input kair-input--borderless", value: it.item, oninput: function (e) { updateItem(idx, "item", e.target.value); } })]));
-        tr.appendChild(tpl.el("td", {}, [tpl.el("input", { type: "text", className: "kair-input", placeholder: "Nombre del elemento", value: it.elemento, oninput: function (e) { updateItem(idx, "elemento", e.target.value); } })]));
-        tr.appendChild(tpl.el("td", {}, [tpl.el("input", { type: "text", className: "kair-input", placeholder: "0", value: it.cantidad, oninput: function (e) { updateItem(idx, "cantidad", e.target.value); } })]));
-        tr.appendChild(tpl.el("td", {}, [tpl.el("input", { type: "date", className: "kair-input", value: it.fechaVencimiento, oninput: function (e) { updateItem(idx, "fechaVencimiento", e.target.value); } })]));
-        tr.appendChild(tpl.el("td", {}, [tpl.el("input", { type: "text", className: "kair-input", placeholder: "Estado y observación", value: it.estado, oninput: function (e) { updateItem(idx, "estado", e.target.value); } })]));
-        tr.appendChild(tpl.el("td", {}, [tpl.el("button", { type: "button", className: "kair-icon-btn", "aria-label": "Eliminar", onclick: function () { removeItem(idx); } }, [tpl.icon("trash-2", 14)])]));
+        var numero = it.item || String(idx + 1);
+        var nombre = (it.elemento && String(it.elemento).trim()) ? String(it.elemento).trim() : ("item " + numero);
+        tr.appendChild(tpl.el("td", {}, [campoDeFila(tpl.el("input", { type: "text", className: "kair-input kair-input--borderless", value: it.item, oninput: function (e) { updateItem(idx, "item", e.target.value); } }), "Item " + numero)]));
+        tr.appendChild(tpl.el("td", {}, [campoDeFila(tpl.el("input", { type: "text", className: "kair-input", placeholder: "Nombre del elemento", value: it.elemento, oninput: function (e) { updateItem(idx, "elemento", e.target.value); } }), "Elemento del item " + numero)]));
+        tr.appendChild(tpl.el("td", {}, [campoDeFila(tpl.el("input", { type: "text", className: "kair-input", placeholder: "0", value: it.cantidad, oninput: function (e) { updateItem(idx, "cantidad", e.target.value); } }), "Cantidad de " + nombre)]));
+        tr.appendChild(tpl.el("td", {}, [campoDeFila(tpl.el("input", { type: "date", className: "kair-input", value: it.fechaVencimiento, oninput: function (e) { updateItem(idx, "fechaVencimiento", e.target.value); } }), "Vencimiento de " + nombre)]));
+        tr.appendChild(tpl.el("td", {}, [campoDeFila(tpl.el("input", { type: "text", className: "kair-input", placeholder: "Estado y observación", value: it.estado, oninput: function (e) { updateItem(idx, "estado", e.target.value); } }), "Estado de " + nombre)]));
+        tr.appendChild(tpl.el("td", {}, [tpl.el("button", { type: "button", className: "kair-btn kair-btn-danger kmi-btn--sm", "aria-label": "Eliminar", title: "Eliminar", onclick: function () { removeItem(idx); } }, [tpl.icon("trash-2", 14)])]));
         tbody.appendChild(tr);
       });
       table.appendChild(tbody);
       tableWrap.appendChild(table);
 
-      var itemsBody = tpl.el("div", { className: "kair-card__body kair-card__body--flush" });
+      /* el panel va sin padding: la tabla ocupa todo el ancho del bloque */
+      var itemsBody = tpl.el("div", { className: "kair-block__panel", style: "padding:0;" });
       itemsBody.appendChild(tableWrap);
 
       var verifDiv = tpl.el("div", { style: "padding:16px;border-top:1px solid var(--kair-border);" }, [
@@ -147,6 +199,8 @@
           rg.appendChild(tpl.el("button", {
             type: "button",
             className: "kair-radio kair-radio--" + v.toLowerCase() + " " + (c.value === v ? "is-active" : ""),
+            "aria-label": c.label + ": " + v,
+            "aria-pressed": c.value === v ? "true" : "false",
             onclick: function () { state.data.checks[idx].value = v; renderAll(); },
             textContent: v
           }));
@@ -155,9 +209,11 @@
       });
       verifDiv.appendChild(checksGrid);
 
+      var obsBotiquinId = campoId();
       verifDiv.appendChild(tpl.el("div", { style: "margin-top:12px;" }, [
-        tpl.el("label", { className: "kair-form-label", textContent: "Observaciones del botiquín" }),
+        tpl.el("label", { className: "kair-form-label", for: obsBotiquinId, textContent: "Observaciones del botiquín" }),
         tpl.el("textarea", {
+          id: obsBotiquinId,
           className: "kair-textarea",
           rows: 2,
           placeholder: "Observaciones específicas del botiquín...",
@@ -170,8 +226,10 @@
       main.appendChild(itemsCard);
 
       main.appendChild(tpl.buildCard("Observaciones Generales", tpl.el("textarea", {
+        id: campoId(),
         className: "kair-textarea",
         rows: 3,
+        "aria-label": "Observaciones generales de la inspección",
         placeholder: "Observaciones generales de la inspección, hallazgos y recomendaciones...",
         value: state.observations,
         oninput: function (e) { state.observations = e.target.value; }
@@ -180,8 +238,8 @@
       var footer = tpl.el("div", { className: "kair-sticky-footer no-print" }, [
         tpl.el("span", { className: "kair-text-xs kair-text-muted", textContent: state.savedId ? "Inspección guardada. Puede continuar editando o exportar." : "Complete los campos y guarde la inspección." }),
         tpl.el("div", { className: "kair-flex kair-gap-2" }, [
-          tpl.el("button", { type: "button", className: "kair-header__action kair-header__action--ghost", onclick: function () { ctx.go({ name: "hub" }); } }, [tpl.icon("x", 15), tpl.el("span", { textContent: "Cancelar" })]),
-          tpl.el("button", { type: "button", className: "kair-header__action kair-header__action--primary", onclick: save, disabled: state.saving }, [tpl.icon("save", 15), tpl.el("span", { textContent: state.saving ? "Guardando..." : (state.savedId ? "Actualizar" : "Guardar") })])
+          tpl.el("button", { type: "button", className: "kair-btn kair-btn-ghost", onclick: function () { ctx.go({ name: "hub" }); } }, [tpl.icon("x", 15), tpl.el("span", { textContent: "Cancelar" })]),
+          tpl.el("button", { type: "button", className: "kair-btn kair-btn-primary", onclick: save, disabled: state.saving }, [tpl.icon("save", 15), tpl.el("span", { textContent: state.saving ? "Guardando..." : (state.savedId ? "Actualizar" : "Guardar") })])
         ])
       ]);
       main.appendChild(footer);
@@ -190,6 +248,13 @@
     }
 
     function save() {
+      /* 📦1200 · Con la carga fallida NO se guarda: el formulario esta
+         vacio y "Guardar" terminaria actualizando el registro con
+         contenido vacio. */
+      if (state.loadError) {
+        tpl.toast("Atención", "No se pudo cargar esta inspeccion: no se puede guardar encima. Vuelve al historial e intentalo de nuevo.", "error");
+        return;
+      }
       if (!state.performedBy.trim()) {
         tpl.toast("Validación", "El campo 'Realizada por' es obligatorio", "warning");
         return;

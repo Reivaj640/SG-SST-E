@@ -14,9 +14,32 @@
   var tpl = global.KairTemplates;
   var api = global.KairAPI;
 
+  /* 📦1201 · Cada tipo de inspección se pinta con los tokens del shell
+     (antes: hex de Bootstrap con el sufijo 1a). */
+  var TYPE_TOKENS = {
+    botiquin: { bg: "var(--kair-blue-soft)", fg: "var(--kair-blue)" },
+    extintores: { bg: "var(--kair-red-soft)", fg: "var(--kair-red)" },
+    instalaciones: { bg: "var(--kair-green-soft)", fg: "var(--kair-mint)" },
+    equipos_emergencia: { bg: "var(--kair-amber-soft)", fg: "var(--kair-amber)" }
+  };
+
+  function tokensDe(type) {
+    return TYPE_TOKENS[type] || { bg: "var(--kair-soft)", fg: "var(--kair-muted)" };
+  }
+
+  /* 📦1201 · Los tonos de las tarjetas del hub, tambien con tokens. */
+  var METRIC_TONES = {
+    blue:  { bg: "var(--kair-blue-soft)", fg: "var(--kair-blue)" },
+    green: { bg: "var(--kair-green-soft)", fg: "var(--kair-green-text)" },
+    amber: { bg: "var(--kair-amber-soft)", fg: "var(--kair-amber-text)" },
+    rose:  { bg: "var(--kair-red-soft)", fg: "var(--kair-red-text)" }
+  };
+
   function Hub(root, ctx) {
     var store = global.KairStore.getState();
     var currentYear = new Date().getFullYear();
+    /* 📦1201 · El panel donde se dibuja el avance (lo arma buildAvanceCard). */
+    var avanceHost = null;
 
     /* ── Layout principal (kair-app · flex chain) ── */
     var wrap = tpl.el("div", { className: "kair-app" });
@@ -58,11 +81,14 @@
     var main = tpl.el("main", { className: "insp-hub-home" });
     main.style.cssText = "flex:1;min-height:0;overflow-y:auto;padding:1.25rem 1.5rem 1.5rem;box-sizing:border-box;";
 
-    /* 1. Hero del programa anual (donut + acciones) */
-    main.appendChild(buildHeroCard());
-
-    /* 2. 4 metric cards */
-    main.appendChild(buildMetricStrip());
+    /* 📦1202 · 1. El hero del programa y las 4 metric cards van en la MISMA
+       línea visual (como el home de Capacitaciones): el hero ocupa el doble
+       de ancho y las cuatro cards quedan a su lado, en la misma fila. */
+    var fila = tpl.el("div", { className: "kmi-metrics-row" });
+    fila.appendChild(buildHeroCard());
+    fila.appendChild(buildMetricStrip());
+    main.appendChild(fila);
+    initKpiFoots();
 
     /* 3. Nueva inspección (formatos oficiales) */
     main.appendChild(buildFormatos(ctx));
@@ -80,124 +106,93 @@
     loadInspectionStats();
     loadProgramStats();
 
-    /* ══════════════ Hero del programa anual ══════════════ */
+    /* ══════════════ Hero del programa anual (la anatomía del sistema) ══════════════ */
     function buildHeroCard() {
-      var hero = tpl.el("div", { className: "kair-hero-card kair-hero-card--program" });
+      var hero = tpl.el("article", { className: "kair-hero-card kmi-hero" });
 
-      /* Izquierda: eyebrow + título + objetivo + acciones */
-      var body = tpl.el("div", { className: "kair-hero-card__body kair-hero-card__main" }, [
-        tpl.el("span", { className: "kair-hero-card__eyebrow", textContent: "PROGRAMA DE INSPECCIONES · SG-SST" }),
-        tpl.el("h2", { className: "kair-hero-card__title", id: "insp-hero-title", textContent: "Programa Anual " + currentYear }),
-        tpl.el("p", { className: "kair-hero-card__desc", id: "insp-hero-desc", textContent: "Cargando objetivo del programa..." })
-      ]);
-
-      var actions = tpl.el("div", { className: "kair-hero-card__actions" }, [
-        tpl.el("button", {
-          type: "button",
-          className: "kair-hero-card__btn kair-hero-card__btn--white",
-          onclick: function () { ctx.go({ name: "dashboard" }); }
-        }, [tpl.icon("calendar-days", 15), document.createTextNode("Abrir programa")]),
-        tpl.el("button", {
-          type: "button",
-          className: "kair-hero-card__btn kair-hero-card__btn--outline",
-          onclick: function () { exportProgram(); }
-        }, [tpl.icon("file-down", 15), document.createTextNode("Exportar XLSX")])
-      ]);
-      body.appendChild(actions);
-      hero.appendChild(body);
-
-      /* Derecha: donut de cumplimiento + meses programados/cumplidos */
-      var side = tpl.el("div", { className: "kair-hero-card__side" });
-
-      var donutWrap = tpl.el("div", { className: "kair-hero-card__donut", id: "insp-hero-donut" });
-      donutWrap.appendChild(tpl.el("span", { className: "kair-hero-card__donut-pct", id: "insp-hero-pct", textContent: "—%" }));
-      donutWrap.appendChild(tpl.el("span", { className: "kair-hero-card__donut-lbl", textContent: "INDICADOR" }));
-      side.appendChild(donutWrap);
-
-      var stats = tpl.el("div", { className: "kair-hero-card__stats" }, [
-        tpl.el("div", { className: "kair-hero-card__stat" }, [
-          tpl.el("span", { className: "kair-hero-card__stat-val", id: "insp-hero-prog", textContent: "—" }),
-          tpl.el("span", { className: "kair-hero-card__stat-lbl", textContent: "Meses programados" })
-        ]),
-        tpl.el("div", { className: "kair-hero-card__stat" }, [
-          tpl.el("span", { className: "kair-hero-card__stat-val", id: "insp-hero-done", textContent: "—" }),
-          tpl.el("span", { className: "kair-hero-card__stat-lbl", textContent: "Cumplidos" })
+      /* Arriba: eyebrow + titular + mensaje + acciones */
+      var main = tpl.el("div", { className: "kmi-hero__main" }, [
+        tpl.el("div", { className: "kair-hero-eyebrow", textContent: "PROGRAMA ANUAL DE INSPECCIONES · " + currentYear }),
+        tpl.el("h2", { id: "insp-hero-title", textContent: "Cargando el programa..." }),
+        tpl.el("p", { className: "kair-hero-msg", id: "insp-hero-desc", textContent: "—" }),
+        tpl.el("div", { className: "kmi-hero__actions" }, [
+          tpl.el("button", {
+            type: "button",
+            className: "kair-btn kair-btn-ghost kmi-btn--on-hero",
+            onclick: function () { ctx.go({ name: "dashboard" }); }
+          }, [tpl.icon("calendar-days", 15), document.createTextNode("Abrir programa")]),
+          tpl.el("button", {
+            type: "button",
+            className: "kair-btn kair-btn-ghost kmi-btn--on-hero",
+            onclick: function () { exportProgram(); }
+          }, [tpl.icon("file-down", 15), document.createTextNode("Exportar XLSX")])
         ])
       ]);
-      side.appendChild(stats);
-      hero.appendChild(side);
+      hero.appendChild(main);
+
+      /* Pie: la barra de progreso y el score (a la derecha) */
+      var foot = tpl.el("div", { className: "kmi-hero__foot" }, [
+        tpl.el("div", { className: "kmi-hero__progress" }, [
+          tpl.el("i", { id: "insp-hero-bar", style: "width:0%;" })
+        ]),
+        tpl.el("div", { className: "kair-hero-score kmi-hero__score" }, [
+          tpl.el("span", { id: "insp-hero-pct", textContent: "—" }),
+          tpl.el("span", { textContent: "CUMPLIMIENTO" })
+        ])
+      ]);
+      hero.appendChild(foot);
 
       return hero;
     }
 
-    /* Donut SVG theme-aware (relleno proporcional al porcentaje) */
-    function renderDonut(pct) {
-      var host = document.getElementById("insp-hero-donut");
-      if (!host) return;
-      host.innerHTML = "";
-      var size = 132, stroke = 12, r = (size - stroke) / 2, c = 2 * Math.PI * r;
-      var filled = Math.max(0, Math.min(100, pct));
-      var svgNS = "http://www.w3.org/2000/svg";
-      var svg = document.createElementNS(svgNS, "svg");
-      svg.setAttribute("width", String(size));
-      svg.setAttribute("height", String(size));
-      svg.setAttribute("viewBox", "0 0 " + size + " " + size);
-      svg.classList.add("kair-hero-card__donut-svg");
-
-      var bg = document.createElementNS(svgNS, "circle");
-      bg.setAttribute("cx", String(size / 2));
-      bg.setAttribute("cy", String(size / 2));
-      bg.setAttribute("r", String(r));
-      bg.setAttribute("fill", "none");
-      bg.setAttribute("stroke", "rgba(255,255,255,0.18)");
-      bg.setAttribute("stroke-width", String(stroke));
-      svg.appendChild(bg);
-
-      var arc = document.createElementNS(svgNS, "circle");
-      arc.setAttribute("cx", String(size / 2));
-      arc.setAttribute("cy", String(size / 2));
-      arc.setAttribute("r", String(r));
-      arc.setAttribute("fill", "none");
-      arc.setAttribute("stroke", "#8ec5ff");
-      arc.setAttribute("stroke-width", String(stroke));
-      arc.setAttribute("stroke-linecap", "round");
-      arc.setAttribute("stroke-dasharray", String(c));
-      arc.setAttribute("stroke-dashoffset", String(c * (1 - filled / 100)));
-      arc.setAttribute("transform", "rotate(-90 " + size / 2 + " " + size / 2 + ")");
-      svg.appendChild(arc);
-
-      host.appendChild(svg);
-      var pctEl = tpl.el("span", { className: "kair-hero-card__donut-pct", textContent: Math.round(filled) + "%" });
-      host.appendChild(pctEl);
-      host.appendChild(tpl.el("span", { className: "kair-hero-card__donut-lbl", textContent: "INDICADOR" }));
+    /* 📦1202 · El titular del hero es el estado REAL del programa, con los
+       numeros que lo sostienen (mismo criterio que el hero de Capacitaciones:
+       "El plan necesita impulso: 17 de 19 actividades siguen pendientes"). */
+    /* 📦1202 · Y va en UNA SOLA LINEA: en la fila el hero es angosto (dos de
+       las seis columnas) y un titular de dos lineas mide 30 px mas de alto.
+       Los numeros van compactos (32/44) y lo que el titular ya no dice se
+       ve en las tarjetas de al lado (los meses programados y los cumplidos)
+       y en el score del pie: el hero no repite lo que la fila ya muestra. */
+    function mensajeDelPrograma(programmed, completed) {
+      var pendientes = programmed - completed;
+      if (!programmed) return "El programa todavía no tiene meses programados.";
+      if (pendientes === 0) return "Programa completo · " + programmed + "/" + programmed + " meses cumplidos";
+      if (!completed) return "Necesita impulso · " + pendientes + "/" + programmed + " meses pendientes";
+      return "El programa avanza · " + completed + "/" + programmed + " meses cumplidos";
     }
 
-    /* ══════════════ 4 metric cards ══════════════ */
+
     function buildMetricStrip() {
-      var strip = tpl.el("div", { className: "kair-metric-strip kair-metric-strip--4" });
-
-      var cards = [
-        { id: "insp-m-total",  tone: "blue",  icon: "clipboard-list", label: "Inspecciones totales",      value: "—", sub: "Registros acumulados" },
-        { id: "insp-m-month",  tone: "green", icon: "calendar-check", label: "Realizadas este mes",       value: "—", sub: "En " + monthName() },
-        { id: "insp-m-prog",   tone: "amber", icon: "calendar-days",  label: "Meses programados",         value: "—", sub: "— cumplidos" },
-        { id: "insp-m-ind",    tone: "rose",  icon: "gauge",          label: "Indicador de cumplimiento", value: "—", sub: "— actividades ejecutadas" }
-      ];
-
-      cards.forEach(function (c) {
-        var card = tpl.el("div", { className: "kair-metric-card" }, [
-          tpl.el("div", { className: "kair-metric-card__icon kair-metric-card__icon--" + c.tone }, [
-            tpl.icon(c.icon, 20)
-          ]),
-          tpl.el("div", { className: "kair-metric-card__body" }, [
-            tpl.el("div", { className: "kair-metric-card__value", id: c.id, textContent: c.value }),
-            tpl.el("div", { className: "kair-metric-card__label", textContent: c.label }),
-            tpl.el("div", { className: "kair-metric-card__sub", id: c.id + "-sub", textContent: c.sub })
-          ])
-        ]);
-        strip.appendChild(card);
-      });
-
-      return strip;
+      return tpl.buildKpiStrip([
+        {
+          id: "insp-m-total", label: "Inspecciones totales", value: "—",
+          badge: "Acumulado", badgeClass: "kair-metric-badge--slate", badgeId: "insp-m-total-chip",
+          subdata: "Registros acumulados", subdataId: "insp-m-total-sub",
+          sparkId: "insp-m-total-spark",
+          foot: "historial", footLabel: "Ver el historial de inspecciones"
+        },
+        {
+          id: "insp-m-month", label: "Realizadas este mes", value: "—",
+          badge: "Sin registros", badgeClass: "kair-metric-badge--slate", badgeId: "insp-m-month-chip",
+          subdata: "En " + monthName(), subdataId: "insp-m-month-sub",
+          sparkId: "insp-m-month-spark",
+          foot: "historial", footLabel: "Ver el historial de inspecciones"
+        },
+        {
+          id: "insp-m-prog", label: "Meses programados", value: "—",
+          badge: "— cumplidos", badgeClass: "kair-metric-badge--warning", badgeId: "insp-m-prog-chip",
+          subdata: "Meses del programa anual", subdataId: "insp-m-prog-sub",
+          sparkId: "insp-m-prog-spark",
+          foot: "programa", footLabel: "Ver el programa anual"
+        },
+        {
+          id: "insp-m-ind", label: "Indicador de cumplimiento", value: "—",
+          badge: "Requiere impulso", badgeClass: "kair-metric-badge--danger", badgeId: "insp-m-ind-chip",
+          subdata: "— actividades ejecutadas", subdataId: "insp-m-ind-sub",
+          sparkId: "insp-m-ind-spark",
+          foot: "programa", footLabel: "Ver el programa anual"
+        }
+      ]);
     }
 
     function monthName() {
@@ -208,12 +203,19 @@
 
     /* ══════════════ Formatos de inspección ══════════════ */
     function buildFormatos(ctx) {
-      var section = tpl.el("div", { className: "kair-module-section", id: "insp-formatos" });
-      section.appendChild(tpl.el("h2", { className: "kair-section-title", textContent: "Nueva inspección" }));
-      section.appendChild(tpl.el("p", { className: "kair-section-desc", textContent: "Inicia un registro con formato oficial en un clic." }));
+      var section = tpl.el("section", { className: "kair-block", id: "insp-formatos" });
 
-      var grid = tpl.el("div", { className: "kair-module-grid kair-module-grid--formats" });
+      section.appendChild(tpl.el("div", { className: "kair-block__head" }, [
+        tpl.el("div", { className: "kair-block__chip" }, [tpl.icon("clipboard-list", 15)]),
+        tpl.el("div", { className: "kair-block__text" }, [
+          tpl.el("div", { className: "kair-block__title", textContent: "Nueva inspecci\u00f3n" }),
+          tpl.el("div", { className: "kair-block__sub", textContent: "Inicia un registro con formato oficial en un clic." })
+        ])
+      ]));
+
+      var grid = tpl.el("div", { className: "kair-block__grid kair-module-grid kair-module-grid--formats" });
       T.INSPECTION_TYPE_LIST.forEach(function (t) {
+        var tok = tokensDe(t.type);
         var card = tpl.el("button", {
           type: "button",
           className: "kair-module-card kair-module-card--format",
@@ -221,7 +223,7 @@
         }, [
           tpl.el("div", {
             className: "kair-module-card__icon",
-            style: "background-color:" + t.accent + "1a;color:" + t.accent + ";"
+            style: "background-color:" + tok.bg + ";color:" + tok.fg + ";"
           }, [iconFor(t.type, 24)]),
           tpl.el("div", { className: "kair-module-card__body" }, [
             tpl.el("div", { className: "kair-module-card__head" }, [
@@ -238,16 +240,22 @@
         ]);
         grid.appendChild(card);
       });
-      section.appendChild(grid);
+
+      var panel = tpl.el("div", { className: "kair-block__panel" });
+      panel.appendChild(grid);
+      section.appendChild(panel);
       return section;
     }
 
-    /* ══════════════ Recientes ══════════════ */
+    /* ═══════════════ Recientes ═══════════════ */
     function buildRecientes(ctx) {
-      var section = tpl.el("div", { className: "kair-module-section" });
+      var section = tpl.el("section", { className: "kair-block" });
 
-      var head = tpl.el("div", { className: "kair-section-head" }, [
-        tpl.el("h2", { className: "kair-section-title", textContent: "Registros recientes" }),
+      section.appendChild(tpl.el("div", { className: "kair-block__head" }, [
+        tpl.el("div", { className: "kair-block__chip" }, [tpl.icon("history", 15)]),
+        tpl.el("div", { className: "kair-block__text" }, [
+          tpl.el("div", { className: "kair-block__title", textContent: "Registros recientes" })
+        ]),
         tpl.el("button", {
           type: "button",
           className: "kair-btn kair-btn-ghost",
@@ -256,20 +264,17 @@
           document.createTextNode("Ver historial"),
           tpl.icon("arrow-right", 14)
         ])
-      ]);
-      section.appendChild(head);
+      ]));
 
-      var card = tpl.el("div", { className: "kair-card" });
-      var body = tpl.el("div", { className: "kair-card__body kair-card__body--flush" });
-      body.appendChild(tpl.loadingBlock("Cargando..."));
-      card.appendChild(body);
-      section.appendChild(card);
+      var panel = tpl.el("div", { className: "kair-block__panel" });
+      panel.appendChild(tpl.loadingBlock("Cargando..."));
+      section.appendChild(panel);
 
-      loadInto(body);
+      loadInto(panel);
       return section;
 
       function loadInto(target) {
-        api.listInspections({}).then(function (res) {
+        api.listInspections({ companyId: store.companyId, companyName: store.companyName }).then(function (res) {
           if (!res.success) throw new Error(res.error && res.error.message);
           var list = (res.data.inspections || []).slice(0, 5);
           target.innerHTML = "";
@@ -281,38 +286,38 @@
           var wrap = tpl.el("div", { className: "kair-table-wrap" });
           var table = tpl.el("table", { className: "kair-table" });
           table.appendChild(tpl.el("thead", {}, [tpl.el("tr", {}, [
-            tpl.el("th", { textContent: "Tipo" }),
-            tpl.el("th", { textContent: "Fecha" }),
-            tpl.el("th", { textContent: "Realizada por" }),
-            tpl.el("th", { textContent: "Sede / Sitio" }),
-            tpl.el("th", { textContent: "Estado" }),
-            tpl.el("th", { textContent: "Acciones", style: "text-align:right;" })
+            tpl.el("th", { textContent: "Tipo", style: "width:22%;" }),
+            tpl.el("th", { textContent: "Fecha", style: "width:12%;" }),
+            tpl.el("th", { textContent: "Realizada por", style: "width:18%;" }),
+            tpl.el("th", { textContent: "Sede / Sitio", style: "width:16%;" }),
+            tpl.el("th", { textContent: "Estado", style: "width:14%;" }),
+            tpl.el("th", { textContent: "Acciones", style: "width:18%;text-align:right;" })
           ])]));
           var tbody = tpl.el("tbody");
           list.forEach(function (r) {
             var meta = T.INSPECTION_TYPES[r.type];
+            var tok = tokensDe(r.type);
             var tr = tpl.el("tr");
             var tdTipo = tpl.el("td");
             tdTipo.appendChild(tpl.el("div", { className: "kair-flex kair-gap-2" }, [
               tpl.el("span", {
                 className: "kair-type-icon",
-                style: "width:28px;height:28px;background-color:" + (meta && meta.accent || "#174ea6") + "1a;color:" + (meta && meta.accent || "#174ea6") + ";"
+                style: "width:28px;height:28px;background-color:" + tok.bg + ";color:" + tok.fg + ";"
               }, [iconFor(r.type, 16)]),
               tpl.el("div", {}, [
-                tpl.el("div", { style: "font-weight:500;color:var(--kair-text);font-size:0.85rem;", textContent: (meta && meta.shortTitle) || r.title }),
-                tpl.el("div", { style: "font-size:0.7rem;color:var(--kair-text-soft);", textContent: r.code })
+                tpl.el("div", { className: "kair-text-sm", textContent: (meta && meta.shortTitle) || r.title }),
+                tpl.el("div", { className: "kair-text-xs kair-text-muted", textContent: r.code })
               ])
             ]));
             tr.appendChild(tdTipo);
             tr.appendChild(tpl.el("td", {}, [tpl.el("span", { className: "kair-text-xs kair-text-muted", textContent: tpl.formatDate(r.date, { short: true }) })]));
-            tr.appendChild(tpl.el("td", {}, [tpl.el("span", { className: "kair-text-sm", style: "color:var(--kair-text);", textContent: r.performedBy })]));
+            tr.appendChild(tpl.el("td", {}, [tpl.el("span", { className: "kair-text-sm", textContent: r.performedBy })]));
             tr.appendChild(tpl.el("td", {}, [tpl.el("span", { className: "kair-text-xs kair-text-muted", textContent: r.site || "—" })]));
             tr.appendChild(tpl.el("td", {}, [tpl.statusPill(r.status)]));
             var tdAct = tpl.el("td", { style: "text-align:right;" });
             tdAct.appendChild(tpl.el("button", {
               type: "button",
-              className: "kair-btn kair-btn-ghost",
-              style: "padding:4px 10px;font-size:0.78rem;",
+              className: "kair-btn kair-btn-ghost kmi-btn--sm",
               onclick: function () { ctx.go({ name: "detalle", inspectionId: r.id }); }
             }, [tpl.icon("eye", 14), tpl.el("span", { textContent: "Ver detalle" })]));
             tr.appendChild(tdAct);
@@ -329,12 +334,15 @@
       }
     }
 
-    /* ══════════════ Avance del programa ══════════════ */
+    /* ═══════════════ Avance del programa ═══════════════ */
     function buildAvanceCard() {
-      var section = tpl.el("div", { className: "kair-module-section" });
+      var section = tpl.el("section", { className: "kair-block" });
 
-      var head = tpl.el("div", { className: "kair-section-head" }, [
-        tpl.el("h2", { className: "kair-section-title", textContent: "Avance del programa" }),
+      section.appendChild(tpl.el("div", { className: "kair-block__head" }, [
+        tpl.el("div", { className: "kair-block__chip" }, [tpl.icon("calendar-days", 15)]),
+        tpl.el("div", { className: "kair-block__text" }, [
+          tpl.el("div", { className: "kair-block__title", textContent: "Avance del programa" })
+        ]),
         tpl.el("button", {
           type: "button",
           className: "kair-btn kair-btn-ghost",
@@ -343,19 +351,17 @@
           document.createTextNode("Ver programa"),
           tpl.icon("arrow-right", 14)
         ])
-      ]);
-      section.appendChild(head);
+      ]));
 
-      var card = tpl.el("div", { className: "kair-card" });
-      var body = tpl.el("div", { className: "kair-card__body" });
-      body.appendChild(tpl.loadingBlock("Cargando programa..."));
-      card.appendChild(body);
-      section.appendChild(card);
+      var panel = tpl.el("div", { className: "kair-block__panel" });
+      panel.appendChild(tpl.loadingBlock("Cargando programa..."));
+      section.appendChild(panel);
+      avanceHost = panel;
       return section;
     }
 
     function renderAvance(program) {
-      var host = document.querySelector(".kair-hub-bottom .kair-module-section:last-child .kair-card__body");
+      var host = avanceHost;
       if (!host) return;
       host.innerHTML = "";
       var activities = (program && program.activities) || [];
@@ -383,21 +389,57 @@
 
     /* ══════════════ Stats de inspecciones ══════════════ */
     function loadInspectionStats() {
-      api.listInspections({}).then(function (res) {
+      api.listInspections({ companyId: store.companyId, companyName: store.companyName }).then(function (res) {
         if (!res.success) throw new Error(res.error && res.error.message);
         var inspections = res.data.inspections || [];
 
+        /* 📦1200 · El contador del mes compara AÑO y MES en hora local:
+           con la fecha UTC la inspeccion del dia 1 no contaba (quedaba
+           el dia anterior) y una fecha de un mes futuro si. */
         var now = new Date();
-        var firstOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+        var yNow = now.getFullYear();
+        var mNow = now.getMonth();
 
         var totalMonth = inspections.filter(function (i) {
-          return new Date(i.date) >= firstOfMonth;
+          var p = String(i.date || "").match(/^(\d{4})-(\d{2})/);
+          if (!p) return false;
+          return parseInt(p[1], 10) === yNow && (parseInt(p[2], 10) - 1) === mNow;
         }).length;
 
         var totalEl = document.getElementById("insp-m-total");
         if (totalEl) totalEl.textContent = String(inspections.length);
         var monthEl = document.getElementById("insp-m-month");
         if (monthEl) monthEl.textContent = String(totalMonth);
+
+        /* 📦1202 · El chip de "Realizadas este mes": si no hay registros, lo
+           dice (un 0 con chip "Sin registros" se lee distinto de un 0 con
+           "Registradas"). */
+        var monthChip = document.getElementById("insp-m-month-chip");
+        if (monthChip) {
+          monthChip.textContent = totalMonth > 0 ? "Registradas" : "Sin registros";
+          monthChip.className = totalMonth > 0
+            ? "kair-metric-badge"
+            : "kair-metric-badge kair-metric-badge--slate";
+        }
+
+        /* 📦1202 · Las curvas de las dos tarjetas de inspecciones: el reparto
+           por mes y el acumulado. La ventana va de enero al mes en curso (un
+           mes sin inspecciones es un 0 real; los meses que todavia no llegan
+           no son un dato y no se dibujan). */
+        var porMes = [], acumulado = [], acum = 0;
+        for (var mi = 0; mi <= mNow; mi++) {
+          var n = 0;
+          inspections.forEach(function (i) {
+            var p = String(i.date || "").match(/^(\d{4})-(\d{2})/);
+            if (!p) return;
+            if (parseInt(p[1], 10) === yNow && (parseInt(p[2], 10) - 1) === mi) n++;
+          });
+          porMes.push(n);
+          acum += n;
+          acumulado.push(acum);
+        }
+        tpl.pintarCurva("insp-m-total-spark", inspections.length ? porMes : [], "spk-insp-mes");
+        tpl.pintarCurva("insp-m-month-spark", inspections.length ? acumulado : [], "spk-insp-acum");
       }).catch(function (e) {
         console.error("[insp-hub] loadInspectionStats error:", e);
       });
@@ -422,32 +464,73 @@
         });
         var indicator = programmed > 0 ? Math.round((completed / programmed) * 100) : 0;
 
-        /* Hero */
+        /* 📦1202 · El hero: el titular es el estado real del programa, el
+           mensaje es el objetivo general y el pie lleva la barra y el score. */
+        var titleEl = document.getElementById("insp-hero-title");
+        if (titleEl) titleEl.textContent = mensajeDelPrograma(programmed, completed);
         var descEl = document.getElementById("insp-hero-desc");
-        if (descEl && program && program.generalObjective) {
-          descEl.textContent = program.generalObjective;
+        if (descEl) {
+          descEl.textContent = (program && program.generalObjective)
+            ? program.generalObjective
+            : "Sin objetivo general registrado para el programa de " + currentYear + ".";
         }
-        renderDonut(indicator);
-        var progEl = document.getElementById("insp-hero-prog");
-        if (progEl) progEl.textContent = String(programmed);
-        var doneEl = document.getElementById("insp-hero-done");
-        if (doneEl) doneEl.textContent = String(completed);
+        var barEl = document.getElementById("insp-hero-bar");
+        if (barEl) barEl.style.width = Math.max(0, Math.min(100, indicator)) + "%";
+        var pctEl = document.getElementById("insp-hero-pct");
+        if (pctEl) pctEl.textContent = indicator + "%";
 
         /* KPIs */
         var progVal = document.getElementById("insp-m-prog");
         if (progVal) progVal.textContent = String(programmed);
         var progSub = document.getElementById("insp-m-prog-sub");
-        if (progSub) progSub.textContent = completed + " cumplidos";
+        if (progSub) progSub.textContent = "Meses del programa anual";
+        var progChip = document.getElementById("insp-m-prog-chip");
+        if (progChip) {
+          progChip.textContent = completed + " cumplidos";
+          progChip.className = "kair-metric-badge " + tpl.tonoDeAvance(indicator);
+        }
         var indVal = document.getElementById("insp-m-ind");
         if (indVal) indVal.textContent = indicator + "%";
         var indSub = document.getElementById("insp-m-ind-sub");
         if (indSub) indSub.textContent = executedActivities + "/" + activities.length + " actividades ejecutadas";
+        var indChip = document.getElementById("insp-m-ind-chip");
+        if (indChip) {
+          indChip.textContent = tpl.estadoDeAvance(indicator);
+          indChip.className = "kair-metric-badge " + tpl.tonoDeAvance(indicator);
+        }
+
+        /* 📦1202 · Las curvas del programa: el % de meses cumplidos por mes y
+           el acumulado (que termina en el mismo % que la tarjeta). */
+        var porMes = [], acumulado = [], acumP = 0, acumC = 0;
+        T.MONTHS.forEach(function (mes) {
+          var p = 0, c = 0;
+          activities.forEach(function (a) {
+            var v = a.monthlySchedule ? a.monthlySchedule[mes] : null;
+            if (v === "p" || v === "c") p++;
+            if (v === "c") c++;
+          });
+          porMes.push(p > 0 ? Math.round((c / p) * 100) : 0);
+          acumP += p; acumC += c;
+          acumulado.push(acumP > 0 ? Math.round((acumC / acumP) * 100) : 0);
+        });
+        tpl.pintarCurva("insp-m-prog-spark", porMes, "spk-insp-prog-mes", 100);
+        tpl.pintarCurva("insp-m-ind-spark", acumulado, "spk-insp-prog-acum", 100);
 
         /* Avance */
         renderAvance(program);
       }).catch(function (e) {
         console.error("[insp-hub] loadProgramStats error:", e);
         renderAvance(null);
+      });
+    }
+
+    function initKpiFoots() {
+      Array.prototype.slice.call(document.querySelectorAll(".kair-metric-foot[data-insp-foot]")).forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var destino = btn.getAttribute("data-insp-foot");
+          if (destino === "historial") { ctx.go({ name: "historial" }); return; }
+          if (destino === "programa") { ctx.go({ name: "dashboard" }); return; }
+        });
       });
     }
 

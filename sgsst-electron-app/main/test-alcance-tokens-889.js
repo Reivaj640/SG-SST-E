@@ -300,8 +300,11 @@ for (const rel of [
 // El selector se ata a su PRIMERA declaración para no confundirlo con otro
 // bloque `.kair-app {` del mismo archivo (el de layout).
 const insp = leer('modules/gestion-peligros/inspecciones/inspeccion.css');
+// 📦1201 · El módulo ya no declara su PROPIO azul: es alias del canónico
+// `--kair-blue` (#2057b8) del shell, que es lo que lo alinea con los demás
+// submódulos. El check apunta al alias, no al hex viejo (#174ea6).
 chk('inspeccion.css define sus tokens sobre .kair-app',
-    /\.kair-app\s*\{[^}]*--kair-primary:\s*#174ea6/i.test(insp));
+    /\.kair-app\s*\{[^}]*--kair-primary:\s*var\(--kair-blue\)/i.test(insp));
 chk('inspeccion.css ya no declara :root global',
     !/^\s*:root\s*\{/m.test(insp));
 const rad = leer('modules/verificacion/revision-alta-direccion/revision-alta-direccion.css');
@@ -335,8 +338,9 @@ chk('inspeccion.css acota su .kair-card a .kair-app',
     && !/(^|[},])\s*\.kair-card\s*\{/m.test(insp));
 // El radio del módulo tiene que existir DENTRO de su scope: si `--kair-radius-md`
 // se declara fuera de `.kair-app`, la tarjeta vuelve a caer a 0.
+// 📦1201 · Ídem: el radio sale del token del shell (--kair-radius-card, 20px).
 chk('--kair-radius-md se declara dentro del bloque .kair-app',
-    /\.kair-app\s*\{[^}]*--kair-radius-md:\s*10px/i.test(insp));
+    /\.kair-app\s*\{[^}]*--kair-radius-md:\s*var\(--kair-radius-card\)/i.test(insp));
 
 // ── 1.1.2 · El tema tiene que CRUZAR la frontera del iframe ────────────────
 // `roles-responsabilidades-view.html` se carga como iframe
@@ -521,7 +525,7 @@ function correrCon(f) {
   }
   return Object.keys(ESPERADO_OSCURO).every(
     (t) => g[t] && g[t].valor.toLowerCase() === ESPERADO_OSCURO[t]
-  ) && /\.kair-app\s*\{[^}]*--kair-primary:\s*#174ea6/i.test(f.insp)
+  ) && /\.kair-app\s*\{[^}]*--kair-primary:\s*var\(--kair-blue\)/i.test(f.insp)
     && !/^\s*:root\s*\{/m.test(f.insp)
     && /\.kair-rad-module\s*\{[^}]*--kair-primary:\s*#174ea6/i.test(f.rad)
     && !/^\s*:root\s*\{/m.test(f.rad)
@@ -540,7 +544,7 @@ function correrCon(f) {
       return null;
     }).length === 0
     && /\.kair-app\s+\.kair-card\s*\{/.test(f.insp)
-    && /\.kair-app\s*\{[^}]*--kair-radius-md:\s*10px/i.test(f.insp)
+    && /\.kair-app\s*\{[^}]*--kair-radius-md:\s*var\(--kair-radius-card\)/i.test(f.insp)
     && /function\s+rrInitThemeSync\s*\(/.test(f.rrJs)
     && /rrInitThemeSync\(\);/.test(f.rrJs)
     && /d\.type\s*===\s*['"]theme-changed['"]/.test(f.rrJs)
@@ -578,10 +582,10 @@ const MUTACIONES = [
   ['inspeccion.css deja de declarar sus tokens',
    () => ({
      ...original,
-     // Se ancla en el texto completo para no alcanzar el otro `.kair-app {`
-     // (el de layout, línea 90).
-     insp: original.insp.replace('.kair-app {\n  --kair-primary: #174ea6;',
-                                  '.kair-nada {\n  --kair-primary: #174ea6;')
+     // 📦1201 · El bloque de tokens tiene un comentario entre el selector y la
+     // declaración, así que la mordida muta el SELECTOR del PRIMER bloque
+     // `.kair-app {` (el de los tokens; el de layout es el segundo).
+     insp: original.insp.replace(/^\.kair-app\s*\{/m, '.kair-nada {')
    })],
   ['inspeccion.css se carga antes de los tokens compartidos',
    () => ({
@@ -615,7 +619,7 @@ const MUTACIONES = [
   ['--kair-radius-md se mueve fuera del scope .kair-app',
    () => ({
      ...original,
-     insp: original.insp.replace(/  --kair-radius-md: 10px;/, '')
+     insp: original.insp.replace(/  --kair-radius-md: var\(--kair-radius-card\);/, '')
    })],
   ['1.1.2: el viewer deja de pedir el tema al padre (nace tarde y se queda en claro)',
    () => ({ ...original, rrJs: original.rrJs.replace(/type:\s*'get-theme-request'/, "type: 'nada'") })],

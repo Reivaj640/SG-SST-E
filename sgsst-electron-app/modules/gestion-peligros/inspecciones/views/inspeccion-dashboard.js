@@ -10,11 +10,24 @@
   var tpl = global.KairTemplates;
   var api = global.KairAPI;
 
+  /* 📦1201 · Cada tipo de inspeccion se pinta con los tokens del shell
+     (antes: hex de Bootstrap con el sufijo 1a). */
+  var TYPE_TOKENS = {
+    botiquin: { bg: "var(--kair-blue-soft)", fg: "var(--kair-blue)" },
+    extintores: { bg: "var(--kair-red-soft)", fg: "var(--kair-red)" },
+    instalaciones: { bg: "var(--kair-green-soft)", fg: "var(--kair-mint)" },
+    equipos_emergencia: { bg: "var(--kair-amber-soft)", fg: "var(--kair-amber)" }
+  };
+
+  function tokensDe(type) {
+    return TYPE_TOKENS[type] || { bg: "var(--kair-soft)", fg: "var(--kair-muted)" };
+  }
+
   function Dashboard(root, ctx) {
     var store = global.KairStore.getState();
     var currentProgram = null;
 
-    var wrap = tpl.el("div", { className: "kair-app", style: "min-height:100vh;display:flex;flex-direction:column;" });
+    var wrap = tpl.el("div", { className: "kair-app", style: "height:100%;display:flex;flex-direction:column;min-height:0;" });
     wrap.appendChild(tpl.buildHeader({
       onBack: typeof ctx.backToModule === "function" ? ctx.backToModule : null,
       backTitle: "Volver a Gestión de Peligros",
@@ -56,11 +69,26 @@
       });
     }
 
+    /* 📦1202 · El pie "Ver detalle" de cada tarjeta baja a la programacion
+       anual (la tabla de detalle del dato) y la destaca un instante. */
+    function initKpiFoots() {
+      Array.prototype.slice.call(document.querySelectorAll(".kair-metric-foot[data-insp-foot]")).forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var target = document.getElementById("insp-programa");
+          if (!target) return;
+          if (target.scrollIntoView) target.scrollIntoView({ behavior: "smooth", block: "center" });
+          target.classList.add("kmi-flash");
+          setTimeout(function () { target.classList.remove("kmi-flash"); }, 1400);
+        });
+      });
+    }
+
     function renderProgram(program) {
       currentProgram = program;
       main.innerHTML = "";
 
       var programmed = 0, completed = 0, inProgress = 0;
+      var actividadesEnProceso = 0;
       program.activities.forEach(function (a) {
         T.MONTHS.forEach(function (m) {
           var v = a.monthlySchedule[m];
@@ -68,20 +96,93 @@
           if (v === "c") completed++;
           else if (v === "p") inProgress++;
         });
+        /* 📦1200 · UNA tarjeta por lo que MIDE. "En Proceso" y "Sin Realizar"
+           mostraban las dos los meses programados sin cerrar (pending =
+           programados - completados es SIEMPRE igual a los meses 'p'): con
+           los dos valores juntos el 18/18. Ahora cada tarjeta cuenta algo
+           distinto y lo dice en su bajada. */
+        if (T.estadoDeActividad(a.monthlySchedule) === "En Proceso") actividadesEnProceso++;
       });
-      var pending = programmed - completed;
-      var indicator = programmed > 0 ? Math.round((completed / programmed) * 1000) / 10 : 0;
+      /* 📦1202 · El indicador es un ENTERO, como el del hero del hub: el
+         mismo dato no puede verse como 66.7% en una pantalla y 67% en la
+         de al lado. */
+      var indicator = programmed > 0 ? Math.round((completed / programmed) * 100) : 0;
 
+      /* 📦1202 · Las curvas de las cuatro tarjetas del programa: son
+         series REALES del programa (los meses que se cumplieron, los que
+         quedaron pendientes, el acumulado del indicador y el avance
+         promedio de las actividades). Sin dato NO hay curva: se dibuja la
+         linea de puntos, nunca un invento. */
+      var sCumplidos = [], sPendientes = [], sAvance = [], sAcum = [];
+      var acumC = 0, acumP = 0;
+      T.MONTHS.forEach(function (mes, idx) {
+        var c = 0, p = 0, suma = 0, n = 0;
+        program.activities.forEach(function (a) {
+          var sched = a.monthlySchedule || {};
+          var v = sched[mes];
+          if (v === "c") c++;
+          else if (v === "p") p++;
+          var hastaC = 0, hastaP = 0;
+          for (var k = 0; k <= idx; k++) {
+            var vv = sched[T.MONTHS[k]];
+            if (vv === "c") hastaC++;
+            else if (vv === "p") hastaP++;
+          }
+          if (hastaC + hastaP > 0) { suma += hastaC / (hastaC + hastaP); n++; }
+        });
+        sCumplidos.push(c);
+        sPendientes.push(p);
+        sAvance.push(n ? Math.round((suma / n) * 100) : 0);
+        acumC += c; acumP += p;
+        sAcum.push(acumC + acumP > 0 ? Math.round((acumC / (acumC + acumP)) * 100) : 0);
+      });
+
+      /* 📦1202 · Las mismas tarjetas del hub (dentro de card, con chip y pie). */
       main.appendChild(tpl.buildKpiStrip([
-        { value: indicator + "%", label: "Indicador de Cumplimiento", subdata: completed + " de " + programmed + " programadas", icon: tpl.icon("calendar-clock", 20), tone: "primary" },
-        { value: completed, label: "Inspecciones Realizadas", subdata: "Inspecciones completadas", icon: tpl.icon("check-circle-2", 20), tone: "success" },
-        { value: inProgress, label: "En Proceso", subdata: "Programadas pendientes", icon: tpl.icon("clock", 20), tone: "warning" },
-        { value: pending, label: "Sin Realizar", subdata: "Faltan por ejecutar", icon: tpl.icon("alert-triangle", 20), tone: "danger" }
+        {
+          value: indicator + "%", label: "Indicador de Cumplimiento",
+          subdata: completed + " de " + programmed + " programadas",
+          badge: tpl.estadoDeAvance(indicator), badgeClass: tpl.tonoDeAvance(indicator),
+          sparkId: "insp-p-ind-spark",
+          foot: "programa", footLabel: "Ver la programacion anual"
+        },
+        {
+          value: completed, label: "Meses Cumplidos",
+          subdata: "Meses cerrados del programa",
+          badge: "Cerrados", badgeClass: "",
+          sparkId: "insp-p-cumplidos-spark",
+          foot: "programa", footLabel: "Ver la programacion anual"
+        },
+        {
+          value: inProgress, label: "Sin Realizar",
+          subdata: "Meses programados sin cerrar",
+          badge: "Requieren gestión", badgeClass: "kair-metric-badge--warning",
+          sparkId: "insp-p-pendientes-spark",
+          foot: "programa", footLabel: "Ver la programacion anual"
+        },
+        {
+          value: actividadesEnProceso, label: "En Proceso",
+          subdata: "Actividades con avance parcial",
+          badge: "En curso", badgeClass: "kair-metric-badge--slate",
+          sparkId: "insp-p-avance-spark",
+          foot: "programa", footLabel: "Ver la programacion anual"
+        }
       ]));
+      initKpiFoots();
 
-      var tableCard = tpl.el("div", { className: "kair-card" });
-      tableCard.appendChild(tpl.el("div", { className: "kair-card__header" }, [
-        tpl.el("h2", { className: "kair-card__title", textContent: "Programación Anual de Inspecciones" }),
+      /* 📦1202 · Las curvas del programa anual (las mismas del hub, con sus
+         datos: cumplidos, pendientes, avance e indicador acumulado). */
+      tpl.pintarCurva("insp-p-ind-spark", sAcum, "spk-insp-p-ind", 100);
+      tpl.pintarCurva("insp-p-cumplidos-spark", sCumplidos, "spk-insp-p-cumplidos");
+      tpl.pintarCurva("insp-p-pendientes-spark", sPendientes, "spk-insp-p-pendientes");
+      tpl.pintarCurva("insp-p-avance-spark", sAvance, "spk-insp-p-avance", 100);
+
+      var tableBlock = tpl.el("section", { className: "kair-block", id: "insp-programa" });
+      tableBlock.appendChild(tpl.el("div", { className: "kair-block__head" }, [
+        tpl.el("div", { className: "kair-block__chip" }, [tpl.icon("calendar-days", 15)]),
+        tpl.el("div", { className: "kair-block__text" }, [
+          tpl.el("div", { className: "kair-block__title", textContent: "Programación Anual de Inspecciones" })
+        ]),
         tpl.el("div", { className: "kair-flex kair-gap-3 kair-text-xs kair-text-muted" }, [
           tpl.el("span", { className: "kair-flex kair-gap-2" }, [
             tpl.el("span", { className: "kair-month-cell kair-month-cell--p", style: "width:18px;height:18px;cursor:default;", textContent: "P" }),
@@ -141,10 +242,10 @@
       table.appendChild(tbody);
       tableWrap.appendChild(table);
 
-      var tableBody = tpl.el("div", { className: "kair-card__body kair-card__body--flush" });
-      tableBody.appendChild(tableWrap);
-      tableCard.appendChild(tableBody);
-      main.appendChild(tableCard);
+      var tablePanel = tpl.el("div", { className: "kair-block__panel" });
+      tablePanel.appendChild(tableWrap);
+      tableBlock.appendChild(tablePanel);
+      main.appendChild(tableBlock);
 
       var grid = tpl.el("div", { className: "kair-grid", style: "grid-template-columns:1fr 2fr;" });
 
@@ -160,17 +261,18 @@
           ])
         ])
       ]);
-      grid.appendChild(tpl.buildCard("Objetivo General", objBody));
+      grid.appendChild(tpl.buildCard("Objetivo General", objBody, null, "target"));
 
       var typesBody = tpl.el("div", { className: "kair-grid kair-grid--2" });
       T.INSPECTION_TYPE_LIST.forEach(function (t) {
+        var tok = tokensDe(t.type);
         var card = tpl.el("button", {
           type: "button",
           className: "kair-type-card",
           onclick: function () { ctx.go({ name: "nueva", inspectionType: t.type }); }
         }, [
           tpl.el("div", { className: "kair-flex kair-gap-3" }, [
-            tpl.el("span", { className: "kair-type-icon", style: "width:36px;height:36px;background-color:" + t.accent + "1a;color:" + t.accent + ";" }, [iconFor(t.type, 18)]),
+            tpl.el("span", { className: "kair-type-icon", style: "width:36px;height:36px;background-color:" + tok.bg + ";color:" + tok.fg + ";" }, [iconFor(t.type, 18)]),
             tpl.el("div", { style: "flex:1;min-width:0;" }, [
               tpl.el("div", { className: "kair-flex kair-gap-2" }, [
                 tpl.el("span", { style: "font-weight:600;font-size:0.9rem;color:var(--kair-text);", textContent: t.shortTitle }),
@@ -185,13 +287,13 @@
 
       var typesHeaderExtra = tpl.el("button", {
         type: "button",
-        className: "kair-header__action kair-header__action--ghost",
+        className: "kair-btn kair-btn-ghost",
         onclick: function () { ctx.go({ name: "hub" }); }
       }, [
         document.createTextNode("Ver todas"),
         tpl.icon("chevron-right", 14)
       ]);
-      grid.appendChild(tpl.buildCard("Tipos de Inspección", typesBody, typesHeaderExtra));
+      grid.appendChild(tpl.buildCard("Tipos de Inspección", typesBody, typesHeaderExtra, "layout-grid"));
       main.appendChild(grid);
 
       tpl.refreshIcons();

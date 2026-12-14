@@ -81,12 +81,11 @@
     return Math.round((completed / programmed) * 100) / 100;
   }
 
+  /* 📦1200 · El estado de una actividad lo calcula UN solo sitio
+     (KairInspectionTypes.estadoDeActividad): el guardado y el programa
+     anual usan la misma regla y no pueden discrepar. */
   function deriveStatus(schedule, pct) {
-    var hasAny = T.MONTHS.some(function (m) { return schedule[m] === "p" || schedule[m] === "c"; });
-    var hasCompleted = T.MONTHS.some(function (m) { return schedule[m] === "c"; });
-    if (!hasAny) return "Sin Iniciar";
-    if (pct >= 1 && hasCompleted) return "Ejecutado";
-    return "En Proceso";
+    return T.estadoDeActividad(schedule);
   }
 
   var api = {
@@ -243,13 +242,46 @@
       return api.getInspection(id).then(function (res) {
         if (!res.success) return res;
         var insp = res.data.inspection;
+
+        /* 📦1200 · XLSX: va por IPC al main process, que carga la PLANTILLA
+           OFICIAL de utils/ del tipo, completa las celdas editables y
+           devuelve el .xlsx con bordes, fonts, fills, merges y anchos.
+           Antes esta funcion solo hacia PDF: los 4 formularios y el
+           detalle ofrecian "Exportar Excel" y SIEMPRE fallaban con
+           "Formato 'xlsx' no soportado". */
+        if (format === "xlsx") {
+          if (!global.electronAPI || typeof global.electronAPI.inspeccionExportarXlsx !== "function") {
+            return { success: false, error: { code: "NO_EXPORT",
+              message: "La exportación a Excel con la plantilla oficial solo está disponible en la aplicación de escritorio" } };
+          }
+          return Promise.resolve(global.electronAPI.inspeccionExportarXlsx(insp)).then(function (xls) {
+            if (!xls || !xls.success || !xls.data || !xls.data.xlsxBase64) {
+              return { success: false, error: (xls && xls.error) || { code: "EXPORT_FAILED", message: "Error al generar el Excel" } };
+            }
+            var binStr = atob(xls.data.xlsxBase64);
+            var bytes = new Uint8Array(binStr.length);
+            for (var i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+            var blob = new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+            var avisos = xls.data.avisos || [];
+            /* 📦1200 · Lo que NO cupo en la plantilla oficial se avisa
+               (extintores: la plantilla tiene 9 filas). */
+            if (avisos.length && global.KairTemplates && typeof global.KairTemplates.toast === "function") {
+              avisos.forEach(function (av) { global.KairTemplates.toast("Atención", av, "warning"); });
+            }
+            var nombre = (global.KairExport && global.KairExport.safeFileName)
+              ? global.KairExport.safeFileName(insp) + ".xlsx"
+              : "K+AIR_" + insp.type + ".xlsx";
+            return { success: true, data: { blob: blob, filename: nombre, avisos: avisos } };
+          });
+        }
+
         if (!global.KairExport) return { success: false, error: { code: "NO_EXPORT", message: "Motor de exportación no cargado" } };
         if (format === "pdf") {
           var blob = global.KairExport.exportInspectionToPdfBlob(insp);
           return { success: true, data: { blob: blob, filename: global.KairExport.safeFileName(insp) + ".pdf" } };
         }
         return { success: false, error: { code: "INVALID_FORMAT",
-          message: "Formato '" + format + "' no soportado. Use 'pdf' o 'xlsx' (xlsx va por electronAPI.inspeccionExportarXlsx)" } };
+          message: "Formato '" + format + "' no soportado. Use 'pdf' o 'xlsx'." } };
       });
     },
 

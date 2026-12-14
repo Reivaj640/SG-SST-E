@@ -19,32 +19,42 @@
  * global deja de derramarse y el archivo se comporta igual que dentro de su
  * módulo.
  * ============================================================ */
+/* 📦1201 · LOS TOKENS DEL MÓDULO SON ALIAS DE LOS CANÓNICOS DEL SHELL.
+
+   Antes este bloque REDEFINÍA nombres canónicos del shell con valores propios:
+   `--kair-card` (en oscuro #2d3748 contra el #384151 del resto de la app),
+   `--kair-text` (#1a1a2e contra #14213d), `--kair-shadow-card` y
+   `--kair-transition` (160 ms contra los 180 ms del sistema). Eso producía
+   DOS superficies oscuras distintas en la misma aplicación y una tipografía
+   (Segoe UI) que no era la del sistema (DM Sans + Manrope).
+
+   Ahora el módulo CONSUME la isla 1 (`shared/kair-design-tokens.css`) y solo
+   define lo que es propio suyo. Los cuatro nombres canónicos ya NO se
+   declaran acá: los hereda el shell, y por eso el módulo se ve igual que
+   Capacitaciones, Plan de Trabajo y Presupuesto en los dos temas. */
 .kair-app {
-  --kair-primary: #174ea6;
-  --kair-primary-hover: #185abd;
-  --kair-success: #28a745;
-  --kair-success-hover: #218838;
-  --kair-warning: #ffc107;
-  --kair-warning-ink: #856404;
-  --kair-danger: #dc3545;
-  --kair-info: #6c757d;
-  --kair-info-ink: #495057;
+  /* Alias de los canónicos (isla 1 · PROMPT §4) */
+  --kair-primary: var(--kair-blue);
+  --kair-primary-hover: #1a4ba0;
+  --kair-success: var(--kair-mint);
+  --kair-success-hover: #16916f;
+  --kair-warning: var(--kair-amber);
+  --kair-warning-ink: var(--kair-amber-text);
+  --kair-danger: var(--kair-red);
+  --kair-info: var(--kair-muted);
+  --kair-info-ink: var(--kair-text-2);
 
-  --kair-app-bg: #f8f9fa;
-  --kair-card: #ffffff;
-  --kair-border: #dee2e6;
-  --kair-hover-soft: #e8f0fe;
-  --kair-muted-bg: #f1f3f5;
+  --kair-app-bg: var(--kair-canvas);
+  --kair-border: var(--kair-line);
+  --kair-hover-soft: var(--kair-blue-soft);
+  --kair-muted-bg: var(--kair-soft);
+  --kair-text-muted: var(--kair-muted);
+  --kair-text-soft: var(--kair-faint);
 
-  --kair-text: #1a1a2e;
-  --kair-text-muted: #5a6378;
-  --kair-text-soft: #adb5bd;
-
-  --kair-font: "Segoe UI", "Roboto", system-ui, -apple-system, sans-serif;
-  --kair-radius-sm: 6px;
-  --kair-radius-md: 10px;
-  --kair-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04);
-  --kair-transition: 160ms ease;
+  /* Tipografía y radios del sistema */
+  --kair-font: var(--kair-font-ui);
+  --kair-radius-sm: var(--kair-radius-control);
+  --kair-radius-md: var(--kair-radius-card);
 
   --kair-sp-1: 4px;
   --kair-sp-2: 8px;
@@ -66,19 +76,6 @@
    Todas las superficies consumen var(--kair-*), así que con redefinir los
    tokens bajo .kair-app se oscurecen tablas, tarjetas, campos, píldoras,
    calendario mensual y KPIs de las 7 vistas en dark + dark-legacy. */
-[data-theme="dark"] .kair-app,
-[data-theme="dark-legacy"] .kair-app {
-  --kair-card: #2d3748;
-  --kair-app-bg: #1a202c;
-  --kair-border: #4a5568;
-  --kair-text: #e9ecef;
-  --kair-text-muted: #8c95a4;
-  --kair-text-soft: #6b7280;
-  --kair-hover-soft: #374151;
-  --kair-muted-bg: #374151;
-  --kair-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
-}
-
 /* Reset aislado al scope .kair-app (no afecta estilos externos) */
 .kair-app,
 .kair-app *,
@@ -122,42 +119,34 @@
 }
 
 .kair-app *:focus-visible {
-  outline: 2px solid var(--kair-primary);
-  outline-offset: 1px;
+  outline: 2px solid var(--kair-blue);
+  outline-offset: 2px;
 }
 
 /* ============================================================
- * HEADER PREMIUM v7 — clases kmi-* · chip 44 + título
- * Manrope 800 + migas + pestañas píldora · modo oscuro dark/dark-legacy
+ * 📦1201 · HEADER — la anatomía de los homes de referencia
+ * (cap-home__header · plan-portal__top · pres-home__header):
+ * chip 44×44 azul-soft + (migas + título Manrope + bajada) a la
+ * izquierda; píldora, acciones y Volver a la derecha.
+ * Transparente (v7): sin fondo de tarjeta, sin borde inferior.
  * ============================================================ */
 .kair-app .kmi-header {
-  position: sticky;
-  top: 0;
-  z-index: 100;
   flex-shrink: 0;
   width: 100%;
-  background: var(--kair-card);
-  border-bottom: 1px solid var(--kair-border);
-}
-
-.kair-app .kmi-header__row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--kair-sp-3) var(--kair-sp-4);
-  padding: 12px var(--kair-sp-6);
+  background: transparent;
+  border-bottom: none;
 }
 
 .kair-app .kmi-header__left {
   display: flex;
-  align-items: center;
-  gap: var(--kair-sp-3);
+  align-items: flex-start;
+  gap: 14px;
   min-width: 0;
   flex: 1 1 0;
+  padding: 14px 0;
 }
 
-.kair-app .kmi-header__chip {
+.kair-app .kmi-header__icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -165,80 +154,69 @@
   height: 44px;
   flex-shrink: 0;
   border-radius: 12px;
-  background: var(--kair-hover-soft);
-  color: var(--kair-primary);
+  background: var(--kair-blue-soft);
+  color: var(--kair-blue);
 }
 
-.kair-app .kmi-header__titles {
+.kair-app .kmi-header__text {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   min-width: 0;
 }
 
 .kair-app .kmi-header__title {
   margin: 0;
-  font-family: var(--kair-font-display, var(--kair-font));
-  font-size: 20px;
-  font-weight: 800;
-  line-height: 1.2;
-  color: var(--kair-text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.kair-app .kmi-header__meta {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  min-width: 0;
-  flex: 1 1 auto;
+  font: 800 clamp(20px, 2.2vw, 30px)/1.12 var(--kair-font-display);
+  letter-spacing: -0.04em;
+  color: var(--kair-ink);
 }
 
 .kair-app .kmi-header__crumbs {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 2px;
+  gap: 4px;
   min-width: 0;
-  font-size: 0.78rem;
-  color: var(--kair-text-muted);
+  font-size: 11px;
+  color: var(--kair-faint);
 }
 
-.kair-app .kmi-header__crumbs button {
+.kair-app .kmi-header__crumb {
   background: none;
   border: none;
   padding: 0;
   font: inherit;
   color: inherit;
+}
+
+.kair-app button.kmi-header__crumb {
   cursor: pointer;
 }
 
-.kair-app .kmi-header__crumbs button:hover {
-  color: var(--kair-primary);
+.kair-app span.kmi-header__crumb {
+  cursor: default;
+}
+
+.kair-app button.kmi-header__crumb:hover {
+  color: var(--kair-blue);
+}
+
+.kair-app .kmi-header__crumb[aria-current="page"] {
+  color: var(--kair-ink);
+  font-weight: 600;
 }
 
 .kair-app .kmi-header__crumb-sep {
   display: inline-flex;
   align-items: center;
-  color: var(--kair-text-soft);
+  color: var(--kair-faint);
 }
 
-.kair-app .kmi-header__crumb.is-current {
-  color: var(--kair-primary);
-  font-weight: 600;
-}
-
-.kair-app .kmi-header__subtitle {
-  flex: 0 1 auto;
-  min-width: 0;
-  font-size: 0.78rem;
-  color: var(--kair-text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.kair-app .kmi-header__sub {
+  font-size: clamp(12px, 1vw, 13px);
+  color: var(--kair-muted);
+  max-width: 640px;
 }
 
 .kair-app .kmi-header__right {
@@ -246,21 +224,43 @@
   align-items: center;
   justify-content: flex-end;
   flex-wrap: wrap;
-  gap: var(--kair-sp-2);
+  gap: 8px;
   flex: 0 0 auto;
+  padding: 14px 0;
+}
+
+.kair-app .kmi-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* La píldora de estado (el badge de sincronización) */
+.kair-app .kmi-header__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--kair-soft);
+  color: var(--kair-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .kair-app .kmi-header__back {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 0.35rem 0.8rem;
+  padding: 6px 12px;
   background: transparent;
-  border: 1px solid var(--kair-border);
-  border-radius: var(--kair-radius-sm);
-  color: var(--kair-text-muted);
+  border: 1px solid var(--kair-line);
+  border-radius: var(--kair-radius-control);
+  color: var(--kair-muted);
   font-size: 0.8125rem;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.2;
   white-space: nowrap;
   transition: background-color var(--kair-transition), border-color var(--kair-transition), color var(--kair-transition);
@@ -284,51 +284,35 @@
   white-space: nowrap;
 }
 
-.kair-app .k-sync-synced { background: rgba(40, 167, 69, 0.1); color: var(--kair-success); }
-.kair-app .k-sync-saving { background: rgba(255, 193, 7, 0.16); color: #856404; }
-.kair-app .k-sync-error { background: rgba(220, 53, 69, 0.12); color: var(--kair-danger); }
+.kair-app .k-sync-synced { background: var(--kair-green-soft); color: var(--kair-green-text); }
+.kair-app .k-sync-saving { background: var(--kair-amber-soft); color: var(--kair-amber-text); }
+.kair-app .k-sync-error { background: var(--kair-red-soft); color: var(--kair-red-text); }
 
 /* Botones k-btn (conservados) */
-.kair-app .k-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  padding: 0.5rem 1rem;
-  border: 1px solid transparent;
-  border-radius: var(--kair-radius-sm);
-  font-size: 0.8125rem;
-  font-weight: 500;
-  line-height: 1.2;
-  white-space: nowrap;
-  transition: background-color var(--kair-transition), border-color var(--kair-transition), color var(--kair-transition);
-}
 
-.kair-app .k-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
 
-.kair-app .k-btn-primary { background: var(--kair-primary); color: #fff; }
-.kair-app .k-btn-primary:hover:not(:disabled) { background: var(--kair-primary-hover); }
-.kair-app .k-btn-success { background: var(--kair-success); color: #fff; }
-.kair-app .k-btn-success:hover:not(:disabled) { background: var(--kair-success-hover); }
-.kair-app .k-btn-secondary { background: var(--kair-card); border-color: var(--kair-primary); color: var(--kair-primary); }
-.kair-app .k-btn-secondary:hover:not(:disabled) { background: var(--kair-hover-soft); }
-.kair-app .k-btn-ghost { background: transparent; border-color: var(--kair-border); color: var(--kair-text-muted); }
-.kair-app .k-btn-ghost:hover:not(:disabled) { background: var(--kair-muted-bg); color: var(--kair-text); }
-.kair-app .k-btn-danger { background: transparent; border-color: var(--kair-danger); color: var(--kair-danger); }
-.kair-app .k-btn-danger:hover:not(:disabled) { background: #f8d7da; }
-.kair-app .k-btn-sm { padding: 0.35rem 0.75rem; font-size: 0.72rem; }
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* Pestañas estilo píldora */
 .kair-app .kmi-tabs {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 10px var(--kair-sp-6) 0;
-  background: var(--kair-card);
-  border-bottom: 1px solid var(--kair-border);
+  padding: 0 0 10px;
+  background: transparent;
+  border-bottom: 1px solid var(--kair-line);
   overflow-x: auto;
   flex-shrink: 0;
 }
@@ -374,377 +358,99 @@
   font-weight: 700;
 }
 
-/* ── Modo oscuro: dark ── */
-[data-theme="dark"] .kair-app .kmi-header { background: #2d3748; border-bottom-color: #4a5568; }
-[data-theme="dark"] .kair-app .kmi-header__title { color: #e9ecef; }
-[data-theme="dark"] .kair-app .kmi-header__crumbs,
-[data-theme="dark"] .kair-app .kmi-header__subtitle { color: #8c95a4; }
-[data-theme="dark"] .kair-app .kmi-header__chip { background: #374151; color: #8ab4f8; }
-[data-theme="dark"] .kair-app .kmi-header__back { color: #8c95a4; border-color: #4a5568; }
-[data-theme="dark"] .kair-app .kmi-header__back:hover { background: #374151; border-color: #8ab4f8; color: #8ab4f8; }
-[data-theme="dark"] .kair-app .kmi-tabs { background: #2d3748; border-bottom-color: #4a5568; }
-[data-theme="dark"] .kair-app .kmi-tabs__tab { color: #8c95a4; }
-[data-theme="dark"] .kair-app .kmi-tabs__tab:hover { background: #374151; color: #8ab4f8; }
-[data-theme="dark"] .kair-app .kmi-tabs__tab--active { background: rgba(138, 180, 248, 0.16); color: #8ab4f8; }
-[data-theme="dark"] .kair-app .k-btn-ghost { color: #8c95a4; border-color: #4a5568; }
-[data-theme="dark"] .kair-app .k-btn-secondary { background: #2d3748; }
-[data-theme="dark"] .kair-app .k-btn-ghost:hover:not(:disabled) { background: #374151; color: #e9ecef; }
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* ── Modo oscuro: dark-legacy ── */
-[data-theme="dark-legacy"] .kair-app .kmi-header { background: #1e1e1e; border-bottom-color: #404040; }
-[data-theme="dark-legacy"] .kair-app .kmi-header__title { color: #e0e0e0; }
-[data-theme="dark-legacy"] .kair-app .kmi-header__crumbs,
-[data-theme="dark-legacy"] .kair-app .kmi-header__subtitle { color: #7a7a7a; }
-[data-theme="dark-legacy"] .kair-app .kmi-header__chip { background: #2c2c2c; color: #8ab4f8; }
-[data-theme="dark-legacy"] .kair-app .kmi-header__back { color: #7a7a7a; border-color: #404040; }
-[data-theme="dark-legacy"] .kair-app .kmi-header__back:hover { background: #2c2c2c; border-color: #8ab4f8; color: #8ab4f8; }
-[data-theme="dark-legacy"] .kair-app .kmi-tabs { background: #1e1e1e; border-bottom-color: #404040; }
-[data-theme="dark-legacy"] .kair-app .kmi-tabs__tab { color: #7a7a7a; }
-[data-theme="dark-legacy"] .kair-app .kmi-tabs__tab:hover { background: #2c2c2c; color: #8ab4f8; }
-[data-theme="dark-legacy"] .kair-app .kmi-tabs__tab--active { background: rgba(138, 180, 248, 0.16); color: #8ab4f8; }
-[data-theme="dark-legacy"] .kair-app .k-btn-ghost { color: #7a7a7a; border-color: #404040; }
-[data-theme="dark-legacy"] .kair-app .k-btn-secondary { background: #1e1e1e; }
-[data-theme="dark-legacy"] .kair-app .k-btn-ghost:hover:not(:disabled) { background: #2c2c2c; color: #e0e0e0; }
-
-.kair-header {
+.kair-app .kair-header {
   background-color: var(--kair-card);
   border-bottom: 1px solid var(--kair-border);
   width: 100%;
 }
 
-.kair-header__bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 52px;
-  padding: var(--kair-sp-2) var(--kair-sp-6);
-  gap: var(--kair-sp-4);
-}
 
-.kair-header__left {
-  display: flex;
-  align-items: center;
-  gap: var(--kair-sp-3);
-  min-width: 0;
-  flex: 1 1 auto;
-}
 
-.kair-header__center {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  min-width: 0;
-  flex: 0 1 auto;
-}
 
-.kair-header__right {
-  display: flex;
-  align-items: center;
-  gap: var(--kair-sp-3);
-  flex: 1 1 auto;
-  justify-content: flex-end;
-}
 
-.kair-header__back {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--kair-radius-sm);
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--kair-text-muted);
-  transition: background-color var(--kair-transition), color var(--kair-transition);
-}
-.kair-header__back:hover {
-  background-color: var(--kair-hover-soft);
-  color: var(--kair-primary);
-}
 
-.kair-header__title {
-  font-size: var(--kair-fs-title-lg);
-  font-weight: 600;
-  color: var(--kair-text);
-  line-height: 1.3;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
-}
 
-.kair-header__subtitle {
-  font-size: var(--kair-fs-caption);
-  font-weight: 400;
-  color: var(--kair-text-muted);
-  line-height: 1.3;
-  text-align: center;
-}
 
-.kair-header__breadcrumb {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  font-size: var(--kair-fs-caption);
-  flex-wrap: wrap;
-}
-.kair-header__breadcrumb li {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--kair-text-muted);
-}
-.kair-header__breadcrumb li button,
-.kair-header__breadcrumb li span {
-  background: none;
-  border: none;
-  color: var(--kair-text-muted);
-  padding: 2px 0;
-  font: inherit;
-  transition: color var(--kair-transition);
-}
-.kair-header__breadcrumb li button:hover {
-  color: var(--kair-primary);
-  cursor: pointer;
-}
-.kair-header__breadcrumb li.is-current {
-  color: var(--kair-text);
-  font-weight: 600;
-}
-.kair-header__breadcrumb .chevron {
-  color: var(--kair-text-soft);
-  font-size: 0.75rem;
-}
 
-.kair-header__pill--section {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background-color: var(--kair-hover-soft);
-  color: var(--kair-primary);
-  font-size: var(--kair-fs-micro);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  white-space: nowrap;
-}
 
-.kair-header__action {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 14px;
-  border-radius: var(--kair-radius-sm);
-  font-size: 0.85rem;
-  font-weight: 500;
-  border: 1px solid transparent;
-  white-space: nowrap;
-  line-height: 1.2;
-  transition: background-color var(--kair-transition), border-color var(--kair-transition),
-    color var(--kair-transition);
-}
-.kair-header__action:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-.kair-header__action--primary {
-  background-color: var(--kair-primary);
-  color: #fff;
-}
-.kair-header__action--primary:hover:not(:disabled) {
-  background-color: var(--kair-primary-hover);
-}
-.kair-header__action--success {
-  background-color: var(--kair-success);
-  color: #fff;
-}
-.kair-header__action--success:hover:not(:disabled) {
-  background-color: var(--kair-success-hover);
-}
-.kair-header__action--secondary {
-  background-color: var(--kair-card);
-  border-color: var(--kair-primary);
-  color: var(--kair-primary);
-}
-.kair-header__action--secondary:hover:not(:disabled) {
-  background-color: var(--kair-hover-soft);
-}
-.kair-header__action--ghost {
-  background-color: transparent;
-  color: var(--kair-text-muted);
-}
-.kair-header__action--ghost:hover:not(:disabled) {
-  background-color: var(--kair-muted-bg);
-  color: var(--kair-text);
-}
-.kair-header__action--danger {
-  background-color: transparent;
-  color: var(--kair-danger);
-}
-.kair-header__action--danger:hover:not(:disabled) {
-  background-color: #f8d7da;
-}
 
-.kair-header__tabs {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 var(--kair-sp-6);
-  border-top: 1px solid var(--kair-border);
-  overflow-x: auto;
-}
 
-.kair-header__tab {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--kair-sp-2);
-  padding: 10px 14px;
-  background: transparent;
-  border: none;
-  border-bottom: 2px solid transparent;
-  color: var(--kair-text-muted);
-  font-size: 0.85rem;
-  font-weight: 500;
-  white-space: nowrap;
-  transition: color var(--kair-transition), border-color var(--kair-transition),
-    background-color var(--kair-transition);
-}
-.kair-header__tab:hover {
-  color: var(--kair-primary);
-  background-color: var(--kair-app-bg);
-}
-.kair-header__tab.is-active {
-  color: var(--kair-primary);
-  border-bottom-color: var(--kair-primary);
-  font-weight: 600;
-}
 
-.kair-header__tab-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background-color: var(--kair-hover-soft);
-  color: var(--kair-primary);
-  font-size: 0.7rem;
-  font-weight: 700;
-}
-.kair-header__tab.is-active .kair-header__tab-badge {
-  background-color: var(--kair-primary);
-  color: #fff;
-}
 
-.kair-header__company {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--kair-fs-caption);
-  color: var(--kair-text-muted);
-  font-weight: 500;
-  white-space: nowrap;
-}
-.kair-header__company .icon {
-  color: var(--kair-primary);
-}
 
-.kair-header__context {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
-  border: 1px solid var(--kair-border);
-  border-radius: var(--kair-radius-sm);
-  background-color: var(--kair-card);
-  color: var(--kair-text);
-  font-size: var(--kair-fs-caption);
-  font-weight: 500;
-  transition: border-color var(--kair-transition), background-color var(--kair-transition);
-}
-.kair-header__context:hover {
-  border-color: var(--kair-primary);
-  background-color: var(--kair-app-bg);
-}
 
-.kair-header__divider {
-  width: 1px;
-  height: 24px;
-  background-color: var(--kair-border);
-}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* ============================================================
  * KPI STRIP ENTERPRISE v1.0
  * ============================================================ */
-.kair-kpi-strip {
-  background-color: var(--kair-card);
-  border: 1px solid var(--kair-border);
-  border-radius: var(--kair-radius-md);
-  padding: var(--kair-sp-4) var(--kair-sp-5);
-  box-shadow: var(--kair-shadow-card);
-  display: flex;
-  align-items: center;
-  gap: var(--kair-sp-4);
-  flex-wrap: wrap;
-}
 
-.kair-kpi-item {
-  display: flex;
-  align-items: center;
-  gap: var(--kair-sp-3);
-  flex: 1 1 0;
-  min-width: 180px;
-}
 
-.kair-kpi-item__icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 999px;
-  flex-shrink: 0;
-}
 
-.kair-kpi-item__body {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
 
-.kair-kpi-item__value {
-  font-size: 1.75rem;
-  font-weight: 700;
-  color: var(--kair-text);
-  line-height: 1;
-}
 
-.kair-kpi-item__label {
-  font-size: var(--kair-fs-micro);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--kair-text-muted);
-}
 
-.kair-kpi-item__subdata {
-  font-size: var(--kair-fs-micro);
-  color: var(--kair-text-muted);
-}
 
-.kair-kpi-divider {
-  width: 1px;
-  height: 40px;
-  background-color: var(--kair-border);
-  flex-shrink: 0;
-}
+
+
+
+
+
+
+
+
 
 /* ============================================================
  * CARDS
@@ -774,7 +480,7 @@
   box-shadow: var(--kair-shadow-card);
 }
 
-.kair-card__header {
+.kair-app .kair-card__header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -784,24 +490,27 @@
   flex-wrap: wrap;
 }
 
-.kair-card__title {
+.kair-app .kair-card__title {
   font-size: var(--kair-fs-title-md);
   font-weight: 600;
   color: var(--kair-text);
 }
 
-.kair-card__body {
-  padding: var(--kair-sp-4) var(--kair-sp-5);
+/* 📦1201 · El padding de la card venía DOS veces: el del shared
+   (clamp(14px,1.5vw,20px)) más el del body. Ahora el body no suma: el marco
+   manda. */
+.kair-app .kair-card__body {
+  padding: 0;
 }
 
-.kair-card__body--flush {
+.kair-app .kair-card__body--flush {
   padding: 0;
 }
 
 /* ============================================================
  * STATUS PILLS
  * ============================================================ */
-.kair-status {
+.kair-app .kair-status {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -813,20 +522,20 @@
   letter-spacing: 0.03em;
   white-space: nowrap;
 }
-.kair-status--programada { background-color: var(--kair-hover-soft); color: var(--kair-primary); }
-.kair-status--cumplida,
-.kair-status--completada,
-.kair-status--ejecutado { background-color: #d4edda; color: #155724; }
-.kair-status--vencida { background-color: #f8d7da; color: #721c24; }
-.kair-status--pendiente { background-color: #fff3cd; color: #856404; }
-.kair-status--borrador,
-.kair-status--sin-iniciar { background-color: var(--kair-muted-bg); color: #495057; }
-.kair-status--en-proceso { background-color: var(--kair-hover-soft); color: var(--kair-primary); }
+.kair-app .kair-status--programada { background-color: var(--kair-hover-soft); color: var(--kair-primary); }
+.kair-app .kair-status--cumplida,
+.kair-app .kair-status--completada,
+.kair-app .kair-status--ejecutado { background-color: var(--kair-green-soft); color: var(--kair-green-text); }
+.kair-app .kair-status--vencida { background-color: var(--kair-red-soft); color: var(--kair-red-text); }
+.kair-app .kair-status--pendiente { background-color: var(--kair-amber-soft); color: var(--kair-amber-text); }
+.kair-app .kair-status--borrador,
+.kair-app .kair-status--sin-iniciar { background-color: var(--kair-soft); color: var(--kair-text-2); }
+.kair-app .kair-status--en-proceso { background-color: var(--kair-hover-soft); color: var(--kair-primary); }
 
 /* ============================================================
  * MONTH CELL MARKERS (toggle P/C en cronograma)
  * ============================================================ */
-.kair-month-cell {
+.kair-app .kair-month-cell {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -840,15 +549,15 @@
   cursor: pointer;
   transition: background-color var(--kair-transition);
 }
-.kair-month-cell--p { background-color: var(--kair-hover-soft); color: var(--kair-primary); }
-.kair-month-cell--c { background-color: #d4edda; color: #155724; }
-.kair-month-cell--empty { background-color: var(--kair-app-bg); color: var(--kair-text-soft); }
-.kair-month-cell--empty:hover { background-color: var(--kair-muted-bg); }
+.kair-app .kair-month-cell--p { background-color: var(--kair-hover-soft); color: var(--kair-primary); }
+.kair-app .kair-month-cell--c { background-color: var(--kair-green-soft); color: var(--kair-green-text); }
+.kair-app .kair-month-cell--empty { background-color: var(--kair-app-bg); color: var(--kair-text-soft); }
+.kair-app .kair-month-cell--empty:hover { background-color: var(--kair-muted-bg); }
 
 /* ============================================================
  * FORM CONTROLS
  * ============================================================ */
-.kair-form-label {
+.kair-app .kair-form-label {
   font-size: var(--kair-fs-caption);
   font-weight: 600;
   color: var(--kair-text);
@@ -856,9 +565,9 @@
   display: block;
 }
 
-.kair-input,
-.kair-textarea,
-.kair-select {
+.kair-app .kair-input,
+.kair-app .kair-textarea,
+.kair-app .kair-select {
   width: 100%;
   padding: 8px 12px;
   font-size: 0.875rem;
@@ -869,32 +578,41 @@
   transition: border-color var(--kair-transition), box-shadow var(--kair-transition);
   font-family: inherit;
 }
-.kair-input:focus,
-.kair-textarea:focus,
-.kair-select:focus {
+.kair-app .kair-input:focus,
+.kair-app .kair-textarea:focus,
+.kair-app .kair-select:focus {
   outline: none;
-  border-color: var(--kair-primary);
-  box-shadow: 0 0 0 3px rgba(23, 78, 166, 0.12);
+  border-color: var(--kair-blue);
+  box-shadow: 0 0 0 3px rgba(32, 87, 184, 0.15);
+}
+/* 📦1201 · El teclado tiene que verse: el `outline: none` de arriba mataba
+   el anillo global de `:focus-visible`. Con teclado, además de la caja, sale
+   el anillo del sistema. */
+.kair-app .kair-input:focus-visible,
+.kair-app .kair-textarea:focus-visible,
+.kair-app .kair-select:focus-visible {
+  outline: 2px solid var(--kair-blue);
+  outline-offset: 1px;
 }
 
-.kair-textarea {
+.kair-app .kair-textarea {
   resize: vertical;
   min-height: 70px;
 }
 
-.kair-input--sm {
+.kair-app .kair-input--sm {
   padding: 4px 8px;
   font-size: 0.8125rem;
 }
 
-.kair-radio-group {
+.kair-app .kair-radio-group {
   display: inline-flex;
   gap: 4px;
   padding: 3px;
   background-color: var(--kair-muted-bg);
   border-radius: var(--kair-radius-sm);
 }
-.kair-radio {
+.kair-app .kair-radio {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -908,22 +626,30 @@
   transition: background-color var(--kair-transition), color var(--kair-transition);
   white-space: nowrap;
 }
-.kair-radio.is-active.kair-radio--si,
-.kair-radio.is-active.kair-radio--bueno { background-color: var(--kair-success); color: #fff; }
-.kair-radio.is-active.kair-radio--no,
-.kair-radio.is-active.kair-radio--malo { background-color: var(--kair-danger); color: #fff; }
-.kair-radio.is-active.kair-radio--na { background-color: var(--kair-info); color: #fff; }
+.kair-app .kair-radio.is-active.kair-radio--si,
+.kair-app .kair-radio.is-active.kair-radio--bueno { background-color: var(--kair-success); color: #fff; }
+.kair-app .kair-radio.is-active.kair-radio--no,
+.kair-app .kair-radio.is-active.kair-radio--malo { background-color: var(--kair-danger); color: #fff; }
+.kair-app .kair-radio.is-active.kair-radio--na { background-color: var(--kair-info); color: #fff; }
 
 /* ============================================================
  * TABLES ENTERPRISE
  * ============================================================ */
-.kair-table {
+/* 📦1201 · TABLA BLINDADA (el patrón del sistema: severidad-accidentalidad.css:345).
+   Sin esto la tabla crece con su contenido y se sale del panel: la del programa
+   anual media 938 px en un contenedor de 850 y la columna "Estado" quedaba
+   cortada a la mitad. `min-width: 0 !important` y `max-width: 100% !important`
+   neutralizan el `min-width` suelto que dejan otros módulos. */
+.kair-app .kair-table {
   width: 100%;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
   font-size: 0.85rem;
 }
-.kair-table thead th {
+.kair-app .kair-table thead th {
   background-color: var(--kair-app-bg);
   color: var(--kair-text);
   font-weight: 600;
@@ -938,19 +664,19 @@
   z-index: 1;
   white-space: nowrap;
 }
-.kair-table tbody td {
+.kair-app .kair-table tbody td {
   padding: 10px 12px;
   border-bottom: 1px solid var(--kair-border);
   color: var(--kair-text);
   vertical-align: top;
 }
-.kair-table tbody tr:hover {
+.kair-app .kair-table tbody tr:hover {
   background-color: var(--kair-app-bg);
 }
-.kair-table tbody tr:last-child td {
+.kair-app .kair-table tbody tr:last-child td {
   border-bottom: none;
 }
-.kair-table__categoria {
+.kair-app .kair-table__categoria {
   background-color: var(--kair-muted-bg);
   font-weight: 600;
   color: var(--kair-primary);
@@ -959,7 +685,7 @@
   letter-spacing: 0.04em;
 }
 
-.kair-table-wrap {
+.kair-app .kair-table-wrap {
   overflow-x: auto;
   max-height: 540px;
 }
@@ -967,7 +693,7 @@
 /* ============================================================
  * EMPTY STATE
  * ============================================================ */
-.kair-empty {
+.kair-app .kair-empty {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -977,12 +703,12 @@
   text-align: center;
   color: var(--kair-text-muted);
 }
-.kair-empty__title {
+.kair-app .kair-empty__title {
   font-size: 0.95rem;
   font-weight: 600;
   color: var(--kair-text);
 }
-.kair-empty__desc {
+.kair-app .kair-empty__desc {
   font-size: var(--kair-fs-caption);
   color: var(--kair-text-muted);
   max-width: 360px;
@@ -991,8 +717,13 @@
 /* ============================================================
  * LAYOUT UTILITIES
  * ============================================================ */
-.kair-main {
+/* 📦1201 · El main-area necesita `min-height: 0` para que el scroll
+   INTERNO funcione: sin eso el item no se encoge y el scroll cae en el body
+   del shell (el patrón del design_system §5.1). */
+.kair-app .kair-main {
   flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
   padding: var(--kair-sp-6);
   display: flex;
   flex-direction: column;
@@ -1002,31 +733,31 @@
   margin: 0 auto;
 }
 
-.kair-grid {
+.kair-app .kair-grid {
   display: grid;
   gap: var(--kair-sp-6);
 }
-.kair-grid--2 { grid-template-columns: repeat(2, 1fr); }
-.kair-grid--3 { grid-template-columns: repeat(3, 1fr); }
-.kair-grid--4 { grid-template-columns: repeat(4, 1fr); }
+.kair-app .kair-grid--2 { grid-template-columns: repeat(2, 1fr); }
+.kair-app .kair-grid--3 { grid-template-columns: repeat(3, 1fr); }
+.kair-app .kair-grid--4 { grid-template-columns: repeat(4, 1fr); }
 
-.kair-flex { display: flex; }
-.kair-flex--between { justify-content: space-between; align-items: center; }
-.kair-flex--center { align-items: center; gap: var(--kair-sp-2); }
-.kair-gap-2 { gap: var(--kair-sp-2); }
-.kair-gap-3 { gap: var(--kair-sp-3); }
-.kair-gap-4 { gap: var(--kair-sp-4); }
+.kair-app .kair-flex { display: flex; }
+.kair-app .kair-flex--between { justify-content: space-between; align-items: center; }
+.kair-app .kair-flex--center { align-items: center; gap: var(--kair-sp-2); }
+.kair-app .kair-gap-2 { gap: var(--kair-sp-2); }
+.kair-app .kair-gap-3 { gap: var(--kair-sp-3); }
+.kair-app .kair-gap-4 { gap: var(--kair-sp-4); }
 
-.kair-text-muted { color: var(--kair-text-muted); }
-.kair-text-soft { color: var(--kair-text-soft); }
-.kair-text-sm { font-size: var(--kair-fs-caption); }
-.kair-text-xs { font-size: var(--kair-fs-micro); }
-.kair-text-bold { font-weight: 600; }
+.kair-app .kair-text-muted { color: var(--kair-text-muted); }
+.kair-app .kair-text-soft { color: var(--kair-text-soft); }
+.kair-app .kair-text-sm { font-size: var(--kair-fs-caption); }
+.kair-app .kair-text-xs { font-size: var(--kair-fs-micro); }
+.kair-app .kair-text-bold { font-weight: 600; }
 
 /* ============================================================
  * STICKY FOOTER (form views)
  * ============================================================ */
-.kair-sticky-footer {
+.kair-app .kair-sticky-footer {
   position: sticky;
   bottom: 0;
   left: 0;
@@ -1045,7 +776,7 @@
 /* ============================================================
  * TOAST (notifications)
  * ============================================================ */
-.kair-toast-container {
+.kair-app-inspecciones .kair-toast-container {
   position: fixed;
   top: var(--kair-sp-4);
   right: var(--kair-sp-4);
@@ -1055,7 +786,7 @@
   gap: var(--kair-sp-2);
   pointer-events: none;
 }
-.kair-toast {
+.kair-app-inspecciones .kair-toast {
   background-color: var(--kair-card);
   border: 1px solid var(--kair-border);
   border-left: 4px solid var(--kair-primary);
@@ -1067,15 +798,15 @@
   pointer-events: auto;
   animation: kair-toast-in 200ms ease;
 }
-.kair-toast--success { border-left-color: var(--kair-success); }
-.kair-toast--error { border-left-color: var(--kair-danger); }
-.kair-toast--warning { border-left-color: var(--kair-warning); }
-.kair-toast__title {
+.kair-app-inspecciones .kair-toast--success { border-left-color: var(--kair-success); }
+.kair-app-inspecciones .kair-toast--error { border-left-color: var(--kair-danger); }
+.kair-app-inspecciones .kair-toast--warning { border-left-color: var(--kair-warning); }
+.kair-app-inspecciones .kair-toast__title {
   font-weight: 600;
   font-size: 0.875rem;
   color: var(--kair-text);
 }
-.kair-toast__msg {
+.kair-app-inspecciones .kair-toast__msg {
   font-size: var(--kair-fs-caption);
   color: var(--kair-text-muted);
   margin-top: 2px;
@@ -1088,7 +819,7 @@
 /* ============================================================
  * LOADING
  * ============================================================ */
-.kair-loading {
+.kair-app .kair-loading {
   display: flex;
   align-items: center;
   gap: var(--kair-sp-2);
@@ -1096,7 +827,7 @@
   color: var(--kair-text-muted);
   font-size: 0.875rem;
 }
-.kair-spinner {
+.kair-app .kair-spinner {
   width: 16px;
   height: 16px;
   border: 2px solid var(--kair-border);
@@ -1144,7 +875,7 @@
 /* ============================================================
  * INSPECTION TYPE CARDS (hub + dashboard)
  * ============================================================ */
-.kair-type-card {
+.kair-app .kair-type-card {
   display: block;
   text-align: left;
   width: 100%;
@@ -1156,18 +887,18 @@
   cursor: pointer;
   transition: box-shadow var(--kair-transition), transform var(--kair-transition);
 }
-.kair-type-card:hover {
+.kair-app .kair-type-card:hover {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
   transform: translateY(-1px);
 }
-.kair-type-card__head {
+.kair-app .kair-type-card__head {
   display: flex;
   align-items: center;
   gap: 4px;
   margin-bottom: 6px;
   flex-wrap: wrap;
 }
-.kair-type-card__code {
+.kair-app .kair-type-card__code {
   font-size: 0.65rem;
   font-weight: 700;
   color: var(--kair-text-muted);
@@ -1175,23 +906,23 @@
   padding: 2px 8px;
   border-radius: 4px;
 }
-.kair-type-card__rev {
+.kair-app .kair-type-card__rev {
   font-size: 0.7rem;
   color: var(--kair-text-soft);
 }
-.kair-type-card__title {
+.kair-app .kair-type-card__title {
   font-size: var(--kair-fs-title-md);
   font-weight: 600;
   color: var(--kair-text);
   margin: 0;
 }
-.kair-type-card__desc {
+.kair-app .kair-type-card__desc {
   font-size: var(--kair-fs-caption);
   color: var(--kair-text-muted);
   margin-top: 6px;
   line-height: 1.5;
 }
-.kair-type-card__cta {
+.kair-app .kair-type-card__cta {
   margin-top: var(--kair-sp-3);
   display: inline-flex;
   align-items: center;
@@ -1202,7 +933,7 @@
 }
 
 /* Type icon badge */
-.kair-type-icon {
+.kair-app .kair-type-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1213,22 +944,42 @@
 /* ============================================================
  * PROGRAM TABLE (cronograma anual)
  * ============================================================ */
-.kair-program-table td:first-child {
-  min-width: 260px;
+/* 📦1201 · La tabla del programa anual tiene 16 columnas (actividad,
+   responsable, 12 meses, %, estado). Con ancho fijo NO se puede: los 12 meses
+   se aplastan. Por eso es la excepción del patrón: ancho propio y scroll
+   horizontal DENTRO del wrap, con los anchos en % que suman 100. */
+.kair-app .kair-table.kair-program-table {
+  min-width: 880px !important;
 }
-.kair-program-table th[data-month] {
+.kair-app .kair-program-table th:nth-child(1) { width: 20%; }
+.kair-app .kair-program-table th:nth-child(2) { width: 14%; }
+.kair-app .kair-program-table th:nth-child(3),
+.kair-app .kair-program-table th:nth-child(4),
+.kair-app .kair-program-table th:nth-child(5),
+.kair-app .kair-program-table th:nth-child(6),
+.kair-app .kair-program-table th:nth-child(7),
+.kair-app .kair-program-table th:nth-child(8),
+.kair-app .kair-program-table th:nth-child(9),
+.kair-app .kair-program-table th:nth-child(10),
+.kair-app .kair-program-table th:nth-child(11),
+.kair-app .kair-program-table th:nth-child(12),
+.kair-app .kair-program-table th:nth-child(13),
+.kair-app .kair-program-table th:nth-child(14) { width: 4%; }
+.kair-app .kair-program-table th:nth-child(15) { width: 6%; }
+.kair-app .kair-program-table th:nth-child(16) { width: 12%; }
+.kair-app .kair-program-table th[data-month] {
   text-align: center;
   padding: 8px 4px;
 }
-.kair-program-table td[data-month] {
+.kair-app .kair-program-table td[data-month] {
   text-align: center;
   padding: 6px 2px;
 }
-.kair-program-table .activity-cell {
+.kair-app .kair-program-table .activity-cell {
   font-weight: 500;
   color: var(--kair-text);
 }
-.kair-program-table .activity-cell__sub {
+.kair-app .kair-program-table .activity-cell__sub {
   font-size: var(--kair-fs-micro);
   color: var(--kair-text-muted);
   margin-top: 2px;
@@ -1242,21 +993,21 @@
 /* ============================================================
  * FORMAT BANNER (form view header)
  * ============================================================ */
-.kair-format-banner {
+.kair-app .kair-format-banner {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--kair-sp-3);
 }
-.kair-format-banner__meta {
+.kair-app .kair-format-banner__meta {
   display: flex;
   align-items: center;
   gap: 8px;
   margin-bottom: 4px;
   flex-wrap: wrap;
 }
-.kair-format-banner__code {
+.kair-app .kair-format-banner__code {
   font-size: 0.7rem;
   font-weight: 700;
   color: var(--kair-text-muted);
@@ -1264,11 +1015,11 @@
   padding: 2px 8px;
   border-radius: 4px;
 }
-.kair-format-banner__rev {
+.kair-app .kair-format-banner__rev {
   font-size: 0.7rem;
   color: var(--kair-text-soft);
 }
-.kair-format-banner__title {
+.kair-app .kair-format-banner__title {
   font-size: 1.1rem;
   font-weight: 600;
   color: var(--kair-text);
@@ -1277,47 +1028,34 @@
 /* ============================================================
  * INLINE EDIT CELLS (form tables)
  * ============================================================ */
-.kair-table input.kair-input,
-.kair-table select.kair-select {
+.kair-app .kair-table input.kair-input,
+.kair-app .kair-table select.kair-select {
   padding: 4px 8px;
   font-size: 0.8125rem;
-  background-color: #fff;
+  background-color: var(--kair-card);
 }
-.kair-table input.kair-input--borderless {
+.kair-app .kair-table input.kair-input--borderless {
   border-color: transparent;
   background-color: transparent;
   padding: 4px 6px;
 }
-.kair-table input.kair-input--borderless:focus {
-  border-color: var(--kair-primary);
-  background-color: #fff;
+.kair-app .kair-table input.kair-input--borderless:focus {
+  border-color: var(--kair-blue);
+  background-color: var(--kair-card);
 }
 
 /* Delete icon button */
-.kair-icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--kair-radius-sm);
-  border: none;
-  background: transparent;
-  color: var(--kair-danger);
-  transition: background-color var(--kair-transition);
-}
-.kair-icon-btn:hover {
-  background-color: #f8d7da;
-}
+
+
 
 /* Signature block (detail / form) */
-.kair-signature {
+.kair-app .kair-signature {
   display: flex;
   gap: var(--kair-sp-8);
   margin-top: var(--kair-sp-6);
   flex-wrap: wrap;
 }
-.kair-signature__line {
+.kair-app .kair-signature__line {
   flex: 1 1 280px;
   border-top: 1px solid var(--kair-text);
   padding-top: 6px;
@@ -1328,13 +1066,13 @@
 /* ============================================================
  * FILTER BAR (historial)
  * ============================================================ */
-.kair-filter-bar {
+.kair-app .kair-filter-bar {
   display: flex;
   align-items: center;
   gap: var(--kair-sp-3);
   flex-wrap: wrap;
 }
-.kair-filter-bar__search {
+.kair-app .kair-filter-bar__search {
   flex: 1 1 240px;
   display: flex;
   align-items: center;
@@ -1342,7 +1080,7 @@
   border-bottom: 1px solid var(--kair-border);
   padding: 4px 0;
 }
-.kair-filter-bar__search input {
+.kair-app .kair-filter-bar__search input {
   flex: 1;
   border: none;
   outline: none;
@@ -1351,26 +1089,26 @@
   padding: 4px 0;
   color: var(--kair-text);
 }
-.kair-filter-bar__search input::placeholder {
+.kair-app .kair-filter-bar__search input::placeholder {
   color: var(--kair-text-soft);
 }
 
 /* ============================================================
  * DETAIL META GRID
  * ============================================================ */
-.kair-detail-meta {
+.kair-app .kair-detail-meta {
   display: flex;
   gap: var(--kair-sp-6);
   font-size: var(--kair-fs-caption);
   flex-wrap: wrap;
 }
-.kair-detail-meta__label {
+.kair-app .kair-detail-meta__label {
   color: var(--kair-text-muted);
   font-size: var(--kair-fs-micro);
   text-transform: uppercase;
   font-weight: 600;
 }
-.kair-detail-meta__value {
+.kair-app .kair-detail-meta__value {
   color: var(--kair-text);
   font-weight: 500;
 }
@@ -1385,233 +1123,223 @@
  * ============================================================ */
 
 /* ── Page-header premium ── */
-.kair-app .kair-page-header {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 20px 0 16px;
-  flex-shrink: 0;
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-  position: static;
-  backdrop-filter: none;
-  isolation: auto;
-}
-.kair-app .kair-page-header .kair-badge-ico {
-  width: 44px;
-  height: 44px;
-  min-width: 44px;
-  border-radius: var(--kair-radius-md);
-  background: var(--kair-hover-soft);
-  color: var(--kair-primary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-}
-.kair-app .kair-page-header .kair-badge-ico [data-lucide],
-.kair-app .kair-page-header .kair-badge-ico svg,
-.kair-app .kair-page-header .kair-badge-ico i {
-  width: 22px;
-  height: 22px;
-}
-.kair-app .kair-page-header .kair-titles {
-  flex: 1;
-  min-width: 0;
-}
-.kair-app .kair-page-header .kair-title {
-  font-family: var(--kair-font);
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  line-height: 1.2;
-  margin: 0;
-  color: var(--kair-text);
-}
-.kair-app .kair-page-header .kair-sub {
-  font-size: 12.5px;
-  color: var(--kair-text-muted);
-  margin: 2px 0 0;
-  line-height: 1.4;
-}
-.kair-app .kair-page-header .kair-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: none;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
 
-/* ── Buttons premium (kair-btn) ── */
+
+
+
+
+
+
+
+/* 📦1201 · BOTONES: UNA SOLA FAMILIA.
+   El shared (kair-components.css:70) ya define .kair-btn, .kair-btn-primary y
+   .kair-btn-ghost. El módulo tenía una COPIA de esos tres con otros valores
+   (radio, color, borde) y por eso los botones se veían distintos a los de
+   Capacitaciones, Plan y Presupuesto. Ahora manda el shared y acá solo se
+   AGREGA lo que el shared no trae: el arreglo en línea del icono, el tamaño
+   chico, la variante de peligro y la variante para el hero oscuro. */
 .kair-app .kair-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
-  height: 36px;
-  padding: 0 14px;
-  border-radius: var(--kair-radius-sm);
-  border: 1px solid transparent;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background-color var(--kair-transition), color var(--kair-transition), border-color var(--kair-transition);
-  white-space: nowrap;
-  background: transparent;
-  color: var(--kair-text-muted);
-  font-family: inherit;
 }
 .kair-app .kair-btn [data-lucide],
 .kair-app .kair-btn svg,
 .kair-app .kair-btn i { width: 15px; height: 15px; }
-.kair-app .kair-btn-primary {
-  background: var(--kair-primary);
-  color: #fff;
-  box-shadow: 0 1px 2px rgba(23, 78, 166, 0.24);
+.kair-app .kair-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
-.kair-app .kair-btn-primary:hover { background: var(--kair-primary-hover); }
-.kair-app .kair-btn-outline {
-  background: var(--kair-card);
-  border-color: var(--kair-border);
-  color: var(--kair-text);
-}
-.kair-app .kair-btn-outline:hover {
-  border-color: var(--kair-primary);
-  background: var(--kair-hover-soft);
-  color: var(--kair-primary);
-}
-.kair-app .kair-btn-ghost {
-  color: var(--kair-text-muted);
+.kair-app .kair-btn-danger {
   background: transparent;
+  border: 1px solid var(--kair-red);
+  color: var(--kair-red);
 }
-.kair-app .kair-btn-ghost:hover {
-  background: var(--kair-muted-bg);
-  color: var(--kair-text);
+.kair-app .kair-btn-danger:hover {
+  background: var(--kair-red-soft);
+  color: var(--kair-red-text);
 }
-
-/* ── Hero card con score ── */
-.kair-app .kair-hero-card {
-  display: flex;
-  align-items: center;
-  gap: 24px;
-  background: linear-gradient(135deg, var(--kair-card) 0%, var(--kair-hover-soft) 100%);
-  border: 1px solid var(--kair-border);
-  border-radius: var(--kair-radius-md);
-  padding: 24px 28px;
-  margin-bottom: 18px;
-  box-shadow: var(--kair-shadow-card);
+/* Tamaño chico: el shared no tiene uno. */
+.kair-app .kmi-btn--sm {
+  padding: 7px 12px;
+  font-size: 12px;
+  border-radius: 10px;
+  /* 📦1201 · El shell pone min-width:100px a TODO .kair-btn (para los botones
+     con texto). Los chicos del módulo NO pueden heredar ese mínimo: los que
+     son solo icono (el "Eliminar" de los formularios, las 5 acciones por fila
+     del historial) se salían de la celda. Acá el ancho lo da el contenido. */
+  min-width: 0;
 }
-.kair-app .kair-hero-card__score {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  min-width: 140px;
-  padding: 8px 16px;
-  border-right: 1px solid var(--kair-border);
+/* Sobre el hero oscuro: el boton fantasma necesita fondo para leerse. */
+.kair-app .kmi-btn--on-hero {
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  color: #fff;
 }
-.kair-app .kair-hero-card__score-val {
-  font-size: 42px;
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: -0.02em;
-  color: var(--kair-primary);
-  font-variant-numeric: tabular-nums;
-}
-.kair-app .kair-hero-card__score-lbl {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--kair-text-muted);
-  margin-top: 6px;
-  text-align: center;
-}
-.kair-app .kair-hero-card__body { flex: 1; min-width: 0; }
-.kair-app .kair-hero-card__title {
-  font-size: 18px;
-  font-weight: 800;
-  margin: 0 0 6px;
-  color: var(--kair-text);
-}
-.kair-app .kair-hero-card__desc {
-  font-size: 13.5px;
-  color: var(--kair-text-muted);
-  margin: 0;
-  line-height: 1.5;
+.kair-app .kmi-btn--on-hero:hover {
+  background: rgba(255, 255, 255, 0.24);
+  color: #fff;
 }
 
-/* ── Metric strip (3 cards) ── */
-.kair-app .kair-metric-strip {
+/* 📦1202 · El hero ya NO tiene override propio: manda el del shared
+   (.kair-hero-card = --kair-blue-ink, el azul oscuro del shell), como en
+   Capacitaciones. Las reglas del hero viejo (score, body, title, desc y el
+   "side" del donut) se fueron con el donut. */
+
+/* 📦1202 · Las tarjetas de indicador usan el diseño "card dentro de card"
+   (el mismo de Capacitaciones 📦1119, Presupuesto 📦1117, Objetivos 📦1120 y
+   el Panel de Control 📦1118): la EXTERNA lleva el tono suave y el pie
+   "Ver detalle →"; la INTERNA (clara) lleva rótulo, valor + chip, bajada y la
+   curva. Los colores salen de tokens del shell, así que el modo oscuro se
+   invierte solo y este módulo NO necesita un bloque de tema nuevo. */
+.kair-app .kmi-metric-strip {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 14px;
-  margin-bottom: 18px;
+  /* 📦1202 · Cuatro tarjetas (hub y programa anual). Con el auto-fit de
+     Capacitaciones (minmax 228px) solo caben tres y la cuarta queda sola
+     en la fila de abajo; aca van cuatro columnas fijas y el ajuste a dos
+     o a una lo hacen los media de mas abajo. Nunca queda una huerfana. */
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(12px, 1.3vw, 18px);
+  width: 100%;
+  margin: 0;
 }
-.kair-app .kair-metric-card {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  background: var(--kair-card);
-  border: 1px solid var(--kair-border);
-  border-radius: var(--kair-radius-md);
-  padding: 16px 18px;
-  box-shadow: var(--kair-shadow-card);
-  min-width: 0;
+
+/* 📦1202 · La fila del hub: el hero y las cuatro tarjetas en la MISMA línea
+   visual, como el home de Capacitaciones (`.cap-metrics`, donde el hero
+   ocupa DOS columnas y las cards una cada una). Son seis columnas: dos
+   para el hero y cuatro para las tarjetas.
+   La tira de tarjetas entra con `display: contents`: sus cuatro tarjetas
+   pasan a ser cajas de la grilla de la fila (y el espacio entre ellas lo
+   pone el MISMO gap de la fila, no dos gaps distintos). */
+.kair-app .kmi-metrics-row {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: clamp(12px, 1.3vw, 18px);
+  align-items: stretch;
+  width: 100%;
+  margin: 0 0 clamp(14px, 1.5vw, 20px) 0;
 }
-.kair-app .kair-metric-card__icon {
-  width: 42px;
-  height: 42px;
-  border-radius: var(--kair-radius-sm);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  background: var(--kair-muted-bg);
-  color: var(--kair-text-muted);
+.kair-app .kmi-metrics-row > .kmi-hero { grid-column: span 2; }
+.kair-app .kmi-metrics-row > .kmi-metric-strip { display: contents; }
+/* 📦1202bis · En la fila el hero es angosto (dos de las seis columnas) y el owner
+   pidió bajar el alto de la fila: el titular cabe en una línea y el objetivo general
+   se muestra en UNA línea (con "..."), no en dos. Cuando el hero baja a su propia
+   línea (media de 1280px) el objetivo vuelve a dos: ahí hay ancho de sobra. */
+.kair-app .kmi-metrics-row > .kmi-hero h2 { -webkit-line-clamp: 2; }
+.kair-app .kmi-metrics-row > .kmi-hero .kair-hero-msg { -webkit-line-clamp: 1; }
+/* 📦1202 · Cuando la fila NO da para las seis columnas, el hero baja a su
+   propia línea (ocupa todo el ancho) y las cuatro tarjetas quedan en una
+   fila de cuatro; más angosto, dos por fila. Nunca queda una huérfana. */
+@media (max-width: 1280px) {
+  .kair-app .kmi-metrics-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .kair-app .kmi-metrics-row > .kmi-hero { grid-column: 1 / -1; }
+  .kair-app .kmi-metrics-row > .kmi-hero .kair-hero-msg { -webkit-line-clamp: 2; }
 }
-.kair-app .kair-metric-card__icon--blue  { background: var(--kair-hover-soft); color: var(--kair-primary); }
-.kair-app .kair-metric-card__icon--amber { background: rgba(255, 193, 7, 0.16); color: #856404; }
-.kair-app .kair-metric-card__icon--red   { background: rgba(220, 53, 69, 0.12); color: var(--kair-danger); }
-.kair-app .kair-metric-card__icon [data-lucide],
-.kair-app .kair-metric-card__icon svg,
-.kair-app .kair-metric-card__icon i { width: 20px; height: 20px; }
-.kair-app .kair-metric-card__body {
-  flex: 1;
-  min-width: 0;
+@media (max-width: 820px) {
+  .kair-app .kmi-metrics-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}.kair-app .kair-metric-card--v2 {
+  --kmi-gap: clamp(8px, 0.85vw, 11px);
+  --kmi-pad-x: clamp(15px, 1.6vw, 18px);
+  padding: var(--kmi-gap) var(--kmi-gap) 0;
+  min-height: clamp(184px, 16vw, 206px);
+  background: var(--kair-soft);
+  border-color: var(--kair-line);
+  gap: 0;
   display: flex;
   flex-direction: column;
+  box-shadow: none;
 }
-.kair-app .kair-metric-card__value {
-  font-size: 24px;
-  font-weight: 800;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-  color: var(--kair-text);
-  font-variant-numeric: tabular-nums;
+.kair-app .kair-metric-card--v2 .kair-metric-inner {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--kair-card);
+  border: 1px solid var(--kair-line);
+  border-radius: calc(var(--kair-radius-card) - 6px);
+  padding: clamp(11px, 1.2vw, 14px) var(--kmi-pad-x) clamp(9px, 1vw, 12px);
 }
-.kair-app .kair-metric-card__label {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--kair-text-muted);
-  margin-top: 4px;
+.kair-app .kair-metric-card--v2 .kair-metric-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: clamp(6px, 0.9vw, 10px);
+}
+.kair-app .kair-metric-card--v2 .kair-metric-value { margin-top: 0; }
+.kair-app .kair-metric-card--v2 .kair-metric-desc { margin: 4px 0 0; }
+.kair-app .kair-metric-badge {
+  font: 700 11px/1 var(--kair-font-ui);
+  letter-spacing: 0.2px;
+  padding: 4px 8px;
+  border-radius: var(--kair-radius-pill);
+  background: var(--kair-green-soft);
+  color: var(--kair-green-text);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
-.kair-app .kair-metric-card__sub {
-  font-size: 11px;
-  color: var(--kair-text-soft);
-  margin-top: 2px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.kair-app .kair-metric-badge--warning {
+  background: var(--kair-amber-soft);
+  color: var(--kair-amber-text);
 }
+.kair-app .kair-metric-badge--danger {
+  background: var(--kair-red-soft);
+  color: var(--kair-red-text);
+}
+.kair-app .kair-metric-badge--slate {
+  background: var(--kair-slate-soft);
+  color: var(--kair-slate);
+}
+/* La curva se pega al fondo de la card interna (margin-top:auto): las 4
+   tarjetas alinean su curva abajo, como en la referencia. */
+.kair-app .kair-metric-card--v2 .kair-spark {
+  margin-top: auto;
+  padding-top: 8px;
+  color: var(--kair-mint);
+}
+.kair-app .kair-metric-card--warning .kair-spark { color: var(--kair-amber); }
+.kair-app .kair-metric-card--danger .kair-spark { color: var(--kair-red); }
+.kair-app .kair-spark__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.kair-app .kair-metric-foot {
+  margin: 0 calc(var(--kmi-gap) * -1);
+  padding: 9px calc(var(--kmi-gap) + var(--kmi-pad-x)) 10px;
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--kair-line-soft);
+  color: var(--kair-muted);
+  font: 600 12px var(--kair-font-ui);
+  text-align: left;
+  cursor: pointer;
+  transition: var(--kair-transition);
+}
+.kair-app .kair-metric-foot:hover { color: var(--kair-blue); }
+.kair-app .kair-metric-foot__arrow { transition: transform var(--kair-transition); }
+.kair-app .kair-metric-foot:hover .kair-metric-foot__arrow { transform: translateX(3px); }
+.kair-app .kair-metric-foot:focus-visible {
+  outline: 2px solid var(--kair-blue);
+  outline-offset: -2px;
+}
+
+
+
+
+
+
+
+
+
+
 
 /* ── Chart SVG nativo (barras horizontales) ── */
 .kair-app .kair-chart-svg {
@@ -1774,202 +1502,126 @@
 
 /* ── Responsive del hub premium ── */
 @media (max-width: 1024px) {
-  .kair-app .kair-metric-strip { grid-template-columns: repeat(2, 1fr); }
+  .kair-app .kmi-metric-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .kair-app .kair-module-grid { grid-template-columns: 1fr; }
-  .kair-app .kair-hero-card { flex-direction: column; align-items: flex-start; gap: 16px; }
-  .kair-app .kair-hero-card__score {
-    border-right: 0;
-    border-bottom: 1px solid var(--kair-border);
-    width: 100%;
-    padding: 0 0 12px;
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: baseline;
-  }
-}
-@media (max-width: 640px) {
-  .kair-app .kair-metric-strip { grid-template-columns: 1fr; }
-  .kair-app .kair-page-header { flex-wrap: wrap; }
-  .kair-app .kair-page-header .kair-titles { flex: 1 1 100%; order: 2; }
-  .kair-app .kair-page-header .kair-actions { order: 3; width: 100%; justify-content: flex-start; }
 }
 
-/* Dark theme overrides del hub premium */
-[data-theme="dark"] .kair-app .kair-hero-card,
-[data-theme="dark-legacy"] .kair-app .kair-hero-card {
-  background: linear-gradient(135deg, #1a2230 0%, rgba(23, 78, 166, 0.12) 100%);
-  border-color: #2c3648;
-}
-[data-theme="dark"] .kair-app .kair-page-header .kair-title,
-[data-theme="dark-legacy"] .kair-app .kair-page-header .kair-title { color: #e8edf5; }
-[data-theme="dark"] .kair-app .kair-page-header .kair-sub,
-[data-theme="dark-legacy"] .kair-app .kair-page-header .kair-sub { color: #98a4b8; }
-[data-theme="dark"] .kair-app .kair-page-header .kair-badge-ico,
-[data-theme="dark-legacy"] .kair-app .kair-page-header .kair-badge-ico {
-  background: rgba(91, 147, 232, 0.16);
-  color: #5b93e8;
-}
-[data-theme="dark"] .kair-app .kair-metric-card,
-[data-theme="dark-legacy"] .kair-app .kair-metric-card {
-  background: #1a2230;
-  border-color: #2c3648;
-}
-[data-theme="dark"] .kair-app .kair-metric-card__value,
-[data-theme="dark-legacy"] .kair-app .kair-metric-card__value { color: #e8edf5; }
-[data-theme="dark"] .kair-app .kair-hero-card__title,
-[data-theme="dark-legacy"] .kair-app .kair-hero-card__title { color: #e8edf5; }
-[data-theme="dark"] .kair-app .kair-module-card,
-[data-theme="dark-legacy"] .kair-app .kair-module-card {
-  background: #1a2230;
-  border-color: #2c3648;
-}
-[data-theme="dark"] .kair-app .kair-module-card__title,
-[data-theme="dark-legacy"] .kair-app .kair-module-card__title { color: #e8edf5; }
+
+
+
+
+
+
+
+
+
+
 
 /* ============================================================
- * 📦796 — DASHBOARD PREMIUM (hub alineado a la referencia 2026-09-21)
- * Hero del programa (azul oscuro + donut) · 4 KPIs · formatos
- * verticales · recientes + avance del programa
+ * 📦1202 · HERO DEL PROGRAMA — la anatomía de los homes (el hero de
+ * Capacitaciones): eyebrow + titular + mensaje + pie con la barra de
+ * progreso y el score. El azul oscuro es el del shared
+ * (--kair-blue-ink): el módulo ya no inventa su propio gradiente ni su
+ * donut. Sin blobs (el shared los trae y los de los homes no los usan).
  * ============================================================ */
-
-/* Hero oscuro del programa anual */
-.kair-app .kair-hero-card--program {
-  background: linear-gradient(120deg, #14264f 0%, #1d4ed8 100%);
-  border: none;
-  color: #fff;
-  flex-wrap: wrap;
-  row-gap: 20px;
+.kair-app .kmi-hero {
+  margin: 0;
+  width: auto;
+  box-sizing: border-box;
+  min-height: 0;
+  /* 📦1202bis · Menos aire: el alto del hero lo marca el texto (corto), no el
+     espacio. El gap y el padding bajaron para que la fila no crezca. */
+  padding: clamp(12px, 1.2vw, 16px) clamp(15px, 1.7vw, 24px);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.34rem;
 }
-.kair-app .kair-hero-card--program .kair-hero-card__title {
-  color: #fff;
-  font-size: 24px;
-  letter-spacing: -0.01em;
-}
-.kair-app .kair-hero-card--program .kair-hero-card__desc {
-  color: rgba(255, 255, 255, 0.82);
-  max-width: 620px;
-}
-.kair-app .kair-hero-card__eyebrow {
-  display: block;
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  color: #9cc2ff;
-  margin-bottom: 6px;
-}
-.kair-app .kair-hero-card__main {
+.kair-app .kmi-hero::after,
+.kair-app .kmi-hero::before { display: none; }
+.kair-app .kmi-hero__main {
   flex: 1;
-  min-width: 260px;
+  min-width: 0;
+  position: relative;
+  z-index: 1;
 }
-.kair-app .kair-hero-card__actions {
+.kair-app .kmi-hero h2 {
+  max-width: none;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin: 3px 0 2px;
+  font-size: clamp(19px, 1.9vw, 25px);
+}
+.kair-app .kmi-hero .kair-hero-msg {
+  max-width: 760px;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.kair-app .kmi-hero__actions {
   display: flex;
   gap: 10px;
-  margin-top: 18px;
+  margin-top: 10px;
   flex-wrap: wrap;
 }
-.kair-app .kair-hero-card__btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 9px 18px;
-  border-radius: 8px;
-  border: 1px solid transparent;
-  font-size: 0.83rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color var(--kair-transition), border-color var(--kair-transition);
+.kair-app .kmi-hero__foot {
+  display: flex;
+  align-items: flex-end;
+  gap: 1rem;
+  position: relative;
+  z-index: 1;
 }
-.kair-app .kair-hero-card__btn--white {
-  background: #fff;
-  color: #174ea6;
-}
-.kair-app .kair-hero-card__btn--white:hover {
-  background: #dbe7ff;
-}
-.kair-app .kair-hero-card__btn--outline {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.45);
-  color: #fff;
-}
-.kair-app .kair-hero-card__btn--outline:hover {
+.kair-app .kmi-hero__progress {
+  flex: 1;
+  width: 100%;
+  height: 6px;
   background: rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  overflow: hidden;
 }
-
-/* Donut + stats del hero */
-.kair-app .kair-hero-card__side {
-  display: flex;
-  align-items: center;
-  gap: 26px;
-  flex: none;
-  padding-left: 26px;
-  border-left: 1px solid rgba(255, 255, 255, 0.18);
+.kair-app .kmi-hero__progress i {
+  display: block;
+  height: 100%;
+  background: var(--kair-mint);
+  border-radius: 999px;
+  transition: width 0.4s ease;
 }
-.kair-app .kair-hero-card__donut {
-  position: relative;
-  width: 132px;
-  height: 132px;
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.kair-app .kair-hero-card__donut-svg {
-  position: absolute;
-  inset: 0;
-}
-.kair-app .kair-hero-card__donut-pct {
-  position: relative;
-  font-size: 24px;
-  font-weight: 800;
-  color: #fff;
-  font-variant-numeric: tabular-nums;
-  margin-top: -12px;
-}
-.kair-app .kair-hero-card__donut-lbl {
-  position: absolute;
-  bottom: 28px;
-  left: 0;
-  right: 0;
-  text-align: center;
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  color: rgba(255, 255, 255, 0.72);
-}
-.kair-app .kair-hero-card__stats {
+.kair-app .kmi-hero .kair-hero-score {
+  position: static;
+  flex-shrink: 0;
+  width: auto;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  align-items: flex-end;
+  text-align: right;
+  z-index: 1;
+  font-size: clamp(18px, 1.9vw, 26px);
 }
-.kair-app .kair-hero-card__stat {
-  display: flex;
-  flex-direction: column;
+.kair-app .kmi-hero .kair-hero-score span { text-align: right; }
+.kair-app .kmi-hero .kair-hero-score #insp-hero-pct {
+  font: 800 clamp(22px, 2.4vw, 32px) var(--kair-font-display);
+  color: #ffffff;
+  display: inline;
+  text-align: inherit;
+  margin-top: 0;
+  letter-spacing: -0.02em;
+  line-height: 1.06;
 }
-.kair-app .kair-hero-card__stat-val {
-  font-size: 26px;
-  font-weight: 800;
-  line-height: 1.1;
-  color: #fff;
-  font-variant-numeric: tabular-nums;
-}
-.kair-app .kair-hero-card__stat-lbl {
-  font-size: 10.5px;
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.75);
+/* El destello del pie "Ver detalle" (el de Capacitaciones no está disponible
+   acá: este módulo no carga su CSS). */
+.kair-app .kmi-flash { animation: kmi-flash 1.4s ease; }
+@keyframes kmi-flash {
+  0%, 100% { background: transparent; }
+  30% { background: var(--kair-blue-soft); }
 }
 
-/* 4 KPIs */
-.kair-app .kair-metric-strip--4 {
-  grid-template-columns: repeat(4, 1fr);
-}
-.kair-app .kair-metric-card__icon--green {
-  background: rgba(40, 167, 69, 0.12);
-  color: #1e8e3e;
-}
-.kair-app .kair-metric-card__icon--rose {
-  background: rgba(244, 63, 94, 0.12);
-  color: #e11d48;
-}
+
+
 
 /* Sección con descripción */
 .kair-app .kair-section-desc {
@@ -2006,9 +1658,18 @@
   gap: 14px;
   align-items: start;
 }
-.kair-app .kair-hub-bottom .kair-module-section {
+/* 📦1201 · Los dos bloques del hub (`.kair-block`) tienen que poder
+   encogerse: si no, la tabla de recientes empuja la grilla y el layout
+   se sale del panel. La tabla scrollea dentro de su wrap. */
+.kair-app .kair-hub-bottom > .kair-block {
   margin-bottom: 0;
   min-width: 0;
+}
+/* 📦1201 · La tabla de recientes NO se estruja: en la columna angosta del
+   hub le cortaba la columna de ACCIONES. Ahora conserva un ancho legible
+   y el bloque la deja scrollear (igual que las tablas del detalle). */
+.kair-app .kair-hub-bottom .kair-table {
+  min-width: 680px !important;
 }
 .kair-app .kair-avance-row {
   padding: 9px 0;
@@ -2055,19 +1716,12 @@
 
 /* Responsive del dashboard premium */
 @media (max-width: 1024px) {
-  .kair-app .kair-metric-strip--4 { grid-template-columns: repeat(2, 1fr); }
   .kair-app .kair-module-grid--formats { grid-template-columns: repeat(2, 1fr); }
   .kair-app .kair-hub-bottom { grid-template-columns: 1fr; }
-  .kair-app .kair-hero-card__side {
-    border-left: none;
-    padding-left: 0;
-    width: 100%;
-    justify-content: flex-start;
-  }
 }
 @media (max-width: 640px) {
-  .kair-app .kair-metric-strip--4 { grid-template-columns: 1fr; }
   .kair-app .kair-module-grid--formats { grid-template-columns: 1fr; }
+  .kair-app .kmi-metric-strip { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ============================================================
@@ -2105,6 +1759,14 @@
   color: var(--kair-text);
   outline: none;
   font-family: inherit;
+}
+/* 📦1201 · Este buscador tenía `outline: none` con más especificidad que el
+   `*:focus-visible` global: el teclado se quedaba SIN ninguna señal. */
+.kair-app .kair-insp-filters__search input:focus-visible,
+.kair-app .kair-filter-bar__search input:focus-visible {
+  outline: 2px solid var(--kair-blue);
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 .kair-app .kair-insp-filters__search input::placeholder {
   color: var(--kair-text-soft);
@@ -2166,6 +1828,20 @@
   height: 38px;
   border-radius: 10px;
   flex: none;
+}
+/* 📦1201 · El tono del chip del tipo: sale de los tokens del shell,
+   así el oscuro cambia solo y no hay colores sueltos en el módulo. */
+.kair-app .kmi-tone-ico--danger {
+  background: var(--kair-red-soft);
+  color: var(--kair-red-text);
+}
+.kair-app .kmi-tone-ico--info {
+  background: var(--kair-blue-soft);
+  color: var(--kair-blue-text);
+}
+.kair-app .kmi-tone-ico--warn {
+  background: var(--kair-amber-soft);
+  color: var(--kair-amber-text);
 }
 .kair-app .kair-insp-row__body {
   flex: 1;
@@ -2234,34 +1910,19 @@
   color: var(--kair-danger);
 }
 
-/* Modo oscuro: dark */
-[data-theme="dark"] .kair-app .kair-insp-filters,
-[data-theme="dark"] .kair-app .kair-insp-row + .kair-insp-row { border-color: #4a5568; }
-[data-theme="dark"] .kair-app .kair-insp-filters { background: #2d3748; }
-[data-theme="dark"] .kair-app .kair-insp-filters__search { color: #8c95a4; }
-[data-theme="dark"] .kair-app .kair-insp-filters__search input { color: #e9ecef; }
-[data-theme="dark"] .kair-app .kair-insp-pill { color: #8c95a4; }
-[data-theme="dark"] .kair-app .kair-insp-pill:hover { background: #374151; color: #8ab4f8; }
-[data-theme="dark"] .kair-app .kair-insp-pill--active { background: rgba(138, 180, 248, 0.16); color: #8ab4f8; }
-[data-theme="dark"] .kair-app .kair-insp-counter { color: #8c95a4; }
-[data-theme="dark"] .kair-app .kair-insp-row__code { background: #374151; color: #8c95a4; }
-[data-theme="dark"] .kair-app .kair-insp-row__btn { color: #8c95a4; }
-[data-theme="dark"] .kair-app .kair-insp-row__btn:hover { background: #374151; color: #8ab4f8; }
+
+
+
+
+
+
+
+
+
+
+
 
 /* Modo oscuro: dark-legacy */
-[data-theme="dark-legacy"] .kair-app .kair-insp-filters,
-[data-theme="dark-legacy"] .kair-app .kair-insp-row + .kair-insp-row { border-color: #404040; }
-[data-theme="dark-legacy"] .kair-app .kair-insp-filters { background: #1e1e1e; }
-[data-theme="dark-legacy"] .kair-app .kair-insp-filters__search { color: #7a7a7a; }
-[data-theme="dark-legacy"] .kair-app .kair-insp-filters__search input { color: #e0e0e0; }
-[data-theme="dark-legacy"] .kair-app .kair-insp-pill { color: #7a7a7a; }
-[data-theme="dark-legacy"] .kair-app .kair-insp-pill:hover { background: #2c2c2c; color: #8ab4f8; }
-[data-theme="dark-legacy"] .kair-app .kair-insp-pill--active { background: rgba(138, 180, 248, 0.16); color: #8ab4f8; }
-[data-theme="dark-legacy"] .kair-app .kair-insp-counter { color: #7a7a7a; }
-[data-theme="dark-legacy"] .kair-app .kair-insp-row__code { background: #2c2c2c; color: #7a7a7a; }
-[data-theme="dark-legacy"] .kair-app .kair-insp-row__btn { color: #7a7a7a; }
-[data-theme="dark-legacy"] .kair-app .kair-insp-row__btn:hover { background: #2c2c2c; color: #8ab4f8; }
-
 /* Responsive historial */
 @media (max-width: 640px) {
   .kair-app .kair-insp-row {
@@ -2283,19 +1944,18 @@
 .kair-app .kair-table-note {
   background: var(--kair-app-bg);
 }
-[data-theme="dark"] .kair-app .kair-table-note { background: #2d3748; }
-[data-theme="dark-legacy"] .kair-app .kair-table-note { background: #1e1e1e; }
+
 /* ============================================================
  * RESPONSIVE
  * ============================================================ */
 @media (max-width: 1024px) {
-  .kair-grid--4 { grid-template-columns: repeat(2, 1fr); }
-  .kair-grid--3 { grid-template-columns: repeat(2, 1fr); }
+  .kair-app .kair-grid--4 { grid-template-columns: repeat(2, 1fr); }
+  .kair-app .kair-grid--3 { grid-template-columns: repeat(2, 1fr); }
 }
 @media (max-width: 640px) {
-  .kair-grid--4,
-  .kair-grid--3,
-  .kair-grid--2 { grid-template-columns: 1fr; }
+  .kair-app .kair-grid--4,
+  .kair-app .kair-grid--3,
+  .kair-app .kair-grid--2 { grid-template-columns: 1fr; }
   .kair-app .kmi-header__row {
     padding: 10px var(--kair-sp-4);
   }
@@ -2306,16 +1966,16 @@
   .kair-app .kmi-tabs {
     padding: 8px var(--kair-sp-4) 0;
   }
-  .kair-header__bar { flex-wrap: wrap; }
-  .kair-header__center { flex: 1 1 100%; order: 3; align-items: flex-start; }
-  .kair-main { padding: var(--kair-sp-4); }
-  .kair-kpi-item { min-width: 140px; }
+  
+  
+  .kair-app .kair-main { padding: var(--kair-sp-4); }
+  
 }
 
 /* ============================================================
  * PRINT
  * ============================================================ */
 @media print {
-  .no-print { display: none !important; }
-  body { background: #fff; }
+  .kair-app .no-print { display: none !important; }
+  .kair-app { background: #fff; }
 }

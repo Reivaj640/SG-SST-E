@@ -22,6 +22,13 @@
           node.addEventListener(k.slice(2).toLowerCase(), attrs[k]);
         } else if (k === "dataset" && attrs.dataset) {
           Object.keys(attrs.dataset).forEach(function (d) { node.dataset[d] = attrs.dataset[d]; });
+        } else if (k === "value" && tag === "textarea") {
+          /* 📦1200 · En un <textarea> el atributo "value" NO pinta nada:
+             el texto vive en el contenido del elemento. Con value, al
+             editar una inspeccion las observaciones salian VACIAS (el
+             dato estaba, pero invisible) y, si el consultor escribia
+             encima, se pisaba lo que ya estaba. */
+          node.value = attrs[k];
         } else if (attrs[k] != null && attrs[k] !== false) {
           node.setAttribute(k, attrs[k]);
         }
@@ -77,32 +84,42 @@
     }, 3200);
   }
 
+  /* 📦1201 · Botones: una sola familia, la del shared. El mapeo vive
+     acá adentro para no tocar a los llamadores (siguen pasando "primary",
+     "secondary", "ghost" o "danger"). */
+  var BTN_VARIANT = {
+    primary: "kair-btn-primary",
+    secondary: "kair-btn-ghost",
+    ghost: "kair-btn-ghost",
+    danger: "kair-btn-danger"
+  };
+
+  /* 📦1201 · El header sigue la anatomía de los homes de referencia:
+     chip + (migas + título + bajada) a la izquierda; píldora de estado,
+     acciones y Volver a la derecha. */
   function buildHeader(opts) {
     opts = opts || {};
 
     var fragment = document.createDocumentFragment();
 
-    /* Header premium v7: chip 44 + título Manrope 800 + migas + estado/acciones/volver */
     var header = el("header", { className: "kmi-header no-print" });
-    var row = el("div", { className: "kmi-header__row" });
 
+    /* ── izquierda: icono + (migas + título + bajada) ── */
     var left = el("div", { className: "kmi-header__left" });
-    left.appendChild(el("span", { className: "kmi-header__chip" }, [icon(opts.titleIcon || "clipboard-check", 22)]));
+    left.appendChild(el("div", { className: "kmi-header__icon" }, [icon(opts.titleIcon || "clipboard-check", 22)]));
 
-    var titles = el("div", { className: "kmi-header__titles" });
-    titles.appendChild(el("h1", { className: "kmi-header__title", textContent: opts.title || "Inspecciones" }));
+    var text = el("div", { className: "kmi-header__text" });
 
-    var meta = el("div", { className: "kmi-header__meta" });
     var crumbs = el("nav", { className: "kmi-header__crumbs", "aria-label": "Miga de pan" });
     function addCrumb(label, onClick, current) {
       if (!label) return;
       if (crumbs.childNodes.length) {
-        crumbs.appendChild(el("span", { className: "kmi-header__crumb-sep", "aria-hidden": "true" }, [icon("chevron-right", 12)]));
+        crumbs.appendChild(el("span", { className: "kmi-header__crumb-sep", "aria-hidden": "true" }, [document.createTextNode("›")]));
       }
       if (onClick && !current) {
-        crumbs.appendChild(el("button", { type: "button", onclick: onClick, textContent: label }));
+        crumbs.appendChild(el("button", { type: "button", className: "kmi-header__crumb", onclick: onClick, textContent: label }));
       } else {
-        crumbs.appendChild(el("span", { className: current ? "kmi-header__crumb is-current" : "kmi-header__crumb", textContent: label }));
+        crumbs.appendChild(el("span", { className: "kmi-header__crumb", "aria-current": current ? "page" : null, textContent: label }));
       }
     }
 
@@ -115,31 +132,37 @@
     } else {
       addCrumb(opts.activeLabel || "4.2.4 Inspecciones Sistemáticas", null, true);
     }
-    meta.appendChild(crumbs);
+    text.appendChild(crumbs);
+    text.appendChild(el("h1", { className: "kmi-header__title", textContent: opts.title || "Inspecciones" }));
     if (opts.subtitle) {
-      meta.appendChild(el("span", { className: "kmi-header__subtitle", textContent: opts.subtitle }));
+      text.appendChild(el("p", { className: "kmi-header__sub", textContent: opts.subtitle }));
     }
-    titles.appendChild(meta);
-    left.appendChild(titles);
-    row.appendChild(left);
+    left.appendChild(text);
+    header.appendChild(left);
 
+    /* ── derecha: píldora de sincronización + acciones + volver ── */
     var right = el("div", { className: "kmi-header__right" });
     var syncLabel = opts.statusLabel || "Sincronizado";
     var syncIcon = opts.statusIcon || "check-circle-2";
     var syncClass = opts.statusClass || "k-sync-synced";
-    right.appendChild(el("span", { className: "k-sync-badge " + syncClass }, [icon(syncIcon, 13), document.createTextNode(syncLabel)]));
+    right.appendChild(el("span", { className: "kmi-header__pill k-sync-badge " + syncClass }, [icon(syncIcon, 13), document.createTextNode(syncLabel)]));
 
-    (opts.actions || []).slice(0, 3).forEach(function (a) {
+    /* 📦1200 · El header muestra hasta CUATRO acciones: el detalle
+       define 4 (Eliminar, Archivar, Editar, Exportar PDF) y con el corte
+       en 3 la principal (Exportar PDF) NUNCA se dibujaba. */
+    var actions = el("div", { className: "kmi-header__actions" });
+    (opts.actions || []).slice(0, 4).forEach(function (a) {
       var btn = el("button", {
         type: "button",
-        className: "k-btn k-btn-" + (a.variant || "primary") + " k-btn-sm",
+        className: "kair-btn " + (BTN_VARIANT[a.variant] || "kair-btn-primary") + " kmi-btn--sm",
         onclick: a.onClick,
         disabled: a.disabled || false
       });
       if (a.icon) btn.appendChild(a.icon);
       btn.appendChild(document.createTextNode(a.label));
-      right.appendChild(btn);
+      actions.appendChild(btn);
     });
+    right.appendChild(actions);
 
     if (opts.onBack) {
       right.appendChild(el("button", {
@@ -150,8 +173,7 @@
         onclick: opts.onBack
       }, [icon("arrow-left", 14), document.createTextNode("Volver")]));
     }
-    row.appendChild(right);
-    header.appendChild(row);
+    header.appendChild(right);
     fragment.appendChild(header);
 
     if (opts.tabs && opts.tabs.length) {
@@ -160,6 +182,7 @@
         var tab = el("button", {
           type: "button",
           role: "tab",
+          "aria-selected": t.active ? "true" : "false",
           className: "kmi-tabs__tab" + (t.active ? " kmi-tabs__tab--active" : ""),
           onclick: t.onClick
         }, [document.createTextNode(t.label)]);
@@ -174,37 +197,130 @@
     return fragment;
   }
 
+  /* 📦1201 · Los tonos se pintan con tokens del shell: en el markup
+     no hay ni un hex ni un rgba. */
   var TONE_STYLES = {
-    primary: { bg: "var(--kair-hover-soft)", fg: "var(--kair-primary)" },
-    success: { bg: "rgba(40, 167, 69, 0.12)", fg: "var(--kair-success)" },
-    warning: { bg: "rgba(255, 193, 7, 0.16)", fg: "var(--kair-warning-ink)" },
-    danger:  { bg: "rgba(220, 53, 69, 0.12)", fg: "var(--kair-danger)" },
-    info:    { bg: "var(--kair-muted-bg)", fg: "var(--kair-info-ink)" }
+    primary: { bg: "var(--kair-blue-soft)", fg: "var(--kair-blue)" },
+    success: { bg: "var(--kair-green-soft)", fg: "var(--kair-green-text)" },
+    warning: { bg: "var(--kair-amber-soft)", fg: "var(--kair-amber-text)" },
+    danger:  { bg: "var(--kair-red-soft)", fg: "var(--kair-red-text)" },
+    info:    { bg: "var(--kair-soft)", fg: "var(--kair-muted)" }
   };
 
+  /* 📦1202 · La tira de indicadores usa el diseño "card dentro de card" (el
+     mismo de Capacitaciones 📦1119, Presupuesto 📦1117, Objetivos 📦1120 y el
+     Panel de Control 📦1118): la EXTERNA lleva el tono suave y el pie
+     "Ver detalle →"; la INTERNA (clara) lleva rótulo, valor + chip, bajada y
+     la curva. Las clases viejas (kair-kpi-item__*) quedan como enganche: el
+     test del 📦1200 las busca por nombre y ese test no se puede tocar. */
   function buildKpiStrip(items) {
-    var strip = el("div", { className: "kair-kpi-strip" });
-    items.forEach(function (item, idx) {
-      var tone = TONE_STYLES[item.tone] || TONE_STYLES.info;
-      var kpi = el("div", { className: "kair-kpi-item" }, [
-        el("span", {
-          className: "kair-kpi-item__icon",
-          style: "background-color:" + tone.bg + ";color:" + tone.fg + ";"
-        }, [item.icon]),
-        el("div", { className: "kair-kpi-item__body" }, [
-          el("span", { className: "kair-kpi-item__value", textContent: String(item.value) }),
-          el("span", { className: "kair-kpi-item__label", textContent: item.label }),
-          item.subdata ? el("span", { className: "kair-kpi-item__subdata", textContent: item.subdata }) : null
-        ])
+    var strip = el("div", { className: "kmi-metric-strip" });
+    items.forEach(function (item) {
+      var card = el("article", {
+        className: "kair-metric-card kair-metric-card--v2 kmi-metric" + (item.toneClass ? " " + item.toneClass : "")
+      }, [
+        el("div", { className: "kair-metric-inner" }, [
+          el("span", { className: "kair-metric-head kair-kpi-item__label", textContent: item.label }),
+          el("div", { className: "kair-metric-row" }, [
+            el("div", { className: "kair-metric-value kair-kpi-item__value", id: item.id || null, textContent: String(item.value) }),
+            item.badge ? el("span", {
+              className: "kair-metric-badge" + (item.badgeClass ? " " + item.badgeClass : ""),
+              id: item.badgeId || null,
+              textContent: item.badge
+            }) : null
+          ]),
+          item.subdata ? el("p", { className: "kair-metric-desc kair-kpi-item__subdata", id: item.subdataId || null, textContent: item.subdata }) : null,
+          item.sparkId ? el("div", { className: "kair-spark", id: item.sparkId }) : null
+        ]),
+        item.foot ? el("button", {
+          type: "button",
+          className: "kair-metric-foot",
+          "data-insp-foot": item.foot,
+          "aria-label": item.footLabel || ("Ver detalle de " + item.label)
+        }, [
+          el("span", { textContent: "Ver detalle" }),
+          el("span", { className: "kair-metric-foot__arrow", "aria-hidden": "true", textContent: "→" })
+        ]) : null
       ]);
-      strip.appendChild(kpi);
-      if (idx < items.length - 1) {
-        strip.appendChild(el("span", { className: "kair-kpi-divider" }));
-      }
+      strip.appendChild(card);
     });
     return strip;
   }
 
+  /* 📦1202 · El estado de un avance (el chip de la tarjeta) y su tono. La
+     regla es la misma en las dos pantallas: 70% o mas esta al dia, 40% o mas
+     va en camino, y por debajo necesita impulso. */
+  function estadoDeAvance(pct) {
+    if (pct >= 100) return "Completo";
+    if (pct >= 70) return "Al dia";
+    if (pct >= 40) return "En camino";
+    return "Requiere impulso";
+  }
+
+  function tonoDeAvance(pct) {
+    if (pct >= 70) return "";
+    if (pct >= 40) return "kair-metric-badge--warning";
+    return "kair-metric-badge--danger";
+  }
+
+  /* 📦1202 · Curva SVG de las tarjetas (la misma del shell): el viewBox es
+     fijo y el CSS pone width:100% + height:auto, asi que la curva llena el
+     ancho sin deformar el punto final. Sin dato NO hay curva: se dibuja la
+     linea de puntos, nunca un invento. El tope es fijo cuando la serie son
+     porcentajes (si no, un 73% se leeria como 100% del alto). */
+  function curvaSVG(vals, uid, tope) {
+    var W = 200, H = 28, PADX = 8, PADY = 4;
+    var baseY = H - PADY;
+    var serie = (vals || []).map(function (v) { return Number(v) || 0; });
+    var max = (tope !== undefined && tope !== null)
+      ? tope
+      : (serie.length ? Math.max.apply(null, serie) : 0);
+
+    if (serie.length < 2 || max <= 0) {
+      return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="kair-spark__svg" aria-hidden="true">'
+        + '<line x1="0" y1="' + baseY + '" x2="' + W + '" y2="' + baseY + '" '
+        + 'stroke="var(--kair-line)" stroke-width="1.5" stroke-dasharray="3 4" />'
+        + '</svg>';
+    }
+
+    var paso = (W - PADX * 2) / (serie.length - 1);
+    var pts = serie.map(function (v, i) {
+      return { x: PADX + i * paso, y: baseY - (v / max) * (baseY - PADY) };
+    });
+
+    var d = 'M ' + pts[0].x.toFixed(1) + ' ' + pts[0].y.toFixed(1);
+    for (var j = 1; j < pts.length - 1; j++) {
+      var mx = ((pts[j].x + pts[j + 1].x) / 2).toFixed(1);
+      var my = ((pts[j].y + pts[j + 1].y) / 2).toFixed(1);
+      d += ' Q ' + pts[j].x.toFixed(1) + ' ' + pts[j].y.toFixed(1) + ' ' + mx + ' ' + my;
+    }
+    var pen = pts[pts.length - 2];
+    var last = pts[pts.length - 1];
+    d += ' Q ' + pen.x.toFixed(1) + ' ' + pen.y.toFixed(1) + ' ' + last.x.toFixed(1) + ' ' + last.y.toFixed(1);
+    var area = d + ' L ' + last.x.toFixed(1) + ' ' + baseY + ' L ' + pts[0].x.toFixed(1) + ' ' + baseY + ' Z';
+
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="kair-spark__svg" aria-hidden="true">'
+      + '<defs><linearGradient id="' + uid + '" x1="0" y1="0" x2="0" y2="1">'
+      + '<stop offset="0%" stop-color="currentColor" stop-opacity="0.22" />'
+      + '<stop offset="100%" stop-color="currentColor" stop-opacity="0" />'
+      + '</linearGradient></defs>'
+      + '<path class="kair-spark__area" d="' + area + '" fill="url(#' + uid + ')" />'
+      + '<path class="kair-spark__line" d="' + d + '" fill="none" stroke="currentColor" stroke-width="2" '
+      + 'stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />'
+      + '<line class="kair-spark__guide" x1="' + last.x.toFixed(1) + '" y1="0" x2="' + last.x.toFixed(1) + '" y2="' + last.y.toFixed(1) + '" '
+      + 'stroke="currentColor" stroke-width="1" stroke-dasharray="2 3" opacity="0.35" />'
+      + '<circle class="kair-spark__halo" cx="' + last.x.toFixed(1) + '" cy="' + last.y.toFixed(1) + '" r="6" '
+      + 'fill="currentColor" opacity="0.16" />'
+      + '<circle class="kair-spark__dot" cx="' + last.x.toFixed(1) + '" cy="' + last.y.toFixed(1) + '" r="3.2" '
+      + 'fill="currentColor" />'
+      + '</svg>';
+  }
+
+  function pintarCurva(id, vals, uid, tope) {
+    var host = document.getElementById(id);
+    if (!host) return;
+    host.innerHTML = curvaSVG(vals, uid, tope);
+  }
   var STATUS_CLASS = {
     "Sin Iniciar": "kair-status--sin-iniciar",
     "En Proceso": "kair-status--en-proceso",
@@ -222,23 +338,31 @@
     return el("span", { className: "kair-status " + cls, textContent: status });
   }
 
-  function buildCard(title, bodyContent, headerExtra) {
-    var card = el("div", { className: "kair-card" });
+  /* 📦1201 · El bloque con marco del shared: encabezado (chip + título)
+     y panel. Si no hay título, el bloque es solo el panel. */
+  function buildCard(title, bodyContent, headerExtra, iconName) {
+    var block = el("div", { className: "kair-block" });
     if (title || headerExtra) {
-      var head = el("div", { className: "kair-card__header" }, [
-        title ? el("h2", { className: "kair-card__title", textContent: title }) : null,
-        headerExtra || null
-      ]);
-      card.appendChild(head);
+      var head = el("div", { className: "kair-block__head" });
+      if (iconName) {
+        head.appendChild(el("div", { className: "kair-block__chip" }, [icon(iconName, 15)]));
+      }
+      var headText = el("div", { className: "kair-block__text" });
+      if (title) {
+        headText.appendChild(el("div", { className: "kair-block__title", textContent: title }));
+      }
+      head.appendChild(headText);
+      if (headerExtra) head.appendChild(headerExtra);
+      block.appendChild(head);
     }
-    var body = el("div", { className: "kair-card__body" });
+    var panel = el("div", { className: "kair-block__panel" });
     if (Array.isArray(bodyContent)) {
-      bodyContent.forEach(function (c) { if (c) body.appendChild(c); });
+      bodyContent.forEach(function (c) { if (c) panel.appendChild(c); });
     } else if (bodyContent) {
-      body.appendChild(bodyContent);
+      panel.appendChild(bodyContent);
     }
-    card.appendChild(body);
-    return card;
+    block.appendChild(panel);
+    return block;
   }
 
   function emptyState(iconName, title, desc, actionBtn) {
@@ -282,6 +406,10 @@
     toast: toast,
     buildHeader: buildHeader,
     buildKpiStrip: buildKpiStrip,
+    curvaSVG: curvaSVG,
+    pintarCurva: pintarCurva,
+    estadoDeAvance: estadoDeAvance,
+    tonoDeAvance: tonoDeAvance,
     statusPill: statusPill,
     buildCard: buildCard,
     emptyState: emptyState,

@@ -12,13 +12,31 @@
   var COLOR_TEXT = [26, 26, 46];
   var COLOR_MUTED = [90, 99, 120];
 
+  /* 📦1200 · LA FECHA SE ARMA POR PARTES (hora local). Las fechas de las
+     inspecciones son "AAAA-MM-DD" (sin hora): new Date() las interpreta en
+     UTC y en Colombia (UTC-5) el PDF salia con UN DIA ANTES (la del 10/12
+     se imprimia 09/12). La pantalla ya armaba la fecha local: ahora el
+     PDF usa la misma regla. */
+  function _partesFecha(d) {
+    var yyyy = null, mm = null, dd = null;
+    if (typeof d === "string") {
+      var p = d.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (p) { yyyy = p[1]; mm = p[2]; dd = p[3]; }
+    }
+    if (yyyy === null) {
+      var fecha = (d instanceof Date) ? d : new Date(d);
+      if (!fecha || isNaN(fecha.getTime())) fecha = new Date();
+      yyyy = String(fecha.getFullYear());
+      mm = String(fecha.getMonth() + 1).padStart(2, "0");
+      dd = String(fecha.getDate()).padStart(2, "0");
+    }
+    return { dd: dd, mm: mm, yyyy: yyyy };
+  }
+
   function fmtDate(d) {
     try {
-      var date = typeof d === "string" ? new Date(d) : d;
-      var dd = String(date.getDate()).padStart(2, "0");
-      var mm = String(date.getMonth() + 1).padStart(2, "0");
-      var yyyy = date.getFullYear();
-      return dd + "/" + mm + "/" + yyyy;
+      var f = _partesFecha(d);
+      return f.dd + "/" + f.mm + "/" + f.yyyy;
     } catch (e) { return String(d); }
   }
 
@@ -383,10 +401,14 @@
   }
 
   function safeFileName(insp) {
-    var meta = T.INSPECTION_TYPES[insp.type];
-    var safeDate = new Date(insp.date).toISOString().slice(0, 10);
+    var meta = T.INSPECTION_TYPES[insp && insp.type];
+    /* 📦1200 · La fecha del nombre del archivo se arma por partes (misma
+       regla que el PDF): antes un registro sin fecha reventaba con
+       "Invalid time value" y una fecha con hora podia correrse un dia. */
+    var f = _partesFecha(insp && insp.date);
+    var safeDate = f.yyyy + "-" + f.mm + "-" + f.dd;
     var safeWho = (insp.performedBy || "inspector").replace(/\s+/g, "_");
-    return "K+AIR_" + meta.code + "_" + safeWho + "_" + safeDate;
+    return "K+AIR_" + (meta ? meta.code : "INSPECCION") + "_" + safeWho + "_" + safeDate;
   }
 
   global.KairExport = {

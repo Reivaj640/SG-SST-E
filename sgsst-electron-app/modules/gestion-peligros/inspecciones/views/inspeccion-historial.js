@@ -10,13 +10,24 @@
   var tpl = global.KairTemplates;
   var api = global.KairAPI;
 
+  /* 📦1201 · El tono del chip del tipo sale de los tokens del shell
+     (rojo = botiquín/extintores, azul = instalaciones, ámbar = emergencia).
+     Antes se armaba en línea con el hex del dato (#dc3545 + "1a"), que
+     rompía el dark mode y era un color suelto que el shell no conoce. */
+  var TONE_POR_TIPO = {
+    botiquin: "danger",
+    extintores: "danger",
+    instalaciones: "info",
+    equipos_emergencia: "warn"
+  };
+
   function Historial(root, ctx) {
     var store = global.KairStore.getState();
     var allList = [];
     var filterType = "all";
     var query = "";
 
-    var wrap = tpl.el("div", { className: "kair-app", style: "min-height:100vh;display:flex;flex-direction:column;" });
+    var wrap = tpl.el("div", { className: "kair-app", style: "height:100%;display:flex;flex-direction:column;min-height:0;" });
 
     wrap.appendChild(tpl.buildHeader({
       onBack: function () { ctx.go({ name: "hub" }); },
@@ -60,7 +71,7 @@
     var filterBody = tpl.el("div", { className: "kair-insp-filters" }, [
       tpl.el("div", { className: "kair-insp-filters__search" }, [
         tpl.icon("search", 16),
-        tpl.el("input", { type: "text", placeholder: "Buscar por código, persona o sede...", oninput: function (e) { query = e.target.value.toLowerCase(); renderList(); } })
+        tpl.el("input", { type: "text", placeholder: "Buscar por código, persona o sede...", "aria-label": "Buscar inspección", oninput: function (e) { query = e.target.value.toLowerCase(); renderList(); } })
       ]),
       pills
     ]);
@@ -71,26 +82,36 @@
     main.appendChild(counter);
 
     /* ── Lista de filas ── */
-    var listCard = tpl.el("div", { className: "kair-card" });
-    var listBody = tpl.el("div", { className: "kair-card__body kair-card__body--flush" });
+    var listBody = tpl.el("div", { className: "kair-block__panel" });
     listBody.appendChild(tpl.loadingBlock("Cargando inspecciones..."));
-    listCard.appendChild(listBody);
-    main.appendChild(listCard);
+    var listBlock = tpl.el("section", { className: "kair-block" }, [
+      tpl.el("div", { className: "kair-block__head" }, [
+        tpl.el("div", { className: "kair-block__chip" }, [tpl.icon("clipboard-list", 16)]),
+        tpl.el("div", { className: "kair-block__text" }, [
+          tpl.el("div", { className: "kair-block__title", textContent: "Inspecciones registradas" })
+        ])
+      ]),
+      listBody
+    ]);
+    main.appendChild(listBlock);
 
     /* ── Archivo histórico de la carpeta de la empresa (2026-09-21) ──
        Explora "Inspeciones realizadas/<Sede>/<fecha>/" de la carpeta real
        4.2.4 y lista las visitas antiguas con sus fotos/formatos. Solo
        lectura; cada entrada abre su carpeta en el explorador del SO. */
-    var histBody = tpl.el("div", { className: "kair-card__body kair-card__body--flush" });
+    var histBody = tpl.el("div", { className: "kair-block__panel" });
     histBody.appendChild(tpl.loadingBlock("Explorando archivo histórico..."));
-    var histCard = tpl.el("div", { className: "kair-card", style: "margin-top:16px;" }, [
-      tpl.el("div", { className: "kair-card__header" }, [
-        tpl.el("h2", { className: "kair-card__title", textContent: "Archivo histórico · carpeta de la empresa" }),
-        tpl.el("span", { className: "kair-insp-row__code", textContent: "Inspecciones realizadas por sede y fecha" })
+    var histBlock = tpl.el("section", { className: "kair-block" }, [
+      tpl.el("div", { className: "kair-block__head" }, [
+        tpl.el("div", { className: "kair-block__chip" }, [tpl.icon("archive", 16)]),
+        tpl.el("div", { className: "kair-block__text" }, [
+          tpl.el("div", { className: "kair-block__title", textContent: "Archivo histórico · carpeta de la empresa" }),
+          tpl.el("div", { className: "kair-block__sub", textContent: "Inspecciones realizadas por sede y fecha" })
+        ])
       ]),
       histBody
     ]);
-    main.appendChild(histCard);
+    main.appendChild(histBlock);
 
     if (api.isElectron) {
       api.explorarHistorico(store.companyId || store.companyName).then(function (res) {
@@ -135,7 +156,8 @@
         ]));
         row.appendChild(tpl.el("div", { className: "kair-insp-row__actions" }, [
           tpl.el("button", {
-            type: "button", className: "kair-insp-row__btn", title: "Abrir carpeta",
+            type: "button", className: "kair-insp-row__btn kair-btn kair-btn-ghost kmi-btn--sm",
+            title: "Abrir carpeta", "aria-label": "Abrir carpeta",
             onclick: function () {
               api.abrirRuta(en.path).then(function (r) {
                 if (!r.success) tpl.toast("Error", (r.error && r.error.message) || "No se pudo abrir", "error");
@@ -185,7 +207,7 @@
       listBody.innerHTML = "";
 
       if (filtered.length === 0) {
-        var btn = tpl.el("button", { type: "button", className: "kair-header__action kair-header__action--primary", style: "margin-top:12px;", onclick: function () { ctx.go({ name: "hub" }); } }, [tpl.icon("plus", 14), tpl.el("span", { textContent: "Nueva inspección" })]);
+        var btn = tpl.el("button", { type: "button", className: "kair-btn kair-btn-primary", style: "margin-top:12px;", onclick: function () { ctx.go({ name: "hub" }); } }, [tpl.icon("plus", 14), tpl.el("span", { textContent: "Nueva inspección" })]);
         listBody.appendChild(tpl.emptyState(
           "file-text",
           allList.length === 0 ? "Sin inspecciones registradas" : "Sin resultados para el filtro",
@@ -199,14 +221,13 @@
       var rows = tpl.el("div", { className: "kair-insp-rows" });
       filtered.forEach(function (i) {
         var meta = T.INSPECTION_TYPES[i.type];
-        var accent = (meta && meta.accent) || "var(--kair-primary)";
+        var tone = TONE_POR_TIPO[i.type] || "info";
 
         var row = tpl.el("div", { className: "kair-insp-row" });
 
         /* Icono del tipo */
         row.appendChild(tpl.el("span", {
-          className: "kair-insp-row__icon",
-          style: "background-color:" + accent + "1a;color:" + accent + ";"
+          className: "kair-insp-row__icon kmi-tone-ico--" + tone
         }, [iconFor(i.type, 18)]));
 
         /* Título + código + meta */
@@ -224,11 +245,11 @@
 
         /* Acciones por icono */
         var actions = tpl.el("div", { className: "kair-insp-row__actions" }, [
-          tpl.el("button", { type: "button", className: "kair-insp-row__btn", title: "Ver detalle", onclick: function () { ctx.go({ name: "detalle", inspectionId: i.id }); } }, [tpl.icon("eye", 15)]),
-          tpl.el("button", { type: "button", className: "kair-insp-row__btn", title: "Editar", onclick: function () { ctx.go({ name: "editar", inspectionType: i.type, inspectionId: i.id }); } }, [tpl.icon("pencil", 15)]),
-          tpl.el("button", { type: "button", className: "kair-insp-row__btn", title: "Exportar PDF", onclick: function () { exportOne(i.id, "pdf"); } }, [tpl.icon("file-down", 15)]),
-          tpl.el("button", { type: "button", className: "kair-insp-row__btn", title: "Exportar Excel", onclick: function () { exportOne(i.id, "xlsx"); } }, [tpl.icon("sheet", 15)]),
-          tpl.el("button", { type: "button", className: "kair-insp-row__btn kair-insp-row__btn--danger", title: "Eliminar", onclick: function () { del(i.id); } }, [tpl.icon("trash-2", 15)])
+          tpl.el("button", { type: "button", className: "kair-insp-row__btn kair-btn kair-btn-ghost kmi-btn--sm", title: "Ver inspección", "aria-label": "Ver inspección", onclick: function () { ctx.go({ name: "detalle", inspectionId: i.id }); } }, [tpl.icon("eye", 15)]),
+          tpl.el("button", { type: "button", className: "kair-insp-row__btn kair-btn kair-btn-ghost kmi-btn--sm", title: "Editar inspección", "aria-label": "Editar inspección", onclick: function () { ctx.go({ name: "editar", inspectionType: i.type, inspectionId: i.id }); } }, [tpl.icon("pencil", 15)]),
+          tpl.el("button", { type: "button", className: "kair-insp-row__btn kair-btn kair-btn-ghost kmi-btn--sm", title: "Exportar PDF", "aria-label": "Exportar PDF", onclick: function () { exportOne(i.id, "pdf"); } }, [tpl.icon("file-down", 15)]),
+          tpl.el("button", { type: "button", className: "kair-insp-row__btn kair-btn kair-btn-ghost kmi-btn--sm", title: "Exportar Excel", "aria-label": "Exportar Excel", onclick: function () { exportOne(i.id, "xlsx"); } }, [tpl.icon("sheet", 15)]),
+          tpl.el("button", { type: "button", className: "kair-insp-row__btn kair-insp-row__btn--danger kair-btn kair-btn-danger kmi-btn--sm", title: "Eliminar inspección", "aria-label": "Eliminar inspección", onclick: function () { del(i.id); } }, [tpl.icon("trash-2", 15)])
         ]);
         row.appendChild(actions);
         rows.appendChild(row);
@@ -258,41 +279,15 @@
     function exportOne(id, format) {
       tpl.toast("Exportando", "Generando " + format.toUpperCase() + "...", "info");
 
-      // 📦504 — XLSX va por IPC al main process, que carga la plantilla
-      // oficial de utils/ para el tipo de inspección, completa las celdas
-      // editables y devuelve un .xlsx preservando bordes, fonts, fills,
-      // merges y anchos de columna. Aplica a los 4 tipos con plantilla
-      // (instalaciones, botiquin, extintores, equipos_emergencia).
-      if (format === "xlsx") {
-        var inspRef = null;
-        api.getInspection(id).then(function (getRes) {
-          if (!getRes.success) throw new Error(getRes.error && getRes.error.message);
-          inspRef = getRes.data.inspection;
-          if (!global.electronAPI || typeof global.electronAPI.inspeccionExportarXlsx !== "function") {
-            throw new Error("API de export XLSX no disponible");
-          }
-          return global.electronAPI.inspeccionExportarXlsx(inspRef);
-        }).then(function (res) {
-          if (!res || !res.success || !res.data || !res.data.xlsxBase64) {
-            throw new Error((res && res.error && res.error.message) || "Error al generar XLSX");
-          }
-          var binStr = atob(res.data.xlsxBase64);
-          var bytes = new Uint8Array(binStr.length);
-          for (var i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
-          var blob = new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-          if (global.KairExport) {
-            global.KairExport.downloadBlob(blob, global.KairExport.safeFileName(inspRef) + ".xlsx");
-          }
-          tpl.toast("Éxito", "Archivo generado desde plantilla", "success");
-        }).catch(function (e) { tpl.toast("Error", e.message, "error"); });
-        return;
-      }
-
-      // PDF: engine cliente (sin cambios)
+      /* 📦1200 · El XLSX tambien entra por acá: la API lo saca por IPC con
+         la PLANTILLA OFICIAL del tipo y avisa lo que no cupo en ella. Esta
+         vista tenia su propio camino (que si funcionaba) y las otras
+         pantallas —los 4 formularios y el detalle— ofrecian "Exportar
+         Excel" sin funcionar. Ahora las seis pantallas usan el mismo. */
       api.exportInspection(id, format).then(function (res) {
         if (!res.success) throw new Error(res.error && res.error.message);
         if (global.KairExport) global.KairExport.downloadBlob(res.data.blob, res.data.filename);
-        tpl.toast("Éxito", "Archivo generado", "success");
+        tpl.toast("Éxito", format === "xlsx" ? "Archivo generado desde la plantilla oficial" : "Archivo generado", "success");
       }).catch(function (e) { tpl.toast("Error", e.message, "error"); });
     }
 

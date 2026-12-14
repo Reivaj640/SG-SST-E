@@ -151,6 +151,38 @@
     { specificObjective: "Promover la prevención: Fomentar una cultura de prevención mediante la sensibilización de los trabajadores en misión y de las empresas usuarias sobre la importancia de la seguridad laboral.", activity: "3. Inspecciones de elementos de protección personal", responsible: "Responsable del SG-SST", inspectionType: "epp" }
   ];
 
+  /* 📦1200 · LA FECHA EN HORA LOCAL. Las fechas de las inspecciones se
+     guardan como "AAAA-MM-DD" (sin hora): new Date().toISOString() usa UTC
+     y, a partir de las 7 p. m. hora Colombia, el formulario proponia el
+     dia siguiente. Estas dos funciones arman la fecha por partes. */
+  function hoyISO() {
+    var n = new Date();
+    return n.getFullYear() + "-" + String(n.getMonth() + 1).padStart(2, "0") + "-" + String(n.getDate()).padStart(2, "0");
+  }
+  function isoDeFecha(d) {
+    if (typeof d === "string") {
+      var p = d.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (p) return p[1] + "-" + p[2] + "-" + p[3];
+    }
+    var n = (d instanceof Date) ? d : new Date(d);
+    if (!n || isNaN(n.getTime())) return "";
+    return n.getFullYear() + "-" + String(n.getMonth() + 1).padStart(2, "0") + "-" + String(n.getDate()).padStart(2, "0");
+  }
+  /* 📦1200 · EL ESTADO DE UNA ACTIVIDAD, en UN solo sitio: lo usan el
+     guardado (API) y el programa anual (dashboard). Antes cada uno lo
+     calculaba por su cuenta y podia discrepar. */
+  function estadoDeActividad(schedule) {
+    var programados = 0, completados = 0;
+    MONTHS.forEach(function (m) {
+      var v = schedule ? schedule[m] : "";
+      if (v === "p" || v === "c") programados++;
+      if (v === "c") completados++;
+    });
+    if (programados === 0) return "Sin Iniciar";
+    if (completados === programados) return "Ejecutado";
+    return "En Proceso";
+  }
+
   function emptyBotiquinData() {
     return {
       items: BOTIQUIN_DEFAULT_ITEMS.map(function (it) {
@@ -214,6 +246,9 @@
     EMERGENCIA_ITEMS: EMERGENCIA_ITEMS,
     GENERAL_OBJECTIVE: GENERAL_OBJECTIVE,
     PROGRAM_ACTIVITIES_DEFAULT: PROGRAM_ACTIVITIES_DEFAULT,
+    hoyISO: hoyISO,
+    isoDeFecha: isoDeFecha,
+    estadoDeActividad: estadoDeActividad,
     emptyBotiquinData: emptyBotiquinData,
     emptyExtintoresData: emptyExtintoresData,
     emptyInstalacionesData: emptyInstalacionesData,

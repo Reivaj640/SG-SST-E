@@ -20,7 +20,11 @@
   function _loadCss(cb) {
     if (_cssLoaded) { cb(); return; }
     var href = "modules/gestion-peligros/inspecciones/inspeccion.css";
-    var existing = document.querySelector('link[href="' + href + '"]');
+    /* 📦1201 · El <link> de index.html va con sello (?v=...), así que buscar
+       el href EXACTO nunca lo encontraba y el componente inyectaba un SEGUNDO
+       link SIN sello (dos copias de la misma hoja, y la segunda sin cache-bust).
+       Ahora se busca por fragmento de ruta: el que hay en index.html sirve. */
+    var existing = document.querySelector('link[href*="inspecciones/inspeccion.css"]');
     if (existing) { _cssLoaded = true; cb(); return; }
     var link = document.createElement("link");
     link.rel = "stylesheet";
@@ -51,11 +55,11 @@
     // Wrapper principal: app + view + toasts
     var wrap = document.createElement("div");
     wrap.className = "kair-app-inspecciones";
-    wrap.style.cssText = "display:flex;flex-direction:column;min-height:100vh;";
+    wrap.style.cssText = "height:100%;display:flex;flex-direction:column;min-height:0;";
 
     var view = document.createElement("div");
     view.id = "kair-view-inspecciones";
-    view.style.cssText = "flex:1 1 auto;display:flex;flex-direction:column;";
+    view.style.cssText = "flex:1 1 auto;display:flex;flex-direction:column;min-height:0;";
 
     var toasts = document.createElement("div");
     toasts.id = "kair-toasts";

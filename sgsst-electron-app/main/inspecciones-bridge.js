@@ -53,21 +53,49 @@ const DATA_FILE = () =>
    la regla files: ["**\/*"] de electron-builder) */
 const TEMPLATE_BASE = () => path.join(app.getAppPath(), "utils");
 
+/* 📦1200 · LA FECHA SE ARMA POR PARTES (hora local).
+   Las inspecciones se guardan como "AAAA-MM-DD" (sin hora): new Date()
+   las interpreta en UTC y en Colombia (UTC-5) el PDF, el Excel y la
+   carpeta quedaban UN DÍA ANTES (inspección del 15/12 salía 14/12, y la
+   del 1° de enero salía 31/12 del año anterior). La pantalla nunca tuvo
+   el problema porque arma la fecha local: ahora los documentos usan la
+   misma regla que la pantalla. */
+function _partesFecha(d) {
+  var yyyy = null, mm = null, dd = null;
+  if (typeof d === "string") {
+    var p = d.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (p) { yyyy = p[1]; mm = p[2]; dd = p[3]; }
+  }
+  if (yyyy === null) {
+    var fecha = (d instanceof Date) ? d : new Date(d);
+    if (!fecha || isNaN(fecha.getTime())) fecha = new Date();
+    yyyy = String(fecha.getFullYear());
+    mm = String(fecha.getMonth() + 1).padStart(2, "0");
+    dd = String(fecha.getDate()).padStart(2, "0");
+  }
+  return { dd: dd, mm: mm, yyyy: yyyy };
+}
+
 function fmtDate(d) {
   try {
-    var date = typeof d === "string" ? new Date(d) : d;
-    var dd = String(date.getDate()).padStart(2, "0");
-    var mm = String(date.getMonth() + 1).padStart(2, "0");
-    var yyyy = date.getFullYear();
-    return dd + "/" + mm + "/" + yyyy;
+    var f = _partesFecha(d);
+    return f.dd + "/" + f.mm + "/" + f.yyyy;
   } catch (e) { return String(d); }
 }
 
-/* Normaliza para matching: lowercase + ELIMINA todos los espacios.
+/* Normaliza para matching: lowercase + SIN ACENTOS + elimina espacios.
    Los items son frases únicas largas, no hay riesgo de falsos positivos;
-   esto cubre casos como "( SILLAS" vs "(SILLAS" que la plantilla trae. */
+   esto cubre casos como "( SILLAS" vs "(SILLAS" que la plantilla trae.
+   📦1200 · Sin acentos: la plantilla oficial trae "VENDAS ELÁSTICAS" y
+   "ALGODÓN" y el formulario guarda "VENDAS ELASTICAS" y "ALGODON";
+   con los acentos, 2 de los 16 insumos del botiquín no cruzaban. */
 function norm(s) {
-  return String(s || "").toLowerCase().replace(/\s+/g, "").trim();
+  return String(s || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, "")
+    .trim();
 }
 
 /* Helper: extrae el texto plano de una celda que puede ser string, richText
@@ -795,13 +823,18 @@ async function archivarInspeccionEnCarpeta(payload) {
   if (!exported.success) return exported;
 
   var buffer = Buffer.from(exported.data.xlsxBase64, "base64");
-  var d = insp.date ? new Date(insp.date) : new Date();
-  if (isNaN(d.getTime())) d = new Date();
-  var dd = String(d.getDate()).padStart(2, "0");
-  var mm = String(d.getMonth() + 1).padStart(2, "0");
-  var yyyy = d.getFullYear();
+  /* 📦1200 · La carpeta lleva la fecha REAL (arma por partes): antes se
+     creaba con el día anterior (ver _partesFecha). */
+  var _f = _partesFecha(insp.date);
+  var dd = _f.dd;
+  var mm = _f.mm;
+  var yyyy = _f.yyyy;
   var safe = function (s) {
-    return String(s || "").replace(/[\\/:*?"<>|]/g, "-").replace(/\s+/g, " ").trim().slice(0, 60) || "General";
+    /* 📦1200 · "." y ".." NO son nombres de carpeta: path.join los sube
+       un nivel y el archivo quedaba fuera de "Inspeciones realizadas". */
+    var out = String(s || "").replace(/[\\/:*?"<>|]/g, "-").replace(/\s+/g, " ").trim().slice(0, 60);
+    if (!out || out === "." || out === "..") return "General";
+    return out;
   };
   var historicoDir = path.join(dir, "Inspeciones realizadas");
   if (!fs.existsSync(historicoDir) && fs.existsSync(path.join(dir, "Inspecciones realizadas"))) {
@@ -937,9 +970,14 @@ var TEMPLATES = {
       var items = Array.isArray(data.items) ? data.items : [];
       var byNorm = {};
       items.forEach(function (it) {
-        /* El form del botiquin usa el campo `item` para el nombre del
-           elemento (igual que la columna B de la plantilla). */
-        if (it && it.item) byNorm[norm(it.item)] = it;
+        /* 📦1200 · El formulario guarda el NOMBRE del insumo en `elemento`
+           (en `item` va el numero "1.0"), pero la plantilla oficial trae
+           el nombre en la columna B. Indexar por `item` hacia que
+           NINGUN insumo llegara al Excel (0 de 16). Ahora se indexa por
+           `elemento` y `item` queda como respaldo. */
+        if (!it) return;
+        if (it.elemento) byNorm[norm(it.elemento)] = it;
+        if (it.item && !byNorm[norm(it.item)]) byNorm[norm(it.item)] = it;
       });
       TEMPLATES.botiquin.itemRows.forEach(function (r) {
         var label = cellText(ws.getCell(TEMPLATES.botiquin.labelCol + r));
@@ -987,16 +1025,21 @@ var TEMPLATES = {
     mapItems: function (ws, data) {
       var rows = Array.isArray(data.rows) ? data.rows : [];
       var startRow = 12;
+      var MAX_FILAS = 9; /* la plantilla tiene 9 slots (12-20) */
       var cols = ["ubicacion", "numero", "tipo", "capacidad", "fechaRecarga",
                   "fechaVencimiento", "presion", "estadoCilindro", "pasador",
                   "anillo", "base", "observaciones"];
       rows.forEach(function (row, idx) {
-        if (idx >= 9) return; /* la plantilla tiene 9 slots (12-20) */
+        /* 📦1200 · Lo que no cabe en la plantilla se AVISA; antes se
+           descartaba en silencio (el cliente recibia un Excel incompleto
+           sin enterarse). */
+        if (idx >= MAX_FILAS) return;
         var r = startRow + idx;
         cols.forEach(function (field, ci) {
           setText(ws, String.fromCharCode(65 + ci) + r, row[field] || "");
         });
       });
+      return { omitidos: Math.max(0, rows.length - MAX_FILAS) };
     },
     extra: function (ws, insp, data) {
       var obs = data.observaciones || insp.observations || "";
@@ -1077,7 +1120,13 @@ async function exportXlsxFromTemplate(insp) {
   var data = (insp && insp.data) || {};
 
   if (tpl.mapHeader) tpl.mapHeader(ws, insp);
-  if (tpl.mapItems)  tpl.mapItems(ws, data);
+  /* 📦1200 · Los mappers pueden devolver cuantos registros NO cupieron en
+     la plantilla oficial: el archivo se avisa, no se trunca en silencio. */
+  var omitidos = 0;
+  if (tpl.mapItems) {
+    var resItems = tpl.mapItems(ws, data);
+    if (resItems && typeof resItems.omitidos === "number") omitidos = resItems.omitidos;
+  }
   if (tpl.mapFooter) tpl.mapFooter(ws, insp, data);
   if (tpl.extra)     tpl.extra(ws, insp, data);
 
@@ -1089,7 +1138,15 @@ async function exportXlsxFromTemplate(insp) {
   }
 
   var nodeBuf = Buffer.isBuffer(buf) ? buf : Buffer.from(buf);
-  return ok({ xlsxBase64: nodeBuf.toString("base64") });
+  /* 📦1200 · El aviso viaja en la respuesta: el renderer lo muestra como
+     advertencia. El archivo que se entrega al cliente es el que es. */
+  var avisos = [];
+  if (omitidos > 0) {
+    var totalExt = (insp.type === "extintores" && data.rows) ? data.rows.length : omitidos;
+    avisos.push("La plantilla oficial de extintores tiene 9 filas: se exportaron 9 de " +
+      totalExt + ". Los " + omitidos + " extintores restantes no se incluyeron.");
+  }
+  return ok({ xlsxBase64: nodeBuf.toString("base64"), omitidos: omitidos, avisos: avisos });
 }
 
 /* Migra inspecciones heredadas que quedaron con companyId="default" pero
