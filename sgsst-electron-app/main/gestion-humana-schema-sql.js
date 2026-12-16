@@ -428,6 +428,7 @@ CREATE TABLE IF NOT EXISTS sel_aspirantes (
   correo TEXT,
   cargo TEXT,
   fecha_inicio TEXT,
+  periodo TEXT,                                 -- 📦1207 · mes del proceso ("YYYY-MM"): lo da la PESTANA del archivo
   etapas TEXT NOT NULL DEFAULT '{}',            -- JSON: 7 claves de etapa
   apto_estado TEXT NOT NULL DEFAULT 'pendiente',   -- pendiente | puntaje | contratado
   apto_puntaje INTEGER,
@@ -573,7 +574,10 @@ const MIGRATIONS_SQL = [
   "ALTER TABLE sel_aspirantes ADD COLUMN prueba_psico TEXT;",
   "ALTER TABLE sel_aspirantes ADD COLUMN no_continua_en TEXT;",
   "ALTER TABLE sel_aspirantes ADD COLUMN no_continua_motivo TEXT;",
-  "ALTER TABLE sel_aspirantes ADD COLUMN no_continua_por TEXT;"
+  "ALTER TABLE sel_aspirantes ADD COLUMN no_continua_por TEXT;",
+  // 📦1207 · El mes del PROCESO (la PESTANA del archivo de Excel). NULL = no
+  // hay periodo y el filtro usa el mes de la fecha de inicio.
+  "ALTER TABLE sel_aspirantes ADD COLUMN periodo TEXT;"
 ];
 
 module.exports = {

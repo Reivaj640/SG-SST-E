@@ -588,6 +588,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   selSetProximoContacto: (payload) => ipcRenderer.invoke('setProximoContacto', payload),
   selAgregarObservacion: (payload) => ipcRenderer.invoke('agregarObservacion', payload),
   selImportarCSV: (payload) => ipcRenderer.invoke('importarSeleccionCSV', payload),
+  // 📦 1206 · Un Excel (.xlsx/.xls) llega como BYTES: Electron 37 ya no
+  // da la ruta del archivo, asi que el main lo convierte al texto CSV.
+  selLeerExcelComoCsv: (payload) => ipcRenderer.invoke('leerExcelComoCsv', payload),
   selExportarCSV: (payload) => ipcRenderer.invoke('exportarSeleccionCSV', payload),
   // 📦1174 · Resultado de la prueba psicotécnica y cierre del proceso. El
   // veredicto lo pone una persona: la app guarda los datos y la decisión.

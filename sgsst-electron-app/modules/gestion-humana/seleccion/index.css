@@ -23,13 +23,38 @@
   --selg-sp-4: 16px;
   --selg-sp-5: 24px;
   --selg-sp-6: 32px;
+  /* 📦1203 · La sombra de los menus (el de los filtros y el de la
+     fila): vive en el :root porque el menu de la fila se pinta en <body>,
+     fuera de .selg-wrap, y no la hereda de .selg-dd. */
+  --selg-pop: 0 16px 40px rgba(20, 33, 61, .16);
 }
 
+/* 📦1208 · El WRAPPER DE SCROLL del modulo. El shell (.gh-content) tiene
+   overflow:hidden: sin este wrapper la tabla se CORTA y no hay forma de
+   llegar a las filas de abajo ni a la paginacion (el owner no veia mas de
+   10 filas de 76). Es el patron de los otros modulos de Gestion Humana
+   (Contratacion 📦756, Documentos 📦770, Carpetas): un wrapper con
+   height:100% y overflow-y:auto. */
 .selg-wrap {
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  /* 📦1209 · El módulo es una COLUMNA FLEX: las cards y la toolbar no se
+     encogen, la tabla toma el espacio que sobra y el pie (conteo + paginación)
+     queda SIEMPRE a la vista. */
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overflow-x: hidden;
   padding: var(--selg-sp-1) 0 var(--selg-sp-5);
   font-family: var(--kair-font-ui);
   color: var(--kair-text);
 }
+/* 📦1209 · La barra EXTERNA no se quiere (el owner: "la barra que empieza
+   desde la card del indicador"): el módulo se desplaza con la rueda, pero SIN
+   barra. La única barra que se ve es la de la tabla. */
+.selg-wrap { scrollbar-width: none; }
+.selg-wrap::-webkit-scrollbar { width: 0; height: 0; display: none; }
 
 /* ═══════════════════════════════════════════════
    KPI strip (cap. 6.2 · 📦1156)
@@ -40,6 +65,7 @@
    queda el aire de abajo: si esta vista vuelve a declarar columnas, le gana
    al grid del módulo y las cards dejan de verse como las del Dashboard. */
 .selg-kpis {
+  flex: 0 0 auto;
   margin-bottom: var(--selg-sp-4);
 }
 
@@ -67,31 +93,41 @@
   align-items: center;
   gap: var(--selg-sp-3);
   flex-wrap: wrap;
+  flex: 0 0 auto;
   margin-bottom: var(--selg-sp-4);
 }
 
+/* 📦1203 · El segmentado sigue el control segmentado del shell
+   (renderer/bandeja-integrada/premium.css · .kair-seg__b): pista blanca,
+   activo azul suave con el texto azul y el boton SIN el marco del navegador
+   (appearance/background/border). Antes el marco lo dejaba gris, con borde
+   negro, y rompia la lectura de los filtros (que son blancos con azul). */
 .selg-seg {
   display: inline-flex;
   padding: 3px;
   gap: 2px;
-  background: var(--kair-soft);
+  background: var(--kair-card);
   border: 1px solid var(--kair-line);
   border-radius: 11px;
 }
 .selg-seg__btn {
   height: 30px;
   padding: 0 14px;
+  appearance: none;
+  background: transparent;
+  border: none;
   border-radius: 8px;
+  font-family: inherit;
   font-size: 12.5px;
   font-weight: 700;
   color: var(--kair-text-2);
   cursor: pointer;
   transition: background var(--kair-t), color var(--kair-t);
 }
+.selg-seg__btn:hover { color: var(--kair-text); }
 .selg-seg__btn.is-on {
-  background: var(--kair-card);
+  background: var(--kair-blue-soft);
   color: var(--kair-blue-text);
-  box-shadow: var(--kair-shadow);
 }
 .selg-seg__btn:focus-visible { outline: 2px solid var(--kair-blue); outline-offset: 2px; }
 
@@ -120,16 +156,23 @@
   color: var(--kair-text);
 }
 .selg-search input::placeholder { color: var(--kair-text-3); }
+/* 📦1203 · Sin el marco del navegador (era un boton gris con borde
+   negro) y con el hover azul de los filtros. */
 .selg-search__x {
   width: 20px;
   height: 20px;
+  appearance: none;
+  background: transparent;
+  border: none;
   border-radius: 6px;
+  font-family: inherit;
   font-size: 16px;
   line-height: 1;
   color: var(--kair-text-3);
   cursor: pointer;
+  transition: background var(--kair-t), color var(--kair-t);
 }
-.selg-search__x:hover { background: var(--kair-soft); color: var(--kair-text); }
+.selg-search__x:hover { background: var(--kair-blue-soft); color: var(--kair-blue-text); }
 
 /* ═══════════════════════════════════════════════════════════════════════
    📦1157 — Desplegables propios de SELECCION: los tres filtros del toolbar
@@ -340,11 +383,39 @@
 /* ═══════════════════════════════════════════════
    Vista Tabla (cap. 6.3 · tabla 17)
    ═══════════════════════════════════════════════ */
+/* 📦1209 · El panel de la tabla es una COLUMNA: la tabla toma el espacio que
+   sobra y el pie (conteo + paginación) queda pegado abajo, SIEMPRE visible.
+   El [hidden] tiene que ganarle al display:flex (si no, el panel del tablero
+   se ve al lado de la tabla). */
+.selg-panel { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.selg-panel[hidden] { display: none; }
+/* El tablero (la otra lente) se desplaza entero. */
+.selg-panel[data-selg-panel="tablero"] { overflow-y: auto; }
+.selg-panel[data-selg-panel="tablero"] > * { flex: 0 0 auto; }
+
 .selg-tablewrap {
   background: var(--kair-card);
   border: 1px solid var(--kair-line);
   border-radius: 16px;
   overflow-x: auto;
+  /* 📦1208 · La TABLA scrollea por dentro (patron de 📦767 · Documentos):
+     con 25 filas la tabla crece sin tope y empuja la paginacion (y el
+     conteo) fuera de la pantalla. Con el tope, la cabecera queda pegada
+     arriba mientras se recorre la lista y los botones de pagina quedan a
+     la vista.
+     📦1209 · El tope son 8 FILAS EXACTAS (lo que pidio el owner): la fila
+     mide --selg-fila-h y la cabecera --selg-cab-h, asi que el alto es el
+     mismo en cualquier ventana (y no un calculo que cambia con la
+     pantalla). Si la ventana es baja, la tabla se achica (flex) antes de
+     que el pie se vaya. */
+  --selg-fila-h: 51px;
+  --selg-cab-h: 41px;
+  --selg-filas: 8;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: calc(var(--selg-cab-h) + (var(--selg-fila-h) * var(--selg-filas)) + 2px);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
   box-shadow: var(--kair-shadow);
 }
 .selg-tablewrap:focus-visible { outline: 2px solid var(--kair-blue); outline-offset: -2px; }
@@ -374,13 +445,19 @@
 .selg-sort { margin-left: 4px; font-size: 9px; color: var(--kair-blue-text); }
 
 .selg-table td {
-  padding: var(--selg-sp-3) var(--selg-sp-4);
+  /* 📦1209 · El aire vertical de la celda es de 8 px (la escala del modulo):
+     con 12 la fila medía 59 y las 8 filas no entraban con el pie a la vista.
+     El horizontal no se toca: el nombre y el correo siguen respirando. */
+  padding: var(--selg-sp-2) var(--selg-sp-4);
   font-size: 12.5px;
   color: var(--kair-text-2);
   border-bottom: 1px solid var(--kair-line-soft);
   vertical-align: middle;
   white-space: nowrap;
 }
+/* 📦1209 · Todas las filas miden lo mismo (el avatar de 34 px + el aire de
+   arriba y abajo): asi "8 filas" es exacto y no una aproximacion. */
+.selg-table tbody td { height: var(--selg-fila-h); }
 .selg-table tbody tr { transition: background var(--kair-t); }
 .selg-table tbody tr:hover { background: var(--kair-soft); }
 .selg-table tbody tr:focus-visible { outline: 2px solid var(--kair-blue); outline-offset: -2px; }
@@ -388,7 +465,10 @@
 
 .selg-num { font-variant-numeric: tabular-nums; }
 
-.selg-asp { display: flex; align-items: center; gap: var(--selg-sp-3); min-width: 230px; }
+/* 📦1209 · La columna del NOMBRE mide una fila y no dos: el nombre va en una
+   sola linea (si no cabe, sale con "…"), asi todas las filas miden lo mismo y
+   "8 filas" es un numero exacto. El ancho tapa el nombre mas largo. */
+.selg-asp { display: flex; align-items: center; gap: var(--selg-sp-3); min-width: 286px; }
 .selg-av {
   width: 34px;
   height: 34px;
@@ -412,12 +492,20 @@
   font-size: 12.5px;
   color: var(--kair-text);
   line-height: 1.3;
-  white-space: normal;
+  /* 📦1209 · UNA linea: el nombre no se parte en dos (una fila = una linea, y
+     asi las 8 filas caben siempre). */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   max-width: 240px;
 }
 .selg-asp__m { display: block; margin-top: 1px; font-size: 11px; color: var(--kair-text-3); }
 
 .selg-contact { display: flex; align-items: center; gap: var(--selg-sp-2); font-variant-numeric: tabular-nums; }
+/* 📦1209 · La regla del expediente (mas abajo) le ponia flex-wrap y un
+   margin-top a la celda del celular de la TABLA: por eso esa celda se partia
+   en tres lineas y la fila crecia. En la tabla es de una linea. */
+.selg-table .selg-contact { flex-wrap: nowrap; margin-top: 0; }
 .selg-contact__tel, .selg-contact__wa {
   display: inline-flex;
   align-items: center;
@@ -474,9 +562,14 @@
 .selg-dots--kb { display: flex; margin-top: var(--selg-sp-3); }
 .selg-dots--kb .selg-dot { width: 16px; height: 16px; font-size: 8px; }
 
+/* 📦1203 · Sin el marco del navegador: solo el icono, y el hover azul
+   de los filtros. */
 .selg-rowmenu {
   width: 30px;
   height: 30px;
+  appearance: none;
+  background: transparent;
+  border: none;
   border-radius: 9px;
   display: inline-flex;
   align-items: center;
@@ -493,6 +586,9 @@
   justify-content: space-between;
   gap: var(--selg-sp-3);
   flex-wrap: wrap;
+  /* 📦1209 · El pie (conteo + paginación) no se encoge nunca: se queda a la
+     vista aunque la tabla se achique. */
+  flex: 0 0 auto;
   margin-top: var(--selg-sp-4);
   padding: var(--selg-sp-3) var(--selg-sp-4);
   font-size: 11.5px;
@@ -518,31 +614,44 @@
 .selg-page.is-on { background: var(--kair-blue); border-color: var(--kair-blue); color: #fff; }
 .selg-page[disabled] { opacity: .45; cursor: not-allowed; }
 
-/* El menú de 3 puntos de la fila */
+/* El menú de 3 puntos de la fila.
+   📦1203 · Es el MISMO menú que el de los filtros: blanco, con borde de
+   linea, sombra de la isla y los items SIN el marco del navegador (antes
+   salian grises, con borde negro, y rompian la coherencia con los filtros).
+   La accion destructiva conserva su rojo y, al pasar el mouse, el rojo
+   suave del sistema. */
 .selg-menu {
   position: fixed;
   z-index: 9999;
   min-width: 170px;
-  padding: 5px;
+  padding: 6px;
   background: var(--kair-card);
   border: 1px solid var(--kair-line);
   border-radius: 12px;
-  box-shadow: 0 14px 30px rgba(20, 33, 61, .14);
+  box-shadow: var(--selg-pop);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 .selg-menu button {
   display: block;
   width: 100%;
-  padding: 8px 10px;
+  padding: 7px 9px;
+  appearance: none;
+  background: transparent;
+  border: none;
   border-radius: 8px;
   text-align: left;
   font-family: inherit;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--kair-text-2);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--kair-text);
   cursor: pointer;
+  transition: background var(--kair-t), color var(--kair-t);
 }
-.selg-menu button:hover { background: var(--kair-soft); color: var(--kair-text); }
+.selg-menu button:hover { background: var(--kair-blue-soft); }
 .selg-menu button.is-danger { color: var(--kair-red-text); }
+.selg-menu button.is-danger:hover { background: var(--kair-red-soft); }
 
 /* ═══════════════════════════════════════════════
    Vista Tablero (cap. 6.5 · tabla 19)
@@ -778,6 +887,10 @@
    Estados (cap. 6.6) y modales
    ═══════════════════════════════════════════════ */
 .selg-estado { display: flex; justify-content: center; padding: 28px 0; }
+/* 📦1209 · El atributo hidden tiene que ganarle al display:flex: sin esto los
+   tres estados (vacio, sin resultados y error) ocupaban 168 px de pantalla
+   aunque estuvieran "ocultos", y empujaban el pie fuera de vista. */
+.selg-estado[hidden] { display: none; }
 .selg-estado__caja {
   max-width: 520px;
   padding: var(--selg-sp-6) var(--selg-sp-5);
@@ -857,6 +970,38 @@
 }
 .selg-confirm__p { margin: 0; font-size: 13px; color: var(--kair-text-2); }
 .selg-imp-prev { margin-top: var(--selg-sp-4); }
+
+/* 📦1205 · El input de archivo: su boton ("Seleccionar archivo") lo pinta el
+   SISTEMA si no se declara, y salia con el marco gris del operativo, rompiendo la
+   coherencia con el resto del modal. Se le da el MISMO patron que el boton fantasma
+   del modulo (.selg-btn--ghost): blanco, borde de linea y hover azul. El input es
+   nativo a proposito: es el que abre el dialogo de archivos del sistema. */
+.selg-file {
+  display: block;
+  width: 100%;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--kair-text-2);
+}
+.selg-file::file-selector-button {
+  appearance: none;
+  margin: 0 10px 0 0;
+  padding: 8px 12px;
+  background: var(--kair-card);
+  border: 1px solid var(--kair-line);
+  border-radius: var(--kair-radius-control);
+  color: var(--kair-text-2);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background var(--kair-t), border-color var(--kair-t), color var(--kair-t);
+}
+.selg-file::file-selector-button:hover {
+  background: var(--kair-blue-soft);
+  border-color: var(--kair-blue);
+  color: var(--kair-blue-text);
+}
 .selg-imp__resumen { margin-bottom: var(--selg-sp-2); font-size: 12.5px; font-weight: 700; color: var(--kair-text-2); }
 .selg-imp__tabla { max-height: 260px; overflow: auto; border: 1px solid var(--kair-line); border-radius: 12px; }
 .selg-imp__tabla .selg-table { min-width: 720px; }

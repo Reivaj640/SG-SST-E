@@ -217,13 +217,15 @@ async function correr(A) {
     // 📦1174 · el canal que lee el informe en PDF
     'leerPruebaPsicoPdf',
     // 📦1175 · los parámetros de aceptación (globales por empresa, versionados)
-    'leerPerfilAceptacion', 'guardarPerfilAceptacion'
+    'leerPerfilAceptacion', 'guardarPerfilAceptacion',
+    // 📦 1206 · el canal que convierte un Excel al texto CSV
+    'leerExcelComoCsv'
   ];
   canales.forEach(function (c) {
     chk(typeof handlers[c] === 'function', 'el canal ' + c + ' está registrado');
   });
-  chk(Object.keys(handlers).length === 16,
-    'el bridge registra exactamente 16 canales (10 + los 4 de 📦1174 + los 2 de 📦1175)',
+  chk(Object.keys(handlers).length === 17,
+    'el bridge registra exactamente 17 canales (10 + los 4 de 📦1174 + los 2 de 📦1175 + el de 📦1206)',
     Object.keys(handlers).length);
 
   // ── 3 · QA-01 · la importación del Apéndice A ────────────────────────

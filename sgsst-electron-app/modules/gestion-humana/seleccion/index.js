@@ -106,7 +106,7 @@ class SeleccionComponent {
 
   async _fetchHtml() {
     try {
-      var r = await fetch('modules/gestion-humana/seleccion/index.html?v=GH-20261209-sel1177');
+      var r = await fetch('modules/gestion-humana/seleccion/index.html?v=GH-20261216-sel1209');
       if (r.ok) return await r.text();
     } catch (e) { console.warn('[Seleccion] fetch HTML falló, usando fallback inline:', e.message); }
     // Fallback inline: los MISMOS contenedores que el archivo HTML declara
@@ -143,7 +143,7 @@ class SeleccionComponent {
         '<select id="selg-estado" class="selg-dd__native" aria-label="Filtrar por estado"><option value="">Todos</option><option value="en_proceso">En proceso</option><option value="contratados">Contratados</option><option value="no_continua">No continúa</option></select>' +
         '<button type="button" class="selg-btn selg-btn--ghost" id="selg-bajas" aria-pressed="false">Dados de baja (0)</button>' +
         '<button type="button" class="selg-btn selg-btn--ghost" id="selg-exportar">Exportar</button>' +
-        '<button type="button" class="selg-btn selg-btn--ghost" id="selg-importar">Importar CSV</button>' +
+        '<button type="button" class="selg-btn selg-btn--ghost" id="selg-importar">Importar hoja</button>' +
         // 📦1175 · Los parametros de aceptacion (emergente: el modal solo
         // aparece cuando el usuario los pide).
         '<button type="button" class="selg-btn selg-btn--ghost" id="selg-perfil" ' +
@@ -257,11 +257,14 @@ class SeleccionComponent {
     var nContratados = k.contratados || 0;
 
     // La ventana de 12 meses la cuenta el helper (una sola vez en el módulo):
-    // los iniciados por su fecha de inicio y los contratados por la fecha en
-    // que se decidió el apto (de ahí sale `aptoEstado`). El que no tenga esa
-    // fecha no entra en la curva, y sin dato la curva dibuja la línea de
+    // los iniciados por el MES DEL PROCESO (📦1207 · la pestaña del archivo;
+    // si no hay, el mes de su fecha de inicio) y los contratados por la fecha
+    // en que se decidió el apto (de ahí sale `aptoEstado`). El que no tenga
+    // esa fecha no entra en la curva, y sin dato la curva dibuja la línea de
     // puntos: nunca un 0 inventado.
-    var iniciados = H.serie12Meses(this.aspirantes, function (a) { return a.fechaInicio; });
+    var iniciados = H.serie12Meses(this.aspirantes, function (a) {
+      return a.periodo || a.fechaInicio;
+    });
     var contratados = H.serie12Meses(this.aspirantes.filter(function (a) {
       return a.aptoEstado === 'contratado';
     }), function (a) { return a.etapas && a.etapas.apto ? a.etapas.apto.fecha : null; });
@@ -371,6 +374,18 @@ class SeleccionComponent {
   // FILTROS Y ORDEN (cap. 6.3)
   // ═══════════════════════════════════════════════════════════════════
 
+  // 📦1207 · El periodo de un Aspirante: el mes del PROCESO, que da la
+  // PESTANA del archivo (columna PERIODO). Si no hay, se usa el mes de su
+  // fecha de inicio (trampa 441: el mes del proceso NO es el mes de la
+  // fecha de inicio).
+  _periodoDe(a) {
+    var p = String((a && a.periodo) || '').trim();
+    if (/^\d{4}-\d{2}$/.test(p)) return p;
+    var f = String((a && a.fechaInicio) || '');
+    if (/^\d{4}-\d{2}/.test(f)) return f.substring(0, 7);
+    return '';
+  }
+
   _mesEnPalabras(periodo) {
     var meses = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
       'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
@@ -421,7 +436,7 @@ class SeleccionComponent {
     var lista = this.aspirantes.slice();
     if (this.periodo && this.periodo !== 'todos') {
       lista = lista.filter(function (a) {
-        return a.fechaInicio && a.fechaInicio.substring(0, 7) === this.periodo;
+        return this._periodoDe(a) === this.periodo;
       }, this);
     }
     if (f.cargo) {
@@ -2213,12 +2228,12 @@ class SeleccionComponent {
     var self = this;
     var html = '<div class="selg-modal-backdrop" id="selg-backdrop">' +
       '<div class="ct-modal selg-modal selg-modal--ancho" role="dialog" aria-modal="true">' +
-        '<div class="ct-modal__head"><div><h2 class="ct-modal__title">Importar CSV de la hoja mensual</h2>' +
-        '<p class="ct-modal__sub">Archivo › Descargar › CSV, o pega el rango copiado</p></div>' +
+        '<div class="ct-modal__head"><div><h2 class="ct-modal__title">Importar la hoja mensual</h2>' +
+        '<p class="ct-modal__sub">Archivo CSV o Excel (.xlsx), o pega el rango copiado</p></div>' +
         '<button class="ct-modal__close" type="button" aria-label="Cerrar">×</button></div>' +
         '<div class="ct-modal__body">' +
-          '<input type="file" id="selg-imp-archivo" accept=".csv,text/csv" />' +
-          '<label class="selg-field"><span>O pega el contenido del CSV</span>' +
+          '<input type="file" id="selg-imp-archivo" class="selg-file" accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" />' +
+          '<label class="selg-field"><span>O pega el contenido del archivo</span>' +
             '<textarea id="selg-imp-texto" rows="5" placeholder="FECHA INICIO;NOMBRE ASPIRANTE;CEDULA;..."></textarea></label>' +
           '<div class="selg-imp-prev" id="selg-imp-prev" hidden></div>' +
         '</div>' +
@@ -2248,19 +2263,44 @@ class SeleccionComponent {
     archivo.onchange = function () {
       var f = archivo.files && archivo.files[0];
       if (!f) return;
-      var lector = new FileReader();
-      lector.onload = function () { texto.value = String(lector.result || ''); };
-      lector.readAsText(f);
+      var nombre = String(f.name || '').toLowerCase();
+      var esExcel = /\.xlsx?$/.test(nombre);
+      if (!esExcel) {
+        var lector = new FileReader();
+        lector.onload = function () { texto.value = String(lector.result || ''); };
+        lector.readAsText(f);
+        return;
+      }
+      // 📦 1206 · Un Excel (.xlsx/.xls) viaja como BYTES: Electron 37 ya
+      // no da la ruta del archivo, asi que el main lo convierte a CSV y el
+      // importador de siempre hace el resto.
+      if (!window.electronAPI || !window.electronAPI.selLeerExcelComoCsv) {
+        self._error('Esta versión de la app todavía no lee Excel: actualiza la aplicación.');
+        return;
+      }
+      var lectorX = new FileReader();
+      lectorX.onload = async function () {
+        var r = await window.electronAPI.selLeerExcelComoCsv({
+          bytes: new Uint8Array(lectorX.result), nombre: f.name
+        });
+        if (!r || !r.success) {
+          self._error((r && r.error && r.error.message) || 'No se pudo leer el archivo de Excel.');
+          return;
+        }
+        texto.value = String((r.data && r.data.csv) || '');
+      };
+      lectorX.onerror = function () { self._error('No se pudo leer el archivo.'); };
+      lectorX.readAsArrayBuffer(f);
     };
 
     botonPrev.onclick = async function () {
       var csv = texto.value;
-      if (!csv.trim()) { self._error('Elige un archivo o pega el contenido del CSV.'); return; }
+      if (!csv.trim()) { self._error('Elige un archivo (CSV o Excel) o pega el contenido.'); return; }
       var r = await window.electronAPI.selImportarCSV({
         empresaId: self.companyName, csv: csv, previsualizar: true
       });
       if (!r || !r.success) {
-        self._error(r && r.error ? r.error.message : 'No se pudo leer el CSV.');
+        self._error(r && r.error ? r.error.message : 'No se pudo leer el archivo.');
         return;
       }
       var d = r.data || {};
@@ -2269,13 +2309,15 @@ class SeleccionComponent {
         (d.filas || []).length + ' filas detectadas · ' + (d.advertencias || []).length + ' advertencias</div>' +
         '<div class="selg-imp__tabla"><table class="selg-table"><thead><tr>' +
           '<th scope="col">Fila</th><th scope="col">Nombre</th><th scope="col">Cédula</th>' +
-          '<th scope="col">Cargo</th><th scope="col">Inicio</th><th scope="col">Apto</th>' +
+          '<th scope="col">Cargo</th><th scope="col">Inicio</th>' +
+          '<th scope="col">Periodo</th><th scope="col">Apto</th>' +
           '<th scope="col">Avisos</th></tr></thead><tbody>' +
         (d.filas || []).map(function (f) {
           var avisos = (d.advertencias || []).filter(function (w) { return w.fila === f.fila; });
           return '<tr><td>' + f.fila + '</td><td>' + self._escHtml(f.nombre || '') + '</td>' +
             '<td>' + self._escHtml(f.cedula || '') + '</td><td>' + self._escHtml(f.cargo || '') + '</td>' +
             '<td>' + self._escHtml(f.fechaInicio || '') + '</td>' +
+            '<td>' + self._escHtml(f.periodo ? self._mesEnPalabras(f.periodo) : '—') + '</td>' +
             '<td>' + self._escHtml(f.aptoEstado === 'contratado' ? 'CONTRATADO'
               : (f.aptoEstado === 'puntaje' ? String(f.aptoPuntaje) : '—')) + '</td>' +
             '<td>' + self._escHtml(avisos.map(function (w) { return w.mensaje; }).join(' ')) + '</td></tr>';
@@ -2289,7 +2331,7 @@ class SeleccionComponent {
         empresaId: self.companyName, csv: texto.value
       });
       if (!r || !r.success) {
-        self._error(r && r.error ? r.error.message : 'No se pudo importar el CSV.');
+        self._error(r && r.error ? r.error.message : 'No se pudo importar el archivo.');
         return;
       }
       cerrar();
@@ -2796,7 +2838,7 @@ class SeleccionComponent {
           '<p class="selg-estado__p">Crea el primero o importa la pestaña mensual de la hoja "PROCESO DE SELECCION".</p>' +
           '<div class="selg-estado__cta">' +
             '<button type="button" class="selg-btn selg-btn--primary" data-selg-cta="nuevo">+ Nuevo aspirante</button>' +
-            '<button type="button" class="selg-btn selg-btn--ghost" data-selg-cta="importar">Importar CSV de la hoja mensual</button>' +
+            '<button type="button" class="selg-btn selg-btn--ghost" data-selg-cta="importar">Importar la hoja mensual</button>' +
           '</div>' +
         '</div>';
       }
@@ -3166,8 +3208,9 @@ class SeleccionComponent {
   // ── Abrir, cerrar y posicionar ──────────────────────────────────────────
 
   /** El scroller que puede recortar el menú: el cuerpo del modal o el primer
-   *  ancestro con overflow-y de scroll. `.selg-wrap` NO es un scroller (el
-   *  scroll es de `.main-canvas`), así que no se puede fijar por clase. */
+   *  ancestro con overflow-y de scroll. Desde el 📦1208 `.selg-wrap` ES un
+   *  scroller (el wrapper de scroll del módulo), así que el menú del toolbar
+   *  se mide contra él: si no cabe hacia abajo, se abre hacia arriba. */
   _scrollerSelg(dd) {
     var enModal = dd.closest('.ct-modal__body');
     if (enModal) return enModal;
@@ -3218,6 +3261,14 @@ class SeleccionComponent {
       // espacio de verdad.
       menu.classList.remove('selg-dd__menu--up');
       menu.style.position = 'fixed';
+      // 📦1204 · Suelto del scroller, el "100%" del min-width ya no es
+      // el del campo: es el de la VENTANA (y el min-width le gana al
+      // max-width), así que el menú se ponía del ancho de la pantalla y se
+      // salía de ella. Se le fija aquí el ancho que ya tenía (medido con
+      // el menú en su sitio), para que se vea igual que cuando no se suelta.
+      menu.style.minWidth = '0px';
+      menu.style.width = mAncho + 'px';
+      menu.style.maxWidth = 'none';
       var vh = window.innerHeight;
       var top;
       if (vh - tRect.bottom - 8 >= mAlto) top = tRect.bottom + 6;
@@ -3242,7 +3293,7 @@ class SeleccionComponent {
   }
 
   /** Devuelve el menú a su posición normal (dentro de su scroller) y limpia
-   *  los estilos inline de posición. */
+   *  los estilos inline de posición y de ancho. */
   _resetMenuPosSelg(menu) {
     if (!menu) return;
     menu.style.position = '';
@@ -3250,6 +3301,11 @@ class SeleccionComponent {
     menu.style.bottom = '';
     menu.style.left = '';
     menu.style.right = '';
+    // 📦1204 · También el ancho: si no, el menú se llevía el del
+    // menú suelto de la apertura anterior.
+    menu.style.width = '';
+    menu.style.minWidth = '';
+    menu.style.maxWidth = '';
     menu.classList.remove('selg-dd__menu--up');
   }
 

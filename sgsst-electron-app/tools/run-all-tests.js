@@ -64,7 +64,12 @@ for (const t of tests) {
     const out = execFileSync(ELECTRON, [path.join(APP, 'main', t)], {
       env: Object.assign({}, process.env, { ELECTRON_RUN_AS_NODE: '1' }),
       stdio: ['ignore', 'pipe', 'pipe'],
-      timeout: 120000,
+      // 📦1209 · 5 minutos: el test grande del seguimiento de seleccion
+      // corre la suite 44 veces (una por mordida) y con la maquina cargada
+      // se pasa de los 2 minutos: el runner lo cortaba y quedaba como FALLA
+      // aunque el test imprimiera 333/333. El limite es del runner, no del
+      // producto.
+      timeout: 300000,
       encoding: 'utf8'
     });
     const ms = Date.now() - ini;

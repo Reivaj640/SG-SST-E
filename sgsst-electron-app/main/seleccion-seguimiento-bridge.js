@@ -229,6 +229,31 @@ function _fechaCortaIso(valor, anio) {
   return y + '-' + String(mm).padStart(2, '0') + '-' + String(d).padStart(2, '0');
 }
 
+// 📦1207 · El PERIODO de una fila o de un Aspirante: "YYYY-MM".
+//
+// El periodo es el mes del PROCESO: lo da la PESTANA del archivo de Excel
+// (la columna PERIODO que arma el conversor). Si no hay periodo, se usa el
+// mes de la fecha de inicio (trampa 441: son dos cosas distintas).
+function _periodoValido(valor) {
+  var s = String(valor == null ? '' : valor).trim();
+  var m = s.match(/^(\d{4})-(\d{2})$/);
+  if (!m) return '';
+  var mm = parseInt(m[2], 10);
+  if (mm < 1 || mm > 12) return '';
+  return m[1] + '-' + m[2];
+}
+
+// El periodo de un Aspirante: el de la pestana del archivo y, si no hay, el
+// mes de su fecha de inicio.
+function _periodoDeAspirante(a) {
+  if (!a) return '';
+  var p = _periodoValido(a.periodo);
+  if (p) return p;
+  var f = String(a.fechaInicio || '');
+  if (/^\d{4}-\d{2}/.test(f)) return f.substring(0, 7);
+  return '';
+}
+
 function _diasEntre(desdeIso, hastaIso) {
   var a = Date.parse(desdeIso + 'T00:00:00Z');
   var b = Date.parse(hastaIso + 'T00:00:00Z');
@@ -329,6 +354,9 @@ function _rowToAspirante(row) {
     correo: row.correo,
     cargo: row.cargo,
     fechaInicio: row.fecha_inicio,
+    // 📦1207 · El mes del proceso (la pestana del archivo). Si no hay, el
+    // filtro usa el mes de la fecha de inicio.
+    periodo: row.periodo || null,
     etapas: base,
     aptoEstado: row.apto_estado || 'pendiente',
     aptoPuntaje: row.apto_puntaje == null ? null : row.apto_puntaje,
@@ -520,10 +548,8 @@ function _validarAspirante(datos, opciones) {
 function _periodoPorDefecto(aspirantes) {
   var meses = {};
   (aspirantes || []).forEach(function (a) {
-    if (a.fechaInicio && /^\d{4}-\d{2}/.test(a.fechaInicio)) {
-      var p = a.fechaInicio.substring(0, 7);
-      meses[p] = true;
-    }
+    var p = _periodoDeAspirante(a);
+    if (p) meses[p] = true;
   });
   var lista = Object.keys(meses).sort();
   return lista.length ? lista[lista.length - 1] : null;
@@ -532,9 +558,8 @@ function _periodoPorDefecto(aspirantes) {
 function _periodosDisponibles(aspirantes) {
   var set = {};
   (aspirantes || []).forEach(function (a) {
-    if (a.fechaInicio && /^\d{4}-\d{2}/.test(a.fechaInicio)) {
-      set[a.fechaInicio.substring(0, 7)] = true;
-    }
+    var p = _periodoDeAspirante(a);
+    if (p) set[p] = true;
   });
   return Object.keys(set).sort().reverse();
 }
@@ -546,13 +571,13 @@ function _kpis(aspirantes, periodo) {
     mes = lista;
   } else if (periodo) {
     mes = lista.filter(function (a) {
-      return a.fechaInicio && a.fechaInicio.substring(0, 7) === periodo;
+      return _periodoDeAspirante(a) === periodo;
     });
   } else {
     var porDefecto = _periodoPorDefecto(lista);
     if (porDefecto) {
       mes = lista.filter(function (a) {
-        return a.fechaInicio && a.fechaInicio.substring(0, 7) === porDefecto;
+        return _periodoDeAspirante(a) === porDefecto;
       });
     }
   }
@@ -601,7 +626,7 @@ function _filtrar(aspirantes, filtros) {
 
   if (f.periodo && f.periodo !== 'todos' && f.periodo !== 'TODOS') {
     lista = lista.filter(function (a) {
-      return a.fechaInicio && a.fechaInicio.substring(0, 7) === f.periodo;
+      return _periodoDeAspirante(a) === f.periodo;
     });
   }
   if (f.cargo) {
@@ -678,10 +703,11 @@ function _guardarAspirante(a) {
   if (!db) return;
   db.prepare(
     'UPDATE sel_aspirantes SET nombre = ?, cedula = ?, celular = ?, correo = ?, cargo = ?, ' +
-    'fecha_inicio = ?, etapas = ?, apto_estado = ?, apto_puntaje = ?, proximo_contacto = ?, ' +
+    'fecha_inicio = ?, periodo = ?, etapas = ?, apto_estado = ?, apto_puntaje = ?, proximo_contacto = ?, ' +
     'observacion = ?, etiquetas = ?, updated_at = ? WHERE id = ?'
   ).run(
     a.nombre, a.cedula, a.celular, a.correo, a.cargo, a.fechaInicio,
+    a.periodo == null ? null : String(a.periodo),
     JSON.stringify(a.etapas), a.aptoEstado,
     a.aptoPuntaje == null ? null : parseInt(a.aptoPuntaje, 10),
     a.proximoContacto, a.observacion, JSON.stringify(a.etiquetas || []),
@@ -798,7 +824,10 @@ function _normalizarEncabezado(h) {
 }
 
 var CLAVES_CSV = {
-  fechaInicio: ['fechainicio'],
+  // 📦 1206 · La hoja del cliente se llama "FECHA INICIO TRAMITE":
+  // sin estas alias la columna de la fecha NO se reconoce y el importador
+  // omite todas las filas ("Fecha de inicio inválida").
+  fechaInicio: ['fechainicio', 'fechainiciotramite', 'fechainicioproceso'],
   nombre: ['nombreaspirante', 'nombre', 'aspirante'],
   cedula: ['cedula'],
   celular: ['celular', 'telefono', 'movil'],
@@ -808,7 +837,10 @@ var CLAVES_CSV = {
   entrevista: ['entrevista'],
   apto: ['apto'],
   estado: ['estado'],
-  observacion: ['observacion']
+  observacion: ['observacion'],
+  // 📦1207 · El PERIODO lo arma el conversor de Excel con el mes de la
+  // PESTANA: es el mes del proceso, no el de la fecha de inicio.
+  periodo: ['periodo']
 };
 
 // Mapea una fila del CSV al objeto de destino (cap. 8.2).
@@ -819,8 +851,12 @@ function _mapearFila(csv, indice, advertencias, contexto) {
     d[clave] = idx == null ? '' : String(csv[idx] == null ? '' : csv[idx]).trim();
   });
 
+  // 📦1207 · El PERIODO (la pestana del archivo) manda sobre el mes de la
+  // fecha de inicio: es el mes del PROCESO.
+  var periodo = _periodoValido(d.periodo);
+
   var fecha = _fechaIso(d.fechaInicio);
-  if (!fecha) {
+  if (!fecha && !periodo) {
     advertencias.push({
       fila: contexto.numeroFila,
       campo: 'FECHA INICIO',
@@ -829,6 +865,17 @@ function _mapearFila(csv, indice, advertencias, contexto) {
     });
     return null;
   }
+  if (!fecha) {
+    // 📦1207 · Sin fecha de inicio pero con periodo (la pestana): la fila
+    // ENTRA igual. La fecha de inicio es un dato de la persona, no del mes.
+    advertencias.push({
+      fila: contexto.numeroFila,
+      campo: 'FECHA INICIO',
+      mensaje: 'La fila no trae fecha de inicio válida: se importa con la fecha vacía (el mes lo da la pestaña del archivo).',
+      omite: false
+    });
+  }
+  if (!periodo && fecha) periodo = fecha.substring(0, 7);
 
   var cedula = _soloDigitos(d.cedula);
   if (!cedula) {
@@ -887,7 +934,7 @@ function _mapearFila(csv, indice, advertencias, contexto) {
   }
 
   // ── ESTADO: dd-mm al año de la pestaña (o al año de la fila) ───────────
-  var anio = contexto.anioPestana || String(fecha).substring(0, 4);
+  var anio = contexto.anioPestana || periodo.substring(0, 4);
   var proximoContacto = _fechaCortaIso(d.estado, anio);
   if (d.estado && !proximoContacto) {
     advertencias.push({
@@ -1005,6 +1052,7 @@ function _mapearFila(csv, indice, advertencias, contexto) {
       correo: correo,
       cargo: cargo,
       fechaInicio: fecha,
+      periodo: periodo,
       etapas: etapas,
       aptoEstado: aptoEstado,
       aptoPuntaje: aptoPuntaje,
@@ -1422,6 +1470,7 @@ function _handlerImportarSeleccionCSV(payload) {
           cedula: item.datos.cedula,
           cargo: item.datos.cargo,
           fechaInicio: item.datos.fechaInicio,
+          periodo: item.datos.periodo,
           aptoEstado: item.datos.aptoEstado,
           aptoPuntaje: item.datos.aptoPuntaje,
           proximoContacto: item.datos.proximoContacto,
@@ -1467,6 +1516,9 @@ function _handlerImportarSeleccionCSV(payload) {
         a.proximoContacto = d.proximoContacto;
         a.observacion = d.observacion;
         a.etiquetas = d.etiquetas;
+        // 📦1207 · El mes del proceso lo da la pestana del archivo: si la
+        // fila trae PERIODO, el Aspirante pasa a ese mes.
+        if (d.periodo) a.periodo = d.periodo;
         // Solo mueve una etapa HACIA adelante (cap. 8.4).
         SELECCION_ETAPAS.forEach(function (e) {
           var nueva = d.etapas[e];
@@ -1492,34 +1544,38 @@ function _handlerImportarSeleccionCSV(payload) {
       var id = _newId('sel_');
       db.prepare(
         'INSERT INTO sel_aspirantes (id, empresa_id, nombre, cedula, celular, correo, cargo, ' +
-        'fecha_inicio, etapas, apto_estado, apto_puntaje, proximo_contacto, observacion, ' +
-        'etiquetas, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        'fecha_inicio, periodo, etapas, apto_estado, apto_puntaje, proximo_contacto, observacion, ' +
+        'etiquetas, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
       ).run(
         id, empresa.id, d.nombre, d.cedula, d.celular, d.correo, d.cargo, d.fechaInicio,
+        d.periodo || null,
         JSON.stringify(d.etapas), d.aptoEstado, d.aptoPuntaje, d.proximoContacto,
         d.observacion, JSON.stringify(d.etiquetas), ahora, ahora
       );
 
       // Los 6 eventos del import (cap. 4.5 + Apéndice B).
-      _crearEvento(id, 'alta', null, d.fechaInicio, 'Alta desde el import', 'import');
+      // 📦1207 · Una fila sin fecha de inicio (la pestana si la da) no tiene
+      // fecha para el evento: se registra con la fecha de hoy.
+      var fechaEvento = d.fechaInicio || _hoyIso();
+      _crearEvento(id, 'alta', null, fechaEvento, 'Alta desde el import', 'import');
       if (d.etapas.contacto.estado === 'realizado') {
-        _crearEvento(id, 'etapa', 'contacto', d.etapas.contacto.fecha,
+        _crearEvento(id, 'etapa', 'contacto', d.etapas.contacto.fecha || fechaEvento,
           'Derivado del import', 'import');
       }
       if (d.etapas.pruebas.estado === 'realizado') {
-        _crearEvento(id, 'etapa', 'pruebas', d.etapas.pruebas.fecha,
+        _crearEvento(id, 'etapa', 'pruebas', d.etapas.pruebas.fecha || fechaEvento,
           d.etapas.pruebas.resultado || 'REALIZADO', 'import');
       }
       if (d.etapas.entrevista.estado === 'realizado') {
-        _crearEvento(id, 'etapa', 'entrevista', d.etapas.entrevista.fecha,
+        _crearEvento(id, 'etapa', 'entrevista', d.etapas.entrevista.fecha || fechaEvento,
           d.etapas.entrevista.resultado || 'REALIZADO', 'import');
       }
       if (d.etapas.apto.estado !== 'pendiente') {
-        _crearEvento(id, 'etapa', 'apto', d.etapas.apto.fecha,
+        _crearEvento(id, 'etapa', 'apto', d.etapas.apto.fecha || fechaEvento,
           d.etapas.apto.resultado || 'CONTRATADO', 'import');
       }
       if (d.etapas.examenes.estado === 'programado') {
-        _crearEvento(id, 'etapa', 'examenes', d.etapas.examenes.fecha,
+        _crearEvento(id, 'etapa', 'examenes', d.etapas.examenes.fecha || fechaEvento,
           d.etapas.examenes.resultado || 'EXA', 'import');
       }
       creados++;
@@ -2167,11 +2223,342 @@ async function _handlerLeerPruebaPsicoPdf(payload) {
 }
 
 // ═══════════════════════════════════════════════════════════════════
+// 📦 1206 · EXCEL -> CSV: el importador tambien lee .xlsx/.xls
+// ═══════════════════════════════════════════════════════════════════
+//
+// El Excel se convierte al MISMO texto CSV que el importador ya sabe leer,
+// para que el importador NO cambie: la persona ve el contenido en el area
+// de texto y lo revisa antes de importar (igual que con el CSV).
+//
+// Electron 37 ya no da la ruta del archivo en el renderer (File.path se fue),
+// asi que el renderer manda los BYTES y el main los convierte aqui.
+
+// El formato de celda de Excel (numFmt) dice si la celda es una fecha y si
+// trae anio. Se decide por el FORMATO y no por el texto: asi el resultado no
+// depende de como este regionalizado el Excel de quien lo abrio.
+function _analizarFormatoFecha(z) {
+  if (!z) return null;
+  var s = String(z).replace(/"[^"]*"/g, '').replace(/\[[^\]]*\]/g, '');
+  if (/^general$/i.test(s.trim())) return null;
+  var tokes = (s.match(/[dmy]/gi) || []).map(function (t) { return t.toLowerCase(); });
+  if (!tokes.length) return null;
+  var tieneDia = tokes.indexOf('d') !== -1;
+  var tieneAnio = tokes.indexOf('y') !== -1;
+  var tieneMes = tokes.indexOf('m') !== -1;
+  if (!tieneDia || (!tieneMes && !tieneAnio)) return null;
+  return { tieneAnio: tieneAnio };
+}
+
+// El serial de Excel -> { y, m, d }. El serial es un dia, no una marca de
+// tiempo: se lee con SSF, que NO depende del huso horario de la maquina.
+function _fechaDesdeSerial(serial) {
+  try {
+    var d = xlsx.SSF.parse_date_code(serial);
+    if (d && d.y) return { y: d.y, m: d.m, d: d.d };
+  } catch (e) { /* sin SSF: se devuelve null */ }
+  return null;
+}
+
+// La celda -> el texto que el importador ya sabe leer:
+//   · una fecha -> dd/mm/aaaa (o dd-mm si el formato no trae anio, como la
+//     columna ESTADO, que el importador espera en dd-mm).
+//   · cualquier otra cosa -> el texto que se VE en la celda (es lo mismo que
+//     Excel escribe en su "Guardar como CSV").
+function _textoCeldaExcel(celda, esEstado) {
+  if (!celda) return '';
+  var formato = _analizarFormatoFecha(celda.z);
+  if (formato && celda.t === 'n' && typeof celda.v === 'number') {
+    var f = _fechaDesdeSerial(celda.v);
+    if (f) {
+      var dd = String(f.d).padStart(2, '0');
+      var mm = String(f.m).padStart(2, '0');
+      if (esEstado) return dd + '-' + mm;
+      if (!formato.tieneAnio) return dd + '-' + mm;
+      return dd + '/' + mm + '/' + f.y;
+    }
+  }
+  if (celda.w != null) return String(celda.w);
+  if (celda.v == null) return '';
+  if (celda.t === 'b') return celda.v ? 'SI' : 'NO';
+  return String(celda.v);
+}
+
+// El rango usado de la hoja (filas y columnas con contenido).
+function _rangoDeHoja(hoja) {
+  if (!hoja || !hoja['!ref']) return null;
+  try { return xlsx.utils.decode_range(hoja['!ref']); } catch (e) { return null; }
+}
+
+// Una fila de la hoja como arreglo de textos.
+function _filaDeHoja(hoja, filaNum, rango, colEstado) {
+  var out = [];
+  for (var c = rango.s.c; c <= rango.e.c; c++) {
+    var direccion = xlsx.utils.encode_cell({ r: filaNum, c: c });
+    var esEstado = colEstado != null && (c - rango.s.c) === colEstado;
+    out.push(_textoCeldaExcel(hoja[direccion], esEstado));
+  }
+  return out;
+}
+
+// Cuantas columnas del seguimiento reconoce una fila de encabezado.
+function _columnasReconocidas(fila) {
+  var indice = {};
+  CLAVES_CSV_LOOKUP(indice, fila);
+  return Object.keys(indice).length;
+}
+
+// Las hojas del archivo que SI son la hoja del seguimiento, con la fila de su
+// encabezado. Un archivo puede traer una hoja por mes (OCTUBRE, NOVIEMBRE...):
+// se toman TODAS, en el orden del archivo.
+//
+// Para que una hoja cuente tiene que reconocer la CEDULA y al menos otra
+// columna del seguimiento: asi una hoja suelta (una portada, un resumen) no
+// se cuela en la importacion.
+function _hojasDelSeguimiento(wb) {
+  var salida = [];
+  var nombres = wb.SheetNames || [];
+  for (var i = 0; i < nombres.length; i++) {
+    var hoja = wb.Sheets[nombres[i]];
+    var rango = _rangoDeHoja(hoja);
+    if (!rango) continue;
+    var ultimo = Math.min(rango.e.r, rango.s.r + 24);
+    var mejorFila = -1;
+    var mejorN = 0;
+    for (var r = rango.s.r; r <= ultimo; r++) {
+      var n = _columnasReconocidas(_filaDeHoja(hoja, r, rango, null));
+      if (n > mejorN) { mejorN = n; mejorFila = r; }
+    }
+    if (mejorFila < 0) continue;
+    var indice = {};
+    CLAVES_CSV_LOOKUP(indice, _filaDeHoja(hoja, mejorFila, rango, null));
+    if (indice.cedula == null || mejorN < 2) continue;
+    salida.push({
+      hoja: nombres[i],
+      filaEncabezado: mejorFila,
+      rango: rango,
+      colEstado: indice.estado != null ? indice.estado : null
+    });
+  }
+  return salida;
+}
+
+// De donde sale cada columna de la salida en esta hoja: por el NOMBRE de la
+// columna y no por la posicion (las hojas del cliente pueden tener las
+// columnas en otro orden).
+function _mapaDeColumnas(encabezadoSalida, encabezadoHoja) {
+  var mapa = [];
+  for (var i = 0; i < encabezadoSalida.length; i++) {
+    var destino = _normalizarEncabezado(encabezadoSalida[i]);
+    var origen = -1;
+    for (var j = 0; j < encabezadoHoja.length; j++) {
+      if (_normalizarEncabezado(encabezadoHoja[j]) === destino) { origen = j; break; }
+    }
+    mapa.push(origen);
+  }
+  return mapa;
+}
+
+// Un campo de CSV: entre comillas si trae separador, coma, comilla o salto
+// de linea (el parser del importador respeta las comillas dobles).
+//
+// OJO: el puente ya tenia un _csvCampo (el del EXPORTADOR): este es otro
+// (_csvCampoExcel) para no cambiarle el comportamiento al exportador.
+function _csvCampoExcel(valor) {
+  var s = String(valor == null ? '' : valor);
+  s = s.split('\r\n').join('\n').split('\r').join('\n');
+  if (/[;",\n]/.test(s) || s !== s.trim()) {
+    return '"' + s.split('"').join('""') + '"';
+  }
+  return s;
+}
+
+// 📦1207 · El mes de una PESTANA: "OCTUBRE" -> 10, "DICIEMBRE" -> 12.
+// Tambien acepta la abreviatura de tres letras ("OCT", "DIC"). Si el nombre
+// de la hoja NO es un mes, la hoja no tiene periodo: sus filas usan el mes
+// de su fecha de inicio.
+function _mesDeNombre(nombre) {
+  var s = _normalizarEncabezado(nombre);
+  if (!s) return 0;
+  var meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
+    'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  for (var i = 0; i < 12; i++) {
+    if (s === meses[i]) return i + 1;
+  }
+  for (var j = 0; j < 12; j++) {
+    if (s.length >= 3 && s.substring(0, 3) === meses[j].substring(0, 3)) return j + 1;
+  }
+  return 0;
+}
+
+// El anio que mas se repite en un grupo de fechas.
+function _anioMasComun(conteo) {
+  var claves = Object.keys(conteo || {}).sort();
+  if (!claves.length) return '';
+  var mejor = claves[0];
+  for (var i = 0; i < claves.length; i++) {
+    if (conteo[claves[i]] > conteo[mejor]) mejor = claves[i];
+  }
+  return mejor;
+}
+
+// 📦1207 · El PERIODO de cada hoja: el mes de la PESTANA con el anio de las
+// fechas de esa hoja.
+//
+// El mes lo da el nombre de la hoja (OCTUBRE -> 10) y el anio, el de las
+// fechas que trae esa hoja (el que mas se repite). Si la hoja no trae
+// ninguna fecha, se usa el anio del archivo. Si el nombre no es un mes, la
+// hoja NO tiene periodo y sus filas usan el mes de su fecha de inicio.
+function _periodosDeHojas(wb, hojas) {
+  var conteoArchivo = {};
+  var conteoHoja = [];
+  for (var i = 0; i < hojas.length; i++) {
+    var h = hojas[i];
+    var hoja = wb.Sheets[h.hoja];
+    var c = {};
+    for (var r = h.filaEncabezado + 1; r <= h.rango.e.r; r++) {
+      var fila = _filaDeHoja(hoja, r, h.rango, h.colEstado);
+      for (var k = 0; k < fila.length; k++) {
+        var t = String(fila[k] || '');
+        if (!/\d{1,2}[-/]\d{1,2}[-/]\d{4}/.test(t)) continue;
+        var iso = _fechaIso(t);
+        if (!iso) continue;
+        var y = iso.substring(0, 4);
+        c[y] = (c[y] || 0) + 1;
+        conteoArchivo[y] = (conteoArchivo[y] || 0) + 1;
+      }
+    }
+    conteoHoja.push(c);
+  }
+  var anioArchivo = _anioMasComun(conteoArchivo);
+  var salida = [];
+  for (var j = 0; j < hojas.length; j++) {
+    var mes = _mesDeNombre(hojas[j].hoja);
+    if (!mes) { salida.push(''); continue; }
+    var anio = _anioMasComun(conteoHoja[j]) || anioArchivo;
+    salida.push(anio ? anio + '-' + String(mes).padStart(2, '0') : '');
+  }
+  return salida;
+}
+
+// El Excel -> el texto CSV que el importador ya lee.
+//
+// 📦1206 · El archivo del cliente trae una hoja por mes (OCTUBRE,
+// NOVIEMBRE, DICIEMBRE): se toman todas y se pegan en un solo texto, con el
+// encabezado de la primera. Las columnas se emparejan por NOMBRE, no por
+// posicion, para que una hoja con las columnas en otro orden no se
+// descoloque.
+function _excelACsv(wb) {
+  var hojas = _hojasDelSeguimiento(wb);
+  if (!hojas.length) {
+    return {
+      error: 'No se encontró en el archivo la hoja del seguimiento (CEDULA, ' +
+        'NOMBRE ASPIRANTE, FECHA INICIO...).'
+    };
+  }
+  var primera = hojas[0];
+  var encabezado = _filaDeHoja(wb.Sheets[primera.hoja], primera.filaEncabezado, primera.rango, null);
+
+  // 📦1207 · El PERIODO de cada hoja (el mes de la PESTANA). El conversor lo
+  // escribe como una columna mas: asi el importador sabe en que mes esta
+  // cada proceso, aunque la fila NO traiga fecha de inicio.
+  var periodos = _periodosDeHojas(wb, hojas);
+  var hayPeriodo = periodos.some(function (p) { return !!p; });
+
+  // El ancho lo define el ENCABEZADO: las columnas sin nombre (y lo que
+  // haya escrito a la derecha de la tabla) no son parte de la hoja del
+  // seguimiento y no se pasan al importador.
+  var ancho = 0;
+  for (var a = encabezado.length - 1; a >= 0; a--) {
+    if (String(encabezado[a] || '').trim()) { ancho = a + 1; break; }
+  }
+
+  var filas = [];
+  var cabecera = encabezado.slice(0, ancho);
+  if (hayPeriodo) cabecera = cabecera.concat(['PERIODO']);
+  filas.push(cabecera);
+
+  for (var i = 0; i < hojas.length; i++) {
+    var h = hojas[i];
+    var hoja = wb.Sheets[h.hoja];
+    if ((h.rango.e.r - h.rango.s.r) > 5000 || (h.rango.e.c - h.rango.s.c) > 200) {
+      return { error: 'La hoja "' + h.hoja + '" es demasiado grande para importarla.' };
+    }
+    var encabezadoHoja = _filaDeHoja(hoja, h.filaEncabezado, h.rango, null);
+    var mapa = _mapaDeColumnas(encabezado, encabezadoHoja);
+    for (var r = h.filaEncabezado + 1; r <= h.rango.e.r; r++) {
+      var fila = _filaDeHoja(hoja, r, h.rango, h.colEstado);
+      var linea = [];
+      var vacia = true;
+      for (var c = 0; c < ancho; c++) {
+        var valor = mapa[c] >= 0 ? fila[mapa[c]] : '';
+        linea.push(valor);
+        if (String(valor || '').trim()) vacia = false;
+      }
+      if (hayPeriodo) linea.push(periodos[i] || '');
+      if (!vacia) filas.push(linea);
+    }
+  }
+  var lineas = filas.map(function (f) {
+    return f.map(_csvCampoExcel).join(';');
+  });
+  return {
+    csv: lineas.join('\r\n'),
+    hoja: hojas[0].hoja,
+    hojas: hojas.map(function (h2) { return h2.hoja; }),
+    filas: lineas.length - 1
+  };
+}
+
+// 📦 1206 · Convierte un Excel (.xlsx/.xls) al texto CSV del importador.
+// NO registra nada: devuelve el texto para que la persona lo revise antes de
+// importar (el renderer lo pone en el area de texto del modal).
+function _handlerLeerExcelComoCsv(payload) {
+  var p = payload || {};
+  var bytes = p.bytes;
+  if (!bytes || !bytes.length) {
+    _log('IMPORT', 'ERROR', 'sin archivo de excel');
+    return _err('INVALID_INPUT', 'No llegó el archivo de Excel.');
+  }
+  var buf = Buffer.from(bytes);
+  if (buf.length > 40 * 1024 * 1024) {
+    _log('IMPORT', 'ERROR', 'excel muy grande');
+    return _err('INVALID_INPUT', 'El archivo es demasiado grande (máximo 40 MB).');
+  }
+  var lib = xlsx;
+  if (!lib) {
+    // Respaldo: si el puente se registro sin la libreria (instalacion rareta),
+    // se busca aqui. El conversor usa la variable del modulo.
+    try { lib = require('xlsx'); xlsx = lib; } catch (e) { lib = null; }
+  }
+  if (!lib) {
+    _log('IMPORT', 'ERROR', 'xlsx no disponible');
+    return _err('XLSX_NOT_AVAILABLE',
+      'La lectura de Excel no está disponible en esta instalación.');
+  }
+  var wb;
+  try {
+    wb = lib.read(buf, { type: 'buffer', cellDates: false, cellStyles: true });
+  } catch (e) {
+    _log('IMPORT', 'ERROR', 'excel ilegible: ' + e.message);
+    return _err('XLSX_INVALID', 'No se pudo leer el archivo de Excel: ' + e.message);
+  }
+  var r = _excelACsv(wb);
+  if (r.error) {
+    _log('IMPORT', 'ERROR', r.error);
+    return _err('XLSX_SIN_HOJA', r.error);
+  }
+  var leidas = (r.hojas && r.hojas.length) ? r.hojas.join(', ') : r.hoja;
+  _log('IMPORT', 'OK', 'excel convertido · ' + leidas + ' · ' + r.filas + ' filas');
+  return _ok({ csv: r.csv, hoja: r.hoja, hojas: r.hojas || [r.hoja], filas: r.filas });
+}
+
+// ═══════════════════════════════════════════════════════════════════
 // REGISTRO DE LOS CANALES (cap. 5)
 // ═══════════════════════════════════════════════════════════════════
 
 var fs = null;
 var path = null;
+var xlsx = null;
 
 function _canales() {
   return [
@@ -2184,6 +2571,9 @@ function _canales() {
     ['setProximoContacto', _handlerSetProximoContacto],
     ['agregarObservacion', _handlerAgregarObservacion],
     ['importarSeleccionCSV', _handlerImportarSeleccionCSV],
+    // 📦 1206 · Convierte un Excel (.xlsx/.xls) al texto CSV del
+    // importador. NO registra nada: solo devuelve el texto para revisarlo.
+    ['leerExcelComoCsv', _handlerLeerExcelComoCsv],
     ['exportarSeleccionCSV', _handlerExportarSeleccionCSV],
     // 📦1174 · La prueba psicotécnica y el cierre del proceso.
     ['guardarPruebaPsico', _handlerGuardarPruebaPsico],
@@ -2202,6 +2592,7 @@ function registerSeleccionSeguimientoHandlers(app, deps) {
   _app = app || null;
   try { fs = require('fs'); } catch (e) { fs = null; }
   try { path = require('path'); } catch (e) { path = null; }
+  try { xlsx = require('xlsx'); } catch (e) { xlsx = null; }
 
   if (!registerSeleccionSeguimientoHandlers._ipcMain) {
     throw new Error('ipcMain no configurado. Usar registerSeleccionSeguimientoHandlers.init(ipcMain) primero.');
