@@ -179,7 +179,7 @@ function crearDb() {
 
 function filaAspirante(id) {
     const etapas = {};
-    ['memo', 'contacto', 'pruebas', 'entrevista', 'apto', 'examenes', 'contratacion'].forEach(function (e) {
+    ['memo', 'entrevista', 'pruebas', 'apto', 'examenes', 'contratacion'].forEach(function (e) {
         etapas[e] = { estado: 'pendiente', fecha: null, resultado: null, nota: null };
     });
     return {

@@ -29,6 +29,11 @@ var SELG_MESES_F = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
 var SELG_CHEVRON = '<svg class="selg-dd__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>';
 var SELG_ICO_CAL = '<svg class="selg-dd__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>';
 
+// 📦1210 · El flujo del proceso: 6 etapas. El paso 2 es PROGRAMAR LA
+// ENTREVISTA (la etapa "Por contactar" dejo de existir: decision del
+// owner, 16-dic-2026). Tablero, tabla, modal y expediente usan ESTA lista.
+var ETAPAS_FLUJO = ['memo', 'entrevista', 'pruebas', 'apto', 'examenes', 'contratacion'];
+
 // 📦1175 · La AYUDA de cada criterio: qué mide, qué espera y qué pasa
 // si el dato no viene. Es emergente (un "?" que despliega el texto
 // debajo del campo), no una sección permanente: el modal es largo y
@@ -106,7 +111,7 @@ class SeleccionComponent {
 
   async _fetchHtml() {
     try {
-      var r = await fetch('modules/gestion-humana/seleccion/index.html?v=GH-20261216-sel1209');
+      var r = await fetch('modules/gestion-humana/seleccion/index.html?v=GH-20261216-sel1210');
       if (r.ok) return await r.text();
     } catch (e) { console.warn('[Seleccion] fetch HTML falló, usando fallback inline:', e.message); }
     // Fallback inline: los MISMOS contenedores que el archivo HTML declara
@@ -447,7 +452,9 @@ class SeleccionComponent {
     } else if (f.estado === 'en_proceso') {
       lista = lista.filter(function (a) {
         var ct = a.etapas && a.etapas.contratacion;
-        return !(ct && ct.estado === 'realizado');
+        // 📦1210 · Un proceso cerrado (APTO CONTRATADO sin nada en marcha)
+        // ya no esta en proceso.
+        return !(a.procesoCerrado || (ct && ct.estado === 'realizado'));
       });
     } else if (f.estado === 'no_continua') {
       // 📦1174 · Los procesos cerrados siguen en la base: se filtran aparte.
@@ -455,13 +462,19 @@ class SeleccionComponent {
     }
     if (f.pruebas) {
       lista = lista.filter(function (a) {
-        return !a.etapas || !a.etapas.pruebas || a.etapas.pruebas.estado !== 'realizado';
+        // 📦1210 · El mismo criterio del KPI: un proceso cerrado ya termino
+        // y no tiene ninguna prueba pendiente.
+        return !a.procesoCerrado &&
+          (!a.etapas || !a.etapas.pruebas || a.etapas.pruebas.estado !== 'realizado');
       });
     }
     if (f.examenes) {
       lista = lista.filter(function (a) {
         var ex = a.etapas && a.etapas.examenes;
-        return a.aptoEstado === 'contratado' && (!ex || ex.estado !== 'realizado');
+        // 📦1210 · El mismo criterio del KPI: un proceso cerrado ya termino
+        // y no tiene ningun examen por coordinar.
+        return !a.procesoCerrado && a.aptoEstado === 'contratado' &&
+          (!ex || ex.estado !== 'realizado');
       });
     }
     if (f.busqueda) {
@@ -624,19 +637,29 @@ class SeleccionComponent {
       (a.eliminadoPor ? ' por ' + a.eliminadoPor : ' (sin autor registrado)');
   }
 
-  // Los 4 puntos de avance (cap. 6.3 y 9.2).
+  // 📦1210 · Un punto por etapa del flujo (los 6): verde = hecho, azul = la
+  // etapa en la que esta el candidato, azul claro = hay algo agendado (una
+  // entrevista ya programada) y gris = sin tocar. Antes solo se veian 4
+  // puntos (las etapas 1 y 2 no tenian punto) y el azul caia en una etapa
+  // que no era la actual: el candidato decia "Contacto" mientras el azul
+  // decia "Entrevista" (dos verdades en la misma celda).
+  // Un proceso cerrado (APTO CONTRATADO sin nada en marcha) va TODA en
+  // verde: el proceso termino, no hay nada pendiente.
   _puntosAvance(a, sinEtiqueta) {
     var etapas = a.etapas || {};
     var actual = a.etapaActual;
+    var cerrado = a.procesoCerrado === true;
     var self = this;
-    var puntos = ['pruebas', 'entrevista', 'apto', 'examenes'].map(function (k) {
+    var puntos = ETAPAS_FLUJO.map(function (k) {
       var et = etapas[k] || { estado: 'pendiente' };
       var clase, marca;
-      if (et.estado === 'realizado') { clase = 'done'; marca = self._iconoCheck(); }
-      else if (k === actual || et.estado === 'en_curso' || et.estado === 'programado') {
-        clase = 'cur'; marca = self._inicialEtapa(k);
+      if (cerrado || et.estado === 'realizado') { clase = 'done'; marca = self._iconoCheck(); }
+      else if (k === actual) { clase = 'cur'; marca = self._inicialEtapa(k); }
+      else if (et.estado === 'en_curso' || et.estado === 'programado') {
+        clase = 'prog'; marca = self._inicialEtapa(k);
       } else { clase = 'todo'; marca = ''; }
-      return '<span class="selg-dot selg-dot--' + clase + '" aria-hidden="true">' + marca + '</span>';
+      return '<span class="selg-dot selg-dot--' + clase + '" title="' +
+        self._escHtml(self._etiquetaEtapa(k)) + '" aria-hidden="true">' + marca + '</span>';
     });
     void self;
     return '<span class="selg-dots">' + puntos.join('') +
@@ -645,7 +668,9 @@ class SeleccionComponent {
   }
 
   _inicialEtapa(k) {
-    return { pruebas: 'P', entrevista: 'E', apto: 'A', examenes: 'E', memo: 'M', contacto: 'C', contratacion: 'C' }[k] || '';
+    // 📦1210 · Cada punto lleva la inicial de su etapa. Entrevista y
+    // Examenes no pueden compartir inicial: serian dos puntos iguales.
+    return { memo: 'M', entrevista: 'E', pruebas: 'P', apto: 'A', examenes: 'X', contratacion: 'C' }[k] || '';
   }
 
   // 📦1177 · La columna APTO lleva la DECISION de la etapa apto, no un guion:
@@ -753,7 +778,7 @@ class SeleccionComponent {
   _columnasTablero() {
     return [
       { num: 1, etapa: 'memo', titulo: '1 · Memo por recibir', icono: this._iconoSobre() },
-      { num: 2, etapa: 'contacto', titulo: '2 · Por contactar', icono: this._iconoDocumento() },
+      { num: 2, etapa: 'entrevista', titulo: '2 · Entrevista', icono: this._iconoCalendario() },
       { num: 3, etapa: 'pruebas', titulo: '3 · Pruebas', icono: this._iconoCheckGrande() },
       { num: 4, etapa: 'apto', titulo: '4 · Apto por definir', icono: this._iconoInfo() },
       { num: 5, etapa: 'examenes', titulo: '5 · Exámenes médicos', icono: this._iconoExamen() },
@@ -764,10 +789,11 @@ class SeleccionComponent {
   // La columna de un aspirante = su etapa actual (cap. 4.6 y 8.5).
   _columnaDe(a) {
     switch (a.etapaActual) {
+      // 📦1210 · Una columna por etapa del flujo: ya no hay dos etapas
+      // que compartan la misma columna.
       case 'memo': return 1;
-      case 'contacto': return 2;
+      case 'entrevista': return 2;
       case 'pruebas': return 3;
-      case 'entrevista': return 4;
       case 'apto': return 4;
       case 'examenes': return 5;
       default: return 6;
@@ -1071,7 +1097,9 @@ class SeleccionComponent {
     }).join('');
 
     var ct = a.etapas && a.etapas.contratacion;
-    if (!ct || ct.estado !== 'realizado') {
+    // 📦1210 · Un proceso cerrado ya no ofrece la contratacion pendiente:
+    // no queda nada que firmar.
+    if (!a.procesoCerrado && (!ct || ct.estado !== 'realizado')) {
       html += '<div class="selg-tl__item">' +
         '<span class="selg-tl__dot selg-tl__dot--todo">' + this._iconoDocumento() + '</span>' +
         '<span class="selg-tl__date">&nbsp;</span>' +
@@ -1091,13 +1119,15 @@ class SeleccionComponent {
     if (ev.tipo === 'prueba_psico') return 'Prueba psicotécnica';
     if (ev.tipo === 'no_continua') return 'No continúa';
     if (ev.tipo === 'reapertura') return 'Proceso reabierto';
-    if (ev.etapa === 'contacto') return 'Contacto';
+    // 📦1210 · "contacto" ya no es una etapa: los eventos viejos de esa
+    // etapa son la entrevista (el paso 2 del proceso).
+    if (ev.etapa === 'contacto') return 'Entrevista';
     if (ev.etapa === 'pruebas') return 'Pruebas';
     if (ev.etapa === 'entrevista') return 'Entrevista';
     if (ev.etapa === 'apto') return 'Apto';
     if (ev.etapa === 'examenes') return 'Exámenes médicos ocupacionales';
     if (ev.etapa === 'memo') return 'Memo por recibir';
-    if (ev.etapa === 'contratacion') return 'Contratacion';
+    if (ev.etapa === 'contratacion') return 'Contratación';
     return 'Avance';
   }
 
@@ -1112,10 +1142,15 @@ class SeleccionComponent {
         : { tone: 'green', texto: 'PASA' };
     }
     if (ev.etapa === 'examenes') return { tone: 'blue', texto: 'PROGRAMADO' };
+    if (ev.etapa === 'contratacion') return { tone: 'green', texto: 'CONTRATADO' };
     if (ev.etapa === 'apto' && String(ev.texto || '').toUpperCase() === 'CONTRATADO') {
       return { tone: 'green', texto: 'CONTRATADO' };
     }
-    if (ev.etapa === 'pruebas' || ev.etapa === 'entrevista') return { tone: 'green', texto: 'REALIZADO' };
+    // 📦1210 · Los eventos viejos de la etapa "contacto" son la entrevista
+    // (el paso 2 del proceso): llevan el mismo badge que los de entrevista.
+    if (ev.etapa === 'pruebas' || ev.etapa === 'entrevista' || ev.etapa === 'contacto') {
+      return { tone: 'green', texto: 'REALIZADO' };
+    }
     if (ev.etapa === 'apto') return { tone: 'slate', texto: String(ev.texto || '') };
     return null;
   }
@@ -1949,8 +1984,10 @@ class SeleccionComponent {
 
   _etiquetaEtapa(etapa) {
     return {
-      memo: 'Memo por recibir', contacto: 'Por contactar', pruebas: 'Pruebas',
-      entrevista: 'Entrevista', apto: 'Apto por definir', examenes: 'Exámenes médicos',
+      // 📦1210 · Las 6 etapas del flujo. La etiqueta "Por contactar" se fue
+      // con la etapa: el paso 2 del proceso es la entrevista.
+      memo: 'Memo por recibir', entrevista: 'Entrevista', pruebas: 'Pruebas',
+      apto: 'Apto por definir', examenes: 'Exámenes médicos',
       contratacion: 'Contratado'
     }[etapa] || etapa;
   }
@@ -1963,7 +2000,7 @@ class SeleccionComponent {
     var self = this;
     var a = this.aspirantes.filter(function (x) { return x.id === id; })[0];
     if (!a) return;
-    var etapas = ['memo', 'contacto', 'pruebas', 'entrevista', 'apto', 'examenes', 'contratacion'];
+    var etapas = ETAPAS_FLUJO;
     var estados = ['pendiente', 'en_curso', 'programado', 'realizado'];
     this._confirmado = false;
 

@@ -416,7 +416,7 @@ CREATE INDEX IF NOT EXISTS idx_gh_carpetas_doc_cat ON gh_carpetas_documentos(cat
 -- Un aspirante por (empresa_id, cedula) · el UNICO es el de la columna
 -- CEDULA de la hoja "PROCESO DE SELECCION" (la deduplicación del
 -- importador se apoya en él). Las etapas viven en un objeto JSON con
--- las 7 claves de SELECCION_ETAPAS; los eventos son append-only y
+-- las 6 claves de SELECCION_ETAPAS; los eventos son append-only y
 -- alimentan la línea de tiempo del expediente.
 -- ═══════════════════════════════════════════════════════════════════
 CREATE TABLE IF NOT EXISTS sel_aspirantes (
@@ -429,7 +429,7 @@ CREATE TABLE IF NOT EXISTS sel_aspirantes (
   cargo TEXT,
   fecha_inicio TEXT,
   periodo TEXT,                                 -- 📦1207 · mes del proceso ("YYYY-MM"): lo da la PESTANA del archivo
-  etapas TEXT NOT NULL DEFAULT '{}',            -- JSON: 7 claves de etapa
+  etapas TEXT NOT NULL DEFAULT '{}',            -- JSON: 6 claves de etapa
   apto_estado TEXT NOT NULL DEFAULT 'pendiente',   -- pendiente | puntaje | contratado
   apto_puntaje INTEGER,
   proximo_contacto TEXT,
@@ -577,7 +577,12 @@ const MIGRATIONS_SQL = [
   "ALTER TABLE sel_aspirantes ADD COLUMN no_continua_por TEXT;",
   // 📦1207 · El mes del PROCESO (la PESTANA del archivo de Excel). NULL = no
   // hay periodo y el filtro usa el mes de la fecha de inicio.
-  "ALTER TABLE sel_aspirantes ADD COLUMN periodo TEXT;"
+  "ALTER TABLE sel_aspirantes ADD COLUMN periodo TEXT;",
+  // 📦1210 · El flujo paso de 7 etapas a 6: la clave "contacto" ("Por
+  // contactar") ya no existe y su sitio es "entrevista". La clave vieja
+  // se borra del JSON de las filas que ya estaban (es idempotente).
+  "UPDATE sel_aspirantes SET etapas = json_remove(etapas, '$.contacto') " +
+    "WHERE json_valid(etapas) AND json_type(etapas, '$.contacto') IS NOT NULL;"
 ];
 
 module.exports = {

@@ -120,7 +120,8 @@ function crearDb() {
     return db;
 }
 
-const ETAPAS = ['memo', 'contacto', 'pruebas', 'entrevista', 'apto', 'examenes', 'contratacion'];
+// 📦1210 · Las 6 etapas del flujo: el paso 2 es la entrevista.
+const ETAPAS = ['memo', 'entrevista', 'pruebas', 'apto', 'examenes', 'contratacion'];
 
 function etapasVacias() {
     const o = {};
@@ -201,7 +202,7 @@ const ASPIRANTES = [
     {
         id: 'sel_1', nombre: 'Bernardo', cedula: '1045326587', celular: '3216480746',
         correo: 'bernardo@correo.com', cargo: 'Analista', fechaInicio: '2026-12-04',
-        etapas: etapasDeVista(['memo', 'contacto', 'pruebas']),
+        etapas: etapasDeVista(['memo', 'pruebas']),
         aptoEstado: 'pendiente', aptoPuntaje: null, proximoContacto: null,
         observacion: null, etiquetas: [], etapaActual: 'entrevista', etiquetaActual: 'Entrevista',
         pruebaPsico: {
@@ -213,7 +214,7 @@ const ASPIRANTES = [
     {
         id: 'sel_2', nombre: 'Zulma', cedula: '1045326588', celular: '3216480747',
         correo: 'zulma@correo.com', cargo: 'Coordinador', fechaInicio: '2026-12-02',
-        etapas: etapasDeVista(['memo', 'contacto', 'pruebas', 'entrevista']),
+        etapas: etapasDeVista(['memo', 'entrevista', 'pruebas']),
         aptoEstado: 'puntaje', aptoPuntaje: 500, proximoContacto: '2026-12-20',
         observacion: null, etiquetas: [], etapaActual: 'apto', etiquetaActual: 'Definir apto',
         pruebaPsico: null, noContinua: false, baja: false
@@ -274,13 +275,13 @@ async function correr(A) {
         const db = crearDb();
         // Bernardo: el informe esta guardado pero la etapa quedo "pendiente".
         db.filas.sel_1 = filaAspirante('sel_1', {
-            hechas: ['memo', 'contacto'],
+            hechas: ['memo'],
             pruebaPsico: { veredicto: 'pasa', fecha: '2026-12-09', motivo: '4 de 4 criterios' }
         });
         // Yolanda: no hay informe: la etapa sigue pendiente.
-        db.filas.sel_3 = filaAspirante('sel_3', { nombre: 'Yolanda', hechas: ['memo', 'contacto'] });
+        db.filas.sel_3 = filaAspirante('sel_3', { nombre: 'Yolanda', hechas: ['memo'] });
         // Zulma: la etapa ya la habia cerrado a mano: no se pisa.
-        db.filas.sel_2 = filaAspirante('sel_2', { nombre: 'Zulma', hechas: ['memo', 'contacto', 'pruebas'] });
+        db.filas.sel_2 = filaAspirante('sel_2', { nombre: 'Zulma', hechas: ['memo', 'entrevista', 'pruebas'] });
         const m = montarPuente(db, A.bridge);
         // El canal se invoca como lo hace ipcMain: (evento, payload).
         const inv = function (canal, payload) { return m.handlers[canal]({}, payload || {}); };
@@ -301,9 +302,11 @@ async function correr(A) {
             !!porId.sel_1 && porId.sel_1.etapaActual === 'entrevista' &&
             porId.sel_1.etiquetaActual === 'Entrevista',
             porId.sel_1 ? porId.sel_1.etapaActual : '?');
-        ok('3) sin informe la etapa "pruebas" sigue pendiente',
+        // 📦1210 · Sin informe la etapa "pruebas" sigue pendiente y la etapa
+        // actual es la entrevista: es el paso 2 del flujo.
+        ok('3) sin informe la etapa "pruebas" sigue pendiente y el proceso esta en la entrevista',
             !!porId.sel_3 && porId.sel_3.etapas.pruebas.estado === 'pendiente' &&
-            porId.sel_3.etapaActual === 'pruebas',
+            porId.sel_3.etapaActual === 'entrevista',
             porId.sel_3 ? porId.sel_3.etapaActual : '?');
         ok('4) una etapa ya cerrada a mano no se pisa',
             !!porId.sel_2 && porId.sel_2.etapas.pruebas.resultado === 'OK' &&

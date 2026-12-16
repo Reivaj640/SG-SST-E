@@ -62,11 +62,13 @@ const APENDICE_B = {
   proximoContacto: '2026-11-30',
   observacion: 'EXA-01-12',
   etiquetas: ['EXA-01-12'],
+  // 📦1210 · Las 6 etapas del flujo: el paso 2 es la entrevista (la etapa
+  // "contacto" ya no existe). El APTO CONTRATADO NO cierra el proceso: este
+  // candidato tiene un examen AGENDADO (01-12) y la firma pendiente.
   etapas: {
     memo: { estado: 'realizado', fecha: '2026-11-23', resultado: null, nota: 'Alta desde import' },
-    contacto: { estado: 'realizado', fecha: '2026-11-23', resultado: null, nota: 'Derivado del import' },
-    pruebas: { estado: 'realizado', fecha: '2026-11-23', resultado: 'REALIZADO', nota: 'Fecha provisional del import' },
     entrevista: { estado: 'realizado', fecha: '2026-11-23', resultado: 'REALIZADO', nota: 'Fecha provisional del import' },
+    pruebas: { estado: 'realizado', fecha: '2026-11-23', resultado: 'REALIZADO', nota: 'Fecha provisional del import' },
     apto: { estado: 'realizado', fecha: '2026-11-23', resultado: 'CONTRATADO', nota: 'Fecha provisional del import' },
     examenes: { estado: 'programado', fecha: '2026-12-01', resultado: 'EXA-01-12', nota: null },
     contratacion: { estado: 'pendiente', fecha: null, resultado: null, nota: null }
@@ -74,6 +76,9 @@ const APENDICE_B = {
 };
 
 // La etapa actual de cada uno (cap. 4.6 y tabla 8.5).
+// 📦1210 · Los 4 contratados tienen un examen AGENDADO: el proceso sigue
+// (falta coordinar el examen y la firma), asi que su etapa actual es
+// "examenes" y NO "contratacion".
 const ETAPA_ACTUAL_ESPERADA = {
   'MARRIAGA PALLARES MANUEL DAVID': 'examenes',
   'PRIETO PALMA JEMIMAH INES': 'examenes',
@@ -272,8 +277,8 @@ async function correr(A) {
     eq(marriaga.observacion, APENDICE_B.observacion, 'Apéndice B · observacion');
     eq(marriaga.etiquetas, APENDICE_B.etiquetas, 'Apéndice B · etiquetas');
     eq(Object.keys(marriaga.etapas).sort(),
-      ['apto', 'contacto', 'contratacion', 'entrevista', 'examenes', 'memo', 'pruebas'],
-      'Apéndice B · las 7 claves de las etapas');
+      ['apto', 'contratacion', 'entrevista', 'examenes', 'memo', 'pruebas'],
+      '📦1210 · las 6 claves de las etapas');
     Object.keys(APENDICE_B.etapas).forEach(function (k) {
       eq(marriaga.etapas[k], APENDICE_B.etapas[k], 'Apéndice B · etapa ' + k);
     });
@@ -309,10 +314,10 @@ async function correr(A) {
     empresaId: 'Aseplus', incluirEventosDe: marriaga.id
   });
   const eventos = conEventos.data.eventos || [];
-  eq(eventos.length, 6, 'QA-06 · MARRIAGA tiene 6 eventos del import');
+  eq(eventos.length, 5, '📦1210 · MARRIAGA tiene 5 eventos del import');
   eq(eventos.map(function (e) { return e.etapa || e.tipo; }).sort(),
-    ['alta', 'apto', 'contacto', 'entrevista', 'examenes', 'pruebas'],
-    'QA-06 · los 6 eventos son alta, contacto, pruebas, entrevista, apto y examenes');
+    ['alta', 'apto', 'entrevista', 'examenes', 'pruebas'],
+    '📦1210 · los 5 eventos son alta, entrevista, pruebas, apto y examenes');
   chk(eventos.every(function (e) { return e.fuente === 'import'; }),
     'los eventos del import llevan fuente = import');
   chk(eventos.every(function (e) { return /^ev_[0-9a-f]{10}$/.test(e.id); }),
@@ -1201,7 +1206,10 @@ const MORDIDAS = [
   {
     nombre: 'la columna del tablero se corre',
     muta: function (A) {
-      A.sel = mutar(A.sel, "      case 'examenes': return 5;", "      case 'examenes': return 3;");
+      // 📦1210 · Con el fixture del cap los 4 contratados estan en la
+      // columna de EXAMENES (tienen el examen agendado): la mordida mueve
+      // esa columna, que es la que los checks del tablero miran.
+      A.sel = mutar(A.sel, "      case 'examenes': return 5;", "      case 'examenes': return 4;");
     }
   },
   {

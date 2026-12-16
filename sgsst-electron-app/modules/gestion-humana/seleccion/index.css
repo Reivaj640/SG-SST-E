@@ -538,7 +538,8 @@
 }
 .selg-sincontacto:hover { color: var(--kair-blue-text); border-bottom-color: var(--kair-blue); }
 
-/* Los 4 puntos de avance (cap. 9.2) */
+/* 📦1210 · Un punto por etapa del flujo (6): verde = hecho, azul = la etapa
+   actual, azul claro = hay algo agendado y gris = sin tocar. */
 .selg-dots { display: inline-flex; align-items: center; gap: var(--selg-sp-1); }
 .selg-dot {
   width: 18px;
@@ -557,6 +558,9 @@
   color: var(--kair-blue-text);
 }
 .selg-dot--todo { background: var(--kair-track); }
+/* 📦1210 · Hay algo agendado (una entrevista ya programada) pero no es la
+   etapa en la que esta el candidato: se ve claro, no azul. */
+.selg-dot--prog { background: var(--kair-blue-soft); color: var(--kair-blue-text); }
 .selg-dots__l { margin-left: var(--selg-sp-2); font-size: 10px; font-weight: 600; color: var(--kair-text-3); }
 
 .selg-dots--kb { display: flex; margin-top: var(--selg-sp-3); }

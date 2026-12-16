@@ -462,7 +462,7 @@ function revisarPuntaAPunta(ok, invoke, csv, db) {
    6 · LOS SELLOS
    ═══════════════════════════════════════════════════════════════════════ */
 function revisarSellos(A, ok) {
-  const sello = 'GH-20261216-sel1209';
+  const sello = 'GH-20261216-sel1210';
   ok('sellos: los tres activos de la vista comparten el sello de la ronda',
     A.shell.indexOf('seleccion/index.css?v=' + sello) !== -1 &&
     A.shell.indexOf('seleccion/index.js?v=' + sello) !== -1 &&
@@ -609,7 +609,7 @@ function construirMordidas() {
     {
       nombre: 'el sello de la vista se queda viejo',
       muta: A => {
-        A.shell = mutar(A.shell, 'seleccion/index.js?v=GH-20261216-sel1209',
+        A.shell = mutar(A.shell, 'seleccion/index.js?v=GH-20261216-sel1210',
           'seleccion/index.js?v=GH-20261216-sel1205');
       }
     }

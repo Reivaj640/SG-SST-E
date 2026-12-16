@@ -29,18 +29,19 @@ const MOD = 'K+AIRSEL';
 // ═══════════════════════════════════════════════════════════════════
 
 // El orden del enum es el orden del proceso y del tablero (cap. 4.2).
+// 📦1210 · El flujo son 6 etapas: Memo → Entrevista → Pruebas → Apto →
+// Exámenes → Contratado. La etapa "Por contactar" desaparece: el paso 2
+// del proceso es PROGRAMAR LA ENTREVISTA (decision del owner, 16-dic-2026).
 const SELECCION_ETAPAS = [
-  'memo', 'contacto', 'pruebas', 'entrevista', 'apto', 'examenes', 'contratacion'
+  'memo', 'entrevista', 'pruebas', 'apto', 'examenes', 'contratacion'
 ];
 
-// Etiquetas de UI aprobadas en el mockup. Entrevista y apto comparten la
-// columna 4 del tablero (son el mismo momento de decisión) pero en la tabla
-// y en la ficha se muestran siempre como dos etapas separadas.
+// 📦1210 · Una etiqueta por etapa del tablero: las columnas del tablero y
+// las etapas del proceso son la misma lista (6 de 6).
 const ETIQUETA_ETAPA = {
   memo: '1 Memo por recibir',
-  contacto: '2 Por contactar',
+  entrevista: '2 Entrevista',
   pruebas: '3 Pruebas',
-  entrevista: '4 Apto por definir',
   apto: '4 Apto por definir',
   examenes: '5 Exámenes médicos',
   contratacion: '6 Contratado'
@@ -49,9 +50,8 @@ const ETIQUETA_ETAPA = {
 // Etiqueta corta de la etapa (la que va en la columna "Avance" de la tabla).
 const ETIQUETA_ETAPA_CORTA = {
   memo: 'Memo',
-  contacto: 'Contacto',
-  pruebas: 'Pruebas',
   entrevista: 'Entrevista',
+  pruebas: 'Pruebas',
   apto: 'Definir apto',
   examenes: 'Exámenes',
   contratacion: 'Contratado'
@@ -97,8 +97,11 @@ const CSV_ENCABEZADO = [
   'PRUEBAS', 'ENTREVISTA', 'APTO', 'ESTADO', 'OBSERVACION'
 ];
 
-// Etapas que la columna "Avance" de la tabla muestra como puntos (cap. 6.3).
-const ETAPAS_AVANCE = ['pruebas', 'entrevista', 'apto', 'examenes'];
+// 📦1210 · La columna "Avance" de la tabla dibuja UN punto por etapa del
+// flujo (las 6): verde = hecho, azul = la etapa actual, azul claro = hay
+// algo agendado y gris = pendiente. La lista vive en la vista
+// (modules/gestion-humana/seleccion/index.js · ETAPAS_FLUJO) y aqui el
+// orden de las etapas es SELECCION_ETAPAS: una sola fuente por proceso.
 
 let _getDb = null;
 let _validateSession = null;
@@ -322,6 +325,24 @@ function _derivarEtapaPruebas(etapas, pruebaPsico) {
   return true;
 }
 
+// 📦1210 · ¿El proceso de seleccion esta CERRADO? Un candidato con APTO
+// CONTRATADO que NO tiene nada en marcha ya termino: va a la columna 6
+// (Contratado) y su columna AVANCE va toda en verde. Pero si tiene un
+// examen AGENDADO (con fecha), el proceso SIGUE: falta coordinar ese
+// examen y la firma (cap. 4.6: el KPI "Examenes por coordinar" son
+// justamente esos). La regla se mira en el dato real: NO se inventa
+// ninguna etapa ni se reescribe lo que registro el cliente.
+function _procesoCerrado(aptoEstado, etapas) {
+  if (aptoEstado !== 'contratado') return false;
+  var e = etapas || {};
+  for (var i = 0; i < SELECCION_ETAPAS.length; i++) {
+    var et = e[SELECCION_ETAPAS[i]];
+    // "programado" = hay fecha en el calendario; "en_curso" = ya empezo.
+    if (et && (et.estado === 'programado' || et.estado === 'en_curso')) return false;
+  }
+  return true;
+}
+
 function _rowToAspirante(row) {
   if (!row) return null;
   var etapas = null;
@@ -344,7 +365,13 @@ function _rowToAspirante(row) {
   // guardado, la etapa se da por realizada (tambien en las filas viejas).
   var pruebaPsico = _parsePruebaPsico(row.prueba_psico);
   _derivarEtapaPruebas(base, pruebaPsico);
-  var etapaActual = _etapaActual(base);
+  // 📦1210 · El APTO CONTRATADO sin nada en marcha cierra el proceso de
+  // seleccion: el candidato va a la columna 6 (Contratado) y su columna
+  // AVANCE va toda en verde. Sin esta regla se quedaba en la columna 3 o
+  // 5 del tablero con el badge CONTRATADO (dos verdades en la misma
+  // pantalla). Los datos NO se reescriben: el cierre es DERIVADO.
+  var procesoCerrado = _procesoCerrado(row.apto_estado || 'pendiente', base);
+  var etapaActual = procesoCerrado ? 'contratacion' : _etapaActual(base);
   return {
     id: row.id,
     empresaId: row.empresa_id,
@@ -365,6 +392,10 @@ function _rowToAspirante(row) {
     etiquetas: etiquetas,
     etapaActual: etapaActual,
     etiquetaActual: ETIQUETA_ETAPA_CORTA[etapaActual] || etapaActual,
+    // 📦1210 · El proceso cerrado (APTO CONTRATADO sin nada en marcha) se
+    // avisa aparte: la vista lo usa para pintar la columna del tablero, la
+    // columna AVANCE y los filtros.
+    procesoCerrado: procesoCerrado,
     pruebaPsico: pruebaPsico,
     noContinuaEn: row.no_continua_en || null,
     noContinuaMotivo: row.no_continua_motivo || null,
@@ -586,10 +617,14 @@ function _kpis(aspirantes, periodo) {
     var etapas = a.etapas || {};
     // 📦1174 · Un proceso cerrado no tiene pruebas ni exámenes pendientes.
     if (a.noContinua) return;
+    if (a.aptoEstado === 'contratado') nContratados++;
+    // 📦1210 · Un proceso cerrado (APTO CONTRATADO sin nada en marcha) ya
+    // termino: no queda ninguna prueba ni examen por coordinar. El que
+    // tiene un examen AGENDADO sigue en el flujo y si cuenta.
+    if (a.procesoCerrado) return;
     if (!etapas.pruebas || etapas.pruebas.estado !== 'realizado') nPruebas++;
     if (a.aptoEstado === 'contratado' &&
         (!etapas.examenes || etapas.examenes.estado !== 'realizado')) nExamenes++;
-    if (a.aptoEstado === 'contratado') nContratados++;
   });
   return {
     aspirantesMes: mes.length,
@@ -640,7 +675,9 @@ function _filtrar(aspirantes, filtros) {
   } else if (f.estado === 'en_proceso') {
     lista = lista.filter(function (a) {
       var ct = a.etapas && a.etapas.contratacion;
-      return !(ct && ct.estado === 'realizado');
+      // 📦1210 · Un proceso cerrado (APTO CONTRATADO sin nada en marcha)
+      // ya no esta en proceso.
+      return !(a.procesoCerrado || (ct && ct.estado === 'realizado'));
     });
   } else if (f.estado === 'no_continua') {
     // 📦1174 · Los procesos cerrados: siguen en la base, se filtran aparte.
@@ -1008,23 +1045,18 @@ function _mapearFila(csv, indice, advertencias, contexto) {
     }
   }
 
-  // memo = realizado con fecha A; contacto = realizado si G o H están realizados.
+  // 📦1210 · memo = realizado con la fecha del archivo. El paso 2 del flujo
+  // es la ENTREVISTA: la columna ENTREVISTA del archivo del cliente dice
+  // si esa entrevista ya se hizo.
   etapas.memo = {
     estado: 'realizado',
     fecha: fecha,
     resultado: null,
     nota: 'Alta desde import'
   };
-  var hayHecho = ePruebas.estado === 'realizado' || eEntrevista.estado === 'realizado';
-  etapas.contacto = {
-    estado: hayHecho ? 'realizado' : 'pendiente',
-    fecha: hayHecho ? fecha : null,
-    resultado: null,
-    nota: 'Derivado del import'
-  };
 
-  etapas.pruebas = ePruebas;
   etapas.entrevista = eEntrevista;
+  etapas.pruebas = ePruebas;
 
   // La etapa apto toma el estado derivado (cap. 8.2).
   etapas.apto = {
@@ -1042,6 +1074,10 @@ function _mapearFila(csv, indice, advertencias, contexto) {
     nota: null
   };
 
+  // 📦1210 · La etapa final (contratacion) la pone el CLIENTE cuando firma:
+  // el archivo del cliente dice si el APTO es CONTRATADO, no si el contrato
+  // ya quedo firmado. El importador NO inventa esa firma. El proceso
+  // cerrado se DERIVA al leer (ver _procesoCerrado).
   etapas.contratacion = { estado: 'pendiente', fecha: null, resultado: null, nota: null };
 
   return {
@@ -1553,15 +1589,13 @@ function _handlerImportarSeleccionCSV(payload) {
         d.observacion, JSON.stringify(d.etiquetas), ahora, ahora
       );
 
-      // Los 6 eventos del import (cap. 4.5 + Apéndice B).
+      // Los eventos del import (cap. 4.5 + Apéndice B): el alta y una por
+      // etapa que el archivo deja hecha. 📦1210 · La etapa final la firma el
+      // cliente: si todavia no esta, no hay evento de contratacion.
       // 📦1207 · Una fila sin fecha de inicio (la pestana si la da) no tiene
       // fecha para el evento: se registra con la fecha de hoy.
       var fechaEvento = d.fechaInicio || _hoyIso();
       _crearEvento(id, 'alta', null, fechaEvento, 'Alta desde el import', 'import');
-      if (d.etapas.contacto.estado === 'realizado') {
-        _crearEvento(id, 'etapa', 'contacto', d.etapas.contacto.fecha || fechaEvento,
-          'Derivado del import', 'import');
-      }
       if (d.etapas.pruebas.estado === 'realizado') {
         _crearEvento(id, 'etapa', 'pruebas', d.etapas.pruebas.fecha || fechaEvento,
           d.etapas.pruebas.resultado || 'REALIZADO', 'import');
@@ -2664,7 +2698,6 @@ module.exports = {
   SKELETON_MINIMO_MS: SKELETON_MINIMO_MS,
   PREFIJO_WHATSAPP: PREFIJO_WHATSAPP,
   CSV_ENCABEZADO: CSV_ENCABEZADO,
-  ETAPAS_AVANCE: ETAPAS_AVANCE,
   MOTIVOS_BAJA: MOTIVOS_BAJA,
   PERFILES_DISC: PERFILES_DISC,
   NIVELES_ANCLA: NIVELES_ANCLA,

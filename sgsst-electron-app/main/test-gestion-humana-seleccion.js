@@ -169,7 +169,7 @@ function correr(A) {
     ok('8) la vista YA NO lee el pipeline de contrataciones (gh:list-contrataciones)',
         sel.indexOf('ghListContrataciones') < 0);
     ok('9) la vista expone las 6 columnas del tablero (ST-09 cap. 6.5)',
-        ['memo', 'contacto', 'pruebas', 'apto', 'examenes', 'contratacion']
+        ['memo', 'entrevista', 'pruebas', 'apto', 'examenes', 'contratacion']
             .every(function (e) { return sel.indexOf("etapa: '" + e + "'") >= 0; }));
 
     /* ══ 3 · EL HTML Y SU FALLBACK DECLARAN LOS MISMOS IDS ══ */
