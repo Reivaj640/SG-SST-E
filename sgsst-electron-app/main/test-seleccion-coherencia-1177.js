@@ -368,7 +368,8 @@ async function correr(A) {
         ok('11) los puntos de avance cuentan el proceso (el primero ya esta hecho)',
             celdas1.length >= 10 && celdas1[5].indexOf('selg-dot--done') >= 0 &&
             celdas1[5].indexOf('selg-dot--cur') >= 0 &&
-            celdas1[5].indexOf('>Entrevista<') >= 0,
+            celdas1[5].indexOf('Paso 2 de 6 · Entrevista') >= 0 &&
+            celdas1[5].indexOf('title="Paso 2 de 6 · Entrevista · paso actual"') >= 0,
             celdas1.length ? celdas1[5].slice(0, 140) : 'sin celdas');
 
         // El expediente: es de UNA persona.

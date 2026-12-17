@@ -1213,6 +1213,17 @@ function _handlerCreateAspirante(payload) {
   }
 
   var etapas = _etapasVacias();
+  var fechaInicio = _fechaIso(p.fechaInicio);
+  // 📦1212 · Registrar al aspirante ES tener el memo: el paso 1 nace
+  // cumplido y el proceso arranca en Entrevista (paso 2), igual que el
+  // import (📦1210). Antes el alta manual dejaba el memo pendiente y el
+  // proceso volvía a pedir un memo que ya había llegado.
+  etapas.memo = {
+    estado: 'realizado',
+    fecha: fechaInicio || _hoyIso(),
+    resultado: null,
+    nota: 'Alta desde la app'
+  };
   var aptoEstado = p.aptoEstado || 'pendiente';
   var id = _newId('sel_');
   var ahora = _ahora();
@@ -1225,12 +1236,12 @@ function _handlerCreateAspirante(payload) {
   ).run(
     id, empresa.id, _normEspacios(p.nombre), _soloDigitos(p.cedula), _soloDigitos(p.celular),
     p.correo ? String(p.correo).trim().toLowerCase() : null, _normEspacios(p.cargo),
-    _fechaIso(p.fechaInicio), JSON.stringify(etapas), aptoEstado,
+    fechaInicio, JSON.stringify(etapas), aptoEstado,
     p.aptoPuntaje == null ? null : parseInt(p.aptoPuntaje, 10),
     _fechaIso(p.proximoContacto) || null, p.observacion || null, JSON.stringify(etiquetas),
     ahora, ahora
   );
-  _crearEvento(id, 'alta', null, _fechaIso(p.fechaInicio) || _hoyIso(), 'Alta desde la app', 'manual');
+  _crearEvento(id, 'alta', null, fechaInicio || _hoyIso(), 'Alta desde la app', 'manual');
   _log('CREATE', 'OK', 'aspirante ' + id);
   return _ok({ id: id });
 }

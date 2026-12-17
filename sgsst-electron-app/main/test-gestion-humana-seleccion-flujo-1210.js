@@ -383,14 +383,14 @@ async function correr(A) {
         const celdas1 = celdasDeFila(htmlTabla, 'sel_1');
         const puntos1 = celdas1.length ? (celdas1[5].match(/selg-dot--/g) || []).length : 0;
         ok('23) la columna AVANCE dibuja 6 puntos', puntos1 === 6, puntos1);
-        ok('24) el azul cae en la etapa actual (la entrevista)',
+        ok('24) el azul cae en la etapa actual (la entrevista, paso 2)',
             celdas1.length >= 6 && celdas1[5].indexOf('selg-dot--cur') >= 0 &&
-            celdas1[5].indexOf('>E<') >= 0,
+            celdas1[5].indexOf('>2<') >= 0,
             celdas1.length ? celdas1[5].slice(0, 160) : 'sin celdas');
         ok('25) lo que ya se hizo queda en verde',
             celdas1.length >= 6 && celdas1[5].indexOf('selg-dot--done') >= 0);
-        ok('26) la etiqueta de la columna AVANCE dice la etapa actual',
-            celdas1.length >= 6 && celdas1[5].indexOf('selg-dots__l">Entrevista') >= 0,
+        ok('26) la etiqueta de la columna AVANCE dice paso y etapa actual',
+            celdas1.length >= 6 && celdas1[5].indexOf('selg-dots__l">Paso 2 de 6 · Entrevista') >= 0,
             celdas1.length ? celdas1[5].slice(0, 200) : 'sin celdas');
 
         // El candidato con la entrevista agendada pero sin memo: el azul esta en
@@ -399,9 +399,9 @@ async function correr(A) {
         ok('27) lo agendado que NO es la etapa actual se distingue (prog)',
             celdas4.length >= 6 && celdas4[5].indexOf('selg-dot--prog') >= 0,
             celdas4.length ? celdas4[5].slice(0, 200) : 'sin celdas');
-        ok('28) el candidato sin memo tiene el azul en el memo',
+        ok('28) el candidato sin memo tiene el azul en el memo (paso 1)',
             celdas4.length >= 6 && celdas4[5].indexOf('selg-dot--cur') >= 0 &&
-            celdas4[5].indexOf('>M<') >= 0,
+            celdas4[5].indexOf('>1<') >= 0,
             celdas4.length ? celdas4[5].slice(0, 200) : 'sin celdas');
 
         // El proceso cerrado: todo en verde.
@@ -412,9 +412,9 @@ async function correr(A) {
             celdas5.length ? celdas5[5].slice(0, 200) : 'sin celdas');
         // El contratado con un examen agendado: el azul cae en el examen.
         const celdas3 = celdasDeFila(htmlTabla, 'sel_3');
-        ok('30) el contratado con examen agendado ve el azul en la etapa del examen',
+        ok('30) el contratado con examen agendado ve el azul en la etapa del examen (paso 5)',
             celdas3.length >= 6 && celdas3[5].indexOf('selg-dot--cur') >= 0 &&
-            celdas3[5].indexOf('>X<') >= 0,
+            celdas3[5].indexOf('>5<') >= 0,
             celdas3.length ? celdas3[5].slice(0, 200) : 'sin celdas');
 
         // El modal de registrar avance: las 6 etapas, la 2 es la entrevista.
@@ -513,9 +513,10 @@ const MORDIDAS = [
         nombre: 'el azul vuelve a caer en cualquier etapa en curso',
         muta: function (A) {
             A.sel = mutar(A.sel,
-                "      else if (k === actual) { clase = 'cur'; marca = self._inicialEtapa(k); }",
-                "      else if (k === actual || et.estado === 'en_curso' || et.estado === 'programado') {\n" +
-                "        clase = 'cur'; marca = self._inicialEtapa(k);");
+                "      } else if (et.estado === 'en_curso' || et.estado === 'programado') {\n" +
+                "        clase = 'prog'; marca = String(paso); estado = 'agendado';",
+                "      } else if (k === actual || et.estado === 'en_curso' || et.estado === 'programado') {\n" +
+                "        clase = 'cur'; marca = String(paso); estado = 'agendado';");
         }
     },
     {

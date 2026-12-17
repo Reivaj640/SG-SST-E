@@ -554,10 +554,10 @@ async function correr(A) {
   chk(htmlTabla.indexOf('30-11') >= 0, 'la columna Estado trae el chip dd-mm');
   chk(htmlTabla.indexOf('EXA-01-12') >= 0, 'la columna Observación trae el chip de la etiqueta');
   chk(htmlTabla.indexOf('>—<') >= 0, 'los campos sin dato muestran el guion largo em-dash');
-  chk(htmlTabla.indexOf('selg-dots__l">Pruebas') >= 0,
-    'la columna Avance trae la etiqueta de la etapa actual (Pruebas)');
-  chk(htmlTabla.indexOf('selg-dots__l">Exámenes') >= 0,
-    'la columna Avance trae la etiqueta de la etapa actual (Exámenes)');
+  chk(htmlTabla.indexOf('selg-dots__l">Paso 3 de 6 · Pruebas') >= 0,
+    'la columna Avance trae la etiqueta de la etapa actual (Paso 3 de 6 · Pruebas)');
+  chk(htmlTabla.indexOf('selg-dots__l">Paso 5 de 6 · Exámenes') >= 0,
+    'la columna Avance trae la etiqueta de la etapa actual (Paso 5 de 6 · Exámenes)');
   chk(htmlTabla.indexOf('23/11/2026') >= 0, 'la columna Inicio muestra la fecha en dd/mm/yyyy');
   chk(htmlTabla.indexOf('data-selg-accion="menu"') >= 0, 'la columna Acciones trae el menú de 3 puntos');
 

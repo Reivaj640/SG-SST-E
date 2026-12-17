@@ -582,7 +582,23 @@ const MIGRATIONS_SQL = [
   // contactar") ya no existe y su sitio es "entrevista". La clave vieja
   // se borra del JSON de las filas que ya estaban (es idempotente).
   "UPDATE sel_aspirantes SET etapas = json_remove(etapas, '$.contacto') " +
-    "WHERE json_valid(etapas) AND json_type(etapas, '$.contacto') IS NOT NULL;"
+    "WHERE json_valid(etapas) AND json_type(etapas, '$.contacto') IS NOT NULL;",
+  // 📦1212 · El alta manual ES tener el memo: antes del arreglo, los
+  // aspirantes creados a mano nacian con todas las etapas pendientes y el
+  // proceso volvia a pedir un memo que ya habia llegado. A las filas viejas
+  // con evento "alta" manual se les marca el paso 1 como realizado (misma
+  // forma que el alta nueva). Idempotente: si ya esta realizado no toca nada.
+  "UPDATE sel_aspirantes SET etapas = json_set(" +
+    "CASE WHEN json_valid(etapas) THEN " +
+      "CASE WHEN json_type(etapas) = 'object' THEN etapas ELSE '{}' END " +
+      "ELSE '{}' END, '$.memo', " +
+    "json_object('estado', 'realizado', 'fecha', COALESCE(fecha_inicio, date('now')), " +
+      "'resultado', NULL, 'nota', 'Alta desde la app')) " +
+    "WHERE EXISTS (SELECT 1 FROM sel_eventos e WHERE e.aspirante_id = sel_aspirantes.id " +
+      "AND e.tipo = 'alta' AND e.fuente = 'manual') " +
+    "AND COALESCE(CASE WHEN json_valid(etapas) THEN " +
+      "CASE WHEN json_type(etapas) = 'object' THEN json_extract(etapas, '$.memo.estado') " +
+      "ELSE NULL END ELSE NULL END, 'pendiente') <> 'realizado';"
 ];
 
 module.exports = {

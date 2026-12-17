@@ -111,7 +111,7 @@ class SeleccionComponent {
 
   async _fetchHtml() {
     try {
-      var r = await fetch('modules/gestion-humana/seleccion/index.html?v=GH-20261216-sel1210');
+      var r = await fetch('modules/gestion-humana/seleccion/index.html?v=GH-20261217-sel1212');
       if (r.ok) return await r.text();
     } catch (e) { console.warn('[Seleccion] fetch HTML falló, usando fallback inline:', e.message); }
     // Fallback inline: los MISMOS contenedores que el archivo HTML declara
@@ -168,10 +168,13 @@ class SeleccionComponent {
           '<th scope="col">Observación</th>' +
           '<th scope="col"><span class="selg-sr">Acciones</span></th>' +
         '</tr></thead><tbody id="selg-tbody"></tbody></table></div>' +
-        '<div class="selg-foot"><span id="selg-conteo"></span><span id="selg-paginacion"></span></div>' +
+        '<div class="selg-foot"><span id="selg-conteo"></span>' +
+          '<span class="selg-foot__leyenda">Avance (6 pasos): ✓ verde = hecho · azul = paso actual · azul claro = agendado · gris = pendiente</span>' +
+          '<span id="selg-paginacion"></span></div>' +
       '</section>' +
       '<section class="selg-panel" id="selg-panel-tablero" data-selg-panel="tablero" hidden>' +
         '<div class="selg-board" id="selg-board"></div>' +
+        '<p class="selg-board__hint">Arrastra una tarjeta a otra columna para marcar como hecho su paso actual con la fecha de hoy: el proceso avanza al paso siguiente.</p>' +
       '</section>' +
       '<div class="selg-estado" id="selg-vacio" hidden></div>' +
       '<div class="selg-estado" id="selg-sinresultados" hidden></div>' +
@@ -193,6 +196,8 @@ class SeleccionComponent {
       if (op.eventosDe) payload.incluirEventosDe = op.eventosDe;
       var r = await window.electronAPI.selGetSeguimiento(payload);
       if (!r || !r.success) {
+        this._cargando = false;
+        this._ocultarSkeleton();
         this._mostrarError((r && r.error && r.error.message) || 'No se pudo leer el seguimiento.');
         return null;
       }
@@ -275,7 +280,10 @@ class SeleccionComponent {
     }), function (a) { return a.etapas && a.etapas.apto ? a.etapas.apto.fecha : null; });
 
     var en12 = iniciados.reduce(function (n, v) { return n + v; }, 0);
-    var conPruebas = Math.max(0, nAsp - nPruebas);
+    // 📦1211 · El chip dice las pruebas REALIZADAS del periodo (el dato), no
+    // "aspirantes - pendientes": esa resta contaba como hechas a los procesos
+    // cerrados que jamas marcaron la prueba.
+    var realizadas = this._pruebasRealizadas();
     var pct = nAsp > 0 ? Math.round((nContratados / nAsp) * 100) : 0;
 
     return [
@@ -297,7 +305,7 @@ class SeleccionComponent {
         label: 'Pruebas pendientes',
         value: nPruebas,
         chipTone: nPruebas > 0 ? 'warn' : 'ok',
-        chipTexto: nPruebas > 0 ? f(conPruebas) + ' con pruebas' : 'Al día',
+        chipTexto: nPruebas > 0 ? f(realizadas) + ' realizadas' : 'Al día',
         sub: 'Sin resultado de pruebas',
         // El estado de hoy no tiene histórico guardado: sin curva.
         serie: [],
@@ -331,15 +339,44 @@ class SeleccionComponent {
     ];
   }
 
-  // El chip de "Examenes por coordinar" muestra la fecha de la ventana de
-  // exams (cap. 6.2: el fixture muestra "01-12").
+  // 📦1211 · Los aspirantes del PERIODO activo: el mismo corte que usa el main
+  // para calcular los KPIs y que usa la tabla al filtrar por periodo. "todos"
+  // o sin periodo = toda la empresa.
+  _aspirantesDelPeriodo() {
+    var lista = this.aspirantes || [];
+    if (!this.periodo || this.periodo === 'todos') return lista;
+    var per = this.periodo;
+    var self = this;
+    return lista.filter(function (a) {
+      return self._periodoDe(a) === per;
+    });
+  }
+
+  // 📦1211 · Las pruebas REALIZADAS del periodo: se cuenta la etapa en
+  // "realizado" tal como la devuelve el main (incluye la derivada del informe
+  // psicotecnico). Los "no continua" quedan fuera, igual que en el KPI.
+  _pruebasRealizadas() {
+    return this._aspirantesDelPeriodo().filter(function (a) {
+      if (a.noContinua) return false;
+      var pr = a.etapas && a.etapas.pruebas;
+      return pr && pr.estado === 'realizado';
+    }).length;
+  }
+
+  // 📦1211 · El chip de "Examenes por coordinar" muestra la fecha del primer
+  // examen PROGRAMADO del PERIODO activo y de un proceso ABIERTO (el mismo
+  // criterio del KPI y del filtro). Antes recorria todos los aspirantes de la
+  // empresa: en Diciembre (0 examenes) enseñaba el "01-12" de los candidatos
+  // de Noviembre, y un proceso cerrado ya no tiene nada que coordinar.
   _chipExamenes() {
     var fechas = [];
-    this.aspirantes.forEach(function (a) {
+    this._aspirantesDelPeriodo().forEach(function (a) {
+      if (a.noContinua || a.procesoCerrado) return;
+      if (a.aptoEstado !== 'contratado') return;
       var ex = a.etapas && a.etapas.examenes;
       if (ex && ex.estado === 'programado' && ex.fecha) fechas.push(ex.fecha);
     });
-    if (!fechas.length) return 'Al dia';
+    if (!fechas.length) return 'Al día';
     fechas.sort();
     var partes = fechas[0].split('-');
     return partes[2] + '-' + partes[1];
@@ -637,40 +674,43 @@ class SeleccionComponent {
       (a.eliminadoPor ? ' por ' + a.eliminadoPor : ' (sin autor registrado)');
   }
 
-  // 📦1210 · Un punto por etapa del flujo (los 6): verde = hecho, azul = la
-  // etapa en la que esta el candidato, azul claro = hay algo agendado (una
-  // entrevista ya programada) y gris = sin tocar. Antes solo se veian 4
-  // puntos (las etapas 1 y 2 no tenian punto) y el azul caia en una etapa
-  // que no era la actual: el candidato decia "Contacto" mientras el azul
-  // decia "Entrevista" (dos verdades en la misma celda).
-  // Un proceso cerrado (APTO CONTRATADO sin nada en marcha) va TODA en
-  // verde: el proceso termino, no hay nada pendiente.
+  // 📦1212 · Los puntos ya no llevan una inicial críptica ("M", "E"): cada
+  // círculo muestra su NÚMERO de paso (1 a 6) o el check si ya quedó hecho.
+  // Verde = hecho, azul = paso actual, azul claro = agendado y gris =
+  // pendiente. Al lado se lee "Paso 2 de 6 · Entrevista".
   _puntosAvance(a, sinEtiqueta) {
     var etapas = a.etapas || {};
     var actual = a.etapaActual;
     var cerrado = a.procesoCerrado === true;
+    var etiqueta = a.etiquetaActual || '';
     var self = this;
     var puntos = ETAPAS_FLUJO.map(function (k) {
       var et = etapas[k] || { estado: 'pendiente' };
-      var clase, marca;
-      if (cerrado || et.estado === 'realizado') { clase = 'done'; marca = self._iconoCheck(); }
-      else if (k === actual) { clase = 'cur'; marca = self._inicialEtapa(k); }
-      else if (et.estado === 'en_curso' || et.estado === 'programado') {
-        clase = 'prog'; marca = self._inicialEtapa(k);
-      } else { clase = 'todo'; marca = ''; }
-      return '<span class="selg-dot selg-dot--' + clase + '" title="' +
-        self._escHtml(self._etiquetaEtapa(k)) + '" aria-hidden="true">' + marca + '</span>';
+      var paso = ETAPAS_FLUJO.indexOf(k) + 1;
+      var clase, marca, estado;
+      if (cerrado || et.estado === 'realizado') {
+        clase = 'done'; marca = self._iconoCheck(); estado = 'hecho';
+      } else if (k === actual) {
+        clase = 'cur'; marca = String(paso); estado = 'paso actual';
+      } else if (et.estado === 'en_curso' || et.estado === 'programado') {
+        clase = 'prog'; marca = String(paso); estado = 'agendado';
+      } else {
+        clase = 'todo'; marca = String(paso); estado = 'pendiente';
+      }
+      return '<span class="selg-dot selg-dot--' + clase + '" title="Paso ' + paso + ' de ' +
+        ETAPAS_FLUJO.length + ' · ' + self._escHtml(self._etiquetaEtapa(k)) + ' · ' + estado +
+        '" aria-hidden="true">' + marca + '</span>';
     });
     void self;
+    var pasoActual = ETAPAS_FLUJO.indexOf(actual) + 1;
+    var textoPaso = cerrado
+      ? 'Proceso completo · ' + etiqueta
+      : (pasoActual > 0
+        ? 'Paso ' + pasoActual + ' de ' + ETAPAS_FLUJO.length + ' · ' + etiqueta
+        : etiqueta);
     return '<span class="selg-dots">' + puntos.join('') +
-      (sinEtiqueta ? '' : '<span class="selg-dots__l">' + this._escHtml(a.etiquetaActual || '') + '</span>') +
+      (sinEtiqueta ? '' : '<span class="selg-dots__l">' + this._escHtml(textoPaso) + '</span>') +
       '</span>';
-  }
-
-  _inicialEtapa(k) {
-    // 📦1210 · Cada punto lleva la inicial de su etapa. Entrevista y
-    // Examenes no pueden compartir inicial: serian dos puntos iguales.
-    return { memo: 'M', entrevista: 'E', pruebas: 'P', apto: 'A', examenes: 'X', contratacion: 'C' }[k] || '';
   }
 
   // 📦1177 · La columna APTO lleva la DECISION de la etapa apto, no un guion:
@@ -903,8 +943,9 @@ class SeleccionComponent {
     if (!a) return;
     var self = this;
     var origen = a.etapaActual || 'memo';
-    var mensaje = 'Mover a ' + this._etiquetaEtapa(etapaDestino) +
-      ' registra el avance de ' + this._etiquetaEtapa(origen) + ' con la fecha de hoy.';
+    var mensaje = 'Soltar en ' + this._etiquetaEtapa(etapaDestino) +
+      ' marca como hecho el paso actual (' + this._etiquetaEtapa(origen) +
+      ') con la fecha de hoy y avanza el proceso.';
     var avisos = this._advertenciasTransicion(a, origen, 'realizado');
     if (avisos.length) mensaje = avisos.join(' ') + ' ' + mensaje;
     this._confirmar(
@@ -1005,6 +1046,7 @@ class SeleccionComponent {
             '<span class="selg-det__chips">' + chips + '</span></span>' +
             '<button type="button" class="selg-det__volver" id="selg-volver" aria-label="Cerrar el expediente">Volver</button>' +
           '</div>' +
+          '<div class="selg-det__avance">' + this._puntosAvance(a) + '</div>' +
           '<div class="selg-contact">' + contacto + '</div>' +
           avisoBaja +
           (a.noContinua
@@ -1022,7 +1064,7 @@ class SeleccionComponent {
                 (a.noContinua
                   ? '<button type="button" class="selg-btn selg-btn--primary" data-selg-accion="reabrir" data-id="' + this._escHtml(a.id) + '">' +
                     this._iconoMas() + 'Reabrir proceso</button>'
-                  : '<button type="button" class="selg-btn selg-btn--primary" data-selg-accion="avance" data-id="' + this._escHtml(a.id) + '">' +
+                  : '<button type="button" class="selg-btn selg-btn--primary" data-selg-accion="avance" data-id="' + this._escHtml(a.id) + '" title="Registrar el avance de la etapa actual">' +
                     this._iconoMas() + 'Registrar avance</button>' +
                     '<button type="button" class="selg-btn selg-btn--ghost" data-selg-accion="prueba" data-id="' + this._escHtml(a.id) + '">' +
                     this._iconoMas() + 'Resultado de pruebas</button>' +
@@ -2001,29 +2043,44 @@ class SeleccionComponent {
     var a = this.aspirantes.filter(function (x) { return x.id === id; })[0];
     if (!a) return;
     var etapas = ETAPAS_FLUJO;
-    var estados = ['pendiente', 'en_curso', 'programado', 'realizado'];
+    // 📦1212 · El estado se elige con palabras y el principal va primero:
+    // antes se leía "realizado" en crudo y no se sabía si avanzaba o no.
+    var estados = [
+      { v: 'realizado', t: 'Realizado · completa la etapa y avanza' },
+      { v: 'en_curso', t: 'En curso · se está haciendo' },
+      { v: 'programado', t: 'Programado · queda agendado para la fecha' },
+      { v: 'pendiente', t: 'Pendiente · sin hacer' }
+    ];
+    var pasoActual = ETAPAS_FLUJO.indexOf(a.etapaActual) + 1;
+    var subtitulo = this._escHtml(a.nombre || '') +
+      (pasoActual > 0
+        ? ' · Paso ' + pasoActual + ' de ' + ETAPAS_FLUJO.length + ' · ' +
+          this._escHtml(this._etiquetaEtapa(a.etapaActual))
+        : '');
     this._confirmado = false;
 
     var html = '<div class="selg-modal-backdrop" id="selg-backdrop">' +
       '<div class="ct-modal selg-modal" role="dialog" aria-modal="true" aria-labelledby="selg-modal-titulo">' +
         '<div class="ct-modal__head"><div>' +
           '<h2 class="ct-modal__title" id="selg-modal-titulo">Registrar avance</h2>' +
-          '<p class="ct-modal__sub">' + this._escHtml(a.nombre || '') + '</p>' +
+          '<p class="ct-modal__sub">' + subtitulo + '</p>' +
         '</div><button class="ct-modal__close" type="button" aria-label="Cerrar">×</button></div>' +
         '<div class="ct-modal__body">' +
-          this._campoLista('selg-av-etapa', 'Etapa', 'Etapa',
+          this._campoLista('selg-av-etapa', 'Etapa del proceso', 'Etapa',
             '<select id="selg-av-etapa" class="selg-dd__native">' +
-              etapas.map(function (e) {
+              etapas.map(function (e, i) {
                 return '<option value="' + e + '"' + (e === a.etapaActual ? ' selected' : '') + '>' +
-                  self._escHtml(self._etiquetaEtapa(e)) + '</option>';
+                  (i + 1) + ' · ' + self._escHtml(self._etiquetaEtapa(e)) + '</option>';
               }).join('') +
             '</select>') +
           this._campoLista('selg-av-estado', 'Estado', 'Estado',
             '<select id="selg-av-estado" class="selg-dd__native">' +
               estados.map(function (e) {
-                return '<option value="' + e + '"' + (e === 'realizado' ? ' selected' : '') + '>' + e + '</option>';
+                return '<option value="' + e.v + '"' + (e.v === 'realizado' ? ' selected' : '') + '>' +
+                  self._escHtml(e.t) + '</option>';
               }).join('') +
             '</select>') +
+          '<p class="selg-av-preview selg-aviso selg-aviso--info" id="selg-av-preview" aria-live="polite"></p>' +
           this._campoFecha('selg-av-fecha', 'Fecha del hecho', 'Seleccione...', this._hoyIso()) +
           '<label class="selg-field"><span>Resultado (opcional)</span>' +
             '<input type="text" id="selg-av-resultado" maxlength="80" placeholder="REALIZADO, CONTRATADO o el puntaje" /></label>' +
@@ -2050,11 +2107,35 @@ class SeleccionComponent {
 
     // 📦1157 · El modal recién montado trae sus desplegables propios.
     self._initSelgPickers(backdrop);
+    var nativoEtapa = backdrop.querySelector('#selg-av-etapa');
+    var nativoEstado = backdrop.querySelector('#selg-av-estado');
+    var preview = backdrop.querySelector('#selg-av-preview');
+    var pintarPreview = function () {
+      var et = nativoEtapa.value;
+      var es = nativoEstado.value;
+      var idx = ETAPAS_FLUJO.indexOf(et);
+      var etiq = self._etiquetaEtapa(et);
+      var siguiente = idx >= 0 ? ETAPAS_FLUJO[idx + 1] : null;
+      if (es === 'realizado') {
+        preview.textContent = 'Al guardar: el estado de "' + etiq + '" pasa a Realizado' +
+          (siguiente
+            ? ' y el proceso avanza al paso ' + (idx + 2) + ' de ' + ETAPAS_FLUJO.length + ' · ' +
+              self._etiquetaEtapa(siguiente) + '.'
+            : ' y el proceso queda completo.');
+      } else {
+        var tex = { en_curso: 'En curso', programado: 'Programado', pendiente: 'Pendiente' }[es] || es;
+        preview.textContent = 'Al guardar: el estado de "' + etiq + '" pasa a ' + tex +
+          '. El paso actual no cambia.';
+      }
+    };
+    nativoEtapa.addEventListener('change', pintarPreview);
+    nativoEstado.addEventListener('change', pintarPreview);
+    pintarPreview();
     var aviso = backdrop.querySelector('#selg-aviso');
     var boton = backdrop.querySelector('[data-action="save"]');
     boton.onclick = function () {
-      var etapa = backdrop.querySelector('#selg-av-etapa').value;
-      var estado = backdrop.querySelector('#selg-av-estado').value;
+      var etapa = nativoEtapa.value;
+      var estado = nativoEstado.value;
       var fecha = backdrop.querySelector('#selg-av-fecha').value;
       var resultado = backdrop.querySelector('#selg-av-resultado').value.trim();
       var nota = backdrop.querySelector('#selg-av-nota').value.trim();
@@ -2820,6 +2901,15 @@ class SeleccionComponent {
   _ocultarSkeleton() {
     var bar = this.container.querySelector('#selg-kpis');
     if (bar) bar.classList.remove('is-loading');
+    // 📦1212 · Si la carga falla, la tabla no puede quedar con las 5 filas
+    // grises de esqueleto para siempre: se limpian y se ve el aviso de error.
+    var t = this.container.querySelector('#selg-tbody');
+    if (t) {
+      var skel = t.querySelectorAll('tr.selg-skel');
+      for (var i = 0; i < skel.length; i++) {
+        if (skel[i].parentNode) skel[i].parentNode.removeChild(skel[i]);
+      }
+    }
   }
 
   _renderEstados() {

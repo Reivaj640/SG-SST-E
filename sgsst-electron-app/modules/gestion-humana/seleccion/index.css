@@ -539,7 +539,9 @@
 .selg-sincontacto:hover { color: var(--kair-blue-text); border-bottom-color: var(--kair-blue); }
 
 /* 📦1210 · Un punto por etapa del flujo (6): verde = hecho, azul = la etapa
-   actual, azul claro = hay algo agendado y gris = sin tocar. */
+   actual, azul claro = hay algo agendado y gris = sin tocar.
+   📦1212 · Cada punto lleva su NÚMERO de paso (1 a 6) o el check si ya se
+   hizo; ya no hay iniciales ("M", "E") que no expliquen nada. */
 .selg-dots { display: inline-flex; align-items: center; gap: var(--selg-sp-1); }
 .selg-dot {
   width: 18px;
@@ -548,8 +550,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 8.5px;
+  font-size: 9px;
   font-weight: 800;
+  line-height: 1;
 }
 .selg-dot--done { background: var(--kair-green); color: #fff; }
 .selg-dot--cur {
@@ -557,14 +560,26 @@
   border: 1.5px solid var(--kair-blue);
   color: var(--kair-blue-text);
 }
-.selg-dot--todo { background: var(--kair-track); }
+.selg-dot--todo { background: var(--kair-track); color: var(--kair-text-3); }
 /* 📦1210 · Hay algo agendado (una entrevista ya programada) pero no es la
    etapa en la que esta el candidato: se ve claro, no azul. */
 .selg-dot--prog { background: var(--kair-blue-soft); color: var(--kair-blue-text); }
-.selg-dots__l { margin-left: var(--selg-sp-2); font-size: 10px; font-weight: 600; color: var(--kair-text-3); }
+.selg-dots__l {
+  margin-left: var(--selg-sp-2);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--kair-text-3);
+  white-space: nowrap;
+}
 
 .selg-dots--kb { display: flex; margin-top: var(--selg-sp-3); }
 .selg-dots--kb .selg-dot { width: 16px; height: 16px; font-size: 8px; }
+
+/* 📦1212 · El expediente muestra el mismo avance de pasos arriba. */
+.selg-det__avance { margin-top: var(--selg-sp-3); }
+
+/* 📦1212 · El modal de avance anticipa en palabras qué hará al guardar. */
+.selg-av-preview { margin: 0 0 var(--selg-sp-4); }
 
 /* 📦1203 · Sin el marco del navegador: solo el icono, y el hover azul
    de los filtros. */
