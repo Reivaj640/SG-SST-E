@@ -111,7 +111,7 @@ class SeleccionComponent {
 
   async _fetchHtml() {
     try {
-      var r = await fetch('modules/gestion-humana/seleccion/index.html?v=GH-20261217-sel1212');
+      var r = await fetch('modules/gestion-humana/seleccion/index.html?v=GH-20261217-sel1213');
       if (r.ok) return await r.text();
     } catch (e) { console.warn('[Seleccion] fetch HTML falló, usando fallback inline:', e.message); }
     // Fallback inline: los MISMOS contenedores que el archivo HTML declara
@@ -1124,17 +1124,34 @@ class SeleccionComponent {
     });
 
     var html = items.map(function (ev) {
-      var est = ev.tipo === 'alta' ? 'done' : (ev.etapa && ev.etapasEstado === 'programado' ? 'sched' : 'done');
-      var punto = est === 'sched' ? self._iconoCalendario() : (est === 'cur' ? self._iconoReloj() : self._iconoCheck());
+      // 📦1213 · El punto sigue al estado que marco la persona: calendario =
+      // agendado, reloj = en curso, check = hecho. Antes el estado nunca
+      // llegaba (el campo etapas_estado no existia) y todo salia con el check
+      // verde: una entrevista "programada" se veia como realizada.
+      var est = 'done';
+      var estadoEvento = self._estadoDe(ev);
+      if (ev.tipo !== 'alta' && ev.etapa && estadoEvento) {
+        if (estadoEvento === 'programado') est = 'sched';
+        else if (estadoEvento === 'en_curso') est = 'cur';
+        else if (estadoEvento === 'pendiente') est = 'todo';
+      }
+      var punto = est === 'sched' ? self._iconoCalendario()
+        : (est === 'cur' ? self._iconoReloj() : (est === 'todo' ? '' : self._iconoCheck()));
       var titulo = self._tituloEvento(ev);
       var badge = ev.tipo === 'alta' ? ''
         : (self._badgeEvento(ev) || '');
+      // 📦1213 · El texto del evento es el resultado o, si no hay, el estado:
+      // cuando es el estado, el badge ya lo dice y no se repite.
+      var texto = ev.texto || '';
+      if (texto && estadoEvento && texto.toUpperCase() === String(estadoEvento).toUpperCase()) {
+        texto = '';
+      }
       return '<div class="selg-tl__item">' +
         '<span class="selg-tl__dot selg-tl__dot--' + est + '">' + punto + '</span>' +
         '<span class="selg-tl__date">' + self._escHtml(self._fechaCorta(ev.fecha)) + '</span>' +
         '<div class="selg-tl__body"><b>' + self._escHtml(titulo) +
           (badge ? ' <span class="selg-badge selg-badge--' + badge.tone + '">' + self._escHtml(badge.texto) + '</span>' : '') +
-          '</b><span>' + self._escHtml(ev.texto || '') + '</span></div>' +
+          '</b>' + (texto ? '<span>' + self._escHtml(texto) + '</span>' : '') + '</div>' +
       '</div>';
     }).join('');
 
@@ -1173,6 +1190,33 @@ class SeleccionComponent {
     return 'Avance';
   }
 
+  // 📦1213 · El ESTADO del evento. El que guardo la persona va en su propia
+  // columna (etapasEstado). Los eventos VIEJOS no lo guardaban, pero su
+  // texto es el resultado o, cuando no hay resultado, el estado: si el
+  // texto dice "programado", el evento es un "programado".
+  _estadoDe(ev) {
+    if (ev.etapasEstado) return ev.etapasEstado;
+    // Solo los eventos de ETAPA deducen su estado del texto: el texto de un
+    // evento de etapa es el resultado o, si no hay resultado, el estado. Una
+    // observacion que diga "realizado" no es un avance.
+    if (ev.tipo !== 'etapa') return null;
+    var t = String(ev.texto || '').trim().toLowerCase();
+    if (t === 'realizado' || t === 'programado' || t === 'en_curso' || t === 'pendiente') {
+      return t;
+    }
+    return null;
+  }
+
+  // 📦1213 · La etiqueta del evento sale del ESTADO que marco la persona.
+  _badgeEstado(estado) {
+    var e = String(estado || '');
+    if (e === 'realizado') return { tone: 'green', texto: 'REALIZADO' };
+    if (e === 'programado') return { tone: 'blue', texto: 'PROGRAMADO' };
+    if (e === 'en_curso') return { tone: 'amber', texto: 'EN CURSO' };
+    if (e === 'pendiente') return { tone: 'slate', texto: 'PENDIENTE' };
+    return null;
+  }
+
   _badgeEvento(ev) {
     if (ev.tipo === 'baja') return { tone: 'amber', texto: 'DADO DE BAJA' };
     if (ev.tipo === 'restauracion') return { tone: 'green', texto: 'RESTAURADO' };
@@ -1183,17 +1227,37 @@ class SeleccionComponent {
         ? { tone: 'red', texto: 'NO PASA' }
         : { tone: 'green', texto: 'PASA' };
     }
+    // 📦1213 · El apto es una DECISION: su etiqueta es el veredicto
+    // (contratado o el puntaje), no el estado de la etapa.
+    if (ev.etapa === 'apto') {
+      if (String(ev.texto || '').toUpperCase() === 'CONTRATADO') {
+        return { tone: 'green', texto: 'CONTRATADO' };
+      }
+      var estadoApto = this._estadoDe(ev);
+      if (estadoApto && estadoApto !== 'realizado') {
+        var badgeApto = this._badgeEstado(estadoApto);
+        if (badgeApto) return badgeApto;
+      }
+      return { tone: 'slate', texto: String(ev.texto || '') };
+    }
+    // 📦1213 · El estado que marco la persona manda: un "programado" se
+    // etiqueta PROGRAMADO y no REALIZADO.
+    var estado = this._estadoDe(ev);
+    var badge = this._badgeEstado(estado);
+    if (badge) {
+      if (ev.etapa === 'contratacion' && estado === 'realizado') {
+        return { tone: 'green', texto: 'CONTRATADO' };
+      }
+      return badge;
+    }
+    // Los eventos viejos (que no guardaban estado) siguen la regla de antes.
     if (ev.etapa === 'examenes') return { tone: 'blue', texto: 'PROGRAMADO' };
     if (ev.etapa === 'contratacion') return { tone: 'green', texto: 'CONTRATADO' };
-    if (ev.etapa === 'apto' && String(ev.texto || '').toUpperCase() === 'CONTRATADO') {
-      return { tone: 'green', texto: 'CONTRATADO' };
-    }
     // 📦1210 · Los eventos viejos de la etapa "contacto" son la entrevista
     // (el paso 2 del proceso): llevan el mismo badge que los de entrevista.
     if (ev.etapa === 'pruebas' || ev.etapa === 'entrevista' || ev.etapa === 'contacto') {
       return { tone: 'green', texto: 'REALIZADO' };
     }
-    if (ev.etapa === 'apto') return { tone: 'slate', texto: String(ev.texto || '') };
     return null;
   }
 

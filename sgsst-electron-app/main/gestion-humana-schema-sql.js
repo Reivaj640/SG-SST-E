@@ -487,6 +487,7 @@ CREATE TABLE IF NOT EXISTS sel_eventos (
   etapa TEXT,                  -- clave de SELECCION_ETAPAS si tipo = etapa
   fecha TEXT NOT NULL,
   texto TEXT,
+  etapas_estado TEXT,        -- el estado que marco la persona (realizado | programado | en_curso | pendiente)
   fuente TEXT NOT NULL DEFAULT 'manual',   -- import | manual
   created_at TEXT NOT NULL,
   FOREIGN KEY (aspirante_id) REFERENCES sel_aspirantes(id) ON DELETE CASCADE
@@ -598,7 +599,10 @@ const MIGRATIONS_SQL = [
       "AND e.tipo = 'alta' AND e.fuente = 'manual') " +
     "AND COALESCE(CASE WHEN json_valid(etapas) THEN " +
       "CASE WHEN json_type(etapas) = 'object' THEN json_extract(etapas, '$.memo.estado') " +
-      "ELSE NULL END ELSE NULL END, 'pendiente') <> 'realizado';"
+      "ELSE NULL END ELSE NULL END, 'pendiente') <> 'realizado';",
+  // 📦1213 · El estado que marco la persona queda con el evento: la linea
+  // de tiempo lo necesita para no llamarle REALIZADO a un "programado".
+  "ALTER TABLE sel_eventos ADD COLUMN etapas_estado TEXT;"
 ];
 
 module.exports = {

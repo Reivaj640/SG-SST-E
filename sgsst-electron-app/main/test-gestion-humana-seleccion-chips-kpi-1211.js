@@ -27,7 +27,7 @@ const vm = require('vm');
 const APP = path.join(__dirname, '..');
 const leer = rel => fs.readFileSync(path.join(APP, rel), 'utf8');
 const MOD = 'modules/gestion-humana/seleccion/';
-const SELLO = 'GH-20261217-sel1212';
+const SELLO = 'GH-20261217-sel1213';
 const SELLO_VIEJO = 'GH-20261216-sel1210';
 
 const ORIGINAL = {

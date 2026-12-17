@@ -701,14 +701,17 @@ function _filtrar(aspirantes, filtros) {
 // EVENTOS (cap. 4.5 · append-only)
 // ═══════════════════════════════════════════════════════════════════
 
-function _crearEvento(aspiranteId, tipo, etapa, fecha, texto, fuente) {
+// 📦1213 · El evento GUARDA el estado que marco la persona. Sin el, la linea
+// de tiempo no puede distinguir un "programado" de un "realizado" y le
+// ponia REALIZADO a todo (el campo etapas_estado de la vista nunca existio).
+function _crearEvento(aspiranteId, tipo, etapa, fecha, texto, fuente, estado) {
   var db = _getDb();
   if (!db) return null;
   var id = _newId('ev_');
   db.prepare(
-    'INSERT INTO sel_eventos (id, aspirante_id, tipo, etapa, fecha, texto, fuente, created_at) ' +
-    'VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
-  ).run(id, aspiranteId, tipo, etapa || null, fecha, texto || null, fuente || 'manual', _ahora());
+    'INSERT INTO sel_eventos (id, aspirante_id, tipo, etapa, fecha, texto, fuente, created_at, etapas_estado) ' +
+    'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+  ).run(id, aspiranteId, tipo, etapa || null, fecha, texto || null, fuente || 'manual', _ahora(), estado || null);
   return id;
 }
 
@@ -726,6 +729,9 @@ function _listarEventos(aspiranteId) {
       fecha: row.fecha,
       texto: row.texto,
       fuente: row.fuente,
+      // 📦1213 · El estado que marco la persona, para que la linea de
+      // tiempo no llame REALIZADO a lo que solo esta PROGRAMADO.
+      etapasEstado: row.etapas_estado || null,
       createdAt: row.created_at
     };
   });
@@ -767,7 +773,7 @@ function _registrarAvance(a, etapa, estado, fecha, resultado, nota) {
   a.updatedAt = _ahora();
   _guardarAspirante(a);
   _crearEvento(a.id, 'etapa', etapa, fecha || _hoyIso(),
-    (resultado || estado), 'manual');
+    (resultado || estado), 'manual', estado);
   return advertencias;
 }
 
@@ -1609,19 +1615,19 @@ function _handlerImportarSeleccionCSV(payload) {
       _crearEvento(id, 'alta', null, fechaEvento, 'Alta desde el import', 'import');
       if (d.etapas.pruebas.estado === 'realizado') {
         _crearEvento(id, 'etapa', 'pruebas', d.etapas.pruebas.fecha || fechaEvento,
-          d.etapas.pruebas.resultado || 'REALIZADO', 'import');
+          d.etapas.pruebas.resultado || 'REALIZADO', 'import', 'realizado');
       }
       if (d.etapas.entrevista.estado === 'realizado') {
         _crearEvento(id, 'etapa', 'entrevista', d.etapas.entrevista.fecha || fechaEvento,
-          d.etapas.entrevista.resultado || 'REALIZADO', 'import');
+          d.etapas.entrevista.resultado || 'REALIZADO', 'import', 'realizado');
       }
       if (d.etapas.apto.estado !== 'pendiente') {
         _crearEvento(id, 'etapa', 'apto', d.etapas.apto.fecha || fechaEvento,
-          d.etapas.apto.resultado || 'CONTRATADO', 'import');
+          d.etapas.apto.resultado || 'CONTRATADO', 'import', d.etapas.apto.estado);
       }
       if (d.etapas.examenes.estado === 'programado') {
         _crearEvento(id, 'etapa', 'examenes', d.etapas.examenes.fecha || fechaEvento,
-          d.etapas.examenes.resultado || 'EXA', 'import');
+          d.etapas.examenes.resultado || 'EXA', 'import', 'programado');
       }
       creados++;
     });
@@ -2019,7 +2025,7 @@ function _handlerGuardarPruebaPsico(payload) {
   _crearEvento(a.id, 'prueba_psico', 'pruebas', datos.fecha,
     'Prueba ' + (datos.proveedor ? datos.proveedor + ' · ' : '') +
     (datos.veredicto === 'pasa' ? 'PASA' : 'NO PASA') + ' · ' + datos.motivo,
-    'manual');
+    'manual', 'realizado');
   // 📦1175 · El veredicto y el cierre son dos decisiones. Guardar un "no pasa"
   // YA NO CIERRA el proceso: el cierre lo decide una persona, con su motivo,
   // en el modal de "No continua" (y es reversible).
