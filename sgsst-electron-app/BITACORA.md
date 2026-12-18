@@ -12763,3 +12763,115 @@ Sello de la vista: `GH-20261209-psico1175h`.
 **La lección: no toda fecha se bloquea.** "Programado" es la **reprogramación** (puede mover la fecha a cualquier lado, incluido antes: así se corrige una entrevista que se adelantó) y "pendiente" **no afirma ningún hecho**; los dos pueden llevar cualquier fecha. Lo que se bloquea es "realizado" y "en curso" con fecha **anterior** a la programada. Y **el mismo día sí se puede**: la entrevista se hizo el día que estaba agendada.
 
 **La lección: cuando algo no encaja, el mensaje dice cómo arreglarlo.** El error no es un "no" seco: nombra la etapa, las dos fechas y el camino ("si la etapa se adelantó, reprogramámala antes con la nueva fecha").
+
+### 📦1216 · La hora del hecho, en su propia columna
+
+**La lección: un dato opcional tambien necesita su columna.** La hora de una entrevista no es obligatoria (muchos hechos no la tienen), pero si la app la muestra tiene que **GUARDARLA**: la fecha sola no alcanza para decir "18-12 a las 09:30". La regla: **"Sin hora" es un valor valido, no un error** — el campo se limpia, la etapa queda con la misma forma de siempre (`if (h) etapas[etapa].hora = h`) y el evento se escribe con la hora en `null`.
+
+**La lección: el dato se valida en la puerta.** La hora entra como `HH:MM` de 24 h; si viene algo que no lo es, el puente devuelve `INVALID_INPUT` ("use HH:MM") y **no escribe nada**. Es la misma puerta que usa la fecha: el dato entra validado o no entra.
+
+**La lección: la rejilla de horarios es la que evita el error de tipeo.** El campo se elige con una **rejilla de cuartos de hora (06:00 a 18:00)** montada sobre un `<input type="time">` oculto, que es la **fuente de verdad**: el desplegable no tiene lista propia (no se puede desactualizar) y el boton "Sin hora" limpia el campo.
+
+### 📦1217 · Pruebas sin resultado no se cierran
+
+**La lección: el bloqueo va en la puerta (el main); la vista solo avisa.** La app dejaba arrastrar una tarjeta de **Pruebas** a la columna siguiente y la etapa quedaba hecha **sin resultado** ("Sin resultado registrado"): la linea de tiempo decia "Pruebas REALIZADO" al lado de un informe que decia "Sin resultado registrado", dos verdades en la misma pantalla. La regla: si el avance es **"pruebas" + "realizado"** y no hay resultado —ni el que se esta registrando ni el que ya tenia la etapa—, el puente devuelve `VALIDATION` con `errores.resultado` y **no escribe ni el evento ni la fila**. La vista avisa antes (el rotulo pasa a "Resultado de la prueba (obligatorio)" y el aviso rojo del modal) para que el error no se descubra al final.
+
+**La lección: un camino que no pasa por la puerta se esquiva.** El modal y el **arrastre** son dos caminos distintos hacia el mismo avance: si el modal exigiera el resultado y el arrastre no, el arrastre seguiria siendo la puerta de atras. Por eso el arrastre desde **Pruebas abre el modal** en vez de avanzar solo: **una regla que vive en un solo camino se esquiva por el otro**.
+
+**La lección: lo que ya esta escrito no se borra.** Si la etapa **ya tiene** un resultado (o el veredicto de la prueba psicotecnica, que el motor deriva como PASA/NO PASA), el avance se acepta y el resultado guardado **se conserva**: la regla no reescribe el pasado, solo impide que se cierre una etapa sin dato.
+
+### 📦1218 · La línea de tiempo que se lee en la secuencia del proceso
+
+**La lección: la fecha de un PLAN no es un hecho.** El owner vio en el expediente que el "Pruebas PROGRAMADO" del 19-12 quedaba arriba de todo, con el resultado de la prueba psicotécnica ("PASA", del 18-12) por debajo. La línea se ordenaba **solo por fecha**, así que un agendado con fecha futura subía por encima de un hecho ya registrado. La regla: **la línea se ordena por ETAPA y, dentro de la etapa, lo HECHO va arriba de lo AGENDADO**.
+
+**La lección: un orden por fecha es un orden de CALENDARIO, no de PROCESO.** La Entrevista (misma fecha, el "realizado" registrado después) salía bien por casualidad: la fecha sola no puede decir que un agendado del 19 va debajo de un hecho del 18, porque en una etapa las dos cosas pueden existir y la que pasó va primero.
+
+**La lección: el grupo de una etapa se ancla en su evento MÁS RECIENTE.** Si el grupo se anclara en su evento más viejo, una cita agendada para la semana que viene (la única de su etapa) bajaría al final de la línea, justo donde nadie la busca. El grupo se queda donde estaba y, dentro de él, manda el estado.
+
+**La lección: la etapa vieja "contacto" es la Entrevista.** Los eventos viejos usan el nombre anterior de la etapa: si no se mapean, la historia de la entrevista se parte en dos grupos y el "contacto" agendado se queda colgado de un lado, con el realizado de la entrevista del otro.
+
+### 📦1219 · Selección: el "Apto por definir" se ejecuta solo
+
+**La lección: una etapa que TODOS se saltan es la que hay que automatizar.** El paso 4 del proceso ("Apto por definir") era el único que nadie cerraba: la tarjeta se quedaba en esa columna aunque las pruebas ya tuvieran su resultado, y el apto se escribía a mano (o no se escribía). La regla: **el resultado de las pruebas EJECUTA el paso 4** — APTO (o un puntaje) lo deja definido y el proceso sigue al paso 5 (Exámenes médicos); NO APTO lo marca y **el proceso termina ahí**, con la nota opcional.
+
+**La lección: el texto decide SOLO cuando dice algo.** "APTO"/"PASA" (o el puntaje, que en este proceso ES el apto) es apto y "NO APTO"/"NO PASA" es no apto. Un resultado que no decide —en la base real, "REALIZADO", que usan 82 filas— **no inventa nada**: el apto lo sigue definiendo una persona, a mano.
+
+**La lección: "NO" va PRIMERO.** "NO APTO" y "NO PASA" contienen "APTO" y "PASA": si la clasificación mira el positivo primero, el no apto sale apto. El orden de las reglas es parte de la regla.
+
+**La lección: la decisión que se deriva no reescribe la fila.** La etapa apto se resuelve AL LEER (como la etapa Pruebas con el informe), así que las filas que ya tenían el resultado registrado quedan con su apto definido sin tocar la base; y lo que ya está escrito (un CONTRATADO, el puntaje del archivo del cliente, una etapa que alguien dejó "realizado") no se pisa.
+
+**La lección: editar el perfil no borra una decisión.** Antes, guardar el perfil del candidato devolvía el apto a "pendiente" (incluso el CONTRATADO): el apto solo se cambia si viene en el payload. Una decisión que se pierde con un click en otro campo no es una decisión.
+
+**La lección: el badge dice la DECISIÓN, no la frase.** El evento del apto automático trae el porqué en el texto; si el badge copiaba el texto entero, la línea de tiempo repetía la frase. Y el texto que es lo mismo que el badge no se repite.
+
+### 📦1220 · Selección: el examen médico se lee antes de avanzar
+
+**La lección: una lectura que YA existe en otro módulo se REUSA, no se reescribe.** El botón del modal de Exámenes lee el PDF con los mismos extractores del submódulo de Remisiones médicas (3.1.6) y del de certificado de aptitud (3.1.4): primero el certificado (más específico) y, si no lo reconoce, la remisión. Escribir un tercer extractor sería tener tres reglas que se contradicen —y una sonda con el PDF real del owner midió que los dos leen la misma familia de documentos.
+
+**La lección: lo que se guarda es la EVIDENCIA, no el archivo.** En la etapa queda el tipo de documento, el archivo, la cédula, el nombre, el cargo, la fecha, el concepto y el momento de la lectura. El PDF se queda donde está; la base guarda lo que se comprobó. Por eso no hubo migración de esquema: `etapas` es JSON.
+
+**La lección: un documento que no se reconoce no se inventa.** Si los dos extractores dicen que no es un documento médico, el puente devuelve `FORMATO_NO_RECONOCIDO` y no se guarda nada. Y si la cédula del documento no es la del candidato, la vista lo avisa en rojo ("CUIDADO: el documento es de la cédula 1002014656 y el candidato es 999222333"): avisa, no bloquea, porque el examen puede estar a nombre de otra persona.
+
+**La lección: el bloqueo va en la puerta (el main); la vista solo avisa.** Igual que el 📦1217 (el resultado de las pruebas): si el avance es "examenes" + "realizado" y no hay evidencia —ni la nueva ni la que ya tenía la etapa—, el puente devuelve `VALIDATION` con `errores.examenMedico` y no escribe ni el evento ni la fila.
+
+**La lección: lo que ya está escrito no se borra.** Una etapa ya "realizado" (las filas viejas) no vuelve a pedir la lectura; una etapa que ya tiene la evidencia tampoco; y un avance nuevo sin evidencia no borra la previa.
+
+**La lección: el Resultado se PRELLENA con el concepto del documento.** Como el perfil de aceptación pre-selecciona el veredicto en la 📦1175: el concepto que dice el PDF ("APTO") queda escrito en el campo, pero la persona lo puede cambiar. Es un dato que ya se comprobó, no una decisión de la app.
+
+**La lección: una mordida que apunta al código viejo es una mordida muda (otra vez).** Las dos mordidas de la 📦1216 que mutaban la llamada a `_registrarAvance` (en el puente) y la llamada a `_avanzar` (en la vista) quedaron **VACÍAS** cuando la 📦1220 les agregó el parámetro del examen: el código ya no tenía el texto que la mordida buscaba. Se **re-apuntaron** (no se borraron, §7.3) y vuelven a morder: 47/47 checks y 21/21 mordidas.
+
+### 📦1221 · Selección: la prueba psicotécnica es una línea, y el detalle se abre
+
+**La lección: lo que casi nadie mira NO se queda siempre a la vista.** El informe psicotécnico (las cuatro barras del DISC, las anclas, los metadatos, el "por qué") estaba siempre encima de la línea de tiempo, en todos los expedientes que tenían informe. La regla: **el expediente muestra la LÍNEA (el veredicto) y el detalle se abre cuando se pide**. El botón va al lado del "PASA", que es justo donde el owner lo pidió.
+
+**La lección: la tarjeta no desaparece, se REDUCE.** Quitar la tarjeta entera hubiera sido borrar el dato que sí se consulta todos los días. Lo que se esconde es lo que casi nadie mira: las barras, las anclas y el "por qué" viven en el modal, y el modal devuelve exactamente lo que estaba antes.
+
+**La lección: el modal es de SOLO LECTURA.** Cambiar el veredicto sigue siendo el modal "Resultado de pruebas": una decisión con su nota la toma una persona, no un botón de consulta.
+
+**La lección: sin informe no hay botón.** Un candidato sin prueba psicotécnica muestra "Sin resultado registrado" y nada más: un botón que no tiene nada que mostrar no aparece.
+
+**La lección: una mordida que apunta a un ancla que aparece en DOS modales hay que apuntarla a UNA sola.** La mordida "el modal no se cierra" buscaba un texto de cierre que, con el modal nuevo, aparece en más de un modal: sin re-apuntarla, la mordida mordería cualquier cosa. Se re-apuntó con un ayudante (`colaModal(cierre)`) y sigue mordiendo: 7/7 mordidas, 0 vacías.
+
+### 📦1222 · Selección: la información médica del examen se guarda al leerla
+
+**La lección: lo que se lee, se GUARDA.** La 📦1220 guardaba la evidencia (qué documento es, de quién, de cuándo) pero no lo que el documento DECÍA. Para ver las recomendaciones había que volver a leer el PDF, que puede no estar donde estaba. Ahora la evidencia trae las recomendaciones, las restricciones, los exámenes realizados, los conceptos, el SVE, la IPS, el tipo de evaluación, el evaluador y la empresa usuaria.
+
+**La lección: los dos extractores aportan SU parte.** El del certificado de aptitud sabe las recomendaciones, la IPS y el evaluador; el de la remisión sabe los exámenes, las restricciones y los conceptos. Antes, el extractor que no sabía algo se descartaba y el modal mostraba medio documento. Ahora se juntan.
+
+**La lección: "NINGUNO" es un dato SOLO cuando el dato ES la ausencia.** En los conceptos (altura, espacios confinados, manipulación de alimentos), "NINGUNO" quiere decir "el documento no dice nada": se oculta. En las restricciones, "NINGUNO" quiere decir "sin restricciones": se muestra. Es el mismo texto y son dos cosas distintas.
+
+**La lección: un extractor se ajusta de forma MÍNIMA y ADITIVA, en el punto exacto donde el documento mentía.** En el "concepto médico ocupacional" real, las restricciones venían PEGADAS al final de las recomendaciones y el bloque no cortaba ahí: sin ese corte, el modal iba a mostrar "NINGUNO" con un PDF que decía lo contrario. El arreglo fueron dos líneas (cortar en `RESTRICCIONES` y leer ese bloque), no un extractor nuevo.
+
+**La lección: una evidencia VIEJA se muestra y se avisa.** Un examen registrado antes de que la app guardara la información del documento se muestra con lo que tenía y el modal avisa que hay que volver a leerlo. No inventa datos ni borra lo que está escrito.
+
+**La lección: el dato que el PDF no dice no se pone.** Los campos vacíos quedan vacíos: el modal muestra lo que el documento comprobó, no lo que se supone.
+
+### 📦1223 · Selección: los botones van dentro de la línea de tiempo
+
+**La lección: el botón que consulta un dato va EN la línea donde el dato está.** El owner lo marcó con una imagen: los botones no iban en tarjetas arriba del expediente, iban dentro de la línea de la línea de tiempo que les toca. La tarjeta de arriba y el evento de la línea contaban la misma historia: con el botón en la línea, la tarjeta sobraba.
+
+**La lección: el mismo dato no vive en dos lugares.** Con el botón en la línea, se fueron la función y el CSS de la tarjeta de arriba (`.selg-psico--compacta`, `.selg-psico__acciones`, `.selg-psico--vacia`, `.selg-psico__vacia`, `.selg-exmed-line` y `.selg-exmed-line__t`). Lo que queda duplicado se nota: dos lugares para un dato son uno de más.
+
+**La lección: el botón va en la línea que corresponde, no en cualquier línea de la etapa.** El del examen va en el evento REALIZADO (el que cerró la etapa con la lectura), **una sola vez**, y no en el PROGRAMADO: el mismo dato en dos líneas es ruido.
+
+**La lección: un botón sin dato no se pone.** Sin informe no hay "Ver resultados" y sin examen leído no hay "Ver información": un botón es una consulta, y si no hay nada que consultar, no hay botón.
+
+**La lección: cuando el owner manda una imagen, la imagen es la ESPECIFICACIÓN.** Dos rondas seguidas movieron el botón porque el lugar se entendió a medias. La flecha va a la línea, la X va a la tarjeta.
+
+**La lección: lo que se mueve de lugar se re-apunta, no se borra.** Cuatro tests afirmaban la tarjeta (o el lugar del botón): el de la 📦1174 (el check 28), el de la 📦1220 (el check 36), el de la 📦1221 (los checks 3 a 7, 16 y 17 y las mordidas 1 y 2) y el de la 📦1222 (el check 14 y la mordida del botón). Se re-apuntaron a la línea (§7.3) y todos siguen mordiendo.
+
+### 📦1224 · Selección: la línea de tiempo del expediente se desplaza
+
+**La lección: la barra va en la línea de tiempo, no en el expediente.** El owner lo pidió así: *"debemos agregar una barra de desplazamiento para tener desplazamiento vertical en la linea de tiempo ya que al crecer los procesos se queda pequeño el modal en alto para la informacion que se va sumando"*. Lo que scrollea es la línea de tiempo (`.selg-det > .selg-tl`), no el overlay: el expediente entero queda quieto y solo se recorre lo que se está sumando.
+
+**La lección: sin `min-height: 0` NO hay scroll.** Es el mismo detalle de la tabla de la 📦1208 (`.selg-tablewrap`): el mínimo automático del contenido impide que la caja se encoja, así que el `overflow-y: auto` nunca llega a activarse. Por eso el cuerpo del expediente (`flex: 1 1 auto` + `min-height: 0`) y la caja de la línea de tiempo (idem) llevan los dos.
+
+**La lección: el tope de alto va en la tarjeta, no en la línea de tiempo.** `.selg-exp__inner` pasó de `display:block` sin tope a columna con `max-height: calc(100vh - (2 * var(--selg-sp-5)))`. Sin ese tope la tarjeta crece con cada etapa y la barra nunca aparece: la línea de tiempo sería la única que se encogiera, pero no habría nada que encoger.
+
+**La lección: lo que NO es la línea de tiempo no se encoge.** `.selg-det > * { flex-shrink: 0 }`: la cabecera, los puntos de avance, el contacto, las acciones y la observación se ven **completos** siempre. Lo único que cede espacio es la línea de tiempo, que es la que el owner quiere recorrer.
+
+**La lección: el `overflow-x` se declara aunque no haya scroll horizontal.** Con `overflow-y: auto` y `overflow-x: visible`, el navegador computa el X como `auto` (regla CSS) y puede asomar una barra horizontal que nadie pidió. El wrapper del módulo (`.selg-wrap`, de la 📦1209) hace lo mismo: `overflow-y: auto` + `overflow-x: hidden`.
+
+**La lección: la barra hereda el estilo global de la app, no uno propio.** La hoja global (`styles.css`, 📦886) pone `scrollbar-width: thin` y `scrollbar-color` con los tokens `--kair-scrollbar-thumb` / `--kair-scrollbar-track` (que tienen variante por tema). El `scrollbar-color` **manda sobre** cualquier `::-webkit-scrollbar`, así que no se escribe ninguno: la barra se ve igual en claro y en oscuro sin escribir una regla de scrollbar en el módulo.
+
+**La lección: un check de test que busca una frase tiene que ser EXACTO.** En esta ronda dos mordidas no mordieron: una usaba un ancla que aparecía dos veces en el CSS (el wrapper del módulo declara el mismo par `overflow-y`/`overflow-x`) y la otra buscaba "scrollea por dentro", que también está en el comentario de la tarjeta. **La mordida tiene que cambiar exactamente lo que el check afirma**: si el check es general, la mordida no cae y el test deja de ser de fiar.
