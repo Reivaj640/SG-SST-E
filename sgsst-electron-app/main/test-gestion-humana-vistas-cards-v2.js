@@ -16,8 +16,8 @@
 //      sus números los calcula el MAIN (no la vista).
 //   3. LAS CURVAS SON REALES: cada curva cuenta SU fecha (la del paso), no la
 //      de creación. Una curva sin dato dibuja la línea de puntos, nunca un 0.
-//   4. "EN PROCESO" DE LA CONTRATACIÓN cuenta las etapas 4 a 6 (lo que esa
-//      pantalla muestra), no todo el módulo.
+//   4. "EN PROCESO" DE LA CONTRATACIÓN cuenta TODO el pipeline (📦1226: las
+//      6 etapas, porque el proceso que nace en Selección arranca en el 1).
 //   5. EL PIE LLEVA A LA SECCIÓN DE LA MISMA PANTALLA (baja y la marca): en
 //      Selección, además, APLICA el filtro de la card.
 //   6. EL CSS COMPACTO VIVE UNA VEZ (el archivo compartido del módulo).
@@ -344,7 +344,7 @@ function correr(A) {
         rCt[2] === 'Completados' && rCt[3] === 'Ingresan esta semana', rCt.join(' | '));
     const vCt = v.cardsCt.map(function (c) { return c.value; });
     ok('2) los numeros de la barra vieja siguen a la vista (contratacion)',
-        vCt[0] === 3 && vCt[1] === 2 && vCt[2] === 1,
+        vCt[0] === 7 && vCt[1] === 6 && vCt[2] === 1,
         JSON.stringify(vCt));
 
     /* ══ 3 · LAS CURVAS SON REALES ══ */
@@ -367,14 +367,18 @@ function correr(A) {
     ok('3) la curva NO se estira (sin preserveAspectRatio)',
         htmlSel.indexOf('preserveAspectRatio') < 0 && htmlCt.indexOf('preserveAspectRatio') < 0);
 
-    /* ══ 4 · "EN PROCESO" CUENTA LAS ETAPAS 4 A 6 ══ */
-    ok('4) "en proceso" de la contratacion cuenta SOLO las etapas 4 a 6',
-        v.cardsCt[1].value === 2 &&
-        v.cardsCt[1].chipTexto === '1 firma - 1 afiliación - 0 activación',
+    /* ══ 4 · "EN PROCESO" CUENTA TODO EL PIPELINE ══ */
+    // 📦1226 · La pantalla de Contratación muestra el pipeline ENTERO (las
+    // 6 etapas): el proceso que nace en Selección arranca en el paso 1 y con
+    // el filtro viejo (solo las etapas 4 a 6) quedaba invisible en las DOS
+    // pantallas.
+    ok('4) "en proceso" de la contratacion cuenta TODO el pipeline',
+        v.cardsCt[1].value === 6 &&
+        v.cardsCt[1].chipTexto === '2 memo - 1 contacto - 1 exámenes - 1 firma - 1 afiliación',
         v.cardsCt[1].value + ' | ' + v.cardsCt[1].chipTexto);
     ok('4) el cancelado no cuenta en ninguna tarjeta',
-        v.cardsCt[0].value === 3 && v.cardsCt[2].value === 1,
-        'el total son 3 y 1 completado');
+        v.cardsCt[0].value === 7 && v.cardsCt[2].value === 1,
+        'el total son 7 y 1 completado');
 
     /* ══ 5 · EL PIE LLEVA A LA SECCIÓN DE LA MISMA PANTALLA ══ */
     const piesCt = v.kpiCt.querySelectorAll('.gh-metric__foot');
@@ -438,7 +442,7 @@ function correr(A) {
         compila(A.sel) && compila(A.ct) && compila(A.helper));
     ok('7) el index.html carga las 2 vistas con su sello ?v=',
         !!selloJs && selloJs === selloCss &&
-        /contratacion\/index\.js\?v=GH-20261130-cards-v4/.test(A.idx));
+        /contratacion\/index\.js\?v=GH-20261218-ct1226/.test(A.idx));
 
     return {
         checks: checks,
@@ -475,13 +479,14 @@ const MORDIDAS = [
         }
     },
     {
-        nombre: '"en proceso" cuenta todo el modulo (no solo las etapas 4 a 6)',
+        nombre: '"en proceso" vuelve a contar SOLO las etapas 4 a 6',
         muta: function (A) {
-            // La vista se queda con TODAS las etapas: su card "en proceso"
-            // contaria 5 (las 3 de seleccion tambien) y no 2.
+            // 📦1226 · La mordida se re-apunta: el filtro viejo (solo las
+            // etapas 4 a 6) deja INVISIBLE el proceso que nace en Seleccion.
+            // Si vuelve, la card "en proceso" contaria 2 y no 6.
             A.ct = mutar(A.ct,
-                "    return (c.pasoActual || 1) >= 4;",
-                "    return (c.pasoActual || 1) >= 1;",
+                "    return c.estado === 'en_proceso' || c.estado === 'completado';",
+                "    return c.estado === 'completado' || (c.estado === 'en_proceso' && (c.pasoActual || 1) >= 4);",
                 'mordida 3');
         }
     },

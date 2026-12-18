@@ -117,15 +117,21 @@ class ContratacionComponent {
   }
 
   // ─── Ámbito de la vista ───
-  // 📦1136 · Qué contratos muestra ESTA pantalla. La vista "Contratación"
-  // se queda con las etapas 4 a 6 (firma, afiliaciones, activación) y los
-  // completados; las etapas 1 a 3 (memo, contacto, exámenes) son de la
-  // vista "Selección", que es la subclase y cambia este hook.
+  // 📦1226 · La pantalla muestra TODO el pipeline de contratación (las 6
+  // etapas) y los completados.
+  //
+  // Antes (📦1136) esta pantalla se quedaba con las etapas 4 a 6 y las
+  // etapas 1 a 3 (memo, contacto, exámenes) las mostraba la vista
+  // "Selección", que era una SUBCLASE de esta. Desde el 📦1152 (ST-09) la
+  // vista "Selección" es otra cosa: el TABLERO de candidatos. El proceso
+  // de contratación que nace ahí (cuando el candidato queda CONTRATADO)
+  // arranca en el PASO 1, y con el filtro viejo quedaba INVISIBLE en las
+  // DOS pantallas: nadie lo veía y el proceso se perdía. Ahora la pantalla
+  // muestra el pipeline entero: lo que nace en Selección se ve acá y se
+  // trabaja acá.
   _scopeFilter(c) {
     if (!c) return false;
-    if (c.estado === 'completado') return true;
-    if (c.estado !== 'en_proceso') return false;
-    return (c.pasoActual || 1) >= 4;
+    return c.estado === 'en_proceso' || c.estado === 'completado';
   }
 
   // ─── Cálculos KPI ───
@@ -179,7 +185,7 @@ class ContratacionComponent {
   // ─── Fetch + fallback HTML ───
   async _fetchHtml() {
     try {
-      var r = await fetch('modules/gestion-humana/contratacion/index.html?v=GH-20261130-seleccion');
+      var r = await fetch('modules/gestion-humana/contratacion/index.html?v=GH-20261218-ct1226');
       if (r.ok) return await r.text();
     } catch (e) { console.warn('[Contratacion] fetch HTML falló, usando fallback inline:', e.message); }
     return '<div class="ct-wrapper" id="ct-wrapper">' +
@@ -218,9 +224,9 @@ class ContratacionComponent {
   }
 
   // 📦1144 · Las CARDS v2 de la vista (el mismo lenguaje del Dashboard).
-  // OJO: esta pantalla solo muestra las etapas 4 a 6 y los completados
-  // (el filtro vive en `_scopeFilter` y se aplica al cargar), asi que sus
-  // numeros cuentan ESO, no todo el módulo.
+  // 📦1226 · El filtro vive en `_scopeFilter` y se aplica al cargar: la
+  // pantalla muestra el pipeline ENTERO (las 6 etapas) y los completados,
+  // asi que sus numeros cuentan ESO, no todo el módulo.
   _renderCards() {
     var bar = this.container.querySelector('#ct-kpi-bar');
     if (!bar || !window.GHKpiCards) return;
@@ -241,12 +247,19 @@ class ContratacionComponent {
     var iniciados = window.GHKpiCards.serie12Meses(cs, function (c) { return c.createdAt || c.fechaIngreso; });
     var cerrados = window.GHKpiCards.serie12Meses(cs.filter(function (c) { return c.estado === 'completado'; }), function (c) { return c.s400Fecha || c.updatedAt; });
     var ingresos = window.GHKpiCards.serie12Meses(cs, function (c) { return c.fechaIngreso; });
-    // El desglose de las etapas 4 a 6 (lo que esta pantalla muestra).
-    var porPaso = { 4: 0, 5: 0, 6: 0 };
+    // 📦1226 · El desglose por etapa: las 6 del pipeline (la pantalla las
+    // muestra todas). La etapa que no tiene NINGUNO se omite del chip: el
+    // chip dice donde ESTAN los procesos, no donde no hay ninguno.
+    var porPaso = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
     (k.enProcesoList || []).forEach(function (c) {
       var p = c.pasoActual || 1;
       if (porPaso[p] !== undefined) porPaso[p]++;
     });
+    var NOMBRE_PASO = { 1: 'memo', 2: 'contacto', 3: 'exámenes', 4: 'firma', 5: 'afiliación', 6: 'activación' };
+    var desglose = [];
+    for (var pp = 1; pp <= 6; pp++) {
+      if (porPaso[pp] > 0) desglose.push(f(porPaso[pp]) + ' ' + NOMBRE_PASO[pp]);
+    }
     var pctCierre = k.total > 0 ? Math.round((k.completados / k.total) * 100) : 0;
     return [
       {
@@ -268,9 +281,9 @@ class ContratacionComponent {
         value: k.enProceso,
         chipTone: k.enProceso > 0 ? 'warn' : 'ok',
         chipTexto: k.enProceso > 0
-          ? f(porPaso[4]) + ' firma - ' + f(porPaso[5]) + ' afiliación - ' + f(porPaso[6]) + ' activación'
+          ? desglose.join(' - ')
           : 'Al dia',
-        sub: 'etapas 4 a 6 · estado de hoy',
+        sub: 'las 6 etapas · estado de hoy',
         // Sin serie: el estado de hoy no tiene historial guardado.
         serie: [],
         pieTexto: 'Ver en proceso',

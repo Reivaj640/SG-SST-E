@@ -134,7 +134,7 @@ function revisarCss(A, ok) {
    5 · LOS SELLOS (los tres activos de la vista, el mismo sello)
    ═══════════════════════════════════════════════════════════════════════ */
 function revisarSellos(A, ok) {
-  const sello = 'GH-20261218-sel1225';
+  const sello = 'GH-20261218-sel1226';
   ok('sellos: los tres activos de la vista comparten el sello de la ronda',
     A.shell.indexOf('seleccion/index.css?v=' + sello) !== -1 &&
     A.shell.indexOf('seleccion/index.js?v=' + sello) !== -1 &&
@@ -259,8 +259,8 @@ function construirMordidas() {
     {
       nombre: 'el sello de la vista se queda viejo',
       muta: A => {
-        A.shell = mutar(A.shell, 'seleccion/index.css?v=GH-20261218-sel1225',
-          'seleccion/index.css?v=GH-20261218-sel1224');
+        A.shell = mutar(A.shell, 'seleccion/index.css?v=GH-20261218-sel1226',
+          'seleccion/index.css?v=GH-20261218-sel1225');
       }
     }
   ];

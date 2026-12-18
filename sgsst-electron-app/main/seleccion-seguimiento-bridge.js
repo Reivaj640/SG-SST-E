@@ -1606,6 +1606,9 @@ function _handlerGetSeleccionSeguimiento(payload) {
   if (!empresa) return _err('INVALID_INPUT', 'Falta la empresa activa.');
 
   var lista = _listarAspirantes(empresa.id);
+  // 📦1226 · El proceso de Contratación que nació de cada Aspirante (si
+  // hay): una sola consulta para toda la lista.
+  _anexarContrataciones(lista);
   var bajas = _listarAspirantes(empresa.id, { incluirBajas: true })
     .filter(function (a) { return a.baja; });
   var periodos = _periodosDisponibles(lista);
@@ -1822,6 +1825,178 @@ function _handlerRestaurarAspirante(payload) {
   return _ok({ id: a.id });
 }
 
+// ═══════════════════════════════════════════════════════════════════
+// 📦1226 · SELECCIÓN → CONTRATACIÓN (la costura de los dos módulos)
+// ═══════════════════════════════════════════════════════════════════
+// Cuando el proceso de selección se cierra en la etapa "Contratado", NACE
+// el proceso de Contratación (decisión del owner, 18-dic-2026): el pipeline
+// de 6 pasos de Contratación arranca en el PASO 1 (Memo / Correo), que es
+// donde llega la información del trabajador. La automatización vive en el
+// PUENTE: es el que sabe que la etapa se cerró.
+//
+// LO QUE NO SE INVENTA: la Selección tiene nombre, cédula, celular, cargo y
+// las fechas del proceso. NO tiene salario, sede, empresa usuaria ni la fecha
+// real de ingreso: esos quedan VACÍOS (se completan en la sección de
+// Contratación, con el memo). La fecha de ingreso se deja con la fecha en
+// que se cerró el proceso en "Contratado": es un dato REAL (el día en que se
+// decidió la contratación), no una fecha inventada.
+//
+// EL NOMBRE NO SE PARTE: el archivo del cliente trae el nombre en una sola
+// columna ("NOMBRE ASPIRANTE") y en el archivo real viene "APELLIDO
+// APELLIDO NOMBRE NOMBRE": partirlo sería adivinar. El nombre COMPLETO va en
+// `nombres` y `apellidos` queda vacío (la vista de Contratación muestra
+// `nombres + ' ' + apellidos`, así que el nombre se ve tal cual). Si la
+// persona YA está en la base de personal, se usan sus nombres y apellidos de
+// verdad.
+// 📦1226 · LAS DOS TABLAS NO USAN LA MISMA LLAVE DE EMPRESA: la selección
+// guarda el ID de la empresa ("22.0") y la contratación (y la base de
+// personal) guardan la CLAVE ("Aseplus"). Sin traducirla, el proceso nuevo
+// no aparecería en NINGUNA pantalla de Contratación.
+function _companyKeyDe(empresaId) {
+  var db = _getDb();
+  if (!db || empresaId == null) return null;
+  var ref = String(empresaId).trim();
+  if (!ref) return null;
+  try {
+    var n = Number(ref);
+    if (isFinite(n) && n >= 0) {
+      var porId = db.prepare('SELECT company_key FROM companies WHERE id = ? LIMIT 1').get(n);
+      if (porId && porId.company_key) return porId.company_key;
+    }
+    var porNombre = db.prepare(
+      'SELECT company_key FROM companies ' +
+      'WHERE LOWER(display_name) = ? OR LOWER(company_key) = ? LIMIT 1'
+    ).get(ref.toLowerCase(), ref.toLowerCase());
+    if (porNombre && porNombre.company_key) return porNombre.company_key;
+  } catch (e) {
+    // La tabla companies puede no existir (BD de pruebas minima): se sigue
+    // con la llave que venia.
+    return null;
+  }
+  return null;
+}
+
+// 📦1226 · La fecha de ingreso se guarda en el MISMO formato que usa el módulo
+// de Contratación (ISO a mediodía local): si se guarda la fecha suelta
+// ("2026-12-18"), la vista la lee como UTC y la muestra un día antes
+// (la trampa 268 del PROMPT.md).
+function _fechaIngresoIso(fecha) {
+  var f = _fechaIso(fecha);
+  if (!f) return null;
+  try {
+    return new Date(f + 'T12:00:00').toISOString();
+  } catch (e) {
+    return f;
+  }
+}
+
+function _iniciarContratacion(a, fechaIso) {
+  var db = _getDb();
+  if (!db) return { creada: false, motivo: 'NO_DB', mensaje: 'BD no disponible' };
+
+  // 1 · IDEMPOTENCIA: un aspirante no puede tener dos procesos de
+  // contratación. Si ya existe, se devuelve el MISMO (no se duplica).
+  var previa = db.prepare(
+    'SELECT id, paso_actual, estado FROM contrataciones WHERE sel_aspirante_id = ?'
+  ).get(a.id);
+  if (previa) {
+    return {
+      creada: false,
+      yaExistia: true,
+      contratacionId: previa.id,
+      pasoActual: previa.paso_actual,
+      estado: previa.estado,
+      mensaje: 'El proceso de contratación ya existía.'
+    };
+  }
+
+  // 📦1226 · La empresa del proceso de Contratación es la MISMA que la del
+  // proceso de Selección, pero con su llave: 'Aseplus', no '22.0'.
+  var empresaKey = _companyKeyDe(a.empresaId) || a.empresaId;
+  var cedula = a.cedula ? String(a.cedula).trim() : '';
+  var nombres = String(a.nombre || '').trim();
+  var apellidos = '';
+  // Si la persona ya está en la base de personal, sus nombres y apellidos ya
+  // están partidos: se usan los de verdad (una recontratación).
+  if (cedula) {
+    var bp = db.prepare(
+      'SELECT id, nombres, apellidos, estado FROM base_personal WHERE empresa_id = ? AND cedula = ? AND activo = 1'
+    ).get(empresaKey, cedula);
+    if (bp) {
+      if (bp.estado !== 'retirado') {
+        // Ya es un trabajador ACTIVO: no se duplica el proceso de
+        // contratación (misma regla que gh:create-contratacion).
+        return {
+          creada: false,
+          motivo: 'CEDULA_DUPLICADA',
+          trabajadorId: bp.id,
+          mensaje: 'La cédula ya tiene un trabajador activo: no se creó un proceso de contratación nuevo.'
+        };
+      }
+      if (bp.nombres) nombres = bp.nombres;
+      if (bp.apellidos) apellidos = bp.apellidos;
+    }
+  }
+
+  var now = _ahora();
+  // 📦1226 · La fecha del hecho (la del cierre de la etapa), no la de hoy.
+  var fecha = _fechaIngresoIso(fechaIso) || _fechaIngresoIso(_hoyIso());
+  var id = _newId('ct-');
+  db.prepare(
+    "INSERT INTO contrataciones (id, empresa_id, nombres, apellidos, cedula, telefono, cargo, " +
+    "  fecha_ingreso, paso_actual, estado, sel_aspirante_id, created_at, updated_at) " +
+    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 'en_proceso', ?, ?, ?)"
+  ).run(
+    id,
+    empresaKey,
+    nombres || 'SIN NOMBRE',
+    apellidos,
+    cedula || null,
+    a.celular || null,
+    a.cargo || 'SIN CARGO',
+    fecha,
+    a.id,
+    now,
+    now
+  );
+  return {
+    creada: true,
+    contratacionId: id,
+    pasoActual: 1,
+    estado: 'en_proceso',
+    mensaje: 'Proceso de contratación iniciado en el paso 1 (Memo / Correo).'
+  };
+}
+
+// 📦1226 · El proceso de Contratación que nació de cada aspirante (si hay):
+// UNA consulta para toda la lista (no una por fila). Si la columna todavia
+// no existe (BD vieja sin la migración), la vista simplemente no muestra la
+// conexión.
+function _anexarContrataciones(lista) {
+  var db = _getDb();
+  if (!db || !lista || !lista.length) return;
+  var mapa = {};
+  try {
+    db.prepare(
+      'SELECT id, sel_aspirante_id, paso_actual, estado FROM contrataciones WHERE sel_aspirante_id IS NOT NULL'
+    ).all().forEach(function (r) {
+      mapa[r.sel_aspirante_id] = {
+        id: r.id,
+        pasoActual: r.paso_actual,
+        estado: r.estado
+      };
+    });
+  } catch (e) {
+    return;
+  }
+  lista.forEach(function (a) {
+    var c = mapa[a.id] || null;
+    a.contratacionId = c ? c.id : null;
+    a.contratacionPaso = c ? c.pasoActual : null;
+    a.contratacionEstado = c ? c.estado : null;
+  });
+}
+
 function _handlerRegistrarAvance(payload) {
   var p = payload || {};
   var a = _buscarAspirante(p.id);
@@ -1908,10 +2083,21 @@ function _handlerRegistrarAvance(payload) {
       autor: _autorDeSesion(p.token)
     });
   }
+  // 📦1226 · Cerrar la etapa "Contratado" CONECTA con el módulo de
+  // Contratación: nace el proceso (paso 1 · Memo / Correo) para que la
+  // contratación continúe allá. Si el proceso ya existía, se devuelve el
+  // mismo (un aspirante no puede tener dos procesos de contratación).
+  var contratacion = null;
+  if (p.etapa === 'contratacion' && p.estado === 'realizado') {
+    contratacion = _iniciarContratacion(a, fecha);
+    _log('CONTRATACION', contratacion.creada ? 'OK' : 'AVISO',
+      'aspirante ' + a.id + ' · ' + (contratacion.mensaje || ''));
+  }
   _log('AVANCE', 'OK', 'aspirante ' + a.id + ' · etapa ' + p.etapa + ' · estado ' + p.estado +
     (hora ? ' · hora ' + hora : '') +
     (aptoAutomatico ? ' · apto ' + aptoAutomatico.decision : ''));
-  return _ok({ id: a.id, etapa: p.etapa, advertencias: advertencias, aptoAutomatico: aptoAutomatico });
+  return _ok({ id: a.id, etapa: p.etapa, advertencias: advertencias,
+    aptoAutomatico: aptoAutomatico, contratacion: contratacion });
 }
 
 function _handlerSetProximoContacto(payload) {
@@ -3258,5 +3444,10 @@ module.exports = {
   // 📦1220 · La lectura del examen medico (la evidencia y el clasificador).
   _validarExamenMedico: _validarExamenMedico,
   _clasificarDocumentoMedico: _clasificarDocumentoMedico,
-  _handlerLeerExamenMedico: _handlerLeerExamenMedico
+  _handlerLeerExamenMedico: _handlerLeerExamenMedico,
+  // 📦1226 · La costura con el módulo de Contratación.
+  _iniciarContratacion: _iniciarContratacion,
+  _companyKeyDe: _companyKeyDe,
+  _fechaIngresoIso: _fechaIngresoIso,
+  _anexarContrataciones: _anexarContrataciones
 };

@@ -67,6 +67,7 @@ CREATE TABLE IF NOT EXISTS contrataciones (
   s400_notas TEXT,
   estado TEXT DEFAULT 'en_proceso',          -- en_proceso | completado | cancelado
   trabajador_id TEXT,                        -- link a base_personal cuando completa (v0.2)
+  sel_aspirante_id TEXT,                     -- 📦1226 · el proceso de Seleccion que lo origino (la costura)
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -607,7 +608,14 @@ const MIGRATIONS_SQL = [
   // 📦1216 · La hora opcional del hecho (la de la entrevista). Va al lado
   // de la fecha del hecho en el modal y viaja con el evento a la linea de
   // tiempo. Un ALTER idempotente como los anteriores.
-  "ALTER TABLE sel_eventos ADD COLUMN hora TEXT;"
+  "ALTER TABLE sel_eventos ADD COLUMN hora TEXT;",
+  // 📦1226 · LA COSTURA ENTRE LOS DOS MODULOS: el proceso de Contratacion
+  // que nace de un proceso de Seleccion se identifica con el aspirante que
+  // lo origino. Es lo que hace la conexion de ida y vuelta y lo que impide
+  // crear dos procesos de contratacion para la misma persona. Un ALTER
+  // idempotente como los demas (la BD vieja no tiene la columna todavia).
+  "ALTER TABLE contrataciones ADD COLUMN sel_aspirante_id TEXT;",
+  "CREATE INDEX IF NOT EXISTS idx_contrataciones_sel ON contrataciones(sel_aspirante_id) WHERE sel_aspirante_id IS NOT NULL;"
 ];
 
 module.exports = {
@@ -619,7 +627,7 @@ module.exports = {
   EXPECTED_TABLES: 20,  // baseline 14 (SCHEMA_SQL=13 + MIGRATIONS=1 gh_eventos_personal) + 3 Carpetas + 3 ST-09
                         //   gh_carpetas_categorias + gh_carpetas_expedientes + gh_carpetas_documentos
                         //   + sel_aspirantes + sel_eventos (📦1152 · ST-09)
-  EXPECTED_INDEXES: 59  // baseline 47 (SCHEMA_SQL=43 + MIGRATIONS=4 idx_gh_eventos_*) + 7 Carpetas + 5 ST-09
+  EXPECTED_INDEXES: 60  // baseline 47 (SCHEMA_SQL=43 + MIGRATIONS=4 idx_gh_eventos_*) + 7 Carpetas + 5 ST-09
                         // 3 contrataciones + 5 base_personal (era 4, +1 sede) + 1 gh_sedes
                         // + 4 vacaciones + 5 permisos + 4 documentos
                         // + 4 anuncios + 4 mensajes
@@ -630,6 +638,7 @@ module.exports = {
                         // + 7 carpetas (I-AUDIT-2026-09-11)
                         // + 5 sel_* (📦1152 · ST-09: 2 de sel_aspirantes + 1 de sel_eventos + 2 del 📦1175)
                         // + 1 sel_perfil_aceptacion y 2 indices (📦1175 · los parametros de aceptacion)
+                        // + 1 idx_contrataciones_sel (📦1226 · la costura con el modulo de Seleccion)
                         // NOTA: gh_eventos_personal (I-103.A1.0-D-1) SÍ suma 1 tabla + 4 índices
                         // (comentario histórico decía "era 12" pero ya eran 14 antes de Carpetas;
                         //  el conteo previo de 43/12 estaba desfasado)

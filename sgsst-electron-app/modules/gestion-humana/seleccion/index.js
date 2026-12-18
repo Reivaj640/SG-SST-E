@@ -113,7 +113,7 @@ class SeleccionComponent {
 
   async _fetchHtml() {
     try {
-      var r = await fetch('modules/gestion-humana/seleccion/index.html?v=GH-20261218-sel1225');
+      var r = await fetch('modules/gestion-humana/seleccion/index.html?v=GH-20261218-sel1226');
       if (r.ok) return await r.text();
     } catch (e) { console.warn('[Seleccion] fetch HTML falló, usando fallback inline:', e.message); }
     // Fallback inline: los MISMOS contenedores que el archivo HTML declara
@@ -1145,6 +1145,7 @@ class SeleccionComponent {
         else if (acc === 'prueba') self._modalPruebaPsico(id);
         else if (acc === 'resultados-prueba') self._modalResultadosPrueba(id);
         else if (acc === 'examen-medico') self._modalExamenMedico(id);
+        else if (acc === 'ver-contratacion') self._irAContratacion(id);
         else if (acc === 'nocontinua') self._modalNoContinua(id);
         else if (acc === 'reabrir') self._reabrir(id);
         else if (acc === 'restaurar') {
@@ -1229,6 +1230,9 @@ class SeleccionComponent {
     // 📦1223 · El boton del examen va en UNA sola linea (la del examen que
     // se leyo): el mismo dato en dos lineas seria ruido.
     var botonExamenPuesto = false;
+    // 📦1226 · El boton "Ver en Contratacion" va en UNA sola linea (la de
+    // la etapa "Contratado"): el mismo dato en dos lineas seria ruido.
+    var botonContratacionPuesto = false;
     var html = items.map(function (ev) {
       // 📦1213 · El punto sigue al estado que marco la persona: calendario =
       // agendado, reloj = en curso, check = hecho. Antes el estado nunca
@@ -1283,6 +1287,18 @@ class SeleccionComponent {
               'Ver información</button>' +
           '</span>';
         }
+      } else if (ev.etapa === 'contratacion' && !botonContratacionPuesto && a.contratacionId) {
+        // 📦1226 · La etapa "Contratado" CONECTA con el módulo de
+        // Contratación: el proceso ya nacio (lo creo el puente) y desde
+        // acá se abre la pestaña donde se sigue trabajando.
+        botonContratacionPuesto = true;
+        acciones = '<span class="selg-tl__acciones">' +
+          '<button type="button" class="selg-btn selg-btn--ghost selg-btn--sm" ' +
+            'data-selg-accion="ver-contratacion" data-id="' + self._escHtml(a.id) + '">' +
+            'Ver en Contratación</button>' +
+        '</span>';
+        texto = (texto ? texto + ' · ' : '') +
+          'Proceso de contratación creado · Paso ' + (a.contratacionPaso || 1) + '/6';
       }
       return '<div class="selg-tl__item">' +
         '<span class="selg-tl__dot selg-tl__dot--' + est + '" title="' +
@@ -1310,6 +1326,22 @@ class SeleccionComponent {
       '</div>';
     }
     return html;
+  }
+
+  // 📦1226 · La conexión con el módulo de Contratación: desde la línea de
+  // tiempo del expediente se abre la pestaña "Contratación" del módulo
+  // "Selección y Contratación". Si la navegación no está disponible, se
+  // avisa (el proceso de contratación existe igual).
+  _irAContratacion() {
+    var mainCanvas = document.querySelector('.main-canvas');
+    if (mainCanvas && typeof window.showSubmoduleContent === 'function') {
+      if (typeof this.destroy === 'function') {
+        try { this.destroy(); } catch (e) { /* el teardown no bloquea la navegacion */ }
+      }
+      window.showSubmoduleContent(mainCanvas, 'Selección y Contratación', 'Contratación');
+      return;
+    }
+    this._ok('El proceso de contratación está en la pestaña Contratación.');
   }
 
   _tituloEvento(ev) {
@@ -2412,6 +2444,20 @@ class SeleccionComponent {
       } else {
         this._ok('Pruebas cerradas: el apto quedó definido (' + (auto.resultado || 'APTO') +
           ') y el proceso sigue al paso 5 (Exámenes médicos).');
+      }
+      return;
+    }
+    // 📦1226 · Cerrar "Contratado" arranca el proceso de Contratación: el
+    // puente ya lo creó y la vista lo dice (con el paso en el que quedó).
+    var ct = r.data && r.data.contratacion;
+    if (ct && ct.creada) {
+      this._ok('Contratación iniciada: el proceso ya está en la pestaña Contratación ' +
+        '(Paso ' + (ct.pasoActual || 1) + '/6 · Memo / Correo).');
+      return;
+    }
+    if (ct && ct.motivo === 'CEDULA_DUPLICADA') {
+      if (this._toast.warning) {
+        this._toast.warning(ct.mensaje || 'La cédula ya tiene un trabajador activo.');
       }
       return;
     }
