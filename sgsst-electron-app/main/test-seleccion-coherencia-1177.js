@@ -398,7 +398,7 @@ async function correr(A) {
         /--selg-sp-3:\s*12px;/.test(css) && /--selg-sp-4:\s*16px;/.test(css) &&
         /--selg-sp-5:\s*24px;/.test(css) && /--selg-sp-6:\s*32px;/.test(css));
     ok('16) las secciones del expediente usan la escala (no su propio aire)',
-        /\.selg-det \{ padding: var\(--selg-sp-5\); \}/.test(css) &&
+        /\.selg-det \{[^}]*padding: var\(--selg-sp-5\);/.test(css) &&
         /\.selg-actions \{[^}]*gap: var\(--selg-sp-3\);[^}]*margin-top: var\(--selg-sp-5\);/.test(css) &&
         /\.selg-obs \{[^}]*margin-top: var\(--selg-sp-5\);/.test(css) &&
         /\.selg-toolbar \{[^}]*gap: var\(--selg-sp-3\);/.test(css));
@@ -478,8 +478,8 @@ const MORDIDAS = [
     {
         nombre: 'vuelven las reglas de la lista maestra',
         muta: function (A) {
-            A.selCss = mutar(A.selCss, '.selg-det { padding: var(--selg-sp-5); }',
-                '.selg-ml { display: flex; }\n.selg-det { padding: var(--selg-sp-5); }');
+            A.selCss = mutar(A.selCss, '.selg-det {',
+                '.selg-ml { display: flex; }\n.selg-det {');
         }
     }
 ];

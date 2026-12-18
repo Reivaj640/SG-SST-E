@@ -238,6 +238,15 @@ function _fechaLarga(iso) {
   return m[3] + '/' + m[2] + '/' + m[1];
 }
 
+// 📦1216 · La hora opcional en 24 h ("HH:MM"). Vacia o invalida -> null.
+function _horaIso(valor) {
+  if (valor == null) return null;
+  var s = String(valor).trim();
+  if (!s) return null;
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(s)) return null;
+  return s;
+}
+
 // "30-11" + anio -> "2026-11-30" (cap. 8.2, columna J).
 function _fechaCortaIso(valor, anio) {
   if (!valor) return null;
@@ -314,6 +323,10 @@ function _etapaActual(etapas) {
 // Así DIAZ (puntaje 500) sigue en la columna 4 "Apto por definir" (cap. 4.6).
 function _estadoEtapaApto(aptoEstado) {
   if (aptoEstado === 'contratado') return 'realizado';
+  // 📦1219 · "apto" y "no_apto" son decisiones YA tomadas (las resolvio el
+  // resultado de las pruebas): la etapa esta hecha. En el caso de "no_apto"
+  // el proceso TERMINA en esta etapa, pero la etapa no queda pendiente.
+  if (aptoEstado === 'apto' || aptoEstado === 'no_apto') return 'realizado';
   if (aptoEstado === 'puntaje') return 'en_curso';
   return 'pendiente';
 }
@@ -342,6 +355,36 @@ function _derivarEtapaPruebas(etapas, pruebaPsico) {
     nota: 'Derivada del informe de la prueba psicotecnica'
   };
   return true;
+}
+
+// 📦1219 · LA ETAPA "APTO POR DEFINIR" SE EJECUTA CON EL RESULTADO DE LAS
+// PRUEBAS. Es una DERIVACION (como la etapa Pruebas con el informe): no
+// reescribe la fila, la lee con el apto ya resuelto. Asi las filas que YA
+// tenian el resultado registrado quedan con su apto definido sin que nadie
+// toque nada. Devuelve null cuando el resultado NO decide (el apto lo define
+// una persona) o cuando el apto ya esta decidido.
+function _derivarEtapaApto(etapas, aptoEstado) {
+  if (!etapas) return null;
+  var et = etapas.pruebas;
+  if (!et || et.estado !== 'realizado' || !et.resultado) return null;
+  var decision = _clasificarApto(et.resultado);
+  if (!decision) return null;
+  // Un apto YA decidido no se pisa: ni el del cliente (el puntaje del
+  // archivo) ni el que una persona registro.
+  if (aptoEstado && aptoEstado !== 'pendiente') return null;
+  var etApto = etapas.apto || {};
+  // Una etapa "realizado" es una decision (aunque no tenga resultado).
+  if (etApto.estado === 'realizado') return null;
+  var texto = String(et.resultado).trim();
+  var puntaje = /^\d+$/.test(texto) ? parseInt(texto, 10) : null;
+  var resultado = decision === 'apto' ? (texto || 'APTO') : 'NO APTO';
+  etapas.apto = {
+    estado: 'realizado',
+    fecha: et.fecha || null,
+    resultado: resultado,
+    nota: et.nota == null ? null : et.nota
+  };
+  return { decision: decision, resultado: resultado, puntaje: puntaje };
 }
 
 // 📦1210 · ¿El proceso de seleccion esta CERRADO? Un candidato con APTO
@@ -378,19 +421,40 @@ function _rowToAspirante(row) {
         resultado: etapas[e].resultado == null ? null : etapas[e].resultado,
         nota: etapas[e].nota == null ? null : etapas[e].nota
       };
+      // 📦1216 · La hora es OPCIONAL y solo aparece si existe: las etapas
+      // viejas conservan exactamente la misma forma de siempre.
+      if (etapas[e].hora) base[e].hora = etapas[e].hora;
+      // 📦1220 · La evidencia del examen leído tambien viaja con la
+      // etapa (si no hay, la etapa queda igual como estaba).
+      if (etapas[e].examenMedico) base[e].examenMedico = etapas[e].examenMedico;
     }
   });
   // 📦1177 · El informe de la prueba ES la etapa "pruebas": si ya esta
   // guardado, la etapa se da por realizada (tambien en las filas viejas).
   var pruebaPsico = _parsePruebaPsico(row.prueba_psico);
   _derivarEtapaPruebas(base, pruebaPsico);
+  // 📦1219 · Y el resultado de las pruebas EJECUTA la etapa "Apto por
+  // definir": si dice APTO (o es un puntaje), el apto queda DEFINIDO y el
+  // proceso sigue al paso 5. La decision se deriva al leer (la fila no se
+  // reescribe): las filas que ya tenian el resultado registrado tambien
+  // quedan con su apto definido.
+  var aptoEstado = row.apto_estado || 'pendiente';
+  var aptoPuntaje = row.apto_puntaje == null ? null : row.apto_puntaje;
+  var aptoDerivado = _derivarEtapaApto(base, aptoEstado);
+  if (aptoDerivado) {
+    aptoEstado = aptoDerivado.decision === 'apto' ? 'apto' : 'no_apto';
+    aptoPuntaje = aptoDerivado.puntaje == null ? null : aptoDerivado.puntaje;
+  }
   // 📦1210 · El APTO CONTRATADO sin nada en marcha cierra el proceso de
   // seleccion: el candidato va a la columna 6 (Contratado) y su columna
   // AVANCE va toda en verde. Sin esta regla se quedaba en la columna 3 o
   // 5 del tablero con el badge CONTRATADO (dos verdades en la misma
   // pantalla). Los datos NO se reescriben: el cierre es DERIVADO.
-  var procesoCerrado = _procesoCerrado(row.apto_estado || 'pendiente', base);
+  var procesoCerrado = _procesoCerrado(aptoEstado, base);
   var etapaActual = procesoCerrado ? 'contratacion' : _etapaActual(base);
+  // 📦1219 · El NO APTO termina el proceso EN la etapa apto: el candidato no
+  // esta en Examenes, esta en el paso 4 con la decision ya tomada.
+  if (aptoEstado === 'no_apto') etapaActual = 'apto';
   return {
     id: row.id,
     empresaId: row.empresa_id,
@@ -404,8 +468,8 @@ function _rowToAspirante(row) {
     // filtro usa el mes de la fecha de inicio.
     periodo: row.periodo || null,
     etapas: base,
-    aptoEstado: row.apto_estado || 'pendiente',
-    aptoPuntaje: row.apto_puntaje == null ? null : row.apto_puntaje,
+    aptoEstado: aptoEstado,
+    aptoPuntaje: aptoPuntaje,
     proximoContacto: row.proximo_contacto || null,
     observacion: row.observacion || null,
     etiquetas: etiquetas,
@@ -723,14 +787,16 @@ function _filtrar(aspirantes, filtros) {
 // 📦1213 · El evento GUARDA el estado que marco la persona. Sin el, la linea
 // de tiempo no puede distinguir un "programado" de un "realizado" y le
 // ponia REALIZADO a todo (el campo etapas_estado de la vista nunca existio).
-function _crearEvento(aspiranteId, tipo, etapa, fecha, texto, fuente, estado) {
+// 📦1216 · Tambien guarda la hora opcional del hecho (p. ej. la de la
+// entrevista), en su propia columna para que la linea de tiempo la muestre.
+function _crearEvento(aspiranteId, tipo, etapa, fecha, texto, fuente, estado, hora) {
   var db = _getDb();
   if (!db) return null;
   var id = _newId('ev_');
   db.prepare(
-    'INSERT INTO sel_eventos (id, aspirante_id, tipo, etapa, fecha, texto, fuente, created_at, etapas_estado) ' +
-    'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-  ).run(id, aspiranteId, tipo, etapa || null, fecha, texto || null, fuente || 'manual', _ahora(), estado || null);
+    'INSERT INTO sel_eventos (id, aspirante_id, tipo, etapa, fecha, texto, fuente, created_at, etapas_estado, hora) ' +
+    'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+  ).run(id, aspiranteId, tipo, etapa || null, fecha, texto || null, fuente || 'manual', _ahora(), estado || null, _horaIso(hora));
   return id;
 }
 
@@ -746,6 +812,7 @@ function _listarEventos(aspiranteId) {
       tipo: row.tipo,
       etapa: row.etapa,
       fecha: row.fecha,
+      hora: row.hora || null,
       texto: row.texto,
       fuente: row.fuente,
       // 📦1213 · El estado que marco la persona, para que la linea de
@@ -824,21 +891,34 @@ function _bloqueoFechaProgramada(a, etapa, estado, fecha) {
 }
 
 // Registra el avance de una etapa (cap. 7.1). Es la UNICA mutacion de etapas.
-function _registrarAvance(a, etapa, estado, fecha, resultado, nota) {
+// 📦1216 · `hora` es opcional (la de la entrevista): se guarda en la etapa y
+// viaja con el evento a la linea de tiempo.
+function _registrarAvance(a, etapa, estado, fecha, resultado, nota, hora, examenMedico) {
   var advertencias = _validarTransicion(a, etapa, estado);
   var etapas = a.etapas || _etapasVacias();
+  var h = _horaIso(hora);
+  // 📦1220 · Lo que YA estaba en la etapa no se borra: si el examen se habia
+  // leido antes, esa evidencia sigue aunque el avance nuevo no la traiga.
+  var evidenciaPrevia = etapas[etapa] && etapas[etapa].examenMedico;
   etapas[etapa] = {
     estado: estado,
     fecha: fecha || null,
     resultado: resultado == null ? null : resultado,
     nota: nota == null ? null : nota
   };
+  // 📦1216 · La hora se guarda SOLO si vino: sin hora, la etapa queda con
+  // la misma forma de siempre.
+  if (h) etapas[etapa].hora = h;
+  // 📦1220 · La evidencia del examen leído queda en la etapa.
+  var evidencia = _validarExamenMedico(examenMedico);
+  if (evidencia) etapas[etapa].examenMedico = evidencia;
+  else if (evidenciaPrevia) etapas[etapa].examenMedico = evidenciaPrevia;
   a.etapas = etapas;
   if (etapa === 'apto') _sincronizarApto(a, resultado);
   a.updatedAt = _ahora();
   _guardarAspirante(a);
   _crearEvento(a.id, 'etapa', etapa, fecha || _hoyIso(),
-    (resultado || estado), 'manual', estado);
+    (resultado || estado), 'manual', estado, h);
   return advertencias;
 }
 
@@ -875,7 +955,301 @@ function _sincronizarApto(a, resultado) {
   if (txt.toUpperCase() === 'PENDIENTE') {
     a.aptoEstado = 'pendiente';
     a.aptoPuntaje = null;
+    return;
   }
+  // 📦1219 · "APTO" y "NO APTO" tambien son decisiones de la etapa apto (las
+  // puede escribir una persona a mano, no solo la automatica).
+  if (txt.toUpperCase() === 'APTO') {
+    a.aptoEstado = 'apto';
+    a.aptoPuntaje = null;
+    return;
+  }
+  if (txt.toUpperCase() === 'NO APTO') {
+    a.aptoEstado = 'no_apto';
+    a.aptoPuntaje = null;
+  }
+}
+
+// 📦1219 · El resultado que se ve en la columna APTO. Para los estados
+// nuevos (apto / no_apto) sale de la etapa guardada: el texto que escribio
+// la persona (PASA, APTO o el puntaje) no se pierde al editar el perfil.
+function _resultadoApto(aptoEstado, aptoPuntaje, etapa) {
+  if (aptoEstado === 'contratado') return 'CONTRATADO';
+  if (aptoEstado === 'puntaje') return aptoPuntaje == null ? null : String(aptoPuntaje);
+  if (aptoEstado === 'apto') return (etapa && etapa.resultado) || 'APTO';
+  if (aptoEstado === 'no_apto') return (etapa && etapa.resultado) || 'NO APTO';
+  return null;
+}
+
+// 📦1219 · LA ETAPA "APTO POR DEFINIR" SE EJECUTA SOLA.
+// Decision del owner (18-dic-2026): el paso 4 del proceso no se define a
+// mano, se ejecuta con el resultado de las pruebas:
+//   APTO    -> el apto queda definido y el proceso sigue al paso 5
+//              (Examenes medicos).
+//   NO APTO -> el apto queda marcado como NO APTO y el proceso TERMINA ahi:
+//              se cierra como "No continua" con la nota que se escribio.
+// El texto decide SOLO cuando dice algo: "APTO"/"PASA" (o el puntaje, que
+// en este proceso ES el apto) es apto y "NO APTO"/"NO PASA" es no apto. Un
+// resultado que no decide (o que no se entiende) NO inventa nada: el apto
+// lo sigue definiendo una persona.
+function _clasificarApto(resultado) {
+  var txt = String(resultado == null ? '' : resultado).trim().toUpperCase();
+  if (!txt) return null;
+  // "NO ..." va PRIMERO: "NO APTO" y "NO PASA" tambien contienen "APTO"/"PASA".
+  if (/(^|\s)NO\s*(APTO|PASA|PROBADO|APROBADO)(\s|:|$)/.test(txt)) return 'no_apto';
+  if (/(^|\s)(APTO|PASA|PROBADO|APROBADO)(\s|:|$)/.test(txt)) return 'apto';
+  // 📦1219 · El puntaje ES el apto (cap. 2.3): un numero en el resultado de
+  // las pruebas deja el apto definido con ese valor.
+  if (/^\d+$/.test(txt)) return 'apto';
+  return null;
+}
+
+// 📦1219 · Ejecuta la etapa "Apto por definir" con el resultado de las
+// pruebas. Devuelve null cuando el resultado NO decide (el apto lo define
+// una persona) o cuando el apto ya estaba decidido (no se pisa lo que ya
+// esta en la fila).
+function _ejecutarAptoAutomatico(a, op) {
+  var o = op || {};
+  var decision = _clasificarApto(o.resultado);
+  if (!decision) return null;
+  // Un apto YA decidido no se toca: ni el CONTRATADO ni el puntaje que
+  // trajo el archivo del cliente. La automatica resuelve el apto PENDIENTE.
+  if (a.aptoEstado === 'contratado') return null;
+  var etapas = a.etapas || _etapasVacias();
+  var etApto = etapas.apto || {};
+  // Una etapa "realizado" es una decision (aunque no tenga resultado).
+  if (etApto.estado === 'realizado') return null;
+  var fecha = o.fecha || _hoyIso();
+  var nota = o.nota == null ? null : String(o.nota).trim();
+  var texto = String(o.resultado == null ? '' : o.resultado).trim();
+  var puntaje = /^\d+$/.test(texto) ? parseInt(texto, 10) : null;
+  if (decision === 'apto') {
+    etapas.apto = {
+      estado: 'realizado',
+      fecha: fecha,
+      resultado: texto || 'APTO',
+      nota: nota
+    };
+    a.etapas = etapas;
+    a.aptoEstado = 'apto';
+    a.aptoPuntaje = puntaje;
+    a.updatedAt = _ahora();
+    _guardarAspirante(a);
+    _crearEvento(a.id, 'etapa', 'apto', fecha,
+      'APTO definido automaticamente: ' + (texto || 'APTO') + (nota ? ' · ' + nota : ''),
+      'automatico', 'realizado');
+    return { decision: 'apto', resultado: etapas.apto.resultado, nota: nota };
+  }
+  // NO APTO: el proceso TERMINA en esta etapa.
+  etapas.apto = {
+    estado: 'realizado',
+    fecha: fecha,
+    resultado: 'NO APTO',
+    nota: nota
+  };
+  a.etapas = etapas;
+  a.aptoEstado = 'no_apto';
+  a.aptoPuntaje = null;
+  a.updatedAt = _ahora();
+  _guardarAspirante(a);
+  _crearEvento(a.id, 'etapa', 'apto', fecha,
+    'NO APTO: el proceso termina en Apto por definir' + (nota ? ' · ' + nota : ''),
+    'automatico', 'realizado');
+  _cerrarProceso(a, nota || 'No apto en las pruebas', o.autor);
+  return { decision: 'no_apto', resultado: 'NO APTO', nota: nota, cerrado: true };
+}
+
+// 📦1219 · Cierra el proceso (como "No continua") con el motivo dado. El
+// cierre es el MISMO que el del boton "No continua": se puede reabrir.
+function _cerrarProceso(a, motivo, autor) {
+  var db = _getDb();
+  if (!db) return null;
+  var ahora = _ahora();
+  db.prepare(
+    'UPDATE sel_aspirantes SET no_continua_en = ?, no_continua_motivo = ?, ' +
+    'no_continua_por = ?, updated_at = ? WHERE id = ?'
+  ).run(ahora, motivo, autor || null, ahora, a.id);
+  a.noContinuaEn = ahora;
+  a.noContinuaMotivo = motivo;
+  a.noContinuaPor = autor || null;
+  a.noContinua = true;
+  _crearEvento(a.id, 'no_continua', null, _hoyIso(), 'No continúa: ' + motivo, 'automatico');
+  return ahora;
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// 📦1220 · EL EXAMEN MÉDICO SE LEE (etapa "examenes")
+// ═══════════════════════════════════════════════════════════════════
+// La lectura del documento YA EXISTE en dos submódulos: la remisión médica
+// (Remisiones médicas, 3.1.6) y el certificado de aptitud (Evaluaciones
+// médicas, 3.1.4). Acá NO se reescribe esa lectura: se REUSA. El texto del
+// PDF es lo que decide cuál de los dos es el documento.
+//
+// Lo que se guarda NO es el PDF: es la EVIDENCIA de la lectura (qué
+// documento es, de quién es, de qué fecha y qué concepto dice). Eso es lo
+// que la etapa necesita y lo que después se ve en el expediente.
+
+// 📦1220 · Normaliza la evidencia del examen (la que llega del renderer o la
+// que ya está en la etapa). Devuelve null si no es una evidencia válida.
+function _validarExamenMedico(obj) {
+  if (!obj || typeof obj !== 'object') return null;
+  var tipo = String(obj.tipo || '').trim().toLowerCase();
+  if (tipo !== 'remision' && tipo !== 'certificado') return null;
+  var archivo = String(obj.archivo || '').trim();
+  if (!archivo) return null;
+  return {
+    tipo: tipo,
+    archivo: archivo,
+    cedula: String(obj.cedula || '').trim(),
+    nombre: String(obj.nombre || '').trim(),
+    cargo: String(obj.cargo || '').trim(),
+    fecha: String(obj.fecha || '').trim(),
+    concepto: String(obj.concepto || '').trim(),
+    // 📦1222 · La INFORMACIÓN RELEVANTE del examen: lo que dice el
+    // documento (recomendaciones, restricciones, los exámenes que se
+    // hicieron, la IPS y quién es el evaluador). La traen los extractores
+    // que YA existen: acá solo se guarda, para que el expediente la
+    // pueda mostrar.
+    tipoEvaluacion: String(obj.tipoEvaluacion || '').trim(),
+    ips: String(obj.ips || '').trim(),
+    empleador: String(obj.empleador || '').trim(),
+    empresaUsuaria: String(obj.empresaUsuaria || '').trim(),
+    recomendaciones: String(obj.recomendaciones || '').trim(),
+    restricciones: String(obj.restricciones || '').trim(),
+    examenes: String(obj.examenes || '').trim(),
+    sve: String(obj.sve || '').trim(),
+    conceptoAltura: String(obj.conceptoAltura || '').trim(),
+    espaciosConfinados: String(obj.espaciosConfinados || '').trim(),
+    manipulacionAlimento: String(obj.manipulacionAlimento || '').trim(),
+    motivoRestriccion: String(obj.motivoRestriccion || '').trim(),
+    leidoEn: _ahora()
+  };
+}
+
+// 📦1220 · ¿Qué documento médico es el que se leyó? Se REUSAN los dos
+// extractores que ya existen: el CERTIFICADO de aptitud primero (es el más
+// específico: trae "DOCUMENTO:" y la fecha de examen) y, si no lo reconoce,
+// la REMISIÓN (que tiene su propia validación de datos críticos: cédula y
+// fecha de atención). Si ninguno lo reconoce se devuelve null: la app no
+// inventa un examen que no leyó.
+function _clasificarDocumentoMedico(texto, nombreArchivo) {
+  var archivo = String(nombreArchivo || '').trim();
+  var cert = null;
+  try {
+    // El extractor del submódulo de Evaluaciones médicas (3.1.4).
+    var Emo = require('./evaluaciones-medicas-bridge.js');
+    if (Emo && typeof Emo.extraerDatosCertificado === 'function') {
+      cert = Emo.extraerDatosCertificado(texto);
+    }
+  } catch (e) {
+    cert = null;
+  }
+  var datos = null;
+  var faltan = [];
+  try {
+    // El extractor de Remisiones médicas (3.1.6): multi-formato.
+    var RemisionUtils = require('../utils/remisionUtils.js');
+    var ru = new RemisionUtils();
+    datos = ru.extractDataFromText(texto);
+    faltan = ru.camposCriticosFaltantes(datos) || [];
+  } catch (e) {
+    datos = null;
+  }
+  // 📦1222 · Los DOS extractores leen el mismo documento y cada uno aporta
+  // lo que sabe: el certificado trae las recomendaciones, la IPS y el
+  // evaluador; la remisión trae los EXÁMENES que se hicieron, las
+  // RESTRICCIONES y los conceptos. Medido con el PDF real del owner (un
+  // "concepto médico ocupacional"): tiene las dos estructuras, así que la
+  // información se JUNTA y no se descarta.
+  var remisionOk = !!(datos && !faltan.length);
+  var rem = function (k) { return remisionOk ? String(datos[k] || '').trim() : ''; };
+  if (cert && (cert.cedula || cert.trabajador)) {
+    var recs = String(cert.recomendaciones || '').trim();
+    if (!recs && remisionOk) recs = String(datos['Recomendaciones Laborales'] || '').trim();
+    return {
+      tipo: 'certificado',
+      archivo: archivo,
+      cedula: cert.cedula || '',
+      nombre: cert.trabajador || '',
+      cargo: cert.cargo || '',
+      fecha: cert.fechaExamen || '',
+      concepto: cert.conceptoDb || '',
+      tipoEvaluacion: cert.tipo || '',
+      faltantes: cert.faltantes || [],
+      // 📦1222 · El certificado de aptitud ya traía estos datos: el
+      // extractor los leía y la app los BOTABA. Ahora se guardan.
+      ips: cert.ips || '',
+      recomendaciones: recs,
+      empleador: cert.empleador || '',
+      empresaUsuaria: cert.empresaUsuaria || '',
+      // Y los que solo los lee el extractor de remisiones.
+      examenes: rem('Exámenes realizados'),
+      restricciones: rem('Restricciones Laborales'),
+      sve: rem('Incluir SVE'),
+      conceptoAltura: rem('Concepto Altura'),
+      espaciosConfinados: rem('Concepto de trabajo en espacios confinados'),
+      manipulacionAlimento: rem('Concepto Manipulación Alimento'),
+      motivoRestriccion: rem('Motivo de Restricción')
+    };
+  }
+  if (remisionOk) {
+    return {
+      tipo: 'remision',
+      archivo: archivo,
+      cedula: datos['No. Identificación'] || '',
+      nombre: datos['Nombre Completo'] || '',
+      cargo: datos['Cargo'] || '',
+      fecha: datos['Fecha de Atención'] || '',
+      concepto: datos['Concepto Medico'] || '',
+      tipoEvaluacion: datos['Evaluación Ocupacional'] || '',
+      faltantes: [],
+      // 📦1222 · La remisión médica ya traía estos datos: el extractor los
+      // leía y la app los BOTABA. Ahora se guardan.
+      examenes: String(datos['Exámenes realizados'] || '').trim(),
+      recomendaciones: String(datos['Recomendaciones Laborales'] || '').trim(),
+      restricciones: String(datos['Restricciones Laborales'] || '').trim(),
+      sve: String(datos['Incluir SVE'] || '').trim(),
+      conceptoAltura: String(datos['Concepto Altura'] || '').trim(),
+      espaciosConfinados: String(datos['Concepto de trabajo en espacios confinados'] || '').trim(),
+      manipulacionAlimento: String(datos['Concepto Manipulación Alimento'] || '').trim(),
+      motivoRestriccion: String(datos['Motivo de Restricción'] || '').trim()
+    };
+  }
+  return null;
+}
+
+// 📦1220 · Lee el examen médico del PDF que eligió la persona. NO guarda
+// nada: devuelve la evidencia para que la persona la revise y la adjunte al
+// avance (el puente la guarda con la etapa).
+async function _handlerLeerExamenMedico(payload) {
+  var p = payload || {};
+  var rutaPdf = String(p.pdfPath || p.ruta || '').trim();
+  if (!rutaPdf) return _err('INVALID_INPUT', 'Elegí el PDF del examen médico.');
+  if (!/\.pdf$/i.test(rutaPdf)) return _err('INVALID_INPUT', 'El examen médico tiene que ser un PDF.');
+  var fsLocal = null;
+  try { fsLocal = require('fs'); } catch (e) { fsLocal = null; }
+  if (!fsLocal || !fsLocal.existsSync(rutaPdf)) {
+    return _err('NOT_FOUND', 'No se encontró el archivo del examen médico.');
+  }
+  var texto = '';
+  try {
+    var RemisionUtils = require('../utils/remisionUtils.js');
+    texto = await new RemisionUtils().extractTextFromPDF(rutaPdf);
+  } catch (e) {
+    return _err('PDF_ILEGIBLE', 'No se pudo leer el PDF: ' + e.message);
+  }
+  var nombre = rutaPdf.split(/[\\/]/).pop();
+  var doc = _clasificarDocumentoMedico(texto, nombre);
+  if (!doc) {
+    return _err('FORMATO_NO_RECONOCIDO',
+      'No se reconoció el documento: tiene que ser una remisión médica o un certificado de aptitud.');
+  }
+  var avisos = [];
+  if (doc.faltantes && doc.faltantes.length) {
+    avisos.push('El documento no trae: ' + doc.faltantes.join(', ') + '.');
+  }
+  _log('EXAMEN', 'OK', 'leído ' + doc.tipo + ' · ' + (doc.cedula || doc.nombre || nombre));
+  return _ok({ examenMedico: doc, avisos: avisos });
 }
 
 // ═══════════════════════════════════════════════════════════════════
@@ -1347,19 +1721,23 @@ function _handlerUpdateAspirante(payload) {
   a.correo = p.correo ? String(p.correo).trim().toLowerCase() : null;
   a.cargo = _normEspacios(p.cargo);
   a.fechaInicio = _fechaIso(p.fechaInicio);
-  a.aptoEstado = p.aptoEstado || 'pendiente';
-  a.aptoPuntaje = (p.aptoEstado === 'puntaje' && p.aptoPuntaje != null && p.aptoPuntaje !== '')
-    ? parseInt(p.aptoPuntaje, 10) : null;
+  // 📦1219 · El apto SOLO se cambia si viene en el payload. Editar el perfil
+  // (nombre, correo, cargo) NO borra la decision del apto: ni la que se
+  // escribio a mano ni la que resolveron las pruebas.
+  if (p.aptoEstado) {
+    a.aptoEstado = p.aptoEstado;
+    a.aptoPuntaje = (p.aptoEstado === 'puntaje' && p.aptoPuntaje != null && p.aptoPuntaje !== '')
+      ? parseInt(p.aptoPuntaje, 10) : null;
+    a.etapas.apto = {
+      estado: _estadoEtapaApto(a.aptoEstado),
+      fecha: a.etapas.apto ? a.etapas.apto.fecha : null,
+      resultado: _resultadoApto(a.aptoEstado, a.aptoPuntaje, a.etapas.apto),
+      nota: a.etapas.apto ? a.etapas.apto.nota : null
+    };
+  }
   a.proximoContacto = p.proximoContacto ? (_fechaIso(p.proximoContacto) || null) : null;
   a.observacion = p.observacion || null;
   if (Array.isArray(p.etiquetas)) a.etiquetas = p.etiquetas;
-  a.etapas.apto = {
-    estado: _estadoEtapaApto(a.aptoEstado),
-    fecha: a.etapas.apto ? a.etapas.apto.fecha : null,
-    resultado: a.aptoEstado === 'contratado' ? 'CONTRATADO'
-      : (a.aptoEstado === 'puntaje' ? String(a.aptoPuntaje) : null),
-    nota: a.etapas.apto ? a.etapas.apto.nota : null
-  };
   a.updatedAt = _ahora();
   _guardarAspirante(a);
   _log('UPDATE', 'OK', 'aspirante ' + a.id);
@@ -1460,6 +1838,14 @@ function _handlerRegistrarAvance(payload) {
     return _err('INVALID_INPUT', 'El estado indicado no existe.');
   }
   var fecha = _fechaIso(p.fecha) || _hoyIso();
+  // 📦1216 · La hora es opcional, pero si viene tiene que ser HH:MM valida.
+  var hora = null;
+  if (p.hora != null && String(p.hora).trim() !== '') {
+    hora = _horaIso(p.hora);
+    if (!hora) {
+      return _err('INVALID_INPUT', 'La hora indicada no es válida (use HH:MM).');
+    }
+  }
   // 📦1214 · El avance no puede ser anterior a la fecha programada de la etapa.
   // Esto BLOQUEA: no se escribe ni el evento ni la fila.
   var bloqueo = _bloqueoFechaProgramada(a, p.etapa, p.estado, fecha);
@@ -1468,9 +1854,64 @@ function _handlerRegistrarAvance(payload) {
       ' · fecha ' + bloqueo.fecha + ' anterior a la programada ' + bloqueo.fechaProgramada);
     return _err('FECHA_ANTERIOR', bloqueo.mensaje, bloqueo);
   }
-  var advertencias = _registrarAvance(a, p.etapa, p.estado, fecha, p.resultado, p.nota);
-  _log('AVANCE', 'OK', 'aspirante ' + a.id + ' · etapa ' + p.etapa + ' · estado ' + p.estado);
-  return _ok({ id: a.id, etapa: p.etapa, advertencias: advertencias });
+  // 📦1217 · Cerrar la etapa Pruebas (y con eso avanzar) exige el
+  // RESULTADO de la prueba. Sin resultado, la linea de tiempo decia
+  // "Pruebas REALIZADO" al lado de un informe que decia "Sin resultado
+  // registrado": dos verdades en la misma pantalla. El resultado puede ser
+  // el que escribe el modal de avance o el que YA tiene la etapa (el
+  // veredicto de la prueba psicotecnica): en ese caso no se borra.
+  if (p.etapa === 'pruebas' && p.estado === 'realizado') {
+    var resultadoNuevo = String(p.resultado == null ? '' : p.resultado).trim();
+    var etapaPruebas = a.etapas && a.etapas.pruebas;
+    var resultadoViejo = etapaPruebas && etapaPruebas.resultado
+      ? String(etapaPruebas.resultado).trim() : '';
+    if (!resultadoNuevo && !resultadoViejo) {
+      _log('AVANCE', 'ERROR', 'aspirante ' + a.id + ' · etapa pruebas sin resultado');
+      return _err('VALIDATION',
+        'Para cerrar Pruebas y avanzar, registra el resultado de la prueba.',
+        { errores: { resultado: 'El resultado de la prueba es obligatorio para cerrar la etapa Pruebas.' } });
+    }
+    // Sin resultado nuevo, la etapa conserva el que ya tenia.
+    if (!resultadoNuevo) p.resultado = resultadoViejo;
+  }
+  // 📦1220 · Cerrar la etapa Exámenes médicos (y con eso avanzar a
+  // Contratación) exige LEER el examen: la remisión médica o el certificado
+  // de aptitud. Sin lectura, la linea de tiempo decia "Exámenes médicos
+  // REALIZADO" sin que nadie hubiera visto el examen: dos verdades en la
+  // misma pantalla. La evidencia puede ser la que llega con el avance o la
+  // que YA tiene la etapa (lo que ya esta escrito no se borra). Y una etapa
+  // que ya estaba REALIZADA (las filas viejas) no se vuelve a pedir: solo
+  // se exige para las que se cierran desde ahora.
+  if (p.etapa === 'examenes' && p.estado === 'realizado') {
+    var etapaExamenes = a.etapas && a.etapas.examenes;
+    var evidenciaNueva = _validarExamenMedico(p.examenMedico);
+    var evidenciaVieja = etapaExamenes && etapaExamenes.examenMedico;
+    var yaRealizada = !!(etapaExamenes && etapaExamenes.estado === 'realizado');
+    if (!evidenciaNueva && !evidenciaVieja && !yaRealizada) {
+      _log('AVANCE', 'ERROR', 'aspirante ' + a.id + ' · etapa examenes sin la lectura del examen');
+      return _err('VALIDATION',
+        'Para cerrar Exámenes médicos y avanzar, lee el examen (remisión o certificado de aptitud).',
+        { errores: { examenMedico: 'La lectura del examen médico es obligatoria para cerrar la etapa Exámenes médicos.' } });
+    }
+    if (evidenciaNueva) p.examenMedico = evidenciaNueva;
+  }
+  var advertencias = _registrarAvance(a, p.etapa, p.estado, fecha, p.resultado, p.nota, hora, p.examenMedico);
+  // 📦1219 · Cerrar Pruebas EJECUTA la etapa "Apto por definir": el resultado
+  // de las pruebas la decide (apto -> el proceso sigue al paso 5; no apto ->
+  // el proceso termina ahi, con la nota que se escribio).
+  var aptoAutomatico = null;
+  if (p.etapa === 'pruebas' && p.estado === 'realizado') {
+    aptoAutomatico = _ejecutarAptoAutomatico(a, {
+      resultado: p.resultado,
+      nota: p.nota,
+      fecha: fecha,
+      autor: _autorDeSesion(p.token)
+    });
+  }
+  _log('AVANCE', 'OK', 'aspirante ' + a.id + ' · etapa ' + p.etapa + ' · estado ' + p.estado +
+    (hora ? ' · hora ' + hora : '') +
+    (aptoAutomatico ? ' · apto ' + aptoAutomatico.decision : ''));
+  return _ok({ id: a.id, etapa: p.etapa, advertencias: advertencias, aptoAutomatico: aptoAutomatico });
 }
 
 function _handlerSetProximoContacto(payload) {
@@ -2099,15 +2540,23 @@ function _handlerGuardarPruebaPsico(payload) {
     'Prueba ' + (datos.proveedor ? datos.proveedor + ' · ' : '') +
     (datos.veredicto === 'pasa' ? 'PASA' : 'NO PASA') + ' · ' + datos.motivo,
     'manual', 'realizado');
-  // 📦1175 · El veredicto y el cierre son dos decisiones. Guardar un "no pasa"
-  // YA NO CIERRA el proceso: el cierre lo decide una persona, con su motivo,
-  // en el modal de "No continua" (y es reversible).
+  // 📦1219 · Esto cambio: el veredicto de la prueba psicotecnica ahora
+  // EJECUTA la etapa "Apto por definir". APTO deja el apto definido (y el
+  // proceso sigue al paso 5) y NO APTO lo marca y termina el proceso ahi, con
+  // el motivo del informe como nota. El cierre sigue siendo reversible (se
+  // reabre desde el expediente).
+  var aptoAutomatico = _ejecutarAptoAutomatico(a, {
+    resultado: datos.veredicto === 'pasa' ? 'PASA' : 'NO PASA',
+    nota: datos.motivo,
+    fecha: datos.fecha,
+    autor: autor
+  });
   var noContinua = !!a.noContinua;
 
-
   _log('PRUEBA', 'OK', 'aspirante ' + a.id + ' · veredicto ' + datos.veredicto +
-    (autor ? ' · con autor' : ' · SIN autor'));
-  return _ok({ id: a.id, pruebaPsico: datos, noContinua: noContinua });
+    (autor ? ' · con autor' : ' · SIN autor') +
+    (aptoAutomatico ? ' · apto ' + aptoAutomatico.decision : ''));
+  return _ok({ id: a.id, pruebaPsico: datos, noContinua: noContinua, aptoAutomatico: aptoAutomatico });
 }
 
 // 📦1175 · El perfil VIGENTE de una empresa. Es UNO (los parametros son
@@ -2284,6 +2733,18 @@ function _handlerReabrirProceso(payload) {
   var autor = _autorDeSesion(p.token);
   var db = _getDb();
   if (!db) return _err('NO_DB', 'BD no disponible');
+  // 📦1219 · Si el proceso se cerro por NO APTO, reabrirlo devuelve la etapa
+  // "Apto por definir" a pendiente: la decision se vuelve a tomar (el
+  // historial queda entero en la linea de tiempo).
+  if (a.aptoEstado === 'no_apto') {
+    a.aptoEstado = 'pendiente';
+    a.aptoPuntaje = null;
+    if (a.etapas && a.etapas.apto) {
+      a.etapas.apto = { estado: 'pendiente', fecha: null, resultado: null, nota: null };
+    }
+    a.updatedAt = _ahora();
+    _guardarAspirante(a);
+  }
   db.prepare(
     'UPDATE sel_aspirantes SET no_continua_en = NULL, no_continua_motivo = NULL, ' +
     'no_continua_por = NULL, updated_at = ? WHERE id = ?'
@@ -2704,6 +3165,8 @@ function _canales() {
     ['marcarNoContinua', _handlerMarcarNoContinua],
     ['reabrirProceso', _handlerReabrirProceso],
     ['leerPruebaPsicoPdf', _handlerLeerPruebaPsicoPdf],
+    // 📦1220 · Lee el examen medico (remision o certificado de aptitud).
+    ['leerExamenMedico', _handlerLeerExamenMedico],
     // 📦1175 · Los parametros de aceptacion (globales por empresa, versionados).
     ['leerPerfilAceptacion', _handlerLeerPerfilAceptacion],
     ['guardarPerfilAceptacion', _handlerGuardarPerfilAceptacion]
@@ -2791,5 +3254,9 @@ module.exports = {
   MOTIVOS_BAJA: MOTIVOS_BAJA,
   PERFILES_DISC: PERFILES_DISC,
   NIVELES_ANCLA: NIVELES_ANCLA,
-  VEREDICTOS_PRUEBA: VEREDICTOS_PRUEBA
+  VEREDICTOS_PRUEBA: VEREDICTOS_PRUEBA,
+  // 📦1220 · La lectura del examen medico (la evidencia y el clasificador).
+  _validarExamenMedico: _validarExamenMedico,
+  _clasificarDocumentoMedico: _clasificarDocumentoMedico,
+  _handlerLeerExamenMedico: _handlerLeerExamenMedico
 };

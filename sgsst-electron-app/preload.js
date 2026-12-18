@@ -600,6 +600,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // 📦1174 · Lee el informe en PDF (el dropzone manda los bytes: el main
   // los extrae con pdfjs y devuelve los datos para que los revises).
   selLeerPruebaPsicoPdf: (payload) => ipcRenderer.invoke('leerPruebaPsicoPdf', payload),
+  // 📦1220 · Lee el examen médico (remisión o certificado de aptitud): el
+  // main reusa los extractores que ya existen y devuelve la evidencia.
+  selLeerExamenMedico: (payload) => ipcRenderer.invoke('leerExamenMedico', payload),
   // 📦1175 · Los parametros de aceptacion (globales por empresa, versionados).
   selLeerPerfilAceptacion: (payload) => ipcRenderer.invoke('leerPerfilAceptacion', payload),
   selGuardarPerfilAceptacion: (payload) => ipcRenderer.invoke('guardarPerfilAceptacion', payload),

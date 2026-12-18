@@ -272,9 +272,15 @@ async function correr(A) {
         empresaId: 'Aseplus', incluirEventosDe: 'sel_1'
     });
     const eventos = (leidos.data && leidos.data.eventos) || [];
+    // 📦1219 · Ahora hay un evento mas: el del APTO que se ejecuta solo al
+    // cerrar Pruebas. Los tres vuelven con su estado.
     ok('6) los eventos vuelven con su estado (etapasEstado)',
-        eventos.length === 2 && eventos.every(function (e) { return !!e.etapasEstado; }),
+        eventos.length === 3 && eventos.every(function (e) { return !!e.etapasEstado; }),
         JSON.stringify(eventos));
+    const evAptoAuto = eventos.filter(function (e) { return e.etapa === 'apto'; })[0];
+    ok('6b) el evento del apto automatico tambien vuelve con su estado',
+        !!evAptoAuto && evAptoAuto.etapasEstado === 'realizado',
+        JSON.stringify(evAptoAuto || null));
 
     /* ══ 2 · EL IMPORT: tambien guarda el estado ══ */
     const db2 = crearDb();
@@ -413,10 +419,16 @@ const MORDIDAS = [
         }
     },
     {
+        // 📦1219 · El texto no se repite ni con el estado (📦1213) ni con el
+        // badge (que la linea de tiempo ahora tambien compara): la mordida
+        // desactiva LAS DOS reglas.
         nombre: 'el texto vuelve a repetir el estado',
         muta: function (A) {
             A.sel = mutar(A.sel,
                 "      if (texto && estadoEvento && texto.toUpperCase() === String(estadoEvento).toUpperCase()) {",
+                "      if (false) {");
+            A.sel = mutar(A.sel,
+                "      if (texto && badge && texto.toUpperCase() === String(badge.texto).toUpperCase()) {",
                 "      if (false) {");
         }
     },
@@ -424,8 +436,8 @@ const MORDIDAS = [
         nombre: 'el puente deja de guardar el estado',
         muta: function (A) {
             A.bridge = mutar(A.bridge,
-                "    (resultado || estado), 'manual', estado);",
-                "    (resultado || estado), 'manual');");
+                "    (resultado || estado), 'manual', estado, h);",
+                "    (resultado || estado), 'manual', null, h);");
         }
     },
     {

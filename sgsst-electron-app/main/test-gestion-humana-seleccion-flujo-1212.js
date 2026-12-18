@@ -551,6 +551,46 @@ async function correr(A) {
             'Al guardar: el estado de "Contratado" pasa a Realizado y el proceso queda completo.',
             preview ? preview.textContent : 'sin vista previa');
         if (modal && modal.parentNode) modal.parentNode.removeChild(modal);
+
+        // 📦1212 · "Resultado de pruebas" solo se ofrece en la etapa Pruebas.
+        const porId = function (id) {
+            return comp.aspirantes.filter(function (x) { return x.id === id; })[0];
+        };
+        comp._renderExpediente(porId('v1'), []);
+        const expEntrevista = win.document.getElementById('selg-exp');
+        ok('21a) en Entrevista el expediente oculta "Resultado de pruebas" y conserva los demas botones',
+            !!expEntrevista &&
+            !expEntrevista.querySelector('[data-selg-accion="prueba"]') &&
+            !!expEntrevista.querySelector('[data-selg-accion="avance"]') &&
+            !!expEntrevista.querySelector('[data-selg-accion="nocontinua"]'),
+            expEntrevista ? expEntrevista.querySelector('.selg-actions').textContent : 'sin expediente');
+
+        comp._renderExpediente(porId('v2'), []);
+        const expPruebas = win.document.getElementById('selg-exp');
+        ok('21b) en Pruebas el expediente si muestra "Resultado de pruebas"',
+            !!expPruebas &&
+            !!expPruebas.querySelector('[data-selg-accion="prueba"]') &&
+            !!expPruebas.querySelector('[data-selg-accion="avance"]'),
+            expPruebas ? expPruebas.querySelector('.selg-actions').textContent : 'sin expediente');
+
+        const btnFake = { getBoundingClientRect: function () { return { bottom: 12, right: 90 }; } };
+        comp._menuFila(btnFake, 'v1');
+        ok('21c) el menu de la fila en Entrevista tampoco ofrece "Resultado de pruebas"',
+            !win.document.querySelector('.selg-menu [data-menu="prueba"]') &&
+            !!win.document.querySelector('.selg-menu [data-menu="avance"]'),
+            win.document.querySelector('.selg-menu') ? win.document.querySelector('.selg-menu').textContent : 'sin menu');
+        comp._cerrarMenu();
+        comp._menuFila(btnFake, 'v2');
+        ok('21d) el menu de la fila en Pruebas si ofrece "Resultado de pruebas"',
+            !!win.document.querySelector('.selg-menu [data-menu="prueba"]'),
+            win.document.querySelector('.selg-menu') ? win.document.querySelector('.selg-menu').textContent : 'sin menu');
+        comp._cerrarMenu();
+
+        // 21e · No continúa / cerrado no habilitan el boton aunque el dato viejo diga pruebas.
+        const noCont = Object.assign({}, porId('v2'), { noContinua: true });
+        ok('21e) un proceso "No continua" no ofrece "Resultado de pruebas"',
+            comp._puedeResultadoPruebas(noCont) === false && comp._puedeResultadoPruebas(porId('v2')) === true,
+            'noContinua=' + comp._puedeResultadoPruebas(noCont) + ' normal=' + comp._puedeResultadoPruebas(porId('v2')));
     } catch (e) {
         ok('6-21) la vista, el tablero, el modal y el esqueleto se pudieron ejercitar', false, e.message);
     }
@@ -789,6 +829,46 @@ const MORDIDAS = [
             A.schema = mutar(A.schema,
                 "      \"ELSE NULL END ELSE NULL END, 'pendiente') <> 'realizado';\"",
                 "      \"ELSE NULL END ELSE NULL END, 'pendiente') <> 'imposible';\"");
+        }
+    },
+    {
+        nombre: '"Resultado de pruebas" se vuelve a ofrecer en cualquier etapa',
+        muta: function (A) {
+            A.sel = mutar(A.sel,
+                "    return !!a && !a.baja && !a.noContinua && a.procesoCerrado !== true &&\n      a.etapaActual === 'pruebas';",
+                "    return !!a && !a.baja && !a.noContinua && a.procesoCerrado !== true &&\n      true;");
+        }
+    },
+    {
+        nombre: 'el expediente pinta "Resultado de pruebas" aunque no estemos en Pruebas',
+        muta: function (A) {
+            A.sel = mutar(A.sel,
+                "                    (this._puedeResultadoPruebas(a)\n                      ? '<button type=\"button\" class=\"selg-btn selg-btn--ghost\" data-selg-accion=\"prueba\"",
+                "                    (true\n                      ? '<button type=\"button\" class=\"selg-btn selg-btn--ghost\" data-selg-accion=\"prueba\"");
+        }
+    },
+    {
+        nombre: 'el menu de la fila pinta "Resultado de pruebas" aunque no estemos en Pruebas',
+        muta: function (A) {
+            A.sel = mutar(A.sel,
+                "        (this._puedeResultadoPruebas(a)\n          ? '<button type=\"button\" data-menu=\"prueba\">Resultado de pruebas</button>'",
+                "        (true\n          ? '<button type=\"button\" data-menu=\"prueba\">Resultado de pruebas</button>'");
+        }
+    },
+    {
+        nombre: '"Resultado de pruebas" desaparece tambien cuando SI estamos en Pruebas',
+        muta: function (A) {
+            A.sel = mutar(A.sel,
+                "      a.etapaActual === 'pruebas';",
+                "      false;");
+        }
+    },
+    {
+        nombre: '"Resultado de pruebas" se ofrece en un proceso "No continua"',
+        muta: function (A) {
+            A.sel = mutar(A.sel,
+                "    return !!a && !a.baja && !a.noContinua && a.procesoCerrado !== true &&",
+                "    return !!a && !a.baja && a.procesoCerrado !== true &&");
         }
     }
 ];

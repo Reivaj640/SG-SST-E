@@ -430,7 +430,7 @@ CREATE TABLE IF NOT EXISTS sel_aspirantes (
   fecha_inicio TEXT,
   periodo TEXT,                                 -- 📦1207 · mes del proceso ("YYYY-MM"): lo da la PESTANA del archivo
   etapas TEXT NOT NULL DEFAULT '{}',            -- JSON: 6 claves de etapa
-  apto_estado TEXT NOT NULL DEFAULT 'pendiente',   -- pendiente | puntaje | contratado
+  apto_estado TEXT NOT NULL DEFAULT 'pendiente',   -- pendiente | puntaje | contratado | apto | no_apto
   apto_puntaje INTEGER,
   proximo_contacto TEXT,
   observacion TEXT,
@@ -486,6 +486,7 @@ CREATE TABLE IF NOT EXISTS sel_eventos (
   tipo TEXT NOT NULL,          -- alta | etapa | proximo_contacto | observacion | import | baja | restauracion
   etapa TEXT,                  -- clave de SELECCION_ETAPAS si tipo = etapa
   fecha TEXT NOT NULL,
+  hora TEXT,                   -- HH:MM opcional del hecho (p. ej. hora de la entrevista)
   texto TEXT,
   etapas_estado TEXT,        -- el estado que marco la persona (realizado | programado | en_curso | pendiente)
   fuente TEXT NOT NULL DEFAULT 'manual',   -- import | manual
@@ -602,7 +603,11 @@ const MIGRATIONS_SQL = [
       "ELSE NULL END ELSE NULL END, 'pendiente') <> 'realizado';",
   // 📦1213 · El estado que marco la persona queda con el evento: la linea
   // de tiempo lo necesita para no llamarle REALIZADO a un "programado".
-  "ALTER TABLE sel_eventos ADD COLUMN etapas_estado TEXT;"
+  "ALTER TABLE sel_eventos ADD COLUMN etapas_estado TEXT;",
+  // 📦1216 · La hora opcional del hecho (la de la entrevista). Va al lado
+  // de la fecha del hecho en el modal y viaja con el evento a la linea de
+  // tiempo. Un ALTER idempotente como los anteriores.
+  "ALTER TABLE sel_eventos ADD COLUMN hora TEXT;"
 ];
 
 module.exports = {

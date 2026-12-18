@@ -229,8 +229,9 @@ async function correr(A) {
   canales.forEach(function (c) {
     chk(typeof handlers[c] === 'function', 'el canal ' + c + ' está registrado');
   });
-  chk(Object.keys(handlers).length === 17,
-    'el bridge registra exactamente 17 canales (10 + los 4 de 📦1174 + los 2 de 📦1175 + el de 📦1206)',
+  // 📦1220 · El canal de la lectura del examen medico suma uno: 18.
+  chk(Object.keys(handlers).length === 18,
+    'el bridge registra exactamente 18 canales (10 + los 4 de 📦1174 + los 2 de 📦1175 + el de 📦1206 + el de 📦1220)',
     Object.keys(handlers).length);
 
   // ── 3 · QA-01 · la importación del Apéndice A ────────────────────────
@@ -569,14 +570,42 @@ async function correr(A) {
   await new Promise(function (r) { setTimeout(r, 30); });
   const menuAbierto = win.document.querySelector('.selg-menu');
   chk(!!menuAbierto, '📦1153 · el menú de 3 puntos se abre');
-  chk(!!menuAbierto && menuAbierto.querySelectorAll('[data-menu]').length === 6,
-    '📦1153 + 📦1174 · el menú del activo trae sus 6 acciones',
-    menuAbierto ? menuAbierto.querySelectorAll('[data-menu]').length : 0);
-  chk(!!menuAbierto && !!menuAbierto.querySelector('[data-menu="prueba"]'),
-    '📦1174 · el menú del activo trae "Resultado de pruebas"');
-  chk(!!menuAbierto && !!menuAbierto.querySelector('[data-menu="nocontinua"]'),
+  comp._cerrarMenu();
+  // 📦1212 · "Resultado de pruebas" solo se ofrece en la etapa Pruebas. Se
+  // comprueba en una fila de esa etapa y en una de otra (p. ej. Exámenes).
+  const activoPruebas = comp.aspirantes.filter(function (a) {
+    return !a.baja && !a.noContinua && a.etapaActual === 'pruebas';
+  })[0];
+  const activoOtraEtapa = comp.aspirantes.filter(function (a) {
+    return !a.baja && !a.noContinua && a.etapaActual !== 'pruebas';
+  })[0];
+  chk(!!activoPruebas && !!activoOtraEtapa,
+    '📦1212 · el fixture trae un activo en Pruebas y otro en otra etapa');
+  const btnOtra = activoOtraEtapa
+    ? win.document.querySelector('#selg-tbody tr[data-id="' + activoOtraEtapa.id + '"] [data-selg-accion="menu"]')
+    : null;
+  if (btnOtra) btnOtra.click();
+  await new Promise(function (r) { setTimeout(r, 30); });
+  const menuOtra = win.document.querySelector('.selg-menu');
+  chk(!!menuOtra && menuOtra.querySelectorAll('[data-menu]').length === 5 &&
+    !menuOtra.querySelector('[data-menu="prueba"]'),
+    '📦1212 · el menú de una fila fuera de Pruebas trae 5 acciones y sin "Resultado de pruebas"',
+    menuOtra ? menuOtra.textContent : 'sin menú');
+  comp._cerrarMenu();
+  const btnPruebas = activoPruebas
+    ? win.document.querySelector('#selg-tbody tr[data-id="' + activoPruebas.id + '"] [data-selg-accion="menu"]')
+    : null;
+  if (btnPruebas) btnPruebas.click();
+  await new Promise(function (r) { setTimeout(r, 30); });
+  const menuPruebas = win.document.querySelector('.selg-menu');
+  chk(!!menuPruebas && menuPruebas.querySelectorAll('[data-menu]').length === 6,
+    '📦1153 + 📦1174 + 📦1212 · el menú del activo en Pruebas trae sus 6 acciones',
+    menuPruebas ? menuPruebas.querySelectorAll('[data-menu]').length : 0);
+  chk(!!menuPruebas && !!menuPruebas.querySelector('[data-menu="prueba"]'),
+    '📦1174 + 📦1212 · el menú del activo en Pruebas trae "Resultado de pruebas"');
+  chk(!!menuPruebas && !!menuPruebas.querySelector('[data-menu="nocontinua"]'),
     '📦1174 · el menú del activo trae "No continúa"');
-  chk(!!menuAbierto && (menuAbierto.querySelector('[data-menu="eliminar"]') || {}).textContent === 'Dar de baja',
+  chk(!!menuPruebas && (menuPruebas.querySelector('[data-menu="eliminar"]') || {}).textContent === 'Dar de baja',
     '📦1153 · la acción se llama "Dar de baja", no "Eliminar"');
   comp._cerrarMenu();
   chk(htmlTabla.indexOf('tel:3216480746') >= 0, 'el celular es una acción tel:');
@@ -677,27 +706,79 @@ async function correr(A) {
   // la primera NO realizada del cap. 4.6, asi que marcar la etapa destino
   // no moveria la tarjeta). Pregunta antes y las advertencias del cap. 7.2
   // salen en esa confirmacion previa.
+  // (a) Desde una etapa que NO es Pruebas: el arrastre pregunta antes.
+  const tarjetaCol4 = win.document.querySelector('#selg-board .selg-col[data-selg-col="4"] .selg-tarjeta');
+  const col5 = win.document.querySelector('#selg-board .selg-col[data-selg-col="5"]');
+  chk(!!tarjetaCol4 && !!col5, 'el tablero tiene una tarjeta en la columna 4');
+  const nombreArrastrado = tarjetaCol4
+    ? (tarjetaCol4.querySelector('.selg-tarjeta__n') || {}).textContent : '';
+  if (tarjetaCol4 && col5) {
+    tarjetaCol4.dispatchEvent(new win.Event('dragstart', { bubbles: true }));
+    col5.dispatchEvent(new win.Event('drop', { bubbles: true, cancelable: true }));
+  }
+  await new Promise(function (r) { setTimeout(r, 20); });
+  const dlg = win.document.getElementById('selg-confirm-backdrop');
+  chk(!!dlg, 'el arrastre pide confirmacion antes de registrar el avance');
+  chk(!!dlg && dlg.textContent.indexOf('Apto') >= 0,
+    'la confirmacion nombra la etapa que se registra (la que la tarjeta deja)');
+  if (dlg) dlg.querySelector('[data-action="yes"]').click();
+  await new Promise(function (r) { setTimeout(r, 90); });
+  const enCol5 = Array.prototype.map.call(
+    win.document.querySelectorAll('#selg-board .selg-col[data-selg-col="5"] .selg-tarjeta__n'),
+    function (x) { return x.textContent; });
+  chk(enCol5.indexOf(nombreArrastrado) >= 0,
+    'la tarjeta arrastrada queda en la columna de destino');
+
+  // (b) 📦1217 · Arrastrar desde PRUEBAS no avanza a ciegas: abre el modal
+  // para registrar el resultado de la prueba, que es lo que permite cerrar
+  // la etapa. Sin resultado, el modal no deja guardar.
   const tarjetaCol3 = win.document.querySelector('#selg-board .selg-col[data-selg-col="3"] .selg-tarjeta');
   const col4 = win.document.querySelector('#selg-board .selg-col[data-selg-col="4"]');
   chk(!!tarjetaCol3 && !!col4, 'el tablero tiene una tarjeta en la columna 3');
-  const nombreArrastrado = tarjetaCol3
+  const nombrePruebas = tarjetaCol3
     ? (tarjetaCol3.querySelector('.selg-tarjeta__n') || {}).textContent : '';
   if (tarjetaCol3 && col4) {
     tarjetaCol3.dispatchEvent(new win.Event('dragstart', { bubbles: true }));
     col4.dispatchEvent(new win.Event('drop', { bubbles: true, cancelable: true }));
   }
-  await new Promise(function (r) { setTimeout(r, 20); });
-  const dlg = win.document.getElementById('selg-confirm-backdrop');
-  chk(!!dlg, 'el arrastre pide confirmacion antes de registrar el avance');
-  chk(!!dlg && dlg.textContent.indexOf('Pruebas') >= 0,
-    'la confirmacion nombra la etapa que se registra (la que la tarjeta deja)');
-  if (dlg) dlg.querySelector('[data-action="yes"]').click();
-  await new Promise(function (r) { setTimeout(r, 90); });
+  await new Promise(function (r) { setTimeout(r, 30); });
+  const modalAvance = win.document.getElementById('selg-backdrop');
+  chk(!!modalAvance, '📦1217 · el arrastre desde Pruebas abre el modal de avance');
+  chk(!win.document.getElementById('selg-confirm-backdrop'),
+    '📦1217 · desde Pruebas no sale la confirmacion: el modal pide el resultado');
+  chk(!!modalAvance && modalAvance.textContent.indexOf('Resultado de la prueba (obligatorio)') >= 0,
+    '📦1217 · el modal pide el resultado de la prueba');
+  const inputRes = modalAvance ? modalAvance.querySelector('#selg-av-resultado') : null;
+  const btnAvance = modalAvance ? modalAvance.querySelector('[data-action="save"]') : null;
+  if (btnAvance) btnAvance.click();
+  await new Promise(function (r) { setTimeout(r, 30); });
+  chk(!!win.document.getElementById('selg-backdrop'),
+    '📦1217 · sin resultado el modal no se cierra');
+  const avisoRes = win.document.querySelector('#selg-aviso');
+  chk(!!avisoRes && avisoRes.textContent.indexOf('resultado de la prueba') >= 0,
+    '📦1217 · el modal avisa que falta el resultado de la prueba');
+  const tarjetaPruebas = win.document.querySelector('#selg-board .selg-col[data-selg-col="3"] .selg-tarjeta__n');
+  chk(!!tarjetaPruebas, '📦1217 · sin resultado la tarjeta sigue en la columna 3');
+  if (inputRes) {
+    inputRes.value = 'PASA';
+    inputRes.dispatchEvent(new win.Event('input', { bubbles: true }));
+  }
+  const btnAvance2 = win.document.querySelector('[data-action="save"]');
+  if (btnAvance2) btnAvance2.click();
+  await new Promise(function (r) { setTimeout(r, 120); });
+  // 📦1219 · Con el resultado registrado, la etapa "Apto por definir" se
+  // EJECUTA sola: la tarjeta no queda esperando en la columna 4, va al
+  // paso 5 (el apto quedo definido).
   const enCol4 = Array.prototype.map.call(
     win.document.querySelectorAll('#selg-board .selg-col[data-selg-col="4"] .selg-tarjeta__n'),
     function (x) { return x.textContent; });
-  chk(enCol4.indexOf(nombreArrastrado) >= 0,
-    'la tarjeta arrastrada queda en la columna de destino');
+  chk(enCol4.indexOf(nombrePruebas) < 0,
+    '📦1219 · la tarjeta NO espera en la columna 4 (el apto no se define a mano)');
+  const enCol5Auto = Array.prototype.map.call(
+    win.document.querySelectorAll('#selg-board .selg-col[data-selg-col="5"] .selg-tarjeta__n'),
+    function (x) { return x.textContent; });
+  chk(enCol5Auto.indexOf(nombrePruebas) >= 0,
+    '📦1219 · con el resultado registrado la tarjeta de Pruebas avanza al paso 5 (el apto se define solo)');
 
   // El expediente.
   comp._cambiarLente('tabla');

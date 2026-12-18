@@ -288,6 +288,21 @@
 
 /* Calendario propio de las fechas */
 .selg-dd--fecha .selg-dd__menu { width: 272px; min-width: 272px; max-width: 272px; padding: 8px; }
+/* 📦1216 · La rejilla de horas: 4 columnas x 24 filas (pasos de 15 min). */
+.selg-dd--hora .selg-dd__menu { width: 272px; min-width: 272px; max-width: 272px; padding: 8px; }
+.selg-horas {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px;
+  max-height: 288px;
+  overflow-y: auto;
+}
+.selg-hora {
+  justify-content: center;
+  padding: 6px 2px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
 .selg-cal__head { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: var(--selg-sp-1) var(--selg-sp-1) var(--selg-sp-2); }
 .selg-cal__label { font-size: 13px; font-weight: 700; color: var(--kair-text); }
 .selg-cal__nav {
@@ -581,6 +596,17 @@
 /* 📦1212 · El modal de avance anticipa en palabras qué hará al guardar. */
 .selg-av-preview { margin: 0 0 var(--selg-sp-4); }
 
+/* 📦1216 · Fecha del hecho + hora de la entrevista en UNA fila alineada:
+   los dos rótulos arriba y los dos controles abajo, a la misma altura. */
+.selg-av-fila {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: var(--selg-sp-3);
+  align-items: end;
+  margin-bottom: var(--selg-sp-4);
+}
+.selg-av-fila > .selg-field { margin-bottom: 0; }
+
 /* 📦1203 · Sin el marco del navegador: solo el icono, y el hover azul
    de los filtros. */
 .selg-rowmenu {
@@ -784,10 +810,14 @@
 .selg-exp__inner {
   /* 📦1177 · El expediente es de UNA persona: ya no hay lista maestra al
      lado, asi que la tarjeta es una sola columna. */
-  display: block;
+  /* 📦1224 · La tarjeta es una COLUMNA de altura acotada: la linea de tiempo
+     scrollea por dentro y el expediente no crece con cada etapa. */
+  display: flex;
+  flex-direction: column;
   width: 100%;
   max-width: 760px;
   min-height: 520px;
+  max-height: calc(100vh - (2 * var(--selg-sp-5)));
   /* 📦1155 · `auto` en los cuatro lados: centra la tarjeta cuando cabe y, cuando
      no cabe, la deja arrancar arriba para que el scroll la alcance entera. */
   margin: auto;
@@ -799,7 +829,18 @@
 }
 
 
-.selg-det { padding: var(--selg-sp-5); }
+/* 📦1224 · El cuerpo del expediente es una columna flexible: lo que NO es
+   la linea de tiempo no se encoge (la cabecera, el contacto, las acciones y
+   la observacion se ven completos) y la linea de tiempo se encoge y
+   scrollea. */
+.selg-det {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--selg-sp-5);
+}
+.selg-det > * { flex-shrink: 0; }
 .selg-det__head { display: flex; align-items: center; gap: var(--selg-sp-4); flex-wrap: wrap; }
 .selg-det__n {
   display: block;
@@ -845,6 +886,18 @@
 
 /* Línea de tiempo */
 .selg-tl { display: flex; flex-direction: column; margin-top: var(--selg-sp-5); }
+/* 📦1224 · La linea de tiempo scrollea POR DENTRO: el expediente no crece
+   con cada etapa. `min-height:0` sin esto NO hay scroll (es lo que le pasa
+   a la tabla en 📦1208), y `flex: 1 1 auto` hace que la linea tome el
+   espacio que sobra y se encoja cuando el contenido no cabe. El gutter
+   estable evita que el contenido se mueva cuando la barra aparece. */
+.selg-det > .selg-tl {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+}
 .selg-tl__item { position: relative; display: flex; gap: var(--selg-sp-3); padding: var(--selg-sp-2) 0; }
 .selg-tl__item::before {
   content: "";
@@ -882,6 +935,15 @@
 }
 .selg-tl__body b { display: block; font-size: 12.5px; font-weight: 700; color: var(--kair-text); }
 .selg-tl__body span { display: block; margin-top: 3px; font-size: 11.5px; color: var(--kair-text-2); }
+/* 📦1223 · Los botones van DENTRO de la linea de tiempo (el de la prueba
+   psicotecnica y el del examen medico). */
+.selg-tl__body .selg-tl__acciones {
+  display: flex;
+  align-items: center;
+  gap: var(--selg-sp-2);
+  margin-top: var(--selg-sp-2);
+}
+.selg-tl__body .selg-tl__acciones .selg-btn--sm { margin-top: 0; }
 
 .selg-actions { display: flex; flex-wrap: wrap; gap: var(--selg-sp-3); margin-top: var(--selg-sp-5); }
 
@@ -1049,6 +1111,9 @@
   .selg-exp__inner {
     max-width: 560px;
     min-height: 100%;
+    /* 📦1224 · Sin padding alrededor, la tarjeta puede ocupar toda la
+       pantalla: la linea de tiempo scrollea igual por dentro. */
+    max-height: 100vh;
     margin-left: auto;
     border-radius: 16px 0 0 16px;
   }
@@ -1069,6 +1134,9 @@
   .selg-page { min-width: 44px; height: 44px; }
   .selg-btn { min-height: 44px; }
   .selg-exp__inner { border-radius: 0; }
+  /* 📦1216 · En pantallas estrechas la fecha y la hora se apilan. */
+  .selg-av-fila { grid-template-columns: 1fr; gap: 0; }
+  .selg-av-fila > .selg-field { margin-bottom: var(--selg-sp-4); }
 }
 /* ═══════════════════════════════════════════════
    Dados de baja (📦1153 · baja logica con motivo, autor y fecha)
@@ -1127,7 +1195,6 @@
   border: 1px solid var(--kair-line);
   border-radius: var(--kair-radius-control);
 }
-.selg-psico--vacia { display: flex; align-items: baseline; gap: 8px; }
 .selg-psico__head {
   display: flex;
   align-items: center;
@@ -1135,7 +1202,6 @@
   gap: 10px;
 }
 .selg-psico__t { font-size: 12px; font-weight: 700; color: var(--kair-text); }
-.selg-psico__vacia { font-size: 12px; color: var(--kair-text-3); }
 .selg-psico__meta { margin: var(--selg-sp-2) 0 0; font-size: 11.5px; color: var(--kair-text-2); }
 .selg-psico__disc { display: grid; gap: var(--selg-sp-2); margin-top: var(--selg-sp-3); }
 .selg-psico__bar {
@@ -1264,3 +1330,51 @@
   background: var(--kair-blue-soft);
   opacity: 1;
 }
+
+/* 📦1220 · La zona del EXAMEN MÉDICO: aparece solo cuando la etapa elegida
+   es "Exámenes médicos" (emergente: en las demás etapas no ocupa espacio) y
+   la lectura es obligatoria para cerrar esa etapa. */
+.selg-exmed {
+  margin: var(--selg-sp-4) 0 0;
+  padding: var(--selg-sp-3);
+  border: 1px solid var(--kair-line);
+  border-radius: var(--kair-radius-control);
+  background: var(--kair-soft);
+}
+.selg-exmed__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--selg-sp-3);
+  flex-wrap: wrap;
+}
+.selg-exmed__txt { display: block; }
+.selg-exmed__t { display: block; font-size: 13px; font-weight: 700; color: var(--kair-text); }
+.selg-exmed__s { display: block; font-size: 11.5px; color: var(--kair-text-3); }
+.selg-exmed .selg-aviso { margin-top: var(--selg-sp-3); }
+/* 📦1221 · El detalle, cuando se muestra dentro del modal, no vuelve a ser
+   una tarjeta. */
+.selg-psico--detalle { margin: 0; padding: 0; background: transparent; border: 0; }
+/* 📦1222 · El modal del examen médico: los datos del documento en pares
+   (la clave y el valor), agrupados por bloque. */
+.selg-exmed-bloque { margin-top: var(--selg-sp-4); }
+.selg-exmed-bloque:first-child { margin-top: 0; }
+.selg-exmed-bloque__t {
+  margin: 0 0 var(--selg-sp-2);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--kair-text-3);
+}
+.selg-exmed-fila {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: var(--selg-sp-2);
+  padding: 5px 0;
+  border-bottom: 1px solid var(--kair-line);
+  font-size: 12px;
+}
+.selg-exmed-fila:last-child { border-bottom: 0; }
+.selg-exmed-fila__k { color: var(--kair-text-3); }
+.selg-exmed-fila__v { color: var(--kair-text); word-break: break-word; }

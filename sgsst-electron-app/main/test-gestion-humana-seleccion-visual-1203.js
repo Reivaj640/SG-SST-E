@@ -298,7 +298,7 @@ function revisarModulo(A, ok) {
 /* ═══════════════ 4 · los SELLOS ═══════════════════════════════════════ */
 function revisarSellos(A, ok) {
   const h = A.shell;
-  const ronda = 'GH-20261217-sel1214';
+  const ronda = 'GH-20261218-sel1224';
   ok('sellos: el CSS del modulo lleva el sello de la ronda',
     h.indexOf('modules/gestion-humana/seleccion/index.css?v=' + ronda) !== -1 &&
     h.indexOf('seleccion/index.css?v=GH-20261209-sel1177') === -1, '');
@@ -495,21 +495,21 @@ function construirMordidas() {
     {
       nombre: 'los sellos vuelven al de la ronda anterior',
       muta: A => {
-        A.shell = mutar(A.shell, 'seleccion/index.css?v=GH-20261217-sel1214',
+        A.shell = mutar(A.shell, 'seleccion/index.css?v=GH-20261218-sel1224',
           'seleccion/index.css?v=GH-20261209-sel1177');
       }
     },
     {
       nombre: 'el JS de la vista se queda con el sello viejo (el navegador sirve el cache)',
       muta: A => {
-        A.shell = mutar(A.shell, 'seleccion/index.js?v=GH-20261217-sel1214',
+        A.shell = mutar(A.shell, 'seleccion/index.js?v=GH-20261218-sel1224',
           'seleccion/index.js?v=GH-20261209-sel1177');
       }
     },
     {
       nombre: 'la vista se sigue pidiendo con el sello viejo',
       muta: A => {
-        A.js = mutar(A.js, 'seleccion/index.html?v=GH-20261217-sel1214',
+        A.js = mutar(A.js, 'seleccion/index.html?v=GH-20261218-sel1224',
           'seleccion/index.html?v=GH-20261209-sel1177');
       }
     }

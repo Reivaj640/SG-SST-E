@@ -242,7 +242,8 @@ async function correr(A) {
         mismoDia && mismoDia.success === true, JSON.stringify(mismoDia).slice(0, 140));
 
     const despues = puente.invoke('registrarAvance', {
-        id: 'sel_1', etapa: 'pruebas', estado: 'realizado', fecha: '2026-12-19'
+        // 📦1217 · Pruebas cerrada pide el resultado de la prueba.
+        id: 'sel_1', etapa: 'pruebas', estado: 'realizado', fecha: '2026-12-19', resultado: 'PASA'
     });
     ok('9) una etapa SIN programar no se bloquea', despues && despues.success === true,
         JSON.stringify(despues).slice(0, 140));
@@ -260,16 +261,19 @@ async function correr(A) {
     // La etapa avanza: la fila ya no dice "programado", asi que la fecha
     // programada sale de la BITACORA (el ultimo evento "programado").
     puente2.invoke('registrarAvance', {
-        id: 'sel_1', etapa: 'pruebas', estado: 'realizado', fecha: '2026-12-15'
+        // 📦1217 · Pruebas cerrada pide el resultado de la prueba.
+        id: 'sel_1', etapa: 'pruebas', estado: 'realizado', fecha: '2026-12-15', resultado: 'PASA'
     });
     const trasReprogramar = puente2.invoke('registrarAvance', {
-        id: 'sel_1', etapa: 'pruebas', estado: 'realizado', fecha: '2026-12-16'
+        // 📦1217 · Pruebas cerrada pide el resultado de la prueba.
+        id: 'sel_1', etapa: 'pruebas', estado: 'realizado', fecha: '2026-12-16', resultado: 'PASA'
     });
     ok('10) reprogramada la etapa al 15, el avance del 16 SI se guarda',
         trasReprogramar && trasReprogramar.success === true,
         JSON.stringify(trasReprogramar).slice(0, 140));
     const antesDel15 = puente2.invoke('registrarAvance', {
-        id: 'sel_1', etapa: 'pruebas', estado: 'realizado', fecha: '2026-12-14'
+        // 📦1217 · Pruebas cerrada pide el resultado de la prueba.
+        id: 'sel_1', etapa: 'pruebas', estado: 'realizado', fecha: '2026-12-14', resultado: 'PASA'
     });
     ok('11) con la etapa reprogramada al 15, el avance del 14 queda BLOQUEADO',
         antesDel15 && antesDel15.success === false, JSON.stringify(antesDel15).slice(0, 140));
@@ -361,6 +365,9 @@ async function correr(A) {
     };
     comp2.aspirantes = [a2];
     comp2._eventos = [evento('entrevista', 'programado', '2026-12-18')];
+    // La fecha por defecto del modal es la de HOY: se fija para que el test no
+    // dependa del dia en que se corre (el 18 el aviso ya no aparecia al abrir).
+    comp2._hoyIso = function () { return '2026-12-17'; };
     comp2._modalAvance('sel_1');
     const doc = vista2.win.document;
     const aviso = doc.querySelector('#selg-aviso');
@@ -466,7 +473,8 @@ const MORDIDAS = [
         muta: function (A) {
             A.sel = mutar(A.sel,
                 "        '<span class=\"selg-tl__dot selg-tl__dot--' + est + '\" title=\"' +\n"
-                + "          self._escHtml(sentido + ' · ' + self._fechaUI(ev.fecha)) + '\">' + punto + '</span>' +",
+                + "          self._escHtml(sentido + ' · ' + self._fechaUI(ev.fecha) +\n"
+                + "            (ev.hora ? ' ' + ev.hora : '')) + '\">' + punto + '</span>' +",
                 "        '<span class=\"selg-tl__dot selg-tl__dot--' + est + '\">' + punto + '</span>' +");
         }
     }

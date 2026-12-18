@@ -399,9 +399,12 @@ function correr(A) {
     ok('19c) el puente NO se traga la excepcion en silencio',
         bridge.indexOf('no se pudo evaluar el perfil') >= 0 &&
         bridge.indexOf('catch (e) {\n    evaluacion = null;\n  }') < 0);
-    ok('20) guardar un veredicto YA NO cierra el proceso',
-        bridge.indexOf("if (datos.veredicto === 'no_pasa' && !a.noContinua)") < 0 &&
-        bridge.indexOf('var noContinua = !!a.noContinua;') >= 0);
+    // 📦1219 · El veredicto ya NO es un dato suelto: EJECUTA la etapa "Apto
+    // por definir". APTO deja el apto definido (el proceso sigue al paso 5) y
+    // NO APTO lo marca y termina el proceso ahi (con la nota como motivo).
+    ok('20) guardar un veredicto EJECUTA la etapa apto',
+        bridge.indexOf('_ejecutarAptoAutomatico(a, {') >= 0 &&
+        bridge.indexOf("resultado: datos.veredicto === 'pasa' ? 'PASA' : 'NO PASA',") >= 0);
     ok('21) el origen del veredicto lo deduce el puente',
         bridge.indexOf("datos.veredictoOrigen = (evaluacion && esperado === datos.veredicto) ? 'perfil' : 'manual';") >= 0);
 
@@ -409,6 +412,10 @@ function correr(A) {
     try {
         const db = crearDb();
         db.filas.sel_1 = filaAspirante('sel_1');
+        // 📦1219 · Una segunda fila: el "no pasa" CIERRA el proceso (el
+        // proceso termina en el paso 4), asi que el veredicto manual se
+        // guarda en una fila que sigue abierta.
+        db.filas.sel_2 = filaAspirante('sel_2');
         const m = montarPuente(db, bridge);
         const inv = function (canal, payload) { return m.handlers[canal]({}, payload || {}); };
         const log = console.log;
@@ -461,7 +468,10 @@ function correr(A) {
             ok('28) un perfil DISC que no existe se rechaza',
                 perfilDiscMalo.success === false && !!perfilDiscMalo.error.extra.errores.perfilDisc);
 
-            // El veredicto: del perfil o manual, y NO cierra el proceso.
+            // El veredicto: del perfil o manual. 📦1219 · Cada veredicto se
+            // guarda en un proceso ABIERTO: el "no pasa" cierra el proceso
+            // (el proceso termina en el paso 4), asi que el "pasa" manual
+            // va en otra fila.
             const conEvaluacion = {
                 cumple: false, perfilVersion: 2,
                 criterios: [{ clave: 'discMin.s', etiqueta: 'Serenidad (S)', valor: 'Alto (90)', exigido: 'mínimo Muy alto', ok: false }]
@@ -473,20 +483,24 @@ function correr(A) {
             });
             const registro = JSON.parse(db.filas.sel_1.prueba_psico || '{}');
             const guardadoManual = inv('guardarPruebaPsico', {
-                id: 'sel_1', fecha: '2026-12-09', veredicto: 'pasa',
+                id: 'sel_2', fecha: '2026-12-09', veredicto: 'pasa',
                 motivo: 'Lo decide la persona', token: 't',
                 evaluacion: conEvaluacion
             });
-            const registroManual = JSON.parse(db.filas.sel_1.prueba_psico || '{}');
+            const registroManual = JSON.parse(db.filas.sel_2.prueba_psico || '{}');
 
             ok('29) el veredicto que coincide con el perfil queda "del perfil"',
                 guardadoPrueba.success === true && registro.veredictoOrigen === 'perfil' &&
                 registro.evaluacion && registro.evaluacion.perfilVersion === 2);
             ok('30) un veredicto que la persona cambio queda "manual"',
                 guardadoManual.success === true && registroManual.veredictoOrigen === 'manual');
-            ok('31) guardar un "no pasa" YA NO cierra el proceso',
-                db.filas.sel_1.no_continua_en === null &&
-                guardadoPrueba.data.noContinua === false);
+            // 📦1219 · El "no pasa" ahora TERMINA el proceso en el paso 4: se
+            // cierra con la nota escrita como motivo. El cierre sigue siendo
+            // reversible (el proceso se puede reabrir desde el expediente).
+            ok('31) guardar un "no pasa" cierra el proceso con la nota como motivo',
+                db.filas.sel_1.no_continua_en !== null &&
+                db.filas.sel_1.no_continua_motivo === 'No cumple el perfil de aceptación' &&
+                guardadoPrueba.data.noContinua === true);
         } finally {
             console.log = log;
         }
@@ -516,8 +530,11 @@ function correr(A) {
         sel.indexOf('No se pudo identificar la empresa activa') >= 0);
     ok('37) la vista guarda la evaluacion con el veredicto',
         sel.indexOf('evaluacion: evaluacionGuardada') >= 0);
-    ok('38) guardar un veredicto no cierra el proceso (el mensaje lo dice)',
-        sel.indexOf('El proceso sigue abierto') >= 0);
+    // 📦1219 · El mensaje ya no dice "el proceso sigue abierto": dice lo que
+    // paso con el apto (si quedo definido, o si el proceso termino ahi).
+    ok('38) el mensaje del veredicto refleja el apto automatico',
+        sel.indexOf('el apto quedó marcado como NO APTO y el proceso terminó en el paso 4') >= 0 &&
+        sel.indexOf('el apto quedó definido') >= 0);
     ok('39) el CSS tiene el modificador de las anclas del perfil',
         selCss.indexOf('.selg-psico__ancla--perfil') >= 0);
 
@@ -980,11 +997,13 @@ const MORDIDAS = [
         }
     },
     {
-        nombre: 'guardar un veredicto vuelve a cerrar el proceso',
+        // 📦1219 · La mordida ahora rompe el CIERRE automatico del "no pasa":
+        // si el proceso queda abierto, el test tiene que caerse.
+        nombre: 'el "no pasa" deja de cerrar el proceso',
         muta: function (A) {
             A.bridge = mutar(A.bridge,
-                '  var noContinua = !!a.noContinua;',
-                "  var noContinua = !!a.noContinua;\n  if (datos.veredicto === 'no_pasa') { noContinua = true; }");
+                "  _cerrarProceso(a, nota || 'No apto en las pruebas', o.autor);",
+                '  // el proceso NO se cierra (mordida)');
         }
     },
     {
@@ -1136,6 +1155,6 @@ const MORDIDAS = [
     console.log('   · los criterios son de la empresa, en niveles, versionados y globales');
     console.log('   · la app SUGIERE el veredicto con su motivo; la persona confirma');
     console.log('   · sin parámetros, sin criterio y sin dato, el veredicto es de la persona');
-    console.log('   · guardar un veredicto NO cierra el proceso: el cierre es un acto aparte');
+    console.log('   · guardar un veredicto EJECUTA el apto: APTO sigue al paso 5 y NO APTO termina el proceso');
     process.exit(0);
 })();

@@ -464,7 +464,7 @@ const MORDIDAS = [
         nombre: 'el proceso cerrado deja de cerrarse',
         muta: function (A) {
             A.bridge = mutar(A.bridge,
-                "  var procesoCerrado = _procesoCerrado(row.apto_estado || 'pendiente', base);",
+                "  var procesoCerrado = _procesoCerrado(aptoEstado, base);",
                 "  var procesoCerrado = false;");
         }
     },

@@ -371,9 +371,10 @@ function correr(A) {
                 en: db.filas.sel_2.no_continua_en,
                 motivo: db.filas.sel_2.no_continua_motivo
             };
-            // 📦1175 · Guardar un veredicto NO cierra el proceso: el cierre
-            // es un acto aparte, con su motivo. Se cierra a mano para poder
-            // probar que un proceso cerrado no acepta avances.
+            // 📦1219 · Guardar un veredicto ya NO es un dato suelto: el
+            // "no pasa" EJECUTA la etapa apto y TERMINA el proceso aqui, con
+            // la nota como motivo. El proceso ya cerrado no se puede cerrar
+            // otra vez (y no acepta avances: eso se prueba abajo).
             const cierreAMano = inv('marcarNoContinua', {
                 id: 'sel_2', motivo: 'No superó la prueba psicotécnica', token: 't'
             });
@@ -411,11 +412,16 @@ function correr(A) {
                 abiertaTrasPasa === null);
             ok('15) el autor de la decisión queda registrado',
                 guardado.decididoPor === 'Javier' && !!guardado.decididoEn);
-            ok('16) con NO PASA el proceso NO se cierra (el cierre es un acto aparte)',
-                noPasa.success === true && cierrePorNoPasa.flag === false &&
-                !cierrePorNoPasa.en && !cierrePorNoPasa.motivo &&
-                cierreManual.ok && !!cierreManual.en &&
-                String(cierreManual.motivo).indexOf('No superó la prueba psicotécnica') >= 0);
+            // 📦1219 · El "no pasa" ahora termina el proceso en el paso 4: se
+            // cierra con la nota escrita como motivo. El cierre sigue siendo
+            // reversible (mas abajo sel_2 se reabre).
+            ok('16) con NO PASA el proceso CIERRA en el paso 4 con la nota como motivo',
+                noPasa.success === true && cierrePorNoPasa.flag === true &&
+                !!cierrePorNoPasa.en &&
+                String(cierrePorNoPasa.motivo).indexOf('No cumple el perfil del cargo') >= 0);
+            ok('16b) un proceso ya cerrado no se puede cerrar otra vez',
+                cierreManual.ok === false && !!cierreManual.en &&
+                String(cierreManual.motivo).indexOf('No cumple el perfil del cargo') >= 0);
             ok('17) un proceso cerrado rechaza el avance',
                 avanceCerrado.success === false && avanceCerrado.error.code === 'NO_CONTINUA');
             ok('18) un proceso cerrado rechaza el próximo contacto',
@@ -605,8 +611,9 @@ function correr(A) {
         sel.indexOf('this._badgePrueba(a) +') < 0 &&
         sel.indexOf('this._badgePrueba(a, ') >= 0 &&
         sel.indexOf('>NO CONTINÚA</span>') >= 0);
-    ok('28) el expediente pinta la tarjeta de la prueba',
-        sel.indexOf('this._tarjetaPrueba(a) +') >= 0 &&
+    // 📦1223 · El boton de la prueba va DENTRO de la linea de tiempo.
+    ok('28) el expediente pone el boton de la prueba en la linea de tiempo',
+        sel.indexOf('data-selg-accion="resultados-prueba"') >= 0 &&
         sel.indexOf('selg-psico__motivo') >= 0);
     ok('29) el expediente avisa el cierre y ofrece reabrir',
         sel.indexOf('selg-aviso--nocontinua') >= 0 &&
@@ -684,16 +691,13 @@ const MORDIDAS = [
         }
     },
     {
-        nombre: 'guardar un veredicto vuelve a cerrar el proceso',
+        // 📦1219 · La mordida ahora rompe el CIERRE automatico del "no pasa":
+        // si el proceso queda abierto, el test tiene que caerse.
+        nombre: 'el "no pasa" deja de cerrar el proceso',
         muta: function (A) {
             A.bridge = mutar(A.bridge,
-                '  var noContinua = !!a.noContinua;',
-                "  var noContinua = !!a.noContinua;\n" +
-                "  if (datos.veredicto === 'no_pasa' && !noContinua) {\n" +
-                "    db.prepare('UPDATE sel_aspirantes SET no_continua_en = ?, no_continua_motivo = ? WHERE id = ?')\n" +
-                "      .run(ahora, 'No supero la prueba psicotecnica', a.id);\n" +
-                "    noContinua = true;\n" +
-                "  }");
+                "  _cerrarProceso(a, nota || 'No apto en las pruebas', o.autor);",
+                '  // el proceso NO se cierra (mordida)');
         }
     },
     {
@@ -965,7 +969,7 @@ async function correrAsync(A) {
     }
     console.log('\n✅ La prueba psicotécnica quedo como insumo de la decision:');
     console.log('   · el veredicto y su motivo son obligatorios y los pone una persona');
-    console.log('   · guardar un veredicto NO cierra el proceso: el cierre es un acto aparte');
+    console.log('   · el "no pasa" CIERRA el proceso en el paso 4, con la nota como motivo');
     console.log('   · cerrar no borra nada y se puede reabrir');
     console.log('   · el tablero y los KPIs no cuentan un proceso cerrado como pendiente');
     process.exit(0);

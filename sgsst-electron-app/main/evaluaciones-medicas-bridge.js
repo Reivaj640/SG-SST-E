@@ -505,7 +505,10 @@ function _recomendacionesDesdeRotulo(t) {
   var m = /RECOMENDACIONES\s+LABORALES\s*:?[ \t]*/i.exec(t);
   if (!m) return '';
   var bloque = t.slice(m.index + m[0].length);
-  var corte = bloque.search(/\n\s*MANEJO\s+EPS|\n\s*\d+\.\s*CONCEPTO|\n\s*CONCEPTO\s+M[EÉ]DICO/i);
+  /* 📦1222 — también se corta en el rótulo de RESTRICCIONES: si no, el
+     bloque de recomendaciones se traga las restricciones y la app las
+     muestra como si fueran recomendaciones. */
+  var corte = bloque.search(/\n\s*MANEJO\s+EPS|\n\s*\d+\.\s*CONCEPTO|\n\s*CONCEPTO\s+M[EÉ]DICO|\n\s*(?:\d+\.\s*)?RESTRICCIONES/i);
   if (corte >= 0) bloque = bloque.slice(0, corte);
   var firma = bloque.search(/\n\s*(FIRMA|P[ÁA]GINA\s+\d|LICENCIA|RECIB[IÍ]\s+COPIA)/i);
   if (firma >= 0) bloque = bloque.slice(0, firma);

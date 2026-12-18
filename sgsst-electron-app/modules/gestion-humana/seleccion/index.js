@@ -28,6 +28,8 @@ var SELG_MESES_F = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
   'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 var SELG_CHEVRON = '<svg class="selg-dd__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>';
 var SELG_ICO_CAL = '<svg class="selg-dd__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>';
+// 📦1216 · El icono del desplegable de hora (mismo reloj que las actas).
+var SELG_ICO_RELOJ = '<svg class="selg-dd__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>';
 
 // 📦1210 · El flujo del proceso: 6 etapas. El paso 2 es PROGRAMAR LA
 // ENTREVISTA (la etapa "Por contactar" dejo de existir: decision del
@@ -111,7 +113,7 @@ class SeleccionComponent {
 
   async _fetchHtml() {
     try {
-      var r = await fetch('modules/gestion-humana/seleccion/index.html?v=GH-20261217-sel1214');
+      var r = await fetch('modules/gestion-humana/seleccion/index.html?v=GH-20261218-sel1224');
       if (r.ok) return await r.text();
     } catch (e) { console.warn('[Seleccion] fetch HTML falló, usando fallback inline:', e.message); }
     // Fallback inline: los MISMOS contenedores que el archivo HTML declara
@@ -674,6 +676,14 @@ class SeleccionComponent {
       (a.eliminadoPor ? ' por ' + a.eliminadoPor : ' (sin autor registrado)');
   }
 
+  // 📦1212 · "Resultado de pruebas" solo tiene sentido cuando el proceso
+  // esta EN la etapa de pruebas. En las demas etapas el boton se oculta (el
+  // registro se hace desde la tarjeta del expediente cuando ya existe).
+  _puedeResultadoPruebas(a) {
+    return !!a && !a.baja && !a.noContinua && a.procesoCerrado !== true &&
+      a.etapaActual === 'pruebas';
+  }
+
   // 📦1212 · Los puntos ya no llevan una inicial críptica ("M", "E"): cada
   // círculo muestra su NÚMERO de paso (1 a 6) o el check si ya quedó hecho.
   // Verde = hecho, azul = paso actual, azul claro = agendado y gris =
@@ -721,6 +731,17 @@ class SeleccionComponent {
   _badgeApto(a) {
     if (a.aptoEstado === 'contratado') {
       return '<span class="selg-badge selg-badge--green">CONTRATADO</span>';
+    }
+    // 📦1219 · El apto DEFINIDO por las pruebas: verde, con el resultado que
+    // se escribio (PASA, APTO o el puntaje).
+    if (a.aptoEstado === 'apto') {
+      var etApto = a.etapas && a.etapas.apto;
+      var resApto = (etApto && etApto.resultado) ? String(etApto.resultado) : 'APTO';
+      return '<span class="selg-badge selg-badge--green">' + this._escHtml(resApto) + '</span>';
+    }
+    // 📦1219 · El NO APTO: el proceso termina en el paso 4 (Apto por definir).
+    if (a.aptoEstado === 'no_apto') {
+      return '<span class="selg-badge selg-badge--red">NO APTO</span>';
     }
     if (a.aptoEstado === 'puntaje' && a.aptoPuntaje != null) {
       return '<span class="selg-badge selg-badge--slate">' + this._escHtml(String(a.aptoPuntaje)) + '</span>';
@@ -943,6 +964,14 @@ class SeleccionComponent {
     if (!a) return;
     var self = this;
     var origen = a.etapaActual || 'memo';
+    // 📦1217 · Arrastrar desde Pruebas NO avanza a ciegas: abre el modal
+    // para registrar el resultado de la prueba, que es lo que permite
+    // cerrar la etapa. Es la misma regla del modal, por el otro camino.
+    if (origen === 'pruebas') {
+      this._error('Para avanzar de Pruebas, registra el resultado de la prueba.');
+      this._modalAvance(id);
+      return;
+    }
     var mensaje = 'Soltar en ' + this._etiquetaEtapa(etapaDestino) +
       ' marca como hecho el paso actual (' + this._etiquetaEtapa(origen) +
       ') con la fecha de hoy y avanza el proceso.';
@@ -1053,7 +1082,8 @@ class SeleccionComponent {
             ? '<p class="selg-aviso selg-aviso--nocontinua"><b>No continúa</b> · ' +
               this._escHtml(this._textoNoContinua(a) + ' · Motivo: ' + (a.noContinuaMotivo || '—')) + '</p>'
             : '') +
-          this._tarjetaPrueba(a) +
+          // 📦1223 · Los botones van DENTRO de la linea de tiempo: no hay
+          // tarjetas arriba, el boton esta en la linea que le toca.
           '<div class="selg-tl">' + this._timeline(a, eventos) + '</div>' +
           (a.baja
             ? '<div class="selg-actions">' +
@@ -1066,8 +1096,10 @@ class SeleccionComponent {
                     this._iconoMas() + 'Reabrir proceso</button>'
                   : '<button type="button" class="selg-btn selg-btn--primary" data-selg-accion="avance" data-id="' + this._escHtml(a.id) + '" title="Registrar el avance de la etapa actual">' +
                     this._iconoMas() + 'Registrar avance</button>' +
-                    '<button type="button" class="selg-btn selg-btn--ghost" data-selg-accion="prueba" data-id="' + this._escHtml(a.id) + '">' +
-                    this._iconoMas() + 'Resultado de pruebas</button>' +
+                    (this._puedeResultadoPruebas(a)
+                      ? '<button type="button" class="selg-btn selg-btn--ghost" data-selg-accion="prueba" data-id="' + this._escHtml(a.id) + '">' +
+                        this._iconoMas() + 'Resultado de pruebas</button>'
+                      : '') +
                     '<button type="button" class="selg-btn selg-btn--ghost" data-selg-accion="nocontinua" data-id="' + this._escHtml(a.id) + '">' +
                     this._iconoMas() + 'No continúa</button>') +
                 '<a class="selg-btn selg-btn--ghost" href="tel:' + this._escHtml(a.celular || '') + '">' +
@@ -1103,6 +1135,8 @@ class SeleccionComponent {
         if (acc === 'avance') self._modalAvance(id);
         else if (acc === 'observacion') self._modalObservacion(id);
         else if (acc === 'prueba') self._modalPruebaPsico(id);
+        else if (acc === 'resultados-prueba') self._modalResultadosPrueba(id);
+        else if (acc === 'examen-medico') self._modalExamenMedico(id);
         else if (acc === 'nocontinua') self._modalNoContinua(id);
         else if (acc === 'reabrir') self._reabrir(id);
         else if (acc === 'restaurar') {
@@ -1116,13 +1150,77 @@ class SeleccionComponent {
 
   // La línea de tiempo: los eventos (descendente) + el ítem fijo de
   // contratación (cap. 6.4).
-  _timeline(a, eventos) {
+  // ═══════════════════════════════════════════════════════════════════
+  // 📦1216 · LA HORA OPCIONAL EN LA LINEA DE TIEMPO
+  // La hora viaja con el evento (p. ej. la de la entrevista): si esta, se
+  // muestra al lado de la fecha y en el tooltip del punto.
+  // ═══════════════════════════════════════════════════════════════════
+
+  // 📦1218 · El ORDEN de la linea de tiempo: por ETAPA (la secuencia del
+  // proceso) y, DENTRO de la etapa, lo HECHO va arriba de lo AGENDADO.
+  //
+  // El orden por fecha sola metia un "programado" del 19-12 encima de un
+  // resultado del 18-12: el plan de arriba tapaba el hecho de abajo, y el
+  // proceso se leia al reves. La clave de cada grupo es su evento MAS
+  // RECIENTE (asi el grupo queda donde estaba) y dentro del grupo manda el
+  // estado: realizado, en curso, programado, pendiente.
+  //
+  // La etapa del evento es la MISMA que se ve en la linea: "contacto" era el
+  // nombre viejo de la entrevista (📦1210) y sus eventos cuentan en el mismo
+  // grupo. Los eventos SIN etapa (alta, baja, observacion) van cada uno por
+  // su lado, en su fecha.
+  _ordenarEventosSelg(eventos) {
     var self = this;
-    var items = (eventos || []).slice().sort(function (x, y) {
+    var RANK = { realizado: 0, en_curso: 1, programado: 2, pendiente: 3 };
+    var claveDe = function (ev, i) {
+      if (ev.etapa === 'contacto') return 'etapa:entrevista';
+      if (ev.etapa) return 'etapa:' + ev.etapa;
+      return 'evento:' + i;
+    };
+    var rankDe = function (ev) {
+      var e = self._estadoDe(ev);
+      return (e && RANK[e] !== undefined) ? RANK[e] : 0;
+    };
+    var porFecha = function (x, y) {
       if (x.fecha === y.fecha) return String(y.createdAt).localeCompare(String(x.createdAt));
       return String(y.fecha).localeCompare(String(x.fecha));
+    };
+    var grupos = {};
+    var claves = [];
+    (eventos || []).forEach(function (ev, i) {
+      var k = claveDe(ev, i);
+      if (!grupos[k]) { grupos[k] = []; claves.push(k); }
+      grupos[k].push(ev);
     });
+    var info = claves.map(function (k) {
+      var porFecha_ = grupos[k].slice().sort(porFecha);
+      return {
+        eventos: porFecha_.slice().sort(function (x, y) {
+          var rx = rankDe(x);
+          var ry = rankDe(y);
+          if (rx !== ry) return rx - ry;
+          return porFecha(x, y);
+        }),
+        // El ancla es el evento MAS RECIENTE del grupo: el grupo se queda
+        // donde estaba (no se mueve por un agendado futuro).
+        ancla: porFecha_[0]
+      };
+    });
+    info.sort(function (g1, g2) { return porFecha(g1.ancla, g2.ancla); });
+    var salida = [];
+    info.forEach(function (g) { salida = salida.concat(g.eventos); });
+    return salida;
+  }
 
+  _timeline(a, eventos) {
+    var self = this;
+    // 📦1218 · El orden lo pone _ordenarEventosSelg (por etapa y, dentro de
+    // la etapa, lo hecho arriba de lo agendado).
+    var items = this._ordenarEventosSelg(eventos || []);
+
+    // 📦1223 · El boton del examen va en UNA sola linea (la del examen que
+    // se leyo): el mismo dato en dos lineas seria ruido.
+    var botonExamenPuesto = false;
     var html = items.map(function (ev) {
       // 📦1213 · El punto sigue al estado que marco la persona: calendario =
       // agendado, reloj = en curso, check = hecho. Antes el estado nunca
@@ -1153,13 +1251,41 @@ class SeleccionComponent {
       if (texto && estadoEvento && texto.toUpperCase() === String(estadoEvento).toUpperCase()) {
         texto = '';
       }
+      // 📦1219 · Si el texto es lo MISMO que el badge, no se repite.
+      if (texto && badge && texto.toUpperCase() === String(badge.texto).toUpperCase()) {
+        texto = '';
+      }
+      // 📦1223 · El boton va DENTRO de la linea que le toca: el de la
+      // prueba psicotecnica en su linea y el del examen medico en la
+      // linea del examen que se leyo (el REALIZADO).
+      var acciones = '';
+      if (ev.tipo === 'prueba_psico' && a.pruebaPsico) {
+        acciones = '<span class="selg-tl__acciones">' +
+          '<button type="button" class="selg-btn selg-btn--ghost selg-btn--sm" ' +
+            'data-selg-accion="resultados-prueba" data-id="' + self._escHtml(a.id) + '">' +
+            'Ver resultados</button>' +
+        '</span>';
+      } else if (ev.etapa === 'examenes' && !botonExamenPuesto && estadoEvento === 'realizado') {
+        var et = a.etapas && a.etapas.examenes;
+        if (et && et.examenMedico) {
+          botonExamenPuesto = true;
+          acciones = '<span class="selg-tl__acciones">' +
+            '<button type="button" class="selg-btn selg-btn--ghost selg-btn--sm" ' +
+              'data-selg-accion="examen-medico" data-id="' + self._escHtml(a.id) + '">' +
+              'Ver información</button>' +
+          '</span>';
+        }
+      }
       return '<div class="selg-tl__item">' +
         '<span class="selg-tl__dot selg-tl__dot--' + est + '" title="' +
-          self._escHtml(sentido + ' · ' + self._fechaUI(ev.fecha)) + '">' + punto + '</span>' +
-        '<span class="selg-tl__date">' + self._escHtml(self._fechaCorta(ev.fecha)) + '</span>' +
+          self._escHtml(sentido + ' · ' + self._fechaUI(ev.fecha) +
+            (ev.hora ? ' ' + ev.hora : '')) + '">' + punto + '</span>' +
+        '<span class="selg-tl__date">' +
+          self._escHtml(self._fechaCorta(ev.fecha) + (ev.hora ? ' · ' + ev.hora : '')) +
+        '</span>' +
         '<div class="selg-tl__body"><b>' + self._escHtml(titulo) +
           (badge ? ' <span class="selg-badge selg-badge--' + badge.tone + '">' + self._escHtml(badge.texto) + '</span>' : '') +
-          '</b>' + (texto ? '<span>' + self._escHtml(texto) + '</span>' : '') + '</div>' +
+          '</b>' + acciones + (texto ? '<span>' + self._escHtml(texto) + '</span>' : '') + '</div>' +
       '</div>';
     }).join('');
 
@@ -1242,6 +1368,12 @@ class SeleccionComponent {
       if (String(ev.texto || '').toUpperCase() === 'CONTRATADO') {
         return { tone: 'green', texto: 'CONTRATADO' };
       }
+      // 📦1219 · El evento del APTO automatico trae la DECISION y el porque
+      // en el texto: el badge dice la decision (APTO / NO APTO), no el texto
+      // entero (decir la frase dos veces es ruido).
+      var txtApto = String(ev.texto || '').toUpperCase();
+      if (txtApto.indexOf('NO APTO') === 0) return { tone: 'red', texto: 'NO APTO' };
+      if (txtApto.indexOf('APTO') === 0) return { tone: 'green', texto: 'APTO' };
       var estadoApto = this._estadoDe(ev);
       if (estadoApto && estadoApto !== 'realizado') {
         var badgeApto = this._badgeEstado(estadoApto);
@@ -1356,16 +1488,12 @@ class SeleccionComponent {
       (a.noContinuaPor ? ' por ' + a.noContinuaPor : ' (sin autor registrado)');
   }
 
-  // La tarjeta del expediente: el veredicto y el "por qué" a la vista.
-  _tarjetaPrueba(a) {
+  // 📦1221 · El DETALLE de la prueba psicotécnica: el que antes estaba
+  // siempre a la vista en el expediente y ahora vive en el modal. La regla:
+  // lo que casi nadie mira no se queda siempre a la vista.
+  _detallePrueba(a) {
     var self = this;
-    var p = a.pruebaPsico;
-    if (!p) {
-      return '<div class="selg-psico selg-psico--vacia">' +
-        '<span class="selg-psico__t">Prueba psicotécnica</span>' +
-        '<span class="selg-psico__vacia">Sin resultado registrado.</span>' +
-      '</div>';
-    }
+    var p = a.pruebaPsico || {};
     var pasa = p.veredicto === 'pasa';
     var disc = p.disc || null;
     var barras = '';
@@ -1397,7 +1525,7 @@ class SeleccionComponent {
     if (p.patron) datos.push('Patrón: ' + p.patron);
     if (p.experiencia) datos.push('Experiencia: ' + p.experiencia);
     if (p.fase) datos.push('Fase: ' + p.fase);
-    return '<div class="selg-psico">' +
+    return '<div class="selg-psico selg-psico--detalle">' +
       '<div class="selg-psico__head">' +
         '<span class="selg-psico__t">Prueba psicotécnica</span>' +
         '<span class="selg-badge selg-badge--' + (pasa ? 'green' : 'red') + '">' +
@@ -1421,6 +1549,104 @@ class SeleccionComponent {
         (p.decididoPor ? 'Decidido por ' + p.decididoPor : 'Sin autor registrado') +
         (p.decididoEn ? ' el ' + this._fechaUI(String(p.decididoEn).substring(0, 10)) : '')) + '</p>' +
     '</div>';
+  }
+
+  // 📦1221 · El modal del RESULTADO de la prueba psicotécnica: lo que abre
+  // el boton "Ver resultados". Solo LEE: para cambiar el veredicto esta el
+  // modal "Resultado de pruebas".
+  _modalResultadosPrueba(id) {
+    var self = this;
+    var a = this._buscarEnVista(id);
+    if (!a) return;
+    var html = '<div class="selg-modal-backdrop" id="selg-backdrop">' +
+      '<div class="ct-modal selg-modal selg-modal--psico" role="dialog" aria-modal="true" aria-labelledby="selg-rp-titulo">' +
+        '<div class="ct-modal__head"><div>' +
+          '<h2 class="ct-modal__title" id="selg-rp-titulo">Resultado de la prueba psicotécnica</h2>' +
+          '<p class="ct-modal__sub">' + this._escHtml(a.nombre || '') + '</p>' +
+        '</div><button class="ct-modal__close" type="button" aria-label="Cerrar">×</button></div>' +
+        '<div class="ct-modal__body">' +
+          this._detallePrueba(a) +
+        '</div>' +
+      '</div>' +
+    '</div>';
+    var wrap = document.createElement('div');
+    wrap.innerHTML = html;
+    var backdrop = wrap.firstChild;
+    document.body.appendChild(backdrop);
+    var cerrar = function () { if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop); };
+    backdrop.querySelector('.ct-modal__close').onclick = cerrar;
+    backdrop.onclick = function (e) { if (e.target === backdrop) cerrar(); };
+  }
+
+
+  // 📦1222 · El modal del EXAMEN MÉDICO: la información relevante del
+  // documento (recomendaciones, restricciones, los exámenes que se
+  // hicieron, la IPS, el concepto). Solo LEE: la evidencia ya está
+  // guardada con la etapa.
+  _modalExamenMedico(id) {
+    var self = this;
+    var a = this._buscarEnVista(id);
+    if (!a) return;
+    var et = a.etapas && a.etapas.examenes;
+    var ev = et && et.examenMedico;
+    if (!ev) return;
+    var tipo = ev.tipo === 'certificado' ? 'Certificado de aptitud' : 'Remisión médica';
+    var detalle = !!(ev.recomendaciones || ev.restricciones || ev.examenes || ev.ips ||
+      ev.conceptoAltura || ev.espaciosConfinados || ev.manipulacionAlimento || ev.motivoRestriccion);
+    var fila = function (k, v) {
+      if (!v) return "";
+      return '<div class="selg-exmed-fila"><span class="selg-exmed-fila__k">' + k + '</span>' +
+        '<span class="selg-exmed-fila__v">' + self._escHtml(String(v)) + '</span></div>';
+    };
+    var bloque = function (titulo, cuerpo) {
+      if (!cuerpo) return "";
+      return '<div class="selg-exmed-bloque"><h3 class="selg-exmed-bloque__t">' + titulo +
+        '</h3>' + cuerpo + '</div>';
+    };
+    var documento = fila('Documento', ev.archivo) +
+      fila('Fecha del examen', ev.fecha ? self._fechaUI(ev.fecha) : '') +
+      fila('Concepto', ev.concepto) +
+      fila('Evaluación', ev.tipoEvaluacion) +
+      fila('IPS', ev.ips) +
+      fila('Evaluador', ev.empleador) +
+      fila('Empresa usuaria', ev.empresaUsuaria);
+    var recomendaciones = fila('Recomendaciones', ev.recomendaciones);
+    var restricciones = fila('Restricciones', ev.restricciones) +
+      fila('Motivo de la restricción', ev.motivoRestriccion);
+    var examenes = fila('Exámenes realizados', ev.examenes);
+    // 📦1222 · Un concepto que el documento dice "NINGUNO" no es un dato:
+    // es la ausencia del dato. Se oculta (las RESTRICCIONES no: ahí
+    // "NINGUNO" significa "sin restricciones", que sí es información).
+    var vacio = function (x) { return !x || /^NINGUNO$|^NO DISPONIBLE$|^N\/A$/i.test(String(x).trim()); };
+    var filaOp = function (k, x) { return vacio(x) ? '' : fila(k, x); };
+    var conceptos = filaOp('Trabajo en altura', ev.conceptoAltura) +
+      filaOp('Espacios confinados', ev.espaciosConfinados) +
+      filaOp('Manipulación de alimentos', ev.manipulacionAlimento) +
+      filaOp('Incluir SVE', ev.sve);
+    var html = '<div class="selg-modal-backdrop" id="selg-backdrop">' +
+      '<div class="ct-modal selg-modal selg-modal--psico" role="dialog" aria-modal="true" aria-labelledby="selg-em-titulo">' +
+        '<div class="ct-modal__head"><div>' +
+          '<h2 class="ct-modal__title" id="selg-em-titulo">Examen médico</h2>' +
+          '<p class="ct-modal__sub">' + this._escHtml(a.nombre || '') + ' · ' + this._escHtml(tipo) + '</p>' +
+        '</div><button class="ct-modal__close" type="button" aria-label="Cerrar">×</button></div>' +
+        '<div class="ct-modal__body">' +
+          (detalle ? "" :
+            '<p class="selg-aviso selg-aviso--info">Este examen se registró antes de que la app guardara la información del documento. Abrí "Registrar avance" y tocá "Leer el examen" para volver a leerlo: ahí salen las recomendaciones, las restricciones y los exámenes que se hicieron.</p>') +
+          bloque('El documento', documento) +
+          bloque('Recomendaciones', recomendaciones) +
+          bloque('Restricciones', restricciones) +
+          bloque('Exámenes realizados', examenes) +
+          bloque('Conceptos', conceptos) +
+        '</div>' +
+      '</div>' +
+    '</div>';
+    var wrap = document.createElement('div');
+    wrap.innerHTML = html;
+    var backdrop = wrap.firstChild;
+    document.body.appendChild(backdrop);
+    var cerrar = function () { if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop); };
+    backdrop.querySelector('.ct-modal__close').onclick = cerrar;
+    backdrop.onclick = function (e) { if (e.target === backdrop) cerrar(); };
   }
 
   _modalPruebaPsico(id) {
@@ -1749,13 +1975,18 @@ class SeleccionComponent {
       }
       cerrar();
       await self._abrirExpediente(id, self._filaOrigen);
-      // 📦1175 · Guardar un veredicto NO cierra el proceso: el cierre es un
-      // acto aparte, con su motivo (el boton "No continua" del expediente).
-      self._ok((r.data && r.data.noContinua)
-        ? 'Resultado guardado: el proceso ya estaba cerrado como "No continúa".'
-        : (preSeleccion && preSeleccion.veredicto === 'no_pasa'
-          ? 'Resultado guardado. El proceso sigue abierto: si no continúa, cerralo desde el expediente (motivo obligatorio).'
-          : 'Resultado de la prueba guardado'));
+      // 📦1219 · El veredicto EJECUTA la etapa "Apto por definir": APTO deja
+      // el apto definido (el proceso sigue al paso 5) y NO APTO lo marca y
+      // termina el proceso aqui, con el motivo del informe como nota.
+      var autoPsico = r.data && r.data.aptoAutomatico;
+      self._ok(autoPsico && autoPsico.decision === 'no_apto'
+        ? 'Resultado NO APTO: el apto quedó marcado como NO APTO y el proceso terminó en el paso 4 (Apto por definir).'
+        : (autoPsico && autoPsico.decision === 'apto'
+          ? 'Resultado de la prueba guardado: el apto quedó definido (' + (autoPsico.resultado || 'APTO') +
+            ') y el proceso sigue al paso 5 (Exámenes médicos).'
+          : ((r.data && r.data.noContinua)
+            ? 'Resultado guardado: el proceso ya estaba cerrado como "No continúa".'
+            : 'Resultado de la prueba guardado')));
     };
   }
 
@@ -2136,11 +2367,18 @@ class SeleccionComponent {
   // MUTACIONES (cap. 7.1)
   // ═══════════════════════════════════════════════════════════════════
 
-  async _avanzar(id, etapa, estado, fecha, resultado, nota) {
+  async _avanzar(id, etapa, estado, fecha, resultado, nota, hora, examenMedico) {
     var self = this;
     var r = await window.electronAPI.selRegistrarAvance({
       id: id, etapa: etapa, estado: estado, fecha: fecha,
-      resultado: resultado, nota: nota
+      // 📦1216 · La hora opcional del hecho (p. ej. la de la entrevista).
+      hora: hora || null,
+      resultado: resultado, nota: nota,
+      // 📦1220 · La evidencia del examen médico leído (la que se adjunta al
+      // cerrar la etapa Exámenes médicos).
+      examenMedico: examenMedico || null,
+      // 📦1219 · El token deja registro de quien cerro el proceso por NO APTO.
+      token: self._tokenSesion()
     });
     if (!r || !r.success) {
       this._error(r && r.error ? r.error.message : 'No se pudo registrar el avance.');
@@ -2152,6 +2390,22 @@ class SeleccionComponent {
       var d = await this._cargar({ eventosDe: this.seleccionado });
       var a = this.aspirantes.filter(function (x) { return x.id === id; })[0];
       if (a) this._renderExpediente(a, (d && d.eventos) || []);
+    }
+    // 📦1219 · La etapa "Apto por definir" se ejecuto sola con el resultado
+    // de las pruebas: el proceso sigue (apto) o se cerro aqui (no apto).
+    var auto = r.data && r.data.aptoAutomatico;
+    if (auto && auto.decision === 'no_apto') {
+      this._ok('Resultado NO APTO: el apto quedó marcado como NO APTO y el proceso terminó en el paso 4 (Apto por definir).');
+      return;
+    }
+    if (auto && auto.decision === 'apto') {
+      if (avisos.length) {
+        if (this._toast.warning) this._toast.warning(avisos.join(' '));
+      } else {
+        this._ok('Pruebas cerradas: el apto quedó definido (' + (auto.resultado || 'APTO') +
+          ') y el proceso sigue al paso 5 (Exámenes médicos).');
+      }
+      return;
     }
     if (avisos.length) {
       if (this._toast.warning) this._toast.warning(avisos.join(' '));
@@ -2217,11 +2471,29 @@ class SeleccionComponent {
               }).join('') +
             '</select>') +
           '<p class="selg-av-preview selg-aviso selg-aviso--info" id="selg-av-preview" aria-live="polite"></p>' +
-          this._campoFecha('selg-av-fecha', 'Fecha del hecho', 'Seleccione...', this._hoyIso()) +
-          '<label class="selg-field"><span>Resultado (opcional)</span>' +
-            '<input type="text" id="selg-av-resultado" maxlength="80" placeholder="REALIZADO, CONTRATADO o el puntaje" /></label>' +
+          // 📦1216 · La fecha y la hora del hecho comparten fila y quedan
+          // alineadas: la hora es la de la entrevista (o del hecho, si la
+          // etapa elegida es otra).
+          '<div class="selg-av-fila">' +
+            this._campoFecha('selg-av-fecha', 'Fecha del hecho', 'Seleccione...', this._hoyIso()) +
+            this._campoHora('selg-av-hora', 'Hora de la entrevista', 'Sin hora', '') +
+          '</div>' +
+          '<label class="selg-field"><span id="selg-av-resultado-rot">Resultado (opcional)</span>' +
+            '<input type="text" id="selg-av-resultado" maxlength="80" aria-required="false" placeholder="REALIZADO, CONTRATADO o el puntaje" /></label>' +
           '<label class="selg-field"><span>Nota (opcional)</span>' +
             '<textarea id="selg-av-nota" rows="3" maxlength="280"></textarea></label>' +
+          // 📦1220 · La zona del examen medico: aparece SOLO cuando la etapa
+          // elegida es "Exámenes médicos" (emergente, no es una seccion fija).
+          '<div class="selg-exmed" id="selg-exmed" hidden>' +
+            '<div class="selg-exmed__head">' +
+              '<span class="selg-exmed__txt">' +
+                '<span class="selg-exmed__t">Examen médico</span>' +
+                '<span class="selg-exmed__s">Para cerrar esta etapa hay que leer el examen.</span>' +
+              '</span>' +
+              '<button class="selg-btn selg-btn--ghost selg-btn--sm" type="button" id="selg-exmed-btn">Leer el examen</button>' +
+            '</div>' +
+            '<p class="selg-aviso selg-aviso--info" id="selg-exmed-msg" hidden></p>' +
+          '</div>' +
           '<p class="selg-aviso" id="selg-aviso" hidden></p>' +
         '</div>' +
         '<div class="ct-modal__foot">' +
@@ -2246,6 +2518,37 @@ class SeleccionComponent {
     var nativoEtapa = backdrop.querySelector('#selg-av-etapa');
     var nativoEstado = backdrop.querySelector('#selg-av-estado');
     var preview = backdrop.querySelector('#selg-av-preview');
+    // 📦1216 · El rotulo de la hora habla de la entrevista cuando esa es la
+    // etapa elegida; en las demas etapas es la hora del hecho a secas.
+    var rotuloHora = backdrop.querySelector('label[for="selg-av-hora"]');
+    var pintarRotuloHora = function () {
+      if (rotuloHora) {
+        rotuloHora.textContent = nativoEtapa.value === 'entrevista'
+          ? 'Hora de la entrevista' : 'Hora del hecho';
+      }
+    };
+    pintarRotuloHora();
+    nativoEtapa.addEventListener('change', pintarRotuloHora);
+    // 📦1217 · El resultado deja de ser "opcional" cuando la etapa es
+    // Pruebas y el estado es Realizado: ahi es obligatorio.
+    var rotResultado = backdrop.querySelector('#selg-av-resultado-rot');
+    var inputResultado = backdrop.querySelector('#selg-av-resultado');
+    var pintarResultado = function () {
+      var obligatorio = self._resultadoObligatorio(a, nativoEtapa.value, nativoEstado.value);
+      if (rotResultado) {
+        rotResultado.textContent = obligatorio
+          ? 'Resultado de la prueba (obligatorio)' : 'Resultado (opcional)';
+      }
+      if (inputResultado) {
+        inputResultado.setAttribute('aria-required', obligatorio ? 'true' : 'false');
+        inputResultado.placeholder = nativoEtapa.value === 'pruebas'
+          ? 'PASA, NO PASA o el puntaje'
+          : 'REALIZADO, CONTRATADO o el puntaje';
+      }
+    };
+    nativoEtapa.addEventListener('change', pintarResultado);
+    nativoEstado.addEventListener('change', pintarResultado);
+    pintarResultado();
     var pintarPreview = function () {
       var et = nativoEtapa.value;
       var es = nativoEstado.value;
@@ -2258,6 +2561,15 @@ class SeleccionComponent {
             ? ' y el proceso avanza al paso ' + (idx + 2) + ' de ' + ETAPAS_FLUJO.length + ' · ' +
               self._etiquetaEtapa(siguiente) + '.'
             : ' y el proceso queda completo.');
+        // 📦1219 · Cerrar Pruebas EJECUTA la etapa "Apto por definir": el
+        // resultado de las pruebas la decide, sin que nadie la toque a mano.
+        if (et === 'pruebas') {
+          preview.textContent += ' El apto se define solo: si el resultado es APTO (o un puntaje), el proceso sigue al paso 5 (Exámenes médicos); si es NO APTO, el proceso termina aquí (paso 4).';
+        }
+        // 📦1220 · Cerrar Exámenes médicos exige LEER el examen.
+        if (et === 'examenes') {
+          preview.textContent += ' Para cerrarla hay que leer el examen (la remisión médica o el certificado de aptitud).';
+        }
       } else {
         var tex = { en_curso: 'En curso', programado: 'Programado', pendiente: 'Pendiente' }[es] || es;
         preview.textContent = 'Al guardar: el estado de "' + etiq + '" pasa a ' + tex +
@@ -2292,13 +2604,118 @@ class SeleccionComponent {
     nativoEtapa.addEventListener('change', revisarFecha);
     nativoEstado.addEventListener('change', revisarFecha);
     revisarFecha();
+    // 📦1220 · EL EXAMEN MÉDICO SE LEE. La zona aparece SOLO cuando la etapa
+    // elegida es "Exámenes médicos" (emergente: no ocupa espacio en las demás
+    // etapas) y la lectura es OBLIGATORIA para cerrar esa etapa: el modal lo
+    // dice antes de guardar y el puente lo bloquea igual.
+    var zonaExamen = backdrop.querySelector('#selg-exmed');
+    var botonExamen = backdrop.querySelector('#selg-exmed-btn');
+    var msgExamen = backdrop.querySelector('#selg-exmed-msg');
+    var examenMedico = null;      // la evidencia que se acaba de leer
+    var avisoExamen = '';         // el aviso si el documento no es del candidato
+    var etapaExamenes = a.etapas && a.etapas.examenes;
+    // Lo que YA tiene la etapa: si el examen se leyó antes, no se vuelve a pedir.
+    var evidenciaPrevia = (etapaExamenes && etapaExamenes.examenMedico)
+      ? etapaExamenes.examenMedico : null;
+    var pintarExamen = function () {
+      if (!zonaExamen) return;
+      var esEtapa = nativoEtapa.value === 'examenes';
+      zonaExamen.hidden = !esEtapa;
+      if (!esEtapa) return;
+      var ev = examenMedico || evidenciaPrevia;
+      if (botonExamen) botonExamen.textContent = ev ? 'Volver a leer el examen' : 'Leer el examen';
+      if (!msgExamen) return;
+      msgExamen.hidden = false;
+      if (avisoExamen) {
+        msgExamen.className = 'selg-aviso selg-aviso--error';
+        msgExamen.textContent = avisoExamen;
+        return;
+      }
+      if (ev) {
+        var tipo = ev.tipo === 'certificado' ? 'Certificado de aptitud' : 'Remisión médica';
+        var partes = [];
+        if (ev.nombre) partes.push(ev.nombre);
+        if (ev.cedula) partes.push('CC ' + ev.cedula);
+        if (ev.fecha) partes.push(ev.fecha);
+        if (ev.concepto) partes.push('Concepto: ' + ev.concepto);
+        msgExamen.className = 'selg-aviso selg-aviso--info';
+        msgExamen.textContent = tipo + ' leído' + (partes.length ? ' · ' + partes.join(' · ') : '') +
+          (examenMedico ? '.' : ' (ya estaba leído).');
+      } else {
+        msgExamen.className = 'selg-aviso selg-aviso--info';
+        msgExamen.textContent = 'Para cerrar esta etapa hay que leer el examen: '
+          + 'la remisión médica o el certificado de aptitud.';
+      }
+    };
+    if (botonExamen) {
+      botonExamen.onclick = async function () {
+        if (!window.electronAPI || typeof window.electronAPI.selectPdfFile !== 'function') {
+          mostrarAviso('No se encuentra el servicio de archivos.', true);
+          return;
+        }
+        var sel = await window.electronAPI.selectPdfFile();
+        var ruta = (sel && (sel.filePath || (sel.success && sel.data && sel.data.filePath))) ||
+          (typeof sel === 'string' ? sel : null);
+        if (!ruta) return;
+        botonExamen.disabled = true;
+        if (msgExamen) {
+          msgExamen.hidden = false;
+          msgExamen.className = 'selg-aviso selg-aviso--info';
+          msgExamen.textContent = 'Leyendo el examen...';
+        }
+        var r = await window.electronAPI.selLeerExamenMedico({ pdfPath: ruta });
+        botonExamen.disabled = false;
+        if (!r || !r.success) {
+          examenMedico = null;
+          avisoExamen = '';
+          pintarExamen();
+          mostrarAviso((r && r.error && r.error.message) || 'No se pudo leer el examen.', true);
+          return;
+        }
+        var env = r.data || {};
+        examenMedico = env.examenMedico || null;
+        avisoExamen = '';
+        // 📦1220 · Si el documento NO es del candidato, se avisa: puede ser el
+        // examen de otra persona (no se bloquea, pero no se oculta).
+        if (examenMedico) {
+          var cedulaAsp = String(a.cedula || '').replace(/\D/g, '');
+          var cedulaDoc = String(examenMedico.cedula || '').replace(/\D/g, '');
+          if (cedulaDoc && cedulaAsp && cedulaDoc !== cedulaAsp) {
+            avisoExamen = 'CUIDADO: el documento es de la cédula ' + cedulaDoc +
+              ' y el candidato es ' + cedulaAsp + '.';
+          }
+        }
+        // El concepto del documento SUGIERE el resultado (la persona lo cambia).
+        if (examenMedico && examenMedico.concepto && inputResultado && !inputResultado.value.trim()) {
+          inputResultado.value = examenMedico.concepto;
+        }
+        pintarExamen();
+      };
+    }
+    nativoEtapa.addEventListener('change', pintarExamen);
+    nativoEstado.addEventListener('change', pintarExamen);
+    pintarExamen();
     boton.onclick = function () {
       var etapa = nativoEtapa.value;
       var estado = nativoEstado.value;
       var fecha = backdrop.querySelector('#selg-av-fecha').value;
+      var hora = backdrop.querySelector('#selg-av-hora').value;
       var resultado = backdrop.querySelector('#selg-av-resultado').value.trim();
       var nota = backdrop.querySelector('#selg-av-nota').value.trim();
       if (!fecha) { this._error('La fecha del hecho es obligatoria.'); return; }
+      // 📦1217 · Cerrar Pruebas (y avanzar) SIN resultado no se guarda: el
+      // modal lo dice antes y el puente lo bloquea igual.
+      if (self._resultadoObligatorio(a, etapa, estado) && !resultado) {
+        mostrarAviso('Para cerrar Pruebas y avanzar, registra el resultado de la prueba.', true);
+        if (inputResultado) inputResultado.focus();
+        return;
+      }
+      // 📦1220 · Cerrar Exámenes médicos (y avanzar) SIN leer el examen no se
+      // guarda: el modal lo dice antes y el puente lo bloquea igual.
+      if (self._examenMedicoObligatorio(a, etapa, estado) && !examenMedico && !evidenciaPrevia) {
+        mostrarAviso('Para cerrar Exámenes médicos y avanzar, lee el examen (remisión o certificado de aptitud).', true);
+        return;
+      }
       // 📦1214 · Esto BLOQUEA (no es una advertencia): un avance anterior a la
       // fecha programada no se guarda. Para adelantarlo, primero se reprograma
       // la etapa con la fecha nueva.
@@ -2314,8 +2731,34 @@ class SeleccionComponent {
       }
       cerrar();
       self._confirmado = false;
-      self._avanzar(id, etapa, estado, fecha, resultado || null, nota || null);
+      self._avanzar(id, etapa, estado, fecha, resultado || null, nota || null, hora || null,
+        examenMedico || null);
     }.bind(this);
+  }
+
+  // 📦1217 · Para cerrar la etapa Pruebas (y con eso avanzar) hace falta el
+  // RESULTADO de la prueba: sin el, la linea de tiempo decia "Pruebas
+  // REALIZADO" al lado de un informe que decia "Sin resultado registrado".
+  // Si la etapa YA tiene un resultado (el veredicto de la prueba
+  // psicotecnica), no se vuelve a pedir.
+  _resultadoObligatorio(a, etapa, estado) {
+    if (etapa !== 'pruebas' || estado !== 'realizado') return false;
+    var et = a && a.etapas && a.etapas.pruebas;
+    return !(et && et.resultado && String(et.resultado).trim());
+  }
+
+  // 📦1220 · Para cerrar la etapa Exámenes médicos (y con eso avanzar a
+  // Contratación) hace falta LEER el examen: la remisión médica o el
+  // certificado de aptitud. Si la etapa YA tiene la lectura, no se vuelve a
+  // pedir (lo que ya está escrito no se borra); y si la etapa ya estaba
+  // REALIZADA (las filas viejas), tampoco: solo se exige al cerrarla desde
+  // ahora.
+  _examenMedicoObligatorio(a, etapa, estado) {
+    if (etapa !== 'examenes' || estado !== 'realizado') return false;
+    var et = a && a.etapas && a.etapas.examenes;
+    if (et && et.examenMedico) return false;
+    if (et && et.estado === 'realizado') return false;
+    return true;
   }
 
   // Las mismas dos advertencias del cap. 7.2 (el main las devuelve, pero el
@@ -2829,7 +3272,9 @@ class SeleccionComponent {
       : '<button type="button" data-menu="ver">Ver expediente</button>' +
         '<button type="button" data-menu="editar">Editar</button>' +
         '<button type="button" data-menu="avance">Registrar avance</button>' +
-        '<button type="button" data-menu="prueba">Resultado de pruebas</button>' +
+        (this._puedeResultadoPruebas(a)
+          ? '<button type="button" data-menu="prueba">Resultado de pruebas</button>'
+          : '') +
         (a.noContinua
           ? '<button type="button" data-menu="reabrir">Reabrir proceso</button>'
           : '<button type="button" data-menu="nocontinua">No continúa</button>') +
@@ -3303,6 +3748,24 @@ class SeleccionComponent {
         this._escHtml(valor || '') + '" />', true);
   }
 
+  /** 📦1216 · Un campo de HORA opcional: rótulo + rejilla propia de cuartos
+   *  de hora + el <input type="time"> nativo oculto (fuente de verdad). */
+  _campoHora(id, rotulo, inicial, valor) {
+    return '<div class="selg-field">' +
+      '<label class="selg-field__rot" for="' + id + '">' + rotulo + '</label>' +
+      '<div class="selg-dd selg-dd--hora" data-selg-dd="' + id + '">' +
+        '<button type="button" class="selg-dd__toggle" aria-haspopup="listbox" aria-expanded="false">' +
+          SELG_ICO_RELOJ +
+          '<span class="selg-dd__value">' + inicial + '</span>' +
+          SELG_CHEVRON +
+        '</button>' +
+        '<div class="selg-dd__menu" hidden></div>' +
+      '</div>' +
+      '<input type="time" id="' + id + '" class="selg-dd__native" value="' +
+        this._escHtml(valor || '') + '" />' +
+    '</div>';
+  }
+
   _campoDesplegable(id, rotulo, inicial, nativoHtml, esFecha, ayuda, destinoAyuda, panelId) {
     // 📦1175 · La ayuda del criterio: un "?" al lado del rotulo que
     // despliega la explicacion en un panel ANCHO. El boton lleva el
@@ -3391,8 +3854,15 @@ class SeleccionComponent {
     };
     document.addEventListener('click', this._selgDocClick);
     // El scroll cierra los menús: uno que se suelta del scroller (fixed) se
-    // quedaría pegado a un punto que ya no existe.
-    this._selgDocScroll = function () { self._cerrarTodosSelg(); };
+    // quedaría pegado a un punto que ya no existe. 📦1216 · El propio menú
+    // scrollea (la rejilla de horas): su scroll NO lo cierra, o la barra se
+    // cerraría en la mano al arrastrarla (y al centrar la hora elegida).
+    this._selgDocScroll = function (ev) {
+      var dentro = (ev && ev.composedPath ? ev.composedPath() : []).some(function (n) {
+        return n && n.classList && n.classList.contains('selg-dd');
+      }) || (ev && ev.target && ev.target.closest && !!ev.target.closest('.selg-dd'));
+      if (!dentro) self._cerrarTodosSelg();
+    };
     document.addEventListener('scroll', this._selgDocScroll, true);
     // Esc NO se escucha acá: lo maneja _wireTeclado (un solo dueño), que
     // cierra primero el desplegable abierto y no sigue.
@@ -3409,6 +3879,7 @@ class SeleccionComponent {
     var menu = dd.querySelector('.selg-dd__menu');
     if (!native || !toggle || !menu) return;
     var esFecha = native.type === 'date';
+    var esHora = native.type === 'time';
     var esLista = native.tagName === 'SELECT';
 
     if (esFecha) {
@@ -3452,6 +3923,25 @@ class SeleccionComponent {
           self._actualizarLabelSelg(dd);
           self._cerrarSelg(dd);
         }
+      });
+    } else if (esHora) {
+      // 📦1216 · Cuartos de hora: un solo listener delegado en el menú
+      // (sobrevive a los repintados de _pintarHorasSelg, que usa innerHTML).
+      menu.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var acc = ev.target.closest ? ev.target.closest('[data-selg-accion]') : null;
+        if (!acc) return;
+        var tipo = acc.getAttribute('data-selg-accion');
+        if (tipo === 'hora') {
+          native.value = acc.getAttribute('data-value') || '';
+        } else if (tipo === 'limpiar') {
+          native.value = '';
+        } else {
+          return;
+        }
+        native.dispatchEvent(new Event('change', { bubbles: true }));
+        self._actualizarLabelSelg(dd);
+        self._cerrarSelg(dd);
       });
     } else if (esLista) {
       // Una lista de opciones. Se leen del propio <select>, que queda oculto y
@@ -3519,6 +4009,7 @@ class SeleccionComponent {
     var toggle = dd.querySelector('.selg-dd__toggle');
     if (!menu || !toggle || !menu.hidden) return;
     if (dd.classList.contains('selg-dd--fecha')) this._pintarCalendarioSelg(dd);
+    else if (dd.classList.contains('selg-dd--hora')) this._pintarHorasSelg(dd);
     else this._pintarOpcionesSelg(dd);
     this._actualizarLabelSelg(dd);
     // El menú se reposiciona desde cero en cada apertura: si la vez anterior
@@ -3527,6 +4018,9 @@ class SeleccionComponent {
     menu.hidden = false;
     dd.classList.add('selg-dd--open');
     toggle.setAttribute('aria-expanded', 'true');
+    // 📦1216 · Ya con medidas: la rejilla de horas se centra en la hora
+    // elegida (o en la primera, si el campo está vacío).
+    if (dd.classList.contains('selg-dd--hora')) this._centrarHorasSelg(dd);
 
     // El toolbar y el modal tienen scroll: si el menú no cabe hacia abajo se
     // abre hacia arriba; y si se pasa del borde derecho se ancla a la derecha.
@@ -3633,6 +4127,10 @@ class SeleccionComponent {
     if (native.type === 'date') {
       var p = (native.value || '').split('-');
       if (p.length === 3) texto = p[2] + '/' + p[1] + '/' + p[0];
+    } else if (native.type === 'time') {
+      // 📦1216 · La hora es OPCIONAL: vacía se lee "Sin hora", no
+      // "Seleccione...". Con valor se muestra en 24 h, tal cual se guarda.
+      texto = native.value || 'Sin hora';
     } else if (native.tagName === 'SELECT') {
       // Se muestra el TEXTO de la opción ("Todos los cargos"), no el valor
       // interno: el valor es lo que se guarda, el texto es lo que se lee.
@@ -3708,6 +4206,59 @@ class SeleccionComponent {
         '<button type="button" class="selg-cal__btn" data-selg-accion="limpiar">Limpiar</button>' +
         '<button type="button" class="selg-cal__btn" data-selg-accion="hoy">Hoy</button>' +
       '</div>';
+  }
+
+  /** 📦1216 · Los horarios de 06:00 a 18:00 en pasos de 15 minutos: 49
+   *  casillas (12 horas × 4 + la de las 18:00). Pura: sin this y sin DOM,
+   *  el test la ejecuta. */
+  _buildTimeSlotsSelg() {
+    var slots = [];
+    for (var h = 6; h <= 18; h++) {
+      for (var m = 0; m < 60; m += 15) {
+        if (h === 18 && m !== 0) break;
+        slots.push(String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0'));
+      }
+    }
+    return slots;
+  }
+
+  /** 📦1216 · Pinta la rejilla de horarios del menú de una hora. El valor
+   *  que ya tenga el campo siempre queda alcanzable (aunque no caiga en la
+   *  rejilla). El botón "Sin hora" limpia el campo (la hora es opcional). */
+  _pintarHorasSelg(dd) {
+    var native = document.getElementById(dd.getAttribute('data-selg-dd'));
+    var menu = dd.querySelector('.selg-dd__menu');
+    if (!native || !menu) return;
+    var slots = this._buildTimeSlotsSelg();
+    if (native.value && slots.indexOf(native.value) === -1) {
+      slots = [native.value].concat(slots);
+    }
+    var html = '<div class="selg-horas">';
+    slots.forEach(function (s) {
+      html += '<button type="button" class="selg-dd__option selg-hora"' +
+        ' data-selg-accion="hora" data-value="' + s + '">' + s + '</button>';
+    });
+    html += '</div>' +
+      '<div class="selg-cal__foot">' +
+        '<button type="button" class="selg-cal__btn" data-selg-accion="limpiar">Sin hora</button>' +
+      '</div>';
+    menu.innerHTML = html;
+  }
+
+  /** 📦1216 · La rejilla de horas arranca mostrando la hora que ya tiene el
+   *  campo; si está vacía, la primera casilla. Va después de abrir el menú:
+   *  mientras está oculto no tiene medidas y el scroll no aplicaría. */
+  _centrarHorasSelg(dd) {
+    var menu = dd.querySelector('.selg-dd__menu');
+    if (!menu) return;
+    var grid = menu.querySelector('.selg-horas');
+    var activa = grid
+      ? (grid.querySelector('.selg-dd__option--active') ||
+        grid.querySelector('.selg-dd__option'))
+      : null;
+    if (!grid || !activa) return;
+    grid.scrollTop = Math.max(0, (activa.offsetTop - grid.offsetTop) -
+      (grid.clientHeight / 2) + (activa.offsetHeight / 2));
   }
 
   /** Pinta la lista de opciones. Se LEEN del <select> nativo (que queda oculto

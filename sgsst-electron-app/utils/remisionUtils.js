@@ -508,12 +508,26 @@ class RemisionUtils {
     if (examenes) data['Exámenes realizados'] = examenes.replace(/\s+/g, ' ').trim().toUpperCase();
 
     // ── Recomendaciones laborales ──
+    /* 📦1222 — el bloque se corta en el rótulo de RESTRICCIONES: si no,
+       las restricciones quedan pegadas a las recomendaciones y la app
+       muestra dos cosas en el mismo campo. */
     const recos = this._bloqueEntre(
       text,
       /RECOMENDACIONES\s+LABORALES/i,
-      /MANEJO\s+EPS\/ARL|\n\s*INCLUIR\s+SVE|CONCEPTO\s+M[EÉ]DICO/i
+      /RESTRICCIONES\s+LABORALES|MANEJO\s+EPS\/ARL|\n\s*INCLUIR\s+SVE|CONCEPTO\s+M[EÉ]DICO/i
     );
     if (recos) data['Recomendaciones Laborales'] = recos.replace(/\s+/g, ' ').trim().toUpperCase();
+
+    // ── Restricciones laborales (📦1222) ──
+    /* Este formato NO las leía: el campo quedaba en "NINGUNO" y el
+       documento decía otra cosa. Es la información que manda sobre el
+       cargo, así que se lee con el mismo bloque de siempre. */
+    const restric = this._bloqueEntre(
+      text,
+      /RESTRICCIONES\s+LABORALES/i,
+      /MANEJO\s+EPS\/ARL|\n\s*INCLUIR\s+SVE|CONCEPTO\s+M[EÉ]DICO/i
+    );
+    if (restric) data['Restricciones Laborales'] = restric.replace(/\s+/g, ' ').trim().toUpperCase();
 
     // ── Incluir SVE (el valor está en el renglón siguiente) ──
     const sve = this._valorTrasRotulo(text, /INCLUIR\s+SVE\s*:?/i, {
