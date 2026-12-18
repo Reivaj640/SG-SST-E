@@ -123,6 +123,8 @@ function _rowToContratacion(row) {
     apellidos: row.apellidos,
     cedula: row.cedula,
     telefono: row.telefono,
+    // 📦1227 · El correo del proceso (lo copia desde la Selección).
+    correo: row.correo,
     cargo: row.cargo,
     salario: row.salario,
     fechaIngreso: row.fecha_ingreso,

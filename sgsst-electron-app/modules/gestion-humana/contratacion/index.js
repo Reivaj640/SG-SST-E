@@ -185,7 +185,7 @@ class ContratacionComponent {
   // ─── Fetch + fallback HTML ───
   async _fetchHtml() {
     try {
-      var r = await fetch('modules/gestion-humana/contratacion/index.html?v=GH-20261218-ct1226');
+      var r = await fetch('modules/gestion-humana/contratacion/index.html?v=GH-20261218-ct1227');
       if (r.ok) return await r.text();
     } catch (e) { console.warn('[Contratacion] fetch HTML falló, usando fallback inline:', e.message); }
     return '<div class="ct-wrapper" id="ct-wrapper">' +
@@ -376,7 +376,12 @@ class ContratacionComponent {
         '<div><div class="ct-card__field-label">Fecha Ingreso</div><div class="ct-card__field-value">' + this._fmtDate(c.fechaIngreso) + '</div></div>' +
         '<div><div class="ct-card__field-label">Salario</div><div class="ct-card__field-value">' + this._fmtCurrency(c.salario) + '</div></div>' +
         '<div><div class="ct-card__field-label">Teléfono</div><div class="ct-card__field-value ct-card__field-value--mono">' + (c.telefono ? this._escHtml(c.telefono) : '—') + '</div></div>' +
+        // 📦1227 · LA IDENTIDAD SE VE: la C.C. y el correo son los de la
+        // persona (los mismos que muestra la pantalla de Selección). Sin ellos
+        // no se puede confirmar que el proceso es de QUIÉN es.
+        '<div><div class="ct-card__field-label">C.C.</div><div class="ct-card__field-value ct-card__field-value--mono">' + (c.cedula ? this._escHtml(c.cedula) : '—') + '</div></div>' +
         '<div><div class="ct-card__field-label">Empresa Usuaria</div><div class="ct-card__field-value">' + (c.empresaUsuaria ? this._escHtml(c.empresaUsuaria) : '—') + '</div></div>' +
+        '<div><div class="ct-card__field-label">Correo</div><div class="ct-card__field-value">' + (c.correo ? this._escHtml(c.correo) : '—') + '</div></div>' +
       '</div>' +
       '<div class="ct-card__progress">' +
         '<div class="ct-card__progress-label"><span>Progreso del proceso</span><span>' + Math.round((paso / 6) * 100) + '%</span></div>' +

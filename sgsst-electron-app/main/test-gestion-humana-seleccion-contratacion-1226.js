@@ -290,8 +290,11 @@ async function correr(A) {
     ok('13) lo que la Seleccion NO tiene queda vacio (no se inventa)',
         ct.salario === null && ct.sede_id === null && ct.empresa_usuaria === null,
         JSON.stringify({ salario: ct.salario, sede: ct.sede_id, usuaria: ct.empresa_usuaria }));
-    ok('14) la fecha de ingreso es la fecha REAL del hecho (y se ve ese dia)',
-        diaLocal(ct.fecha_ingreso) === '2026-12-28' &&
+    // 📦1227 · El check se RE-APUNTA (no se borra): la fecha de ingreso del
+    // proceso es la del proceso de SELECCIÓN (la que ve el usuario), no la del
+    // día en que se cerró la etapa.
+    ok('14) la fecha de ingreso es la del proceso de Seleccion (la que ve el usuario)',
+        diaLocal(ct.fecha_ingreso) === '2026-12-01' &&
         String(ct.fecha_ingreso).indexOf('T') > 0,
         String(ct.fecha_ingreso) + ' -> ' + diaLocal(ct.fecha_ingreso));
     ok('15) la respuesta dice que se creo y trae el id',
@@ -458,8 +461,8 @@ const MORDIDAS = [
         nombre: 'el proceso arranca en el paso 2 (no en el 1)',
         muta: function (A) {
             A.bridge = mutar(A.bridge,
-                "    \"VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 'en_proceso', ?, ?, ?)\"",
-                "    \"VALUES (?, ?, ?, ?, ?, ?, ?, ?, 2, 'en_proceso', ?, ?, ?)\"");
+                "    \"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, 1, 'en_proceso', ?, ?, ?)\"",
+                "    \"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, 2, 'en_proceso', ?, ?, ?)\"");
         }
     },
     {
@@ -479,19 +482,24 @@ const MORDIDAS = [
         }
     },
     {
-        nombre: 'la fecha de ingreso se inventa (la de hoy, no la del hecho)',
+        // 📦1227 · La mordida se re-apunta: ahora la fecha de ingreso es la
+        // del proceso de Selección, no la del hecho.
+        nombre: 'la fecha de ingreso se inventa (la de hoy, no la del proceso)',
         muta: function (A) {
             A.bridge = mutar(A.bridge,
-                "  var fecha = _fechaIngresoIso(fechaIso) || _fechaIngresoIso(_hoyIso());",
+                "  var fecha = _fechaIngresoIso(a.fechaInicio) || _fechaIngresoIso(fechaIso) || _fechaIngresoIso(_hoyIso());",
                 "  var fecha = _fechaIngresoIso(_hoyIso());");
         }
     },
     {
-        nombre: 'los datos que no existen se inventan (salario y sede)',
+        // 📦1227 · La mordida se re-apunta: con la 1227 el INSERT copia
+        // tambien la empresa usuaria y la EPS (que salen del examen), asi que
+        // los huecos que se inventan son esos dos.
+        nombre: 'los datos que no existen se inventan (empresa usuaria y EPS)',
         muta: function (A) {
             A.bridge = mutar(A.bridge,
-                "    cedula || null,\n    a.celular || null,\n    a.cargo || 'SIN CARGO',\n    fecha,",
-                "    cedula || null,\n    a.celular || null,\n    a.cargo || 'SIN CARGO',\n    fecha,\n    0,\n    'sede-inventada',");
+                "    fecha,\n    empresaUsuaria || null,\n    ips || null,",
+                "    fecha,\n    'EMPRESA INVENTADA',\n    'EPS INVENTADA',");
         }
     },
     {

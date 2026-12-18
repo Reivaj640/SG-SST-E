@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS contrataciones (
   apellidos TEXT NOT NULL,
   cedula TEXT,
   telefono TEXT,
+  correo TEXT,                             -- 📦1227 · el correo de la persona (lo copia desde la Seleccion)
   cargo TEXT NOT NULL,
   salario REAL,
   fecha_ingreso TEXT NOT NULL,               -- ISO 8601
@@ -615,7 +616,13 @@ const MIGRATIONS_SQL = [
   // crear dos procesos de contratacion para la misma persona. Un ALTER
   // idempotente como los demas (la BD vieja no tiene la columna todavia).
   "ALTER TABLE contrataciones ADD COLUMN sel_aspirante_id TEXT;",
-  "CREATE INDEX IF NOT EXISTS idx_contrataciones_sel ON contrataciones(sel_aspirante_id) WHERE sel_aspirante_id IS NOT NULL;"
+  "CREATE INDEX IF NOT EXISTS idx_contrataciones_sel ON contrataciones(sel_aspirante_id) WHERE sel_aspirante_id IS NOT NULL;",
+  // 📦1227 · EL CORREO DE LA PERSONA: el proceso de contratacion lo hereda
+  // del proceso de Seleccion (es el mismo dato, no uno nuevo). La base real ya
+  // la tenia (vino de una version anterior del esquema, que el repo ya no
+  // declaraba): por eso el ALTER es idempotente como los demas y el CREATE
+  // TABLE la declara para las bases nuevas.
+  "ALTER TABLE contrataciones ADD COLUMN correo TEXT;"
 ];
 
 module.exports = {

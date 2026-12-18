@@ -1606,6 +1606,9 @@ function _handlerGetSeleccionSeguimiento(payload) {
   if (!empresa) return _err('INVALID_INPUT', 'Falta la empresa activa.');
 
   var lista = _listarAspirantes(empresa.id);
+  // 📦1227 · Los procesos que YA estaban cerrados en "Contratado" y se
+  // quedaron sin proceso de Contratación se conectan ahora (idempotente).
+  _conectarContrataciones(lista);
   // 📦1226 · El proceso de Contratación que nació de cada Aspirante (si
   // hay): una sola consulta para toda la lista.
   _anexarContrataciones(lista);
@@ -1939,13 +1942,23 @@ function _iniciarContratacion(a, fechaIso) {
   }
 
   var now = _ahora();
-  // 📦1226 · La fecha del hecho (la del cierre de la etapa), no la de hoy.
-  var fecha = _fechaIngresoIso(fechaIso) || _fechaIngresoIso(_hoyIso());
+  // 📦1227 · LA FECHA DE INGRESO ES LA DEL PROCESO DE SELECCIÓN (la que la
+  // pantalla de Selección muestra como "Ingreso"), NO la del día en que se cerró
+  // la etapa: el proceso de Contratación tiene que mostrar LO MISMO que el de
+  // Selección. Si el proceso no tiene fecha de inicio, se usa la fecha del hecho
+  // y, si tampoco, la de hoy.
+  var fecha = _fechaIngresoIso(a.fechaInicio) || _fechaIngresoIso(fechaIso) || _fechaIngresoIso(_hoyIso());
+  // 📦1227 · LA EVIDENCIA DEL EXAMEN MÉDICO (si se leyó) ya sabe quién es
+  // la empresa usuaria y cuál es la EPS: se copian a sus columnas (la EPS es la
+  // del paso 3, "Coordinar con IPS"). Lo que el examen NO dice, no se inventa.
+  var examen = a.etapas && a.etapas.examenes && a.etapas.examenes.examenMedico;
+  var empresaUsuaria = examen && examen.empresaUsuaria ? String(examen.empresaUsuaria).trim() : '';
+  var ips = examen && examen.ips ? String(examen.ips).trim() : '';
   var id = _newId('ct-');
   db.prepare(
-    "INSERT INTO contrataciones (id, empresa_id, nombres, apellidos, cedula, telefono, cargo, " +
-    "  fecha_ingreso, paso_actual, estado, sel_aspirante_id, created_at, updated_at) " +
-    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 'en_proceso', ?, ?, ?)"
+    "INSERT INTO contrataciones (id, empresa_id, nombres, apellidos, cedula, telefono, correo, cargo, " +
+    "  fecha_ingreso, sede_id, empresa_usuaria, examenes_ips, paso_actual, estado, sel_aspirante_id, created_at, updated_at) " +
+    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, 1, 'en_proceso', ?, ?, ?)"
   ).run(
     id,
     empresaKey,
@@ -1953,8 +1966,11 @@ function _iniciarContratacion(a, fechaIso) {
     apellidos,
     cedula || null,
     a.celular || null,
+    a.correo || null,
     a.cargo || 'SIN CARGO',
     fecha,
+    empresaUsuaria || null,
+    ips || null,
     a.id,
     now,
     now
@@ -1995,6 +2011,31 @@ function _anexarContrataciones(lista) {
     a.contratacionPaso = c ? c.pasoActual : null;
     a.contratacionEstado = c ? c.estado : null;
   });
+}
+
+// 📦1227 · LO QUE YA ESTABA CERRADO TAMBIÉN SE CONECTA: un proceso de
+// Selección que se cerró en "Contratado" ANTES de que existiera esta conexión
+// (o que se cerró con la app sin el código nuevo) queda sin proceso de
+// Contratación y se pierde en las DOS pantallas. Aquí se reparan: los que están
+// cerrados y no tienen proceso, lo reciben.
+//
+// Es idempotente (la costura `sel_aspirante_id` lo dice) y NO inventa: solo
+// conecta los procesos que de verdad están cerrados en "Contratado".
+function _conectarContrataciones(lista) {
+  var db = _getDb();
+  if (!db || !lista || !lista.length) return;
+  var creados = 0;
+  for (var i = 0; i < lista.length; i++) {
+    var a = lista[i];
+    var etapa = a.etapas && a.etapas.contratacion;
+    if (!etapa || etapa.estado !== 'realizado') continue;
+    var r = _iniciarContratacion(a, etapa.fecha || null);
+    if (r && r.creada) {
+      creados++;
+      _log('CONTRATACION', 'OK', 'aspirante ' + a.id + ' · proceso ' + r.contratacionId + ' (reparado)');
+    }
+  }
+  if (creados) _log('CONTRATACION', 'OK', creados + ' proceso(s) de contratacion reparados');
 }
 
 function _handlerRegistrarAvance(payload) {
@@ -3449,5 +3490,7 @@ module.exports = {
   _iniciarContratacion: _iniciarContratacion,
   _companyKeyDe: _companyKeyDe,
   _fechaIngresoIso: _fechaIngresoIso,
-  _anexarContrataciones: _anexarContrataciones
+  _anexarContrataciones: _anexarContrataciones,
+  // 📦1227 · La reparación de lo que ya estaba cerrado.
+  _conectarContrataciones: _conectarContrataciones
 };
