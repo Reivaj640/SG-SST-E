@@ -12919,3 +12919,21 @@ Sello de la vista: `GH-20261209-psico1175h`.
 **La leccion: una columna que la base real tiene y el esquema del repo no declara es DRIFT.** La columna `correo` estaba en la base real (vino de una versión anterior del esquema) pero no en el `CREATE TABLE` del repo: una base nueva se rompía al copiar el dato. La columna se declara Y lleva su migración idempotente.
 
 **La leccion: para poder verificar de quien es un proceso, la pantalla tiene que mostrar su identidad.** La tarjeta de Contratación mostraba el teléfono pero no la C.C. ni el correo: sin ellos no se podía confirmar que el proceso era de la persona que uno cree. Ahora la tarjeta muestra los seis datos, y son los mismos que muestra Selección.
+
+### 📦1228 · Contratacion: la presentacion habla el idioma de Seleccion
+
+**La leccion: dos pestanas de la misma pantalla son un solo sistema.** El owner puso las dos lado a lado y pidio que Contratacion se modernizara "asi como ya lo tenemos en seleccion". No pidio un diseno nuevo: pidio que las dos pestañas (que viven en la MISMA pantalla) se parecieran. Cuando dos superficies comparten pantalla, una es la referencia de la otra.
+
+**La leccion: la paleta se escribe con tokens, no a mano.** La vista de Contratacion venia de antes del redesign y escribia sus colores sueltos (`#174ea6`, `#e9ecef`, `#1a1a2e`). Eso la dejaba fuera del sistema (PROMPT.md §4: hay TRES islas de paleta) y hacia que el modo oscuro no la alcanzara. La isla 1 (los `--kair-*`) ya tiene sus variantes `[data-theme^="dark"]`: con tokens, el oscuro llega solo.
+
+**La leccion: lo que se comparte con la otra vista no se toca.** `.ct-modal*`, `.ct-btn*` y `.ct-field*` viven en el CSS del modulo de Contratacion, pero los usan TODOS los modales, los de Seleccion incluidos: migrarlos habria cambiado la otra pantalla sin que nadie lo pidiera. La regla de esta ronda fue al reves: las reglas nuevas usan tokens y la base compartida se queda como estaba.
+
+**La leccion: reutilizar las piezas del sistema es mejor que inventar las propias.** Los puntos del avance (`.selg-dots`), los chips de datos (`.selg-mchip`), la linea de tiempo (`.selg-tl`) y el expediente (`.selg-exp`) ya existian y ya resolvian el problema: la tarjeta nueva y el modal nuevo los usan tal cual, sin una sola pieza paralela.
+
+**La leccion: un estado vacio dice que hacer.** "No hay procesos en esta etapa" no dice de donde sale el proceso ni como se inicia uno. Ahora el estado vacio cuenta que el proceso nace en Seleccion cuando alguien queda contratado, y ofrece el boton de iniciar uno a mano. Y un periodo sin contrataciones es una linea ("Sin contrataciones completadas en este periodo"), no una caja punteada con un guion.
+
+**La leccion: un boton con enlaces dentro no es un boton.** La tarjeta lleva los enlaces `tel:` y `mailto:`: dentro de un `<button>` eso es HTML invalido y el clic del enlace abria el detalle dos veces. La tarjeta es un `<div role="button" tabindex="0">` con su manejador de teclado: se abre con el raton y con Enter.
+
+**La leccion: la barra de progreso con el porcentaje es redundante si los puntos ya dicen el paso.** "17%" y "Paso 1 de 6" son el mismo dato dos veces. Ahora la tarjeta lleva los puntos (los mismos de la tabla de Seleccion) y se fue la barra.
+
+**La leccion: un check de test que busca una clase tiene que ser EXACTO.** `selg-tarjeta` tambien esta dentro de `selg-tarjeta__top`: un check que buscaba el nombre corto se pasaba con la tarjeta vieja (la mordida no moria). Un check de test tiene que apuntar a la clase completa, no a un prefijo que puede aparecer dentro de otra.
