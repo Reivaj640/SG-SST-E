@@ -12903,3 +12903,19 @@ Sello de la vista: `GH-20261209-psico1175h`.
 **La lección: la costura es la idempotencia.** La columna `sel_aspirante_id` en `contrataciones` dice de que proceso viene: por eso cerrar la etapa dos veces no crea dos procesos, y por eso no se crea si la cedula ya es un trabajador activo.
 
 **La lección: la fecha del hecho se guarda a mediodia local.** `fecha_ingreso` se guarda en ISO a las 12:00:00 del dia real del hecho: asi el dia local es el dia del hecho y la vista lo muestra como "18/12/2026" sin desfase de zona.
+
+### 📦1227 · Seleccion → Contratacion: la informacion es la de Seleccion
+
+**La leccion: el proceso que nace de otro hereda SUS datos, campo por campo.** El owner miró el proceso nuevo en la pestaña de Contratación y vio que la información no correspondía con la del proceso de Selección. La revisión encontró que la fecha de ingreso se tomaba del día en que se cerró la etapa (21/12) y no de la fecha de ingreso del proceso (17/12, la que la pantalla de Selección muestra como "Ingreso"). Nombre, cédula, teléfono y cargo ya viajaban; el correo y la fecha de ingreso, no.
+
+**La leccion: la fecha de ingreso es la del proceso, no la del cierre.** Un proceso de Contratación que nace de uno de Selección tiene que mostrar LO MISMO que su proceso de origen. Si las dos pantallas dicen dos fechas distintas, hay dos verdades.
+
+**La leccion: lo que el proceso de origen NO tiene, el nuevo tampoco.** Salario, sede y empresa usuaria quedan vacíos: se ven vacíos, no inventados. Lo que sí está escrito en otro lado (la EPS y la empresa usuaria del examen médico que se leyó) sí se copia, porque está escrito.
+
+**La leccion: la fila del proceso es la que crea al trabajador.** En el paso 6, el módulo de Contratación crea el registro en `base_personal` con los datos de ESA fila (nombre, cédula, cargo, salario, fecha de ingreso, sede, empresa usuaria). Lo que no se copió, el trabajador no lo tiene: por eso la copia tiene que ser completa y fiel.
+
+**La leccion: lo que YA estaba cerrado tambien se conecta.** La conexión solo nacía en el momento de registrar el avance, así que un proceso cerrado antes de que existiera la conexión se quedaba sin proceso de Contratación (y sin verse en las dos pantallas). Ahora, al listar, los procesos cerrados que no tienen proceso lo reciben: es idempotente (la costura `sel_aspirante_id` lo dice) y no inventa nada.
+
+**La leccion: una columna que la base real tiene y el esquema del repo no declara es DRIFT.** La columna `correo` estaba en la base real (vino de una versión anterior del esquema) pero no en el `CREATE TABLE` del repo: una base nueva se rompía al copiar el dato. La columna se declara Y lleva su migración idempotente.
+
+**La leccion: para poder verificar de quien es un proceso, la pantalla tiene que mostrar su identidad.** La tarjeta de Contratación mostraba el teléfono pero no la C.C. ni el correo: sin ellos no se podía confirmar que el proceso era de la persona que uno cree. Ahora la tarjeta muestra los seis datos, y son los mismos que muestra Selección.
