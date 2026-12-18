@@ -442,7 +442,7 @@ function correr(A) {
         compila(A.sel) && compila(A.ct) && compila(A.helper));
     ok('7) el index.html carga las 2 vistas con su sello ?v=',
         !!selloJs && selloJs === selloCss &&
-        /contratacion\/index\.js\?v=GH-20261218-ct1227/.test(A.idx));
+        /contratacion\/index\.js\?v=GH-20261218-ct1228/.test(A.idx));
 
     return {
         checks: checks,

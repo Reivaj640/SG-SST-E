@@ -275,11 +275,14 @@ async function correr(A) {
     ok('3) el puente copia la empresa usuaria y la EPS del examen leido',
         A.bridge.indexOf('examen.empresaUsuaria') >= 0 &&
         A.bridge.indexOf('examen.ips') >= 0);
+    // 📦1228 · La tarjeta cambio de forma (los datos van en chips,
+    // como en la pantalla de seleccion): el check apunta al DATO nuevo, no al
+    // rotulo viejo. El check no se borra: se re-apunta (§7.3).
     ok('4) la vista de contratacion muestra la C.C. y el correo',
-        A.ct.indexOf('ct-card__field-label">C.C.') >= 0 &&
-        A.ct.indexOf('ct-card__field-label">Correo') >= 0);
+        A.ct.indexOf("'C.C. ' + this._escHtml(c.cedula") >= 0 &&
+        A.ct.indexOf("this._escHtml(c.correo) + '</a>'") >= 0);
     ok('5) la vista de contratacion lleva el correo al puente',
-        A.ct.indexOf('c.correo ? this._escHtml(c.correo)') >= 0);
+        A.ct.indexOf("mailto:' + this._escHtml(c.correo)") >= 0);
 
     /* ══ 2 · EL PROCESO: LOS DATOS SON LOS DE LA SELECCIÓN ══ */
     const db1 = crearDb();
@@ -427,16 +430,16 @@ const MORDIDAS = [
         nombre: 'la tarjeta no muestra la C.C.',
         muta: function (A) {
             A.ct = mutar(A.ct,
-                "c.cedula ? this._escHtml(c.cedula) : '—'",
-                "'—'");
+                "'C.C. ' + this._escHtml(c.cedula || '—')",
+                "'C.C. —'");
         }
     },
     {
         nombre: 'la tarjeta no muestra el correo',
         muta: function (A) {
             A.ct = mutar(A.ct,
-                "c.correo ? this._escHtml(c.correo) : '—'",
-                "'—'");
+                "mailto:' + this._escHtml(c.correo)",
+                "mailto:' + '—'");
         }
     },
     {

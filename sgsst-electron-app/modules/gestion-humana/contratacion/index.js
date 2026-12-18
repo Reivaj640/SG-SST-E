@@ -73,13 +73,6 @@ class ContratacionComponent {
     var i2 = a ? a.charAt(0) : '';
     return (i1 + i2).toUpperCase() || '?';
   }
-  _avatarColor(seed) {
-    var s = String(seed || '');
-    var hash = 0;
-    for (var i = 0; i < s.length; i++) hash = ((hash << 5) - hash + s.charCodeAt(i)) | 0;
-    var hue = Math.abs(hash) % 360;
-    return 'hsl(' + hue + ', 55%, 45%)';
-  }
   _fmtCurrency(v) {
     if (v == null || v === '') return '—';
     var n = Number(v);
@@ -185,7 +178,7 @@ class ContratacionComponent {
   // ─── Fetch + fallback HTML ───
   async _fetchHtml() {
     try {
-      var r = await fetch('modules/gestion-humana/contratacion/index.html?v=GH-20261218-ct1227');
+      var r = await fetch('modules/gestion-humana/contratacion/index.html?v=GH-20261218-ct1228');
       if (r.ok) return await r.text();
     } catch (e) { console.warn('[Contratacion] fetch HTML falló, usando fallback inline:', e.message); }
     return '<div class="ct-wrapper" id="ct-wrapper">' +
@@ -342,7 +335,17 @@ class ContratacionComponent {
     var list = this.contrataciones.filter(function (c) { return c.estado === 'en_proceso'; });
 
     if (list.length === 0) {
-      cont.innerHTML = '<div class="ct-empty">No hay procesos en esta etapa.</div>';
+      // 📦1228 · Un estado vacio que dice que hacer: de donde sale
+      // el proceso y como se inicia uno a mano.
+      cont.innerHTML = '<div class="ct-vacio">' +
+        '<span class="ct-vacio__i">' + this._icoBandeja() + '</span>' +
+        '<b class="ct-vacio__t">Todavía no hay procesos en contratación</b>' +
+        '<p class="ct-vacio__p">Cuando alguien quede contratado en la pestana Selección, su proceso nace aquí y avanza por los 6 pasos. También podés iniciarlo a mano.</p>' +
+        '<div class="ct-vacio__cta"><button type="button" class="selg-btn selg-btn--primary" data-ct-accion="nueva">' +
+          this._icoMas() + 'Nueva Contratación</button></div>' +
+      '</div>';
+      var nueva = cont.querySelector('[data-ct-accion="nueva"]');
+      if (nueva) nueva.onclick = function () { self._openCreateModal(); };
       return;
     }
 
@@ -350,7 +353,16 @@ class ContratacionComponent {
     cont.innerHTML = html;
 
     cont.querySelectorAll('.ct-card').forEach(function (card) {
-      card.onclick = function () { self._openDetailModal(card.getAttribute('data-id')); };
+      var abrir = function () { self._openDetailModal(card.getAttribute('data-id')); };
+      card.onclick = abrir;
+      // 📦1228 · La tarjeta se abre con el teclado tambien (es un
+      // boton para quien no usa el raton).
+      card.onkeydown = function (ev) {
+        if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Spacebar') {
+          ev.preventDefault();
+          abrir();
+        }
+      };
     });
   }
 
@@ -358,41 +370,152 @@ class ContratacionComponent {
     var self = this;
     var paso = c.pasoActual || 1;
     var pasoLabel = this._pasoLabel(paso);
-    var pasoIcon = this._pasoIcon(paso);
     var sedeNombre = c.sedeId && this.sedesById[c.sedeId] ? this.sedesById[c.sedeId].nombre : (c.sedeId || '');
     var initials = this._initials(c.nombres, c.apellidos);
-    var avatarBg = this._avatarColor(c.cedula || c.id);
 
-    return '<div class="ct-card ct-card--en_proceso" data-id="' + this._escHtml(c.id) + '">' +
-      '<div class="ct-card__head">' +
-        '<div class="ct-avatar" style="background:' + avatarBg + ';">' + this._escHtml(initials) + '</div>' +
-        '<div class="ct-card__head-text">' +
-          '<div class="ct-card__name">' + this._escHtml((c.nombres || '') + ' ' + (c.apellidos || '')) + '</div>' +
-          '<div class="ct-card__cargo">' + this._escHtml((c.cargo || '—') + ' · ' + (sedeNombre || 'Sin sede')) + '</div>' +
-        '</div>' +
-        '<span class="ct-paso-chip"><i class="fas ' + pasoIcon + '"></i> Paso ' + paso + '/6</span>' +
-      '</div>' +
-      '<div class="ct-card__grid">' +
-        '<div><div class="ct-card__field-label">Fecha Ingreso</div><div class="ct-card__field-value">' + this._fmtDate(c.fechaIngreso) + '</div></div>' +
-        '<div><div class="ct-card__field-label">Salario</div><div class="ct-card__field-value">' + this._fmtCurrency(c.salario) + '</div></div>' +
-        '<div><div class="ct-card__field-label">Teléfono</div><div class="ct-card__field-value ct-card__field-value--mono">' + (c.telefono ? this._escHtml(c.telefono) : '—') + '</div></div>' +
-        // 📦1227 · LA IDENTIDAD SE VE: la C.C. y el correo son los de la
-        // persona (los mismos que muestra la pantalla de Selección). Sin ellos
-        // no se puede confirmar que el proceso es de QUIÉN es.
-        '<div><div class="ct-card__field-label">C.C.</div><div class="ct-card__field-value ct-card__field-value--mono">' + (c.cedula ? this._escHtml(c.cedula) : '—') + '</div></div>' +
-        '<div><div class="ct-card__field-label">Empresa Usuaria</div><div class="ct-card__field-value">' + (c.empresaUsuaria ? this._escHtml(c.empresaUsuaria) : '—') + '</div></div>' +
-        '<div><div class="ct-card__field-label">Correo</div><div class="ct-card__field-value">' + (c.correo ? this._escHtml(c.correo) : '—') + '</div></div>' +
-      '</div>' +
-      '<div class="ct-card__progress">' +
-        '<div class="ct-card__progress-label"><span>Progreso del proceso</span><span>' + Math.round((paso / 6) * 100) + '%</span></div>' +
-        '<div class="ct-card__progress-bar"><div class="ct-card__progress-fill" style="width:' + ((paso / 6) * 100) + '%;"></div></div>' +
-      '</div>' +
-      '<div class="ct-card__paso-actual"><i class="fas ' + pasoIcon + '"></i> Paso actual: ' + pasoLabel + '<i class="fas fa-chevron-right ct-card__arrow"></i></div>' +
+    // 📦1228 · La tarjeta es la de Seleccion: avatar con iniciales
+    // (sin el color aleatorio), nombre, cargo, los puntos del avance y los
+    // datos en chips. La barra de progreso con el porcentaje se fue: los
+    // puntos ya dicen en que paso va el proceso.
+    return '<div class="ct-card ct-card--en_proceso selg-tarjeta" role="button" tabindex="0" data-id="' + this._escHtml(c.id) + '">' +
+      '<span class="ct-card__head selg-tarjeta__top">' +
+        '<span class="selg-av selg-av--sm">' + this._escHtml(initials) + '</span>' +
+        '<span>' +
+          '<span class="selg-tarjeta__n">' + this._escHtml((c.nombres || '') + ' ' + (c.apellidos || '')) + '</span>' +
+          '<span class="selg-tarjeta__c">' + this._escHtml((c.cargo || '—') + ' · ' + (sedeNombre || 'Sin sede')) + '</span>' +
+        '</span>' +
+      '</span>' +
+      '<span class="ct-card__chips">' +
+        '<span class="selg-chip selg-chip--cargo">' + this._escHtml(c.cargo || '—') + '</span>' +
+        '<span class="selg-badge selg-badge--blue">Paso ' + paso + '/6</span>' +
+      '</span>' +
+      '<span class="ct-card__avance">' + this._puntosContratacion(c) + '</span>' +
+      '<span class="ct-card__contacto">' + this._contactoChips(c) + '</span>' +
+      '<span class="ct-card__paso-actual">' + this._icoFlecha() + 'Paso actual: ' + this._escHtml(pasoLabel) + '</span>' +
     '</div>';
   }
 
   _pasoLabel(n) { return (ContratacionComponent.PASOS[n - 1] || {}).label || '—'; }
   _pasoIcon(n)  { return (ContratacionComponent.PASOS[n - 1] || {}).icon  || 'fa-circle'; }
+
+  // 📦1228 · La fecha corta de la linea de tiempo ("21-12"): el
+  // proceso se lee por dia y mes, como en el expediente de Seleccion.
+  _fechaCorta(iso) {
+    if (!iso) return '';
+    var p = String(iso).split('T')[0].split('-');
+    if (p.length !== 3) return '';
+    return p[2] + '-' + p[1];
+  }
+
+  // 📦1228 · Iconos SVG inline: los MISMOS de la vista de Seleccion.
+  // Las dos pestanas ("Seleccion" y "Contratacion") viven en la misma pantalla
+  // y un icono de otra familia (FontAwesome) se nota al pasar de una a otra.
+  _icoCheck() {
+    return '<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+  }
+  _icoCheckGrande() {
+    return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 11 3 3 8-8"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg>';
+  }
+  _icoReloj() {
+    return '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v5l3 2"/></svg>';
+  }
+  _icoCalendario() {
+    return '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M4 10h16"/></svg>';
+  }
+  _icoTelefono() {
+    return '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 3h3l1.5 4-2 1.5a12 12 0 0 0 6.5 6.5l1.5-2 4 1.5v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.5 5.2 2 2 0 0 1 6.5 3Z"/></svg>';
+  }
+  _icoSobre() {
+    return '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m3 7 9 6 9-6"/></svg>';
+  }
+  _icoId() {
+    return '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M9 8h6"/><path d="M9 12h6"/><path d="M9 16h3"/></svg>';
+  }
+  _icoEdificio() {
+    return '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V6.5L12 3l8 3.5V20"/><path d="M9 20v-4h6v4"/><path d="M8.5 9h.01"/><path d="M12 9h.01"/><path d="M15.5 9h.01"/></svg>';
+  }
+  _icoDinero() {
+    return '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M7 10v4"/><path d="M17 10v4"/><path d="M9.5 12h5"/></svg>';
+  }
+  _icoMas() {
+    return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>';
+  }
+  _icoBandeja() {
+    return '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5.5 5h13l2.5 8v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5Z"/></svg>';
+  }
+  _icoFlecha() {
+    return '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13"/><path d="m13 6 6 6-6 6"/></svg>';
+  }
+  _icoBan() {
+    return '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/></svg>';
+  }
+  _icoClip() {
+    return '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5 12 19.5a4.5 4.5 0 0 1-6.5-6L14 5a3 3 0 0 1 4.5 4L11 16.5a1.5 1.5 0 0 1-2-2l6-6"/></svg>';
+  }
+  _icoNota() {
+    return '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h14v15H5z"/><path d="M8.5 9h7"/><path d="M8.5 13h7"/><path d="M8.5 17h4"/></svg>';
+  }
+  _icoExamen() {
+    return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 4.5h9a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2Z"/><path d="M10 3v3h4V3"/><path d="M9.5 11h5"/><path d="M9.5 14.5h5"/></svg>';
+  }
+  _icoDocumento() {
+    return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5C4 5 5 4 6.5 4h11C19 4 20 5 20 6.5v11c0 1.5-1 2.5-2.5 2.5h-11C5 20 4 19 4 17.5Z"/><path d="M8.5 10.5h7"/><path d="M8.5 14h4.5"/></svg>';
+  }
+  _icoEscudo() {
+    return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 5 6v6c0 4.2 2.9 7.6 7 8.5 4.1-.9 7-4.3 7-8.5V6Z"/><path d="m9 12 2 2 4-4"/></svg>';
+  }
+  _icoChip() {
+    return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 3v4"/><path d="M14 3v4"/><path d="M10 17v4"/><path d="M14 17v4"/><path d="M3 10h4"/><path d="M3 14h4"/><path d="M17 10h4"/><path d="M17 14h4"/></svg>';
+  }
+  // El icono de cada paso del pipeline.
+  _icoPaso(n) {
+    if (n === 1) return this._icoSobre();
+    if (n === 2) return this._icoTelefono();
+    if (n === 3) return this._icoExamen();
+    if (n === 4) return this._icoDocumento();
+    if (n === 5) return this._icoEscudo();
+    if (n === 6) return this._icoChip();
+    return this._icoDocumento();
+  }
+
+  // 📦1228 · El avance del proceso con los MISMOS puntos de la tabla
+  // de seleccion: verde = hecho, azul = el paso actual, gris = pendiente.
+  _puntosContratacion(c) {
+    var self = this;
+    var total = ContratacionComponent.PASOS.length;
+    var puntos = ContratacionComponent.PASOS.map(function (p) {
+      var isDone = c[self._pasoBoolKey(p.num)] === 1;
+      var isCurrent = c.pasoActual === p.num && !isDone;
+      var clase, marca, estado;
+      if (isDone) { clase = 'done'; marca = self._icoCheck(); estado = 'hecho'; }
+      else if (isCurrent) { clase = 'cur'; marca = String(p.num); estado = 'paso actual'; }
+      else { clase = 'todo'; marca = String(p.num); estado = 'pendiente'; }
+      return '<span class="selg-dot selg-dot--' + clase + '" title="Paso ' + p.num + ' de ' + total +
+        ' · ' + self._escHtml(p.label) + ' · ' + estado + '" aria-hidden="true">' + marca + '</span>';
+    });
+    var actual = c.pasoActual || 1;
+    var texto = 'Paso ' + actual + ' de ' + total + ' · ' + this._pasoLabel(actual);
+    return '<span class="selg-dots">' + puntos.join('') +
+      '<span class="selg-dots__l">' + this._escHtml(texto) + '</span></span>';
+  }
+
+  // 📦1228 · Los datos de contacto en los mismos chips del
+  // expediente de seleccion (telefono, correo, C.C., ingreso, empresa y
+  // salario): se leen de un vistazo y el telefono y el correo se pueden usar.
+  _contactoChips(c) {
+    var tel = c.telefono
+      ? '<a href="tel:' + this._escHtml(c.telefono) + '">' + this._escHtml(c.telefono) + '</a>'
+      : '—';
+    var mail = c.correo
+      ? '<a href="mailto:' + this._escHtml(c.correo) + '">' + this._escHtml(c.correo) + '</a>'
+      : '—';
+    return '<span class="selg-mchip">' + this._icoTelefono() + tel + '</span>' +
+      '<span class="selg-mchip">' + this._icoSobre() + mail + '</span>' +
+      '<span class="selg-mchip">' + this._icoId() + 'C.C. ' + this._escHtml(c.cedula || '—') + '</span>' +
+      '<span class="selg-mchip">' + this._icoCalendario() + 'Ingreso ' + this._escHtml(this._fmtDate(c.fechaIngreso)) + '</span>' +
+      '<span class="selg-mchip">' + this._icoEdificio() + 'Empresa ' + this._escHtml(c.empresaUsuaria || '—') + '</span>' +
+      '<span class="selg-mchip">' + this._icoDinero() + 'Salario ' + this._escHtml(this._fmtCurrency(c.salario)) + '</span>';
+  }
 
   // ─── Render: COMPLETADOS (agrupados por tiempo + stats) ───
   _renderCompletados() {
@@ -428,7 +551,8 @@ class ContratacionComponent {
       if (countEl) countEl.textContent = '(' + p.items.length + ')';
       if (!cont) return;
       if (p.items.length === 0) {
-        cont.innerHTML = '<div class="ct-empty">—</div>';
+        // 📦1228 · Sin cajas punteadas vacias: una linea que lo dice.
+        cont.innerHTML = '<p class="ct-periodo-vacio">Sin contrataciones completadas en este período.</p>';
         return;
       }
       cont.innerHTML = p.items.map(function (c) { return self._renderCompletadoRow(c); }).join('');
@@ -439,7 +563,14 @@ class ContratacionComponent {
       var cont = self.container.querySelector('#ct-completados-' + key);
       if (!cont) return;
       cont.querySelectorAll('.ct-card-row').forEach(function (row) {
-        row.onclick = function () { self._openDetailModal(row.getAttribute('data-id')); };
+        var abrir = function () { self._openDetailModal(row.getAttribute('data-id')); };
+        row.onclick = abrir;
+        row.onkeydown = function (ev) {
+          if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Spacebar') {
+            ev.preventDefault();
+            abrir();
+          }
+        };
       });
     });
 
@@ -450,15 +581,14 @@ class ContratacionComponent {
   // Render de un row de completado (reutilizable)
   _renderCompletadoRow(c) {
     var initials = this._initials(c.nombres, c.apellidos);
-    var avatarBg = this._avatarColor(c.cedula || c.id);
     var cargo = c.cargo || '—';
-    return '<div class="ct-card-row" data-id="' + this._escHtml(c.id) + '">' +
-      '<div class="ct-avatar" style="background:' + avatarBg + ';">' + this._escHtml(initials) + '</div>' +
-      '<div class="ct-card-row__text">' +
-        '<div class="ct-card-row__name">' + this._escHtml((c.nombres || '') + ' ' + (c.apellidos || '')) + '</div>' +
-        '<div class="ct-card-row__meta">' + this._escHtml(cargo) + ' · Ingresó ' + this._fmtDate(c.fechaIngreso) + '</div>' +
-      '</div>' +
-      '<span class="ct-card-row__badge"><i class="fas fa-check"></i> Completado</span>' +
+    return '<div class="ct-card-row" role="button" tabindex="0" data-id="' + this._escHtml(c.id) + '">' +
+      '<span class="selg-av selg-av--sm">' + this._escHtml(initials) + '</span>' +
+      '<span class="ct-card-row__text">' +
+        '<span class="ct-card-row__name">' + this._escHtml((c.nombres || '') + ' ' + (c.apellidos || '')) + '</span>' +
+        '<span class="ct-card-row__meta">' + this._escHtml(cargo) + ' · Ingresó ' + this._fmtDate(c.fechaIngreso) + '</span>' +
+      '</span>' +
+      '<span class="selg-badge selg-badge--green">Completado</span>' +
     '</div>';
   }
 
@@ -955,29 +1085,41 @@ class ContratacionComponent {
     }
 
     var sedeNombre = c.sedeId && this.sedesById[c.sedeId] ? this.sedesById[c.sedeId].nombre : (c.sedeId || '—');
+    var nombre = ((c.nombres || '') + ' ' + (c.apellidos || '')).trim() || 'Sin nombre';
 
-    var badgeClass = 'ct-detail-badge';
-    if (c.estado === 'completado') badgeClass += ' ct-detail-badge--completado';
-    if (c.estado === 'cancelado')  badgeClass += ' ct-detail-badge--cancelado';
+    // 📦1228 · El estado es un badge del sistema (el mismo de
+    // Selección), no un color suelto.
+    var badgeTone = { 'en_proceso': 'blue', 'completado': 'green', 'cancelado': 'red' }[c.estado] || 'slate';
     var badgeLabel = { 'en_proceso': 'En proceso', 'completado': 'Completado', 'cancelado': 'Cancelado' }[c.estado] || c.estado;
+    var chips = '<span class="selg-chip selg-chip--cargo">' + this._escHtml(c.cargo || '—') + '</span>' +
+      '<span class="selg-badge selg-badge--' + badgeTone + '">' + this._escHtml(badgeLabel) + '</span>' +
+      (sedeNombre && sedeNombre !== '—' ? '<span class="selg-badge selg-badge--slate">' + this._escHtml(sedeNombre) + '</span>' : '');
 
+    // 📦1228 · El detalle es un EXPEDIENTE: la misma estructura del
+    // expediente de Selección (cabecera con avatar, avance, contacto y
+    // linea de tiempo). La linea de tiempo scrollea por dentro y el
+    // expediente no crece con cada paso.
     var html =
-      '<div class="ct-modal-backdrop" id="ct-detail-backdrop">' +
-        '<div class="ct-modal" role="dialog" aria-modal="true" style="max-width:780px;">' +
-          '<div class="ct-modal__head">' +
-            '<div>' +
-              '<h2 class="ct-modal__title">' + this._escHtml((c.nombres || '') + ' ' + (c.apellidos || '')) +
-                ' <span class="' + badgeClass + '">' + badgeLabel + '</span></h2>' +
-              '<p class="ct-modal__sub">' + this._escHtml((c.cargo || '—') + ' · ' + sedeNombre + ' · Ingreso: ' + this._fmtDate(c.fechaIngreso) + ' · Salario: ' + this._fmtCurrency(c.salario)) + '</p>' +
+      '<div class="selg-exp" id="ct-detail-backdrop" role="dialog" aria-modal="true" aria-label="Detalle del proceso de contratación">' +
+        '<div class="selg-exp__inner">' +
+          '<div class="selg-det">' +
+            '<div class="selg-det__head">' +
+              '<span class="selg-av selg-av--lg">' + this._escHtml(this._initials(c.nombres, c.apellidos)) + '</span>' +
+              '<span>' +
+                '<span class="selg-det__n">' + this._escHtml(nombre) + '</span>' +
+                '<span class="selg-det__chips">' + chips + '</span>' +
+              '</span>' +
+              '<button type="button" class="selg-det__volver" data-action="close">Cerrar</button>' +
             '</div>' +
-            '<button class="ct-modal__close" type="button" aria-label="Cerrar">×</button>' +
-          '</div>' +
-          '<div class="ct-modal__body" id="ct-steps-body"></div>' +
-          '<div class="ct-modal__foot">' +
-            (c.estado !== 'cancelado' ?
-              '<button class="ct-btn ct-btn--ghost" type="button" data-action="cancel-ct"><i class="fas fa-ban"></i> Cancelar Contratación</button>' :
-              '') +
-            '<button class="ct-btn ct-btn--primary" type="button" data-action="close">Cerrar</button>' +
+            '<div class="selg-det__avance">' + this._puntosContratacion(c) + '</div>' +
+            '<div class="selg-contact">' + this._contactoChips(c) + '</div>' +
+            '<div class="selg-tl" id="ct-steps-body"></div>' +
+            '<div class="selg-actions">' +
+              (c.estado !== 'cancelado' ?
+                '<button class="selg-btn selg-btn--ghost" type="button" data-action="cancel-ct">' + this._icoBan() + 'Cancelar Contratación</button>' :
+                '') +
+              '<button class="selg-btn selg-btn--primary" type="button" data-action="close">Cerrar</button>' +
+            '</div>' +
           '</div>' +
         '</div>' +
       '</div>';
@@ -988,8 +1130,9 @@ class ContratacionComponent {
     document.body.appendChild(backdrop);
 
     var close = function () { if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop); };
-    backdrop.querySelector('.ct-modal__close').onclick = close;
-    backdrop.querySelector('[data-action="close"]').onclick = close;
+    // 📦1228 · Hay dos botones de cierre (el "Cerrar" de la cabecera
+    // y el del pie): los dos cierran.
+    backdrop.querySelectorAll('[data-action="close"]').forEach(function (b) { b.onclick = close; });
     backdrop.onclick = function (e) { if (e.target === backdrop) close(); };
     var cancelBtn = backdrop.querySelector('[data-action="cancel-ct"]');
     if (cancelBtn) cancelBtn.onclick = function () { close(); self._openCancelConfirm(c.id, (c.nombres || '') + ' ' + (c.apellidos || '')); };
@@ -1026,7 +1169,9 @@ class ContratacionComponent {
           if (!tid) return;
           // 📦1138 · Se cierra el modal del pipeline: si no, la ficha queda
           // tapada detrás del modal.
-          var backdrop = document.querySelector('.ct-modal-backdrop');
+          // 📦1228 · El detalle ya no es un ".ct-modal-backdrop": es el
+          // expediente (".selg-exp") con su propio id.
+          var backdrop = document.querySelector('#ct-detail-backdrop');
           if (backdrop && backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
           // El home valida el destino (es una vista transversal).
           window.dispatchEvent(new CustomEvent('gh-shell-navigate', {
@@ -1081,14 +1226,15 @@ class ContratacionComponent {
       else if (isCurrent) cls += ' ct-step--current';
       else cls += ' ct-step--pending';
 
-      var numHtml = isDone ? '<i class="fas fa-check"></i>' : (isCurrent ? '<i class="fas fa-clock"></i>' : String(p.num));
+      // 📦1228 · El punto y el badge usan el mismo sistema de Selección.
+      var numHtml = isDone ? self._icoCheck() : (isCurrent ? self._icoReloj() : String(p.num));
       var badge = isDone
-        ? '<span class="ct-step__badge"><i class="fas fa-check"></i> Completado</span>'
-        : (isCurrent ? '<span class="ct-step__badge ct-step__badge--pending"><i class="fas fa-hourglass-half"></i> Pendiente</span>' : '');
+        ? '<span class="selg-badge selg-badge--green">Completado</span>'
+        : (isCurrent ? '<span class="selg-badge selg-badge--amber">Pendiente</span>' : '');
 
       var meta = '';
-      if (isDone && fecha) meta = '<div class="ct-step__meta"><i class="fas fa-calendar-check"></i> Fecha: ' + self._fmtDate(fecha) + '</div>';
-      if (notas && isDone) meta += '<div class="ct-step__meta ct-step__meta--neutral" style="margin-top:0.15rem;"><i class="fas fa-note-sticky"></i> ' + self._escHtml(notas) + '</div>';
+      if (isDone && fecha) meta = '<div class="ct-step__meta">' + self._icoCalendario() + ' Fecha: ' + self._fmtDate(fecha) + '</div>';
+      if (notas && isDone) meta += '<div class="ct-step__meta ct-step__meta--neutral">' + self._icoNota() + ' ' + self._escHtml(notas) + '</div>';
 
       // Solo expandir pasos NO completados Y no cancelados
       var expandible = (!isDone && !isCanceled);
@@ -1107,28 +1253,37 @@ class ContratacionComponent {
         var hintSinEvidencia = (p.num === 4)
           ? 'Firmá un documento en Firma Electrónica o adjuntá un soporte manual para poder completar este paso.'
           : 'Adjuntá al menos un soporte para poder completar este paso.';
+        // 📦1228 · Los campos usan el mismo formulario del
+        // expediente de Selección (".selg-field"): el proceso se completa
+        // con el mismo lenguaje que el resto de la pantalla.
         expand = '<div class="ct-step__expand">' +
           '<div class="ct-step__expand-row">' +
-            '<div class="ct-field"><label>Fecha</label><input type="date" name="fecha" id="' + fechaInputId + '" value="' + defaultFecha + '" /></div>' +
-            (p.num === 3 ? '<div class="ct-field"><label>IPS</label><input type="text" name="ips" id="' + ipsInputId + '" placeholder="Ej: IPS Compensar" /></div>' : '<div></div>') +
+            '<div class="selg-field"><label>Fecha</label><input type="date" name="fecha" id="' + fechaInputId + '" value="' + defaultFecha + '" /></div>' +
+            (p.num === 3 ? '<div class="selg-field"><label>IPS</label><input type="text" name="ips" id="' + ipsInputId + '" placeholder="Ej: IPS Compensar" /></div>' : '<div></div>') +
           '</div>' +
-          '<div class="ct-field"><label>Notas</label><textarea name="notas" id="' + notasInputId + '" rows="2" placeholder="Registrar detalles del paso..." style="width:100%;padding:0.5rem 0.7rem;border: 1px solid var(--border-color);border-radius:0.35rem;font-size:0.85rem;font-family:inherit;outline:none;resize:vertical;box-sizing:border-box;">' + self._escHtml(notas || '') + '</textarea></div>' +
+          '<div class="selg-field"><label>Notas</label><textarea name="notas" id="' + notasInputId + '" rows="2" placeholder="Registrar detalles del paso...">' + self._escHtml(notas || '') + '</textarea></div>' +
           '<div class="ct-step__expand-actions">' +
             (sinEvidencia
-              ? '<span class="ct-step__require-soporte"><i class="fas fa-paperclip"></i> ' + hintSinEvidencia + '</span>'
-              : '<button class="ct-btn ct-btn--success ct-btn--small" type="button" data-action="marcar-paso"><i class="fas fa-check-circle"></i> Marcar como completado</button>') +
+              ? '<span class="ct-step__require-soporte">' + self._icoClip() + ' ' + hintSinEvidencia + '</span>'
+              : '<button class="ct-btn ct-btn--success ct-btn--small" type="button" data-action="marcar-paso">' + self._icoCheckGrande() + ' Marcar como completado</button>') +
           '</div>' +
         '</div>';
       }
 
-      return '<div class="' + cls + '" data-paso="' + p.num + '">' +
-        '<div class="ct-step__num">' + numHtml + '</div>' +
+      // 📦1228 · El paso es una LINEA DE TIEMPO (la del expediente
+      // de Selección): punto con estado, fecha, titulo y badge. Debajo
+      // sigue el contenido (la evidencia, los documentos, el formulario).
+      return '<div class="' + cls + ' selg-tl__item" data-paso="' + p.num + '">' +
+        '<span class="selg-tl__dot selg-tl__dot--' + (isDone ? 'done' : (isCurrent ? 'cur' : 'todo')) + '" title="' +
+          self._escHtml('Paso ' + p.num + ' de ' + ContratacionComponent.PASOS.length + ' · ' + p.label + ' · ' +
+            (isDone ? 'hecho' : (isCurrent ? 'paso actual' : 'pendiente'))) + '">' + numHtml + '</span>' +
+        '<span class="selg-tl__date">' + (fecha ? self._escHtml(self._fechaCorta(fecha)) : '&nbsp;') + '</span>' +
         '<div class="ct-step__body">' +
           '<div class="ct-step__head">' +
-            '<div><div class="ct-step__title"><i class="fas ' + p.icon + '"></i> ' + p.label + '</div>' +
-            '<div class="ct-step__desc">' + p.desc + '</div></div>' +
+            '<b class="ct-step__title">' + self._icoPaso(p.num) + ' ' + self._escHtml(p.label) + '</b>' +
             badge +
           '</div>' +
+          '<span class="ct-step__desc">' + self._escHtml(p.desc) + '</span>' +
           meta +
           expand +
           (p.num === 4 ? self._renderDocumentosFirma(c) : '') +
@@ -1265,7 +1420,7 @@ class ContratacionComponent {
 
     // Preservar la sección abierta y lo escrito antes de reescribir el modal,
     // para que el documento nuevo se vea sin salir y volver a entrar.
-    var existingBackdrop = document.getElementById('ct-detail-backdrop');
+    var existingBackdrop = document.querySelector('#ct-detail-backdrop');
     var openBody = existingBackdrop ? existingBackdrop.querySelector('#ct-steps-body') : null;
     var openPaso = null;
     var draftVals = null;
@@ -1448,7 +1603,7 @@ class ContratacionComponent {
         if (mpCode === 'SOPORTE_REQUERIDO') {
           this._toast.warning('⚠️ ' + (r.error.message || 'Adjuntá al menos un soporte antes de completar el paso'));
           // Mantener la ventana abierta con la sección a la vista para adjuntar evidencia
-          var bd = document.getElementById('ct-detail-backdrop');
+          var bd = document.querySelector('#ct-detail-backdrop');
           if (bd) {
             var st = bd.querySelector('.ct-step[data-paso="' + payload.pasoNum + '"]');
             if (st) st.classList.add('ct-step--expanded');
@@ -1494,7 +1649,11 @@ class ContratacionComponent {
           if (cardNode.parentNode) cardNode.parentNode.removeChild(cardNode);
           var grid = this.container.querySelector('#ct-en-proceso');
           if (grid && !grid.querySelector('.ct-card')) {
-            grid.innerHTML = '<div class="ct-empty">No hay procesos en esta etapa.</div>';
+            grid.innerHTML = '<div class="ct-vacio">' +
+              '<span class="ct-vacio__i">' + this._icoBandeja() + '</span>' +
+              '<b class="ct-vacio__t">Todavía no hay procesos en contratación</b>' +
+              '<p class="ct-vacio__p">Cuando alguien quede contratado en la pestana Selección, su proceso nace aquí y avanza por los 6 pasos.</p>' +
+            '</div>';
           }
         }
       } else {
