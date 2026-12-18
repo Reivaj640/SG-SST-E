@@ -12889,3 +12889,17 @@ Sello de la vista: `GH-20261209-psico1175h`.
 **La lección: el texto del paso es del paso, no de la tarjeta.** La tarjeta no inventa su propio avance: usa el mismo `_puntosAvance` que la tabla y el expediente, con la clase del tablero encima. Tres lugares, un solo calculo.
 
 **La lección: un check que busca en el codigo no debe depender de los comentarios.** En esta ronda un check del test propio se rompio porque el codigo tiene un comentario entre dos lineas: el check afirmaba el comportamiento (el filtro repinta el tablero) y lo que lo rompio fue la FORMA del texto. Los checks se escriben contra el codigo SIN comentarios.
+
+### 📦1226 · Seleccion: al cerrar "Contratado" el proceso arranca en Contratacion
+
+**La lección: un filtro que nacio cuando otra vista mostraba el dato se queda huerfano.** La vista "Contratacion" se quedaba solo con las etapas 4 a 6 porque, cuando la vista "Seleccion" era una SUBCLASE, ahi se pintaba el pipeline de contratacion. Desde el 📦1152 "Seleccion" es el tablero de candidatos y ya no lo muestra: un proceso en el paso 1 quedaba invisible en las DOS pantallas (el owner veia "TOTAL PROCESOS 0" con un proceso real en el paso 1). Cuando una vista cambia de proposito hay que revisar los filtros de las otras que asumian el de ella.
+
+**La lección: el proceso que nace de un evento se crea en el PUENTE.** El puente es el que sabe que la etapa "Contratado" se cerro; la vista solo lo dice (el aviso) y ofrece el boton "Ver en Contratacion". Si la escritura vive en la vista, cada pantalla que abra el proceso lo crea por su cuenta.
+
+**La lección: no se inventan datos.** El proceso se crea SOLO con lo que hay: salario, sede y empresa usuaria quedan NULL, y el nombre NO se parte (va completo en `nombres` y `apellidos` vacio) porque el archivo del cliente trae "APELLIDO APELLIDO NOMBRE NOMBRE" y partirlo seria adivinar. Si la persona ya esta en `base_personal`, se usan sus nombres y apellidos de verdad.
+
+**La lección: las dos tablas no comparten la llave de empresa.** Seleccion guarda `empresa_id` = "22.0" y Contratacion guarda `empresa` = "Aseplus": sin traducir la llave el proceso cae en una empresa que nadie ve, y el owner vuelve a ver "TOTAL PROCESOS 0".
+
+**La lección: la costura es la idempotencia.** La columna `sel_aspirante_id` en `contrataciones` dice de que proceso viene: por eso cerrar la etapa dos veces no crea dos procesos, y por eso no se crea si la cedula ya es un trabajador activo.
+
+**La lección: la fecha del hecho se guarda a mediodia local.** `fecha_ingreso` se guarda en ISO a las 12:00:00 del dia real del hecho: asi el dia local es el dia del hecho y la vista lo muestra como "18/12/2026" sin desfase de zona.
