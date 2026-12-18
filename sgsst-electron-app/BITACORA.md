@@ -12875,3 +12875,17 @@ Sello de la vista: `GH-20261209-psico1175h`.
 **La lección: la barra hereda el estilo global de la app, no uno propio.** La hoja global (`styles.css`, 📦886) pone `scrollbar-width: thin` y `scrollbar-color` con los tokens `--kair-scrollbar-thumb` / `--kair-scrollbar-track` (que tienen variante por tema). El `scrollbar-color` **manda sobre** cualquier `::-webkit-scrollbar`, así que no se escribe ninguno: la barra se ve igual en claro y en oscuro sin escribir una regla de scrollbar en el módulo.
 
 **La lección: un check de test que busca una frase tiene que ser EXACTO.** En esta ronda dos mordidas no mordieron: una usaba un ancla que aparecía dos veces en el CSS (el wrapper del módulo declara el mismo par `overflow-y`/`overflow-x`) y la otra buscaba "scrollea por dentro", que también está en el comentario de la tarjeta. **La mordida tiene que cambiar exactamente lo que el check afirma**: si el check es general, la mordida no cae y el test deja de ser de fiar.
+
+### 📦1225 · Selección: el tablero refleja el avance como la tabla
+
+**La lección: las dos vistas muestran lo MISMO dato.** El owner comparo el modo Tabla y el modo Tablero con dos capturas y pidio que el tablero mostrara el avance igual que la tabla. El tablero es la MISMA lista de aspirantes en otra forma: si la tabla dice "Paso 3 de 6 · Pruebas", la tarjeta del tablero lo dice tambien. El tablero no es una version recortada de la tabla.
+
+**La lección: un parametro que apaga el dato en una de las dos vistas es un BUG, no una decision.** La causa real fue `_puntosAvance(a, true)`: ese `true` significaba "sin la etiqueta" y solo lo usaba el tablero, asi que el texto del paso ("Paso 6 de 6 · Contratado") era lo unico que faltaba. Un interruptor que existe para apagar informacion en una sola vista es un interruptor que alguien tiene que re-apuntar cuando el requisito cambia.
+
+**La lección: si un panel filtra, tiene que repintarse.** El tablero usa `_visibles()` (el mismo filtro que la tabla), pero los filtros llamaban a `_renderTabla()` y no a `_renderTablero()`: en modo tablero, escribir en el buscador no cambiaba nada. Un panel que calcula su contenido con un filtro y no se repinta cuando el filtro cambia esta mostrando datos viejos.
+
+**La lección: una etiqueta que no cabe se PARTE, no se esconde.** Las tarjetas del tablero son angostas (seis columnas en la pantalla). El texto del paso va DEBAJO de los puntos (`flex-basis: 100%`) y puede partirse en dos lineas: esconderlo no era la respuesta, era la falta de la pieza que faltaba.
+
+**La lección: el texto del paso es del paso, no de la tarjeta.** La tarjeta no inventa su propio avance: usa el mismo `_puntosAvance` que la tabla y el expediente, con la clase del tablero encima. Tres lugares, un solo calculo.
+
+**La lección: un check que busca en el codigo no debe depender de los comentarios.** En esta ronda un check del test propio se rompio porque el codigo tiene un comentario entre dos lineas: el check afirmaba el comportamiento (el filtro repinta el tablero) y lo que lo rompio fue la FORMA del texto. Los checks se escriben contra el codigo SIN comentarios.
