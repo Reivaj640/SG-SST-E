@@ -57,6 +57,18 @@ const ETIQUETA_ETAPA_CORTA = {
   contratacion: 'Contratado'
 };
 
+// 📦1214 · La etapa como se nombra dentro de un mensaje ("La etapa \"Exámenes
+// médicos\" está programada para el ..."). La de la tabla dice "Contratado",
+// que dentro de una frase queda raro.
+const ETIQUETA_ETAPA_MENSAJE = {
+  memo: 'Memo por recibir',
+  entrevista: 'Entrevista',
+  pruebas: 'Pruebas',
+  apto: 'Apto por definir',
+  examenes: 'Exámenes médicos',
+  contratacion: 'Contratación'
+};
+
 const ESTADOS_ETAPA = ['pendiente', 'en_curso', 'programado', 'realizado'];
 
 // Orden de avance de una etapa. El importador NUNCA retrocede un estado
@@ -217,6 +229,13 @@ function _fechaIso(valor) {
   m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (m) return m[1] + '-' + m[2] + '-' + m[3];
   return null;
+}
+
+// 📦1214 · "2026-12-18" -> "18/12/2026" (para los mensajes al usuario).
+function _fechaLarga(iso) {
+  var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return String(iso || '');
+  return m[3] + '/' + m[2] + '/' + m[1];
 }
 
 // "30-11" + anio -> "2026-11-30" (cap. 8.2, columna J).
@@ -756,6 +775,52 @@ function _guardarAspirante(a) {
     a.proximoContacto, a.observacion, JSON.stringify(a.etiquetas || []),
     _ahora(), a.id
   );
+}
+
+// 📦1214 · La fecha PROGRAMADA de una etapa: la del ULTIMO evento "programado"
+// de esa etapa. La bitacora es append-only y el evento guarda el estado que
+// marco la persona (📦1213), asi que la fecha programada sobrevive a que la
+// etapa pase a "realizado" (en la fila, la fecha se sobrescribe con la del
+// hecho). Si la etapa SIGUE en "programado", su propia fecha manda.
+function _fechaProgramadaDe(aspiranteId, etapa) {
+  var db = _getDb();
+  if (db) {
+    var row = db.prepare(
+      'SELECT fecha FROM sel_eventos WHERE aspirante_id = ? AND tipo = ? AND etapa = ? ' +
+      'AND (etapas_estado = ? OR (etapas_estado IS NULL AND lower(trim(COALESCE(texto, \'\'))) = ?)) ' +
+      'ORDER BY created_at DESC, rowid DESC LIMIT 1'
+    ).get(aspiranteId, 'etapa', etapa, 'programado', 'programado');
+    if (row && row.fecha) return row.fecha;
+  }
+  return null;
+}
+
+// 📦1214 · Un hecho no puede ser ANTERIOR a la fecha en que se programo. El
+// owner (17-dic-2026) programo una entrevista para el 18 y pudo registrar el
+// avance de la entrevista con fecha 17: la linea de tiempo decia que ya se
+// habia hecho algo que apenas estaba agendado. Esto BLOQUEA (no es una de las
+// advertencias del cap. 7.2, que solo avisan): la etapa se reprograma primero
+// con la fecha nueva.
+function _bloqueoFechaProgramada(a, etapa, estado, fecha) {
+  // "programado" es la reprogramacion (cambia la fecha) y "pendiente" no
+  // afirma ningun hecho: los dos pueden llevar cualquier fecha.
+  if (estado !== 'realizado' && estado !== 'en_curso') return null;
+  var et = a.etapas && a.etapas[etapa];
+  var prog = (et && et.estado === 'programado' && et.fecha) ? et.fecha : null;
+  if (!prog) prog = _fechaProgramadaDe(a.id, etapa);
+  var f = _fechaIso(fecha);
+  var p = _fechaIso(prog);
+  if (!f || !p || f >= p) return null;
+  return {
+    etapa: etapa,
+    fecha: f,
+    fechaProgramada: p,
+    mensaje: 'La etapa "' + (ETIQUETA_ETAPA_MENSAJE[etapa] || etapa) +
+      '" está programada para el ' + _fechaLarga(p) +
+      ': no se puede registrar un avance con fecha ' + _fechaLarga(f) +
+      ', que es anterior a la fecha programada. Si la etapa se adelantó, ' +
+      'reprográmala antes con la nueva fecha.'
+  };
 }
 
 // Registra el avance de una etapa (cap. 7.1). Es la UNICA mutacion de etapas.
@@ -1395,6 +1460,14 @@ function _handlerRegistrarAvance(payload) {
     return _err('INVALID_INPUT', 'El estado indicado no existe.');
   }
   var fecha = _fechaIso(p.fecha) || _hoyIso();
+  // 📦1214 · El avance no puede ser anterior a la fecha programada de la etapa.
+  // Esto BLOQUEA: no se escribe ni el evento ni la fila.
+  var bloqueo = _bloqueoFechaProgramada(a, p.etapa, p.estado, fecha);
+  if (bloqueo) {
+    _log('AVANCE', 'ERROR', 'aspirante ' + a.id + ' · etapa ' + p.etapa +
+      ' · fecha ' + bloqueo.fecha + ' anterior a la programada ' + bloqueo.fechaProgramada);
+    return _err('FECHA_ANTERIOR', bloqueo.mensaje, bloqueo);
+  }
   var advertencias = _registrarAvance(a, p.etapa, p.estado, fecha, p.resultado, p.nota);
   _log('AVANCE', 'OK', 'aspirante ' + a.id + ' · etapa ' + p.etapa + ' · estado ' + p.estado);
   return _ok({ id: a.id, etapa: p.etapa, advertencias: advertencias });

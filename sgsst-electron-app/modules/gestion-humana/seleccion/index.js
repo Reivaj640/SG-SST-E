@@ -111,7 +111,7 @@ class SeleccionComponent {
 
   async _fetchHtml() {
     try {
-      var r = await fetch('modules/gestion-humana/seleccion/index.html?v=GH-20261217-sel1213');
+      var r = await fetch('modules/gestion-humana/seleccion/index.html?v=GH-20261217-sel1214');
       if (r.ok) return await r.text();
     } catch (e) { console.warn('[Seleccion] fetch HTML falló, usando fallback inline:', e.message); }
     // Fallback inline: los MISMOS contenedores que el archivo HTML declara
@@ -1137,6 +1137,13 @@ class SeleccionComponent {
       }
       var punto = est === 'sched' ? self._iconoCalendario()
         : (est === 'cur' ? self._iconoReloj() : (est === 'todo' ? '' : self._iconoCheck()));
+      // 📦1214 · El punto dice que significa: calendario = agendado, reloj =
+      // en curso, check = hecho, gris = pendiente. El owner pregunto que
+      // significaban los iconos (2026-12-17): el tooltip lo responde sin
+      // que haya que adivinar.
+      var sentido = est === 'sched' ? 'Programado (agendado, todavía no se realiza)'
+        : (est === 'cur' ? 'En curso'
+          : (est === 'todo' ? 'Pendiente' : 'Realizado'));
       var titulo = self._tituloEvento(ev);
       var badge = ev.tipo === 'alta' ? ''
         : (self._badgeEvento(ev) || '');
@@ -1147,7 +1154,8 @@ class SeleccionComponent {
         texto = '';
       }
       return '<div class="selg-tl__item">' +
-        '<span class="selg-tl__dot selg-tl__dot--' + est + '">' + punto + '</span>' +
+        '<span class="selg-tl__dot selg-tl__dot--' + est + '" title="' +
+          self._escHtml(sentido + ' · ' + self._fechaUI(ev.fecha)) + '">' + punto + '</span>' +
         '<span class="selg-tl__date">' + self._escHtml(self._fechaCorta(ev.fecha)) + '</span>' +
         '<div class="selg-tl__body"><b>' + self._escHtml(titulo) +
           (badge ? ' <span class="selg-badge selg-badge--' + badge.tone + '">' + self._escHtml(badge.texto) + '</span>' : '') +
@@ -1160,7 +1168,8 @@ class SeleccionComponent {
     // no queda nada que firmar.
     if (!a.procesoCerrado && (!ct || ct.estado !== 'realizado')) {
       html += '<div class="selg-tl__item">' +
-        '<span class="selg-tl__dot selg-tl__dot--todo">' + this._iconoDocumento() + '</span>' +
+        '<span class="selg-tl__dot selg-tl__dot--todo" title="' +
+          this._escHtml('Pendiente · aún no llega') + '">' + this._iconoDocumento() + '</span>' +
         '<span class="selg-tl__date">&nbsp;</span>' +
         '<div class="selg-tl__body"><b>Contratación y firma electrónica</b>' +
         '<span>Se habilita al aprobar exámenes · continúa en la pestaña Contratación</span></div>' +
@@ -1259,6 +1268,69 @@ class SeleccionComponent {
       return { tone: 'green', texto: 'REALIZADO' };
     }
     return null;
+  }
+
+  // ═══════════════════════════════════════════════════════════════════
+  // 📦1214 · LA FECHA PROGRAMADA DE UNA ETAPA
+  // Un avance no puede ser anterior a la fecha en que la etapa se
+  // programo (el owner lo pidio el 17-dic-2026: la entrevista estaba
+  // agendada para el 18 y se pudo registrar el avance con fecha 17).
+  // ═══════════════════════════════════════════════════════════════════
+
+  // La fecha programada sale del ULTIMO evento "programado" de esa etapa:
+  // la bitacora es append-only y guarda el estado que marco la persona
+  // (📦1213), asi que la fecha sobrevive a que la etapa pase a "realizado".
+  _fechaProgramadaDe(etapa, id) {
+    var evs = this._eventos || [];
+    var mejor = null;
+    for (var i = 0; i < evs.length; i++) {
+      var ev = evs[i];
+      if (!ev || ev.tipo !== 'etapa' || ev.etapa !== etapa) continue;
+      if (id && ev.aspiranteId && ev.aspiranteId !== id) continue;
+      if (this._estadoDe(ev) !== 'programado' || !ev.fecha) continue;
+      if (!mejor || String(ev.createdAt || '') > String(mejor.createdAt || '')) mejor = ev;
+    }
+    return mejor ? mejor.fecha : null;
+  }
+
+  // Si la etapa SIGUE en "programado", su propia fecha manda; si ya avanzo,
+  // la fecha programada se busca en la bitacora.
+  _fechaProgramada(etapa, a) {
+    var et = a && a.etapas && a.etapas[etapa];
+    if (et && et.estado === 'programado' && et.fecha) return et.fecha;
+    return this._fechaProgramadaDe(etapa, a ? a.id : null);
+  }
+
+  // 📦1214 · El conflicto: el avance es anterior a la fecha programada.
+  // Devuelve null si no hay conflicto. "programado" es la reprogramacion
+  // (cambia la fecha) y "pendiente" no afirma ningun hecho: los dos pueden
+  // llevar cualquier fecha.
+  _conflictoFechaProgramada(a, etapa, estado, fecha) {
+    if (estado !== 'realizado' && estado !== 'en_curso') return null;
+    var prog = this._fechaProgramada(etapa, a);
+    if (!prog || !fecha) return null;
+    var f = String(fecha).substring(0, 10);
+    var p = String(prog).substring(0, 10);
+    if (f >= p) return null;
+    return {
+      etapa: etapa,
+      fecha: f,
+      fechaProgramada: p,
+      mensaje: 'La etapa "' + this._etiquetaEtapaMensaje(etapa) +
+        '" está programada para el ' + this._fechaUI(p) +
+        ': no se puede registrar un avance con fecha ' + this._fechaUI(f) +
+        ', que es anterior a la fecha programada. Si la etapa se adelantó, ' +
+        'reprográmala antes con la nueva fecha.'
+    };
+  }
+
+  // La etapa como se nombra dentro de un mensaje (la de la tabla dice
+  // "Contratado", que dentro de una frase queda raro).
+  _etiquetaEtapaMensaje(etapa) {
+    return {
+      memo: 'Memo por recibir', entrevista: 'Entrevista', pruebas: 'Pruebas',
+      apto: 'Apto por definir', examenes: 'Exámenes médicos', contratacion: 'Contratación'
+    }[etapa] || etapa;
   }
 
   // ═══════════════════════════════════════════════════════════════════
@@ -2197,6 +2269,29 @@ class SeleccionComponent {
     pintarPreview();
     var aviso = backdrop.querySelector('#selg-aviso');
     var boton = backdrop.querySelector('[data-action="save"]');
+    var campoFecha = backdrop.querySelector('#selg-av-fecha');
+    // 📦1214 · Un avance no puede ser anterior a la fecha en que la etapa se
+    // programo. El modal lo dice ANTES de guardar (el puente lo bloquea
+    // igual: el modal es la ayuda, el puente es la puerta).
+    var mostrarAviso = function (texto, esError) {
+      aviso.hidden = false;
+      aviso.className = 'selg-aviso' + (esError ? ' selg-aviso--error' : '');
+      aviso.textContent = texto;
+    };
+    var revisarFecha = function () {
+      var choca = self._conflictoFechaProgramada(a, nativoEtapa.value,
+        nativoEstado.value, campoFecha.value);
+      if (choca) {
+        mostrarAviso(choca.mensaje, true);
+      } else {
+        aviso.hidden = true;
+        aviso.textContent = '';
+      }
+    };
+    campoFecha.addEventListener('change', revisarFecha);
+    nativoEtapa.addEventListener('change', revisarFecha);
+    nativoEstado.addEventListener('change', revisarFecha);
+    revisarFecha();
     boton.onclick = function () {
       var etapa = nativoEtapa.value;
       var estado = nativoEstado.value;
@@ -2204,11 +2299,15 @@ class SeleccionComponent {
       var resultado = backdrop.querySelector('#selg-av-resultado').value.trim();
       var nota = backdrop.querySelector('#selg-av-nota').value.trim();
       if (!fecha) { this._error('La fecha del hecho es obligatoria.'); return; }
+      // 📦1214 · Esto BLOQUEA (no es una advertencia): un avance anterior a la
+      // fecha programada no se guarda. Para adelantarlo, primero se reprograma
+      // la etapa con la fecha nueva.
+      var choca = self._conflictoFechaProgramada(a, etapa, estado, fecha);
+      if (choca) { mostrarAviso(choca.mensaje, true); return; }
       // Las advertencias del cap. 7.2 NO bloquean: se confirman y se sigue.
       var avisos = self._advertenciasTransicion(a, etapa, estado);
       if (avisos.length && !self._confirmado) {
-        aviso.hidden = false;
-        aviso.textContent = avisos.join(' ');
+        mostrarAviso(avisos.join(' '), false);
         self._confirmado = true;
         boton.textContent = 'Continuar';
         return;

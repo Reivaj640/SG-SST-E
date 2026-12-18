@@ -1094,6 +1094,13 @@
   background: var(--kair-blue-soft);
   color: var(--kair-blue-text);
 }
+
+/* 📦1214 · El aviso del bloqueo por fecha: no es una advertencia (ambar),
+   es un NO (rojo). Mismos tokens que el aviso de "no continúa". */
+.selg-aviso--error {
+  background: var(--kair-red-soft);
+  color: var(--kair-red-text);
+}
 .selg-aviso--baja {
   margin: var(--selg-sp-4) 0;
   background: var(--kair-amber-soft);
