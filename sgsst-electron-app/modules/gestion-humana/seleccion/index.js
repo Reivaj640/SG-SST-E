@@ -113,7 +113,7 @@ class SeleccionComponent {
 
   async _fetchHtml() {
     try {
-      var r = await fetch('modules/gestion-humana/seleccion/index.html?v=GH-20261218-sel1224');
+      var r = await fetch('modules/gestion-humana/seleccion/index.html?v=GH-20261218-sel1225');
       if (r.ok) return await r.text();
     } catch (e) { console.warn('[Seleccion] fetch HTML falló, usando fallback inline:', e.message); }
     // Fallback inline: los MISMOS contenedores que el archivo HTML declara
@@ -404,6 +404,9 @@ class SeleccionComponent {
     }
     this.pagina = 1;
     this._renderTabla();
+    // 📦1225 · El tablero tambien se repinta: en modo tablero el filtro tiene
+    // que verse igual que en la tabla.
+    this._renderTablero();
     this._renderEstados();
     // 📦1156 · El pie de la card dice lo que hace el clic: se repinta la tira
     // para que pase de "Filtrar ..." a "Quitar el filtro".
@@ -688,7 +691,10 @@ class SeleccionComponent {
   // círculo muestra su NÚMERO de paso (1 a 6) o el check si ya quedó hecho.
   // Verde = hecho, azul = paso actual, azul claro = agendado y gris =
   // pendiente. Al lado se lee "Paso 2 de 6 · Entrevista".
-  _puntosAvance(a, sinEtiqueta) {
+  // 📦1225 · La clase extra (la del tablero) va en el MISMO elemento: antes
+  // el tablero envolvia esto en otro <span class="selg-dots"> y los puntos
+  // quedaban anidados dos veces.
+  _puntosAvance(a, sinEtiqueta, claseExtra) {
     var etapas = a.etapas || {};
     var actual = a.etapaActual;
     var cerrado = a.procesoCerrado === true;
@@ -718,7 +724,7 @@ class SeleccionComponent {
       : (pasoActual > 0
         ? 'Paso ' + pasoActual + ' de ' + ETAPAS_FLUJO.length + ' · ' + etiqueta
         : etiqueta);
-    return '<span class="selg-dots">' + puntos.join('') +
+    return '<span class="selg-dots' + (claseExtra ? ' ' + claseExtra : '') + '">' + puntos.join('') +
       (sinEtiqueta ? '' : '<span class="selg-dots__l">' + this._escHtml(textoPaso) + '</span>') +
       '</span>';
   }
@@ -941,7 +947,9 @@ class SeleccionComponent {
         '<span><span class="selg-tarjeta__n">' + this._escHtml(a.nombre || '') + '</span>' +
         '<span class="selg-tarjeta__c">' + this._escHtml(a.cargo || '') + '</span></span>' +
       '</span>' +
-      '<span class="selg-dots selg-dots--kb">' + this._puntosAvance(a, true) + '</span>' +
+      // 📦1225 · El tablero muestra el MISMO avance que la tabla: los puntos
+      // y el texto del paso ("Paso 6 de 6 · Contratado").
+      this._puntosAvance(a, false, 'selg-dots--kb') +
       '<span class="selg-tarjeta__meta">' +
         '<span class="selg-meta"><span class="selg-meta__i">' + this._iconoCalendario() + '</span>Inicio ' +
           this._escHtml(this._fechaCorta(a.fechaInicio)) + '</span>' +
@@ -3117,6 +3125,7 @@ class SeleccionComponent {
           self.filtros.busqueda = buscar.value;
           self.pagina = 1;
           self._renderTabla();
+          self._renderTablero(); // 📦1225 · los dos paneles
           self._renderEstados();
           self._actualizarX();
         }, self.debounceMs);
@@ -3129,6 +3138,7 @@ class SeleccionComponent {
         if (buscar) buscar.value = '';
         self.pagina = 1;
         self._renderTabla();
+        self._renderTablero(); // 📦1225 · los dos paneles
         self._renderEstados();
         self._actualizarX();
       };
@@ -3148,6 +3158,7 @@ class SeleccionComponent {
         self.filtros.cargo = cargo.value;
         self.pagina = 1;
         self._renderTabla();
+        self._renderTablero(); // 📦1225 · los dos paneles
         self._renderEstados();
       };
     }
@@ -3157,6 +3168,7 @@ class SeleccionComponent {
         self.filtros.estado = estado.value;
         self.pagina = 1;
         self._renderTabla();
+        self._renderTablero(); // 📦1225 · los dos paneles
         self._renderEstados();
       };
     }
@@ -3622,6 +3634,7 @@ class SeleccionComponent {
     if (estado) estado.value = '';
     this._renderOpcionesFiltros();
     this._renderTabla();
+    this._renderTablero(); // 📦1225 · los dos paneles
     this._renderEstados();
     this._actualizarX();
   }

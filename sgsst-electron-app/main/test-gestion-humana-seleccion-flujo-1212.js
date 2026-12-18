@@ -488,13 +488,14 @@ async function correr(A) {
             htmlTabla.indexOf('selg-dots__l">Paso 3 de 6 · Pruebas') >= 0,
             htmlTabla.slice(0, 120));
 
-        // El tablero muestra los mismos puntos, sin la etiqueta de texto.
+        // 📦1225 · El tablero muestra los mismos puntos Y el texto del paso:
+        // el owner quiere ver el avance igual que en la tabla.
         comp._cambiarLente('tablero');
         await esperar(20);
         const kb = win.document.querySelectorAll('#selg-board .selg-dots--kb');
-        ok('14) el tablero usa los puntos numerados sin la etiqueta de la tabla',
+        ok('14) el tablero muestra el MISMO avance que la tabla (los puntos y el texto del paso)',
             kb.length === ASPIRANTES_VISTA.length &&
-            win.document.querySelectorAll('#selg-board .selg-dots__l').length === 0,
+            win.document.querySelectorAll('#selg-board .selg-dots__l').length === ASPIRANTES_VISTA.length,
             'tarjetas=' + kb.length);
         comp._cambiarLente('tabla');
 

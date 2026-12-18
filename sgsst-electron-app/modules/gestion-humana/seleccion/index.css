@@ -587,8 +587,16 @@
   white-space: nowrap;
 }
 
-.selg-dots--kb { display: flex; margin-top: var(--selg-sp-3); }
+.selg-dots--kb { display: flex; flex-wrap: wrap; margin-top: var(--selg-sp-3); }
 .selg-dots--kb .selg-dot { width: 16px; height: 16px; font-size: 8px; }
+/* 📦1225 · En el tablero el paso se lee DEBAJO de los puntos: las tarjetas
+   son angostas y el texto ("Paso 6 de 6 · Contratado") no cabe al lado. */
+.selg-dots--kb .selg-dots__l {
+  flex-basis: 100%;
+  margin-left: 0;
+  margin-top: var(--selg-sp-1);
+  white-space: normal;
+}
 
 /* 📦1212 · El expediente muestra el mismo avance de pasos arriba. */
 .selg-det__avance { margin-top: var(--selg-sp-3); }
