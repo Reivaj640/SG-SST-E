@@ -112,9 +112,9 @@ const HEADERS_COLMENA = [
 // asi el resultado no depende de la zona horaria de la maquina.
 const FILA_COLMENA = [
   9001, 'CT-123', 'EMPRESA DEMO', 'Barranquilla', 'Industrial', 'DIS-1', 'Sede Norte', 0.5,
-  'AT', 'R-2732572', '22510033', 'Amanda', 'Molina Molina', 'Contrato de trabajo',
+  'AT', 'R-2732572', '90000001', 'Ejemplo', 'Prueba Uno', 'Contrato de trabajo',
   'Barranquilla', 45427, 45432, 'Propio', 'Completa', 'Cerrado', 'Leve', 'NO', 'Trabajo',
-  'Dr. Perez', 12, 10, 3500000, 'Supernumerario', 'Cabeza', 'Caida de objetos',
+  'Dr. Ejemplo', 12, 10, 3500000, 'Supernumerario', 'Cabeza', 'Caida de objetos',
   'Almacenes', 'Herramientas', 'Golpe', 'La trabajadora limpiando un techo', ''
 ];
 
@@ -124,7 +124,7 @@ const HEADERS_MANUAL = [
   'Parte Afectada AT', 'Mecanismo', 'Lugar', 'Agente', 'Tipo Lesión', 'Descripción del evento'
 ];
 const FILA_MANUAL = [
-  2023, '2023-05-04', 'mayo', 'Barranquilla', 'At', 'Carlos Mejia', 'Hombre', 'CC 1093317777',
+  2023, '2023-05-04', 'mayo', 'Barranquilla', 'At', 'Ejemplo Dos', 'Hombre', 'CC 00000009',
   'Supernumerario', 'Propios del trabajo', 'Muy leve', 'Cerrado', 'NO', 'Cabeza',
   'Caida de objetos', 'Almacenes', 'Herramientas', 'Golpe', 'Cayo de una estante'
 ];
@@ -165,9 +165,9 @@ chk('A5 el MES se deriva de la fecha',
 chk('A6 la fecha es la de ocurrencia del AT',
   regColmena[1] === '2024-05-15', 'fecha=' + regColmena[1]);
 chk('A7 el nombre completo junta nombres y apellidos',
-  regColmena[5] === 'Amanda Molina Molina', 'nombre=' + regColmena[5]);
+  regColmena[5] === 'Ejemplo Prueba Uno', 'nombre=' + regColmena[5]);
 chk('A8 la identificación, el cargo y la ciudad salen del Excel',
-  regColmena[6] === '22510033' && regColmena[7] === 'Supernumerario' && regColmena[3] === 'Barranquilla',
+  regColmena[6] === '90000001' && regColmena[7] === 'Supernumerario' && regColmena[3] === 'Barranquilla',
   'id=' + regColmena[6] + ' cargo=' + regColmena[7] + ' ciudad=' + regColmena[3]);
 chk('A9 el evento se normaliza (AT -> At)',
   regColmena[4] === 'At', 'evento=' + regColmena[4]);
@@ -186,7 +186,7 @@ chk('A14 las columnas que no se usan se reportan como aviso (no se inventan)',
   (leidoColmena.avisos || []).length + ' aviso(s)');
 chk('A15 el Excel de la empresa (el de antes) sigue leyéndose',
   leidoManual.success === true && regManual.length === 19 &&
-  regManual[0] === 2023 && regManual[2] === 'mayo' && regManual[5] === 'Carlos Mejia',
+  regManual[0] === 2023 && regManual[2] === 'mayo' && regManual[5] === 'Ejemplo Dos',
   'anio=' + regManual[0] + ' nombre=' + regManual[5]);
 chk('A16 del Excel de la empresa se toma el Año del archivo (no se deriva)',
   regManual[0] === 2023, 'anio=' + regManual[0]);
@@ -217,11 +217,10 @@ chk('B7 el modal de detalle no tiene Sexo y sí tiene Días IT',
   /label: 'Días IT', value: record\[18\]/.test(js323) &&
   js323.indexOf("label: 'Sexo'") === -1);
 
-// Las 77 filas de muestra: 19 campos y sin el sexo.
-const bloqueMuestra = (js323.match(/const SAMPLE_DATA = \[[\s\S]*?\n  \];/) || [''])[0];
-const filasMuestra = bloqueMuestra.split('\n').filter(function (l) {
-  return l.trim().startsWith('[') && l.trim().endsWith('],');
-});
+// 📦 1244 — Los 77 registros que estaban en el módulo eran filas REALES
+// del Excel del cliente: se eliminaron. El contrato de 19 campos se verifica
+// ahora sobre el FIXTURE de pruebas (inventado), que es el que usa el 3.2.3.
+const filasMuestra = require(path.join(ROOT, 'tests', 'registro-estadistico', 'fixtures', 'datos-demo-3-2-3.js'));
 function camposDe(linea) {
   const cuerpo = linea.trim().slice(1, linea.trim().lastIndexOf(']'));
   const partes = [];
@@ -236,15 +235,18 @@ function camposDe(linea) {
   partes.push(cur.trim());
   return partes;
 }
-const muestraMal = filasMuestra.filter(function (l) { return camposDe(l).length !== 19; });
-chk('B8 las 77 filas de muestra tienen 19 campos',
-  filasMuestra.length === 77 && muestraMal.length === 0,
+const muestraMal = filasMuestra.filter(function (l) { return l.length !== 19; });
+chk('B8 las filas de prueba tienen 19 campos',
+  filasMuestra.length > 50 && muestraMal.length === 0,
   'filas=' + filasMuestra.length + ' malas=' + muestraMal.length);
-chk('B9 ninguna fila de muestra conserva el sexo',
+chk('B9 ninguna fila de prueba conserva el sexo',
   filasMuestra.every(function (l) {
-    const c = camposDe(l);
-    return c[6] !== "'Mujer'" && c[6] !== "'Hombre'";
+    return l[6] !== 'Mujer' && l[6] !== 'Hombre';
   }));
+chk('B10 el módulo del 3.2.3 NO lleva datos dentro',
+  js323.indexOf('SAMPLE_DATA') === -1 &&
+  !/const [A-Z_]+ = \[\s*\[20\d\d,/.test(js323),
+  '');
 
 // ── La mudanza de la ARL ─────────────────────────────────────────────────
 chk('C1 el 3.2.3 tiene el botón de conectar con la ARL',

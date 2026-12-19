@@ -6,93 +6,8 @@
 (function kairSection323() {
   'use strict';
 
-  /* ==========================================================
-     SAMPLE DATA — 77 registros de referencia
-     [anio, fecha, mes, ciudad, evento, nombreCompleto, sexo,
-     identificacion, cargo, tipoEvento, severidad, estado,
-     mortal, parteAfectada, mecanismo, lugar, agente, tipoLesion, descripcion]
-     ========================================================== */
-  const SAMPLE_DATA = [
-    [2016,'2016-02-23','febrero','Puerto colombia','At','Amanda Molina Molina','CC 22510033','Supernumerario','Propios del trabajo','Muy leve','Cerrado','NO','Cabeza','Caida de objetos','Otras áreas comunes','Herramientas, implementos o utensilios','Golpe o contusion o aplastamiento','LA EMPLEADA SE ENCONTRABA LIMPIANDO UN TECHO CON UNA ESCOBA',''],
-    [2016,'2016-03-22','marzo','Barranquilla','At','Monica Cardenas Pedroza','CC 1046812955','Auxiliar','Propios del trabajo','Muy leve','Cerrado','NO','Cabeza','Caida de objetos','Almacenes o depositos','Herramientas, implementos o utensilios','Golpe o contusion o aplastamiento','La trabajadora se encontraba en el bar sacando hielo de la nevera',''],
-    [2016,'2016-03-26','marzo','Barranquilla','At','Zanith Suarez Perez','CC 22583181','Supernumerario','Propios del trabajo','Alta inmediata','Cerrado','NO','Pies','Caida de objetos','Otras áreas comunes','Ambiente de trabajo (incluye superficies','Herida','La trabajadora se encontraba realizando el aseo y tropieza',''],
-    [2016,'2016-04-15','abril','Barranquilla','At','Alexis Vega Abello','CC 72231147','Ayudante de cocina','Deportivo','Alta inmediata','Cerrado','NO','Manos','Pisadas,choques o golpes .','Areas recreativas o deportivas','Ambiente de trabajo (incluye superficies','Golpe o contusion o aplastamiento','El trabajador participaba en campeonato de futbol interno',''],
-    [2016,'2016-05-09','mayo','Barranquilla','At','Paola Maldonado Coronell','CC 1044390535','Supernumerario','Propios del trabajo','Muy leve','Cerrado','NO','Miembros superiores','Sobreesfuerzo, esfuerzo excesivo o falso','Oficinas','Ambiente de trabajo (incluye superficies','Torcedura, esguince, desgarro muscular,','Rodando archivador sintio dolor en hombro izquierdo',''],
-    [2016,'2016-05-28','mayo','Barranquilla','At','Yurany Ospino Castillo','CC 1043604639','Cocinero','Propios del trabajo','Muy leve','Cerrado','NO','Pies','Pisadas,choques o golpes .','Escaleras','Ambiente de trabajo (incluye superficies','Luxacion','Bajando escaleras pisa mal y se cae golpeandose el pie izquierdo',''],
-    [2016,'2016-06-21','junio','Barranquilla','At','Jose De la cruz Morante','CC 1088333361','Supernumerario','Propios del trabajo','Alta inmediata','Cerrado','NO','Ojo','Otro','Oficinas','Ambiente de trabajo (incluye superficies','Herida','Limpiando ventanas con destornillador se resbala y se causa herida',''],
-    [2016,'2016-07-04','julio','Barranquilla','At','Erica Cervantes Buendia','CC 22584921','Supernumerario','Propios del trabajo','Alta inmediata','Cerrado','NO','Miembros superiores','Caida de objetos','Otras áreas comunes','Aparatos','Herida','Lavando utensilios se ocasiona herida con cuchillo',''],
-    [2016,'2016-07-15','julio','Barranquilla','At','Francisco Barrios Cabrera','CC 72282718','Aux de bodega','Deportivo','Alta inmediata','Cerrado','NO','Miembros inferiores','Pisadas,choques o golpes .','Otras áreas comunes','Ambiente de trabajo (incluye superficies','Golpe o contusion o aplastamiento','Jugando futbol interno companero le golpea rodilla derecha',''],
-    [2016,'2016-08-03','agosto','Barranquilla','At','Yesid Fierro Gomez','CC 8774378','Empacador','Propios del trabajo','Leve','Cerrado','NO','Miembros superiores','Caida de objetos','Areas recreativas o deportivas','Herramientas, implementos o utensilios','Luxacion','Bajando turbina de 15kg se resbala siente dolor en hombro',''],
-    [2016,'2016-09-26','septiembre','Barranquilla','At','Yusef Amaya Molina','CC 1044391162','Ayudante de mantenimiento','Deportivo','Alta inmediata','Cerrado','NO','Miembros inferiores','Pisadas,choques o golpes .','Areas recreativas o deportivas','Ambiente de trabajo (incluye superficies','Golpe o contusion o aplastamiento','Jugando futbol companero le pega en rodilla izquierda',''],
-    [2016,'2016-10-05','octubre','Barranquilla','At','Francisco Barrios Cabrera','CC 72282718','Aux de bodega','Propios del trabajo','Alta inmediata','Cerrado','NO','Miembros inferiores','Caida de objetos','Almacenes o depositos','Otros agentes no clasificados','Golpe o contusion o aplastamiento','Recibiendo mercancia liston se parte le caen tubos en rodilla',''],
-    [2016,'2016-10-30','octubre','Barranquilla','At','Luz Nova Hernandez','CC 44191674','Auxiliar','Propios del trabajo','Alta inmediata','Cerrado','NO','Pies','Pisadas,choques o golpes .','Escaleras','Ambiente de trabajo (incluye superficies','Torcedura, esguince, desgarro muscular,','Bajando escaleras se resbala se dobla pie izquierdo',''],
-    [2016,'2016-12-13','diciembre','Barranquilla','At','Maryeli Herrera Andrade','CC 1048209377','Ayudante de cocina','Propios del trabajo','Muy leve','Cerrado','NO','Ojo','Exposicion ocontacto con sustancias noci','Otro','Herramientas, implementos o utensilios','Quemadura','Limpiando plancha caliente pisca de aceite cae en ojo',''],
-    [2016,'2016-12-15','diciembre','Barranquilla','At','Emilton Rua Ospino','CC 72124042','Auxiliar','Propios del trabajo','Muy leve','Cerrado','NO','Manos','Otro','Otro','Herramientas, implementos o utensilios','Herida','Porcionando lomos cuchillo se resbala se corta dedo',''],
-    [2016,'2016-12-17','diciembre','Barranquilla','At','Jair rafael De la hoz Ahumada','CC 72210550','Auxiliar de cocina','Propios del trabajo','Severo','Cerrado','NO','Manos','Otro','Almacenes o depositos','Ambiente de trabajo (incluye superficies','Herida','Manipulando maquina tajadora se resbala cuchilla lesiona dedo 5',''],
-    [2016,'2016-12-19','diciembre','Barranquilla','At','Yefri Romero Vasquez','CC 1043667569','Supernumerario','Propios del trabajo','Muy leve','Cerrado','NO','Miembros inferiores','Caida de objetos','Otro','Aparatos','Golpe o contusion o aplastamiento','Lavando caldero de 15kg se resbala golpea rodilla',''],
-    [2017,'2017-05-12','mayo','Barranquilla','At','Jamircen Chala Villanueva','CC 1140831251','Supernumerario','Propios del trabajo','Alta inmediata','Cerrado','NO','Miembros inferiores','Caida de personas','Otras áreas comunes','Ambiente de trabajo (incluye superficies','Golpe o contusion o aplastamiento','Sirviendo pedido se resbala traumatismo rodilla izquierda',''],
-    [2017,'2017-06-02','junio','Barranquilla','At','Yefri Romero Vasquez','CC 1043667569','Supernumerario','Propios del trabajo','Muy leve','Cerrado','NO','Manos','Exposicion o contacto con temperatura ex','Otro','Herramientas, implementos o utensilios','Quemadura','Lavando utensilios cogio olla caliente sin aviso',''],
-    [2017,'2017-07-05','julio','Barranquilla','At','Ivan Perez Portillo','CC 8767528','Cocinero','Propios del trabajo','Muy leve','Cerrado','NO','Manos','Exposicion o contacto con temperatura ex','Otras áreas comunes','Otros agentes no clasificados','Herida','Prendiendo horno con escape de gas sale llama',''],
-    [2017,'2017-07-07','julio','Barranquilla','At','Duvan Arteta Molina','CC 1043932130','Supernumerario','Propios del trabajo','Muy leve','Cerrado','NO','Pies','Caida de objetos','Otras áreas comunes','Herramientas, implementos o utensilios','Herida','Limpiando con machete se enreda en rama se corta pierna',''],
-    [2017,'2017-08-02','agosto','Barranquilla','At','Zamit Solano Mejia','CC 1048205563','Auxiliar de primeros auxilios','Deportivo','Leve','Cerrado','NO','Miembros inferiores','Pisadas,choques o golpes .','Areas recreativas o deportivas','Ambiente de trabajo (incluye superficies','Torcedura, esguince, desgarro muscular,','Jugando futbol pisa mal cae lesionando rodilla izquierda',''],
-    [2017,'2017-08-03','agosto','Barranquilla','At','Alex Carpintero Ahumanda','CC 8487831','Supernumerario','Propios del trabajo','Alta inmediata','Cerrado','NO','Manos','Pisadas,choques o golpes .','Otras áreas comunes','Herramientas, implementos o utensilios','Herida','Cortando matas con machete se resbala herida dedo',''],
-    [2017,'2017-10-27','octubre','Barranquilla','At','Jhonny Arrieta Llanos','CC 8699499','Supernumerario','Propios del trabajo','Muy leve','Cerrado','NO','Cabeza','Otro','Otro','Otros agentes no clasificados','Golpe o contusion o aplastamiento','No vio puerta cerrada de vidrio se golpea',''],
-    [2017,'2017-12-14','diciembre','Barranquilla','At','Alvaro Martinez Chamorro','CC 1044392702','Supernumerario','Propios del trabajo','Muy leve','Cerrado','NO','Ojo','Otro','Otras áreas comunes','Otros agentes no clasificados','Otro','Reciclando basura agua contaminada cae en ojo izquierdo',''],
-    [2017,'2017-11-30','noviembre','Barranquilla','Ep','Rafael enrique Diaz Navarro','CC 8779253','Supernumerario','','Ep','Cerrado','NO','Sin Definir','Sin Definir','Sin Definir','Sin Definir','Sin Definir','Enfermedad laboral registrada',''],
-    [2017,'2017-06-09','junio','Barranquilla','Ep','Dalcy Olivares Lascarro','CC 22509141','Supernumerario','','Ep','Cerrado','NO','Sin Definir','Sin Definir','Sin Definir','Sin Definir','Sin Definir','Enfermedad laboral registrada',''],
-    [2018,'2018-05-21','mayo','Barranquilla','At','Carlos Alcazar Jimenez','CC 72282783','Supernumerario','Propios del trabajo','Alta inmediata','Cerrado','NO','Ojo','Exposicion ocontacto con sustancias noci','Otras áreas comunes','Otros agentes no clasificados','Otro','Limpieza con cloro sin gafas salpica ojo izquierdo',''],
-    [2018,'2018-06-27','junio','Barranquilla','At','Victor Molina Cabarcas','CC 3731132','Supernumerario','Propios del trabajo','Muy leve','Cerrado','NO','Manos','Otro','Otras áreas comunes','Herramientas, implementos o utensilios','Herida','Repicando matas con machete se resbala herida muneca',''],
-    [2018,'2018-07-07','julio','Barranquilla','At','Yusef Amaya Molina','CC 1044391162','Ayudante de mantenimiento','Propios del trabajo','Leve','Cerrado','NO','Manos','Otro','Otras áreas comunes','Herramientas, implementos o utensilios','Amputacion o enucleacion','Prendiendo compresor rueda de metal presiona dedo',''],
-    [2018,'2018-07-19','julio','Tubara','At','Jeiner Duran Blanco','CC 1048204533','Supernumerario','Deportivo','Muy leve','Cerrado','NO','Miembros inferiores','Caida de personas','Areas recreativas o deportivas','Otros agentes no clasificados','Torcedura, esguince, desgarro muscular,','Campeonato futbol interno choque con companero',''],
-    [2018,'2018-07-19','julio','Juan de acosta','At','Adolfo Jimenez Padilla','CC 72122335','Ayudante de mantenimiento','Deportivo','Leve','Cerrado','NO','Miembros superiores','Caida de personas','Areas recreativas o deportivas','Otros agentes no clasificados','Torcedura, esguince, desgarro muscular,','Jugando futbol tropieza cae sobre muneca izquierda',''],
-    [2018,'2018-08-18','agosto','Juan de acosta','At','Reynaldo Charris Molina','CC 1044391599','Supernumerario','Propios del trabajo','Muy leve','Cerrado','NO','Miembros inferiores','Caida de personas','Areas recreativas o deportivas','Otros agentes no clasificados','Golpe o contusion o aplastamiento','Recogiendo carpas se resbala cae de espalda trauma coxis',''],
-    [2018,'2018-09-02','septiembre','Juan de acosta','At','Hugo Molina Rocha','CC 72122335','Cocinero','Propios del trabajo','Muy leve','Cerrado','NO','Manos','Otro','Otro','Herramientas, implementos o utensilios','Herida','Cortando limones cuchillo se desliza herida dedo',''],
-    [2019,'2019-03-12','marzo','Barranquilla','At','Miguelangel Carrillo De la rosa','CC 1093311541','Supernumerario','Propios del trabajo','Muy leve','Cerrado','NO','Cabeza','Pisadas,choques o golpes .','Otras áreas comunes','Otros agentes no clasificados','Golpe o contusion o aplastamiento','Portando equipo de sonido golpea con estructura',''],
-    [2019,'2019-05-14','mayo','Barranquilla','At','Luis Gabriel Torres','CC 1093311541','Supernumerario','Deportivo','Muy leve','Cerrado','NO','Miembros inferiores','Pisadas,choques o golpes .','Areas recreativas o deportivas','Otros agentes no clasificados','Golpe o contusion o aplastamiento','Futbol interno choque con companero golpea pierna',''],
-    [2019,'2019-06-14','junio','Barranquilla','At','Carlos Eduardo Gomez','CC 72282783','Supernumerario','Propios del trabajo','Alta inmediata','Cerrado','NO','Manos','Caida de objetos','Areas de produccion','Herramientas, implementos o utensilios','Herida','Cortando cebolla con cuchillo se corta dedo',''],
-    [2019,'2019-06-26','junio','Barranquilla','At','Jorge Arrieta','CC 8699499','Supernumerario','Propios del trabajo','Alta inmediata','Cerrado','NO','Miembros superiores','Caida de objetos','Escaleras','Otros agentes no clasificados','Golpe o contusion o aplastamiento','Subiendo escaleras con equipo tropieza golpea hombro',''],
-    [2019,'2019-07-11','julio','Barranquilla','At','Jhonattan Atencio','CC 1004220358','Supernumerario','Propios del trabajo','Muy leve','Cerrado','NO','Pies','Caida de personas','Otras áreas comunes','Otros agentes no clasificados','Golpe o contusion o aplastamiento','Caminando resbala con piso mojado se golpea pie',''],
-    [2019,'2019-07-24','julio','Barranquilla','At','Fernando Buelvas','CC 1093312548','Supernumerario','Deportivo','Leve','Cerrado','NO','Miembros inferiores','Pisadas,choques o golpes .','Areas recreativas o deportivas','Ambiente de trabajo (incluye superficies','Torcedura, esguince, desgarro muscular,','Futbol interno pisa mal lesionando rodilla derecha',''],
-    [2019,'2019-08-14','agosto','Barranquilla','At','Jesus Maria Villa','CC 72126740','Supernumerario','Propios del trabajo','Alta inmediata','Cerrado','NO','Manos','Exposicion o contacto con temperatura ex','Areas de produccion','Herramientas, implementos o utensilios','Quemadura','Manipulando plancha caliente se quema mano derecha',''],
-    [2019,'2019-09-09','septiembre','Barranquilla','At','Santiago De la hoz','CC 1140834571','Supernumerario','Propios del trabajo','Muy leve','Cerrado','NO','Manos','Otro','Otras áreas comunes','Herramientas, implementos o utensilios','Herida','Cortando vegetales cuchillo se resbala herida dedo',''],
-    [2019,'2019-09-16','septiembre','Barranquilla','At','Miguelangel Carrillo','CC 1093311541','Supernumerario','Propios del trabajo','Alta inmediata','Cerrado','NO','Pies','Caida de personas','Areas recreativas o deportivas','Ambiente de trabajo (incluye superficies','Golpe o contusion o aplastamiento','Caminando en area recreativa resbala golpea pie',''],
-    [2021,'2021-07-15','julio','Barranquilla','At','Carlos Alcazar Jimenez','CC 72282783','Supernumerario','Propios del trabajo','Muy leve','Cerrado','NO','Ojo','Exposicion ocontacto con sustancias noci','Otras áreas comunes','Otros agentes no clasificados','Otro','Salpica liquido de limpieza en ojo derecho',''],
-    [2022,'2022-06-06','junio','Barranquilla','At','Kevin Arrieta Llanos','CC 1093316548','Supernumerario','Propios del trabajo','Muy leve','Cerrado','NO','Manos','Pisadas,choques o golpes .','Otras áreas comunes','Otros agentes no clasificados','Golpe o contusion o aplastamiento','Golpe con puerta en mano',''],
-    [2022,'2022-06-17','junio','Barranquilla','At','Miguelangel Carrillo','CC 1093311541','Supernumerario','Propios del trabajo','Muy leve','Cerrado','NO','Pies','Caida de personas','Otras áreas comunes','Otros agentes no clasificados','Golpe o contusion o aplastamiento','Resbala bajando escalon golpea pie derecho',''],
-    [2022,'2022-06-22','junio','Barranquilla','At','Jairo De la ossa','CC 1093321548','Supernumerario','Deportivo','Alta inmediata','Cerrado','NO','Miembros inferiores','Pisadas,choques o golpes .','Areas recreativas o deportivas','Otros agentes no clasificados','Torcedura, esguince, desgarro muscular,','Futbol interno pisa mal lesion tobillo derecho',''],
-    [2022,'2022-07-01','julio','Barranquilla','At','Luis Torres','CC 72282783','Supernumerario','Propios del trabajo','Muy leve','Cerrado','NO','Manos','Caida de objetos','Areas de produccion','Herramientas, implementos o utensilios','Herida','Cortando ingredientes cuchillo se resbala',''],
-    [2022,'2022-07-08','julio','Barranquilla','At','Jesus Manuel Sierra','CC 1093318874','Supernumerario','Deportivo','Muy leve','Cerrado','NO','Pies','Pisadas,choques o golpes .','Areas recreativas o deportivas','Otros agentes no clasificados','Golpe o contusion o aplastamiento','Futbol interno choque companero golpea pie',''],
-    [2022,'2022-07-15','julio','Barranquilla','At','Fernando Buelvas','CC 1093312548','Supernumerario','Deportivo','Muy leve','Cerrado','NO','Miembros inferiores','Caida de personas','Areas recreativas o deportivas','Ambiente de trabajo (incluye superficies','Torcedura, esguince, desgarro muscular,','Futbol interno cae lesionando rodilla',''],
-    [2022,'2022-07-22','julio','Barranquilla','At','Carlos Mejia','CC 1093317777','Supernumerario','Propios del trabajo','Muy leve','Cerrado','NO','Cabeza','Caida de objetos','Areas de produccion','Otros agentes no clasificados','Golpe o contusion o aplastamiento','Objeto cae desde estante golpea cabeza',''],
-    [2022,'2022-07-29','julio','Barranquilla','At','Alexis Munoz','CC 1093319999','Supernumerario','Propios del trabajo','Muy leve','Cerrado','NO','Manos','Otro','Otras áreas comunes','Herramientas, implementos o utensilios','Herida','Manipulando herramientas cortantes herida mano',''],
-    [2022,'2022-08-05','agosto','Barranquilla','At','David Ospino','CC 1093320001','Supernumerario','Propios del trabajo','Muy leve','Cerrado','NO','Pies','Pisadas,choques o golpes .','Escaleras','Otros agentes no clasificados','Golpe o contusion o aplastamiento','Bajando escaleras tropieza golpea pie',''],
-    [2022,'2022-08-19','agosto','Barranquilla','At','Andres Salgado','CC 1093321234','Supernumerario','Propios del trabajo','Alta inmediata','Cerrado','NO','Manos','Caida de objetos','Otras áreas comunes','Herramientas, implementos o utensilios','Herida','Objeto pesado cae sobre mano',''],
-    [2022,'2022-08-26','agosto','Barranquilla','At','Ricardo Perez','CC 1093322567','Supernumerario','Propios del trabajo','Muy leve','Cerrado','NO','Pies','Caida de personas','Otras áreas comunes','Otros agentes no clasificados','Torcedura, esguince, desgarro muscular,','Caminando resbala torcedura tobillo',''],
-    [2022,'2022-09-09','septiembre','Barranquilla','At','Javier Robles','CC 1093323000','Supernumerario','Propios del trabajo','Muy leve','Cerrado','NO','Cabeza','Pisadas,choques o golpes .','Escaleras','Otros agentes no clasificados','Golpe o contusion o aplastamiento','Subiendo escaleras golpea cabeza con borde',''],
-    [2022,'2022-10-14','octubre','Barranquilla','At','Daniel Castillo','CC 1093324567','Supernumerario','Deportivo','Leve','Cerrado','NO','Miembros inferiores','Pisadas,choques o golpes .','Areas recreativas o deportivas','Ambiente de trabajo (incluye superficies','Torcedura, esguince, desgarro muscular,','Futbol interno lesion rodilla izquierda',''],
-    [2022,'2022-10-28','octubre','Barranquilla','At','Miguelangel Carrillo','CC 1093311541','Supernumerario','Propios del trabajo','Muy leve','Abierto','NO','Manos','Otro','Otras áreas comunes','Herramientas, implementos o utensilios','Herida','Herida leve en mano con utensilio',''],
-    [2022,'2022-11-11','noviembre','Barranquilla','At','Carlos Alcazar','CC 72282783','Supernumerario','Propios del trabajo','Muy leve','Abierto','NO','Cabeza','Otro','Otras áreas comunes','Otros agentes no clasificados','Golpe o contusion o aplastamiento','Golpe en cabeza con estructura',''],
-    [2023,'2023-08-14','agosto','Barranquilla','At','Luis Gabriel Torres','CC 72282783','Supernumerario','Propios del trabajo','Muy leve','Cerrado','NO','Pies','Pisadas,choques o golpes .','Otras áreas comunes','Otros agentes no clasificados','Golpe o contusion o aplastamiento','Caminando golpea pie con objeto',''],
-    [2023,'2023-09-22','septiembre','Barranquilla','At','Jesus Villa','CC 72126740','Supernumerario','Propios del trabajo','Alta inmediata','Cerrado','NO','Manos','Caida de personas','Escaleras','Herramientas, implementos o utensilios','Herida','Cayendo en escalera protege con mano se corta',''],
-    [2023,'2023-10-10','octubre','Barranquilla','At','Fernando Buelvas','CC 1093312548','Supernumerario','Deportivo','Leve','Cerrado','NO','Miembros inferiores','Caida de personas','Areas recreativas o deportivas','Ambiente de trabajo (incluye superficies','Torcedura, esguince, desgarro muscular,','Futbol interno cae lesionando tobillo',''],
-    [2024,'2024-01-15','enero','Barranquilla','At','Carlos Alcazar','CC 72282783','Supernumerario','Propios del trabajo','Muy leve','Cerrado','NO','Manos','Otro','Areas de produccion','Herramientas, implementos o utensilios','Herida','Cortando con cuchillo herida leve en mano',''],
-    [2024,'2024-02-23','febrero','Barranquilla','At','Jorge Arrieta','CC 8699499','Supernumerario','Propios del trabajo','Muy leve','Cerrado','NO','Pies','Pisadas,choques o golpes .','Otras áreas comunes','Otros agentes no clasificados','Golpe o contusion o aplastamiento','Resbala golpea pie contra mueble',''],
-    [2024,'2024-03-08','marzo','Barranquilla','At','Kevin Arrieta','CC 1093316548','Supernumerario','Propios del trabajo','Muy leve','Cerrado','NO','Cabeza','Caida de objetos','Areas de produccion','Otros agentes no clasificados','Golpe o contusion o aplastamiento','Objeto cae golpea cabeza',''],
-    [2024,'2024-04-12','abril','Barranquilla','At','Daniel Castillo','CC 1093324567','Supernumerario','Propios del trabajo','Muy leve','Cerrado','NO','Manos','Pisadas,choques o golpes .','Otras áreas comunes','Herramientas, implementos o utensilios','Golpe o contusion o aplastamiento','Golpe en mano con herramienta',''],
-    [2024,'2024-05-20','mayo','Barranquilla','At','Miguelangel Carrillo','CC 1093311541','Supernumerario','Propios del trabajo','Muy leve','Cerrado','NO','Pies','Caida de personas','Escaleras','Ambiente de trabajo (incluye superficies','Torcedura, esguince, desgarro muscular,','Bajando escaleras pisa mal torcedura tobillo',''],
-    [2024,'2024-06-14','junio','Barranquilla','At','Alexis Munoz','CC 1093319999','Supernumerario','Propios del trabajo','Alta inmediata','Cerrado','NO','Ojo','Exposicion ocontacto con sustancias noci','Areas de produccion','Otros agentes no clasificados','Otro','Salpica quimico en ojo durante limpieza',''],
-    [2024,'2024-06-28','junio','Barranquilla','At','Ricardo Perez','CC 1093322567','Supernumerario','Deportivo','Muy leve','Cerrado','NO','Miembros inferiores','Pisadas,choques o golpes .','Areas recreativas o deportivas','Ambiente de trabajo (incluye superficies','Golpe o contusion o aplastamiento','Futbol interno golpe en pierna',''],
-    [2024,'2024-07-05','julio','Barranquilla','At','David Ospino','CC 1093320001','Supernumerario','Propios del trabajo','Muy leve','Cerrado','NO','Manos','Exposicion o contacto con temperatura ex','Areas de produccion','Herramientas, implementos o utensilios','Quemadura','Quemadura leve al tocar superficie caliente',''],
-    [2024,'2024-08-09','agosto','Barranquilla','At','Andres Salgado','CC 1093321234','Supernumerario','Propios del trabajo','Muy leve','Cerrado','NO','Cabeza','Caida de objetos','Otras áreas comunes','Otros agentes no clasificados','Golpe o contusion o aplastamiento','Objeto cae desde anaquel golpea cabeza',''],
-    [2024,'2024-08-23','agosto','Barranquilla','At','Javier Robles','CC 1093323000','Supernumerario','Propios del trabajo','Muy leve','Cerrado','NO','Pies','Caida de personas','Otras áreas comunes','Otros agentes no clasificados','Luxacion','Cayendo luxacion de pie',''],
-    [2024,'2024-09-13','septiembre','Barranquilla','At','Carlos Mejia','CC 1093317777','Supernumerario','Propios del trabajo','Alta inmediata','Cerrado','NO','Miembros superiores','Sobreesfuerzo, esfuerzo excesivo o falso','Areas de produccion','Herramientas, implementos o utensilios','Torcedura, esguince, desgarro muscular,','Levantando objeto pesado esfuerzo excesivo hombro',''],
-    [2024,'2024-10-04','octubre','Barranquilla','At','Luis Torres','CC 72282783','Supernumerario','Propios del trabajo','Muy leve','Cerrado','NO','Manos','Caida de objetos','Almacenes o depositos','Herramientas, implementos o utensilios','Herida','Caja cae sobre mano causando herida',''],
-    [2024,'2024-10-18','octubre','Barranquilla','At','Jesus Manuel Sierra','CC 1093318874','Supernumerario','Deportivo','Muy leve','Cerrado','NO','Miembros inferiores','Pisadas,choques o golpes .','Areas recreativas o deportivas','Otros agentes no clasificados','Golpe o contusion o aplastamiento','Futbol interno golpe en rodilla',''],
-    [2024,'2024-11-08','noviembre','Barranquilla','At','Fernando Buelvas','CC 1093312548','Supernumerario','Propios del trabajo','Muy leve','Abierto','NO','Pies','Pisadas,choques o golpes .','Escaleras','Otros agentes no clasificados','Golpe o contusion o aplastamiento','Tropieza en escalera golpea pie',''],
-    [2024,'2024-12-06','diciembre','Barranquilla','At','Daniel Castillo','CC 1093324567','Supernumerario','Propios del trabajo','Muy leve','Cerrado','NO','Manos','Otro','Areas de produccion','Herramientas, implementos o utensilios','Herida','Herida leve con utensilio cortante',''],
-  ];
 
-  /* ---- Almacén mutable de datos (IPC o fallback a muestra) ---- */
+  /* ---- Almacén mutable de datos (solo lo que hay en el Excel) ---- */
   let DATA = [];
 
   /* ---- Estado del módulo ---- */
@@ -100,7 +15,6 @@
     companyName: '',
     isLoaded: false,
     isEmpty: false,
-    usingSampleData: false,
     archivo: '',          // 📦 1230: el Excel que se está leyendo
     rutaArchivo: '',     // 📦 1231: la ruta completa (para abrir la carpeta)          // 📦 1230: el Excel que se está leyendo
     ultimaRutaLeida: '', // 📦1240: el Excel que se acaba de leer (no se relee)
@@ -136,6 +50,49 @@
 
   const MONTHS = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
   const MONTH_SHORT = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+
+  /* ==========================================================
+     📦 1241 — LOS TOKENS DEL TEMA (claro / oscuro)
+     Los colores de las series de los gráficos estaban ESCRITOS A MANO
+     (#2057b8, #1bb888, #e7a224...). El módulo sí se remapeaba a la paleta
+     oscura, pero las series no: con el tema oscuro quedaban barras
+     oscuras sobre fondo oscuro. Ahora el color sale de la hoja de estilos
+     (fuente única de verdad), con el mismo patrón que usan 3.1.4
+     Severidad y 6.1.2 Identificación de Peligros.
+     ========================================================== */
+  function tok(name, fallback) {
+    const host = document.querySelector('.kair-s323') || document.documentElement;
+    let v = '';
+    try { v = getComputedStyle(host).getPropertyValue(name).trim(); } catch (e) { v = ''; }
+    return v || fallback || '';
+  }
+
+  function palette() {
+    return {
+      primary: tok('--k-primary', '#2057b8'),
+      success: tok('--k-success', '#1bb888'),
+      warning: tok('--k-warning', '#e7a224'),
+      danger:  tok('--k-danger',  '#da5563'),
+      info:    tok('--k-info',    '#3f7fbf'),
+      purple:  tok('--k-purple',  '#6d5bb8'),
+      muted:   tok('--k-text-muted', '#748096')
+    };
+  }
+
+  /**
+   * 📦 1241 — El color de cada severidad es SEMÁNTICO, no "el que toque en la
+   * lista": Muy leve verde, Leve azul, Alta inmediata ámbar, Severo rojo.
+   * Antes el doughnut pintaba POR POSICIÓN y el verde caía sobre la
+   * severidad que tocara, sin que nadie lo supiera.
+   */
+  function colorSeveridad(nombre, pal) {
+    const n = String(nombre || '').toLowerCase();
+    if (n.indexOf('muy leve') !== -1) return pal.success;
+    if (n === 'leve') return pal.info;
+    if (n.indexOf('alta') !== -1) return pal.warning;
+    if (n.indexOf('severo') !== -1) return pal.danger;
+    return pal.purple;
+  }
 
   /* ==========================================================
      HELPERS DE EMPRESA Y CARGA DE DATOS
@@ -193,7 +150,7 @@
     }
     mostrarAvisoArl(
       'No se pudo leer el Excel',
-      (motivo ? motivo + ': ' : '') + 'se muestran datos de muestra. Archivo: ' + archivo,
+      (motivo ? motivo + ': ' : '') + 'la tabla queda vacía. Archivo: ' + archivo,
       '',
       true
     );
@@ -226,9 +183,12 @@
     if (empty) empty.style.display = 'none';
 
     if (!companyName || !window.electronAPI || !window.electronAPI.registroEstadisticoCargarDatos) {
-      DATA = SAMPLE_DATA.slice();
-      moduleState.usingSampleData = true;
-      moduleState.isEmpty = false;
+      // 📦 1244 — Sin la API de Electron (la maqueta del navegador): el
+      // modulo NO lleva datos dentro. La tabla queda vacia, como cuando la
+      // lectura del Excel falla: el 3.2.3 muestra SOLO lo que hay en el
+      // archivo de la empresa.
+      DATA = [];
+      moduleState.isEmpty = true;
       _finalizarCarga();
       return;
     }
@@ -238,10 +198,13 @@
         companyName,
         (typeof rutaPreferida === 'string' && rutaPreferida) ? rutaPreferida : null
       );
+      // 📦 1244 — La lectura es ASÍNCRONA (viene por la API): si el
+      // módulo se reabrió mientras se leía, esta carga ya no pinta: la
+      // nueva manda (mismo guard que el del resize).
+      if (window.__kairS323Sesion !== _sesion) return;
       if (result.success && result.data && result.data.length > 0) {
         DATA = result.data;
         moduleState.isEmpty = false;
-        moduleState.usingSampleData = false;
         // 📦 1230: el archivo del que salión los datos (el de la ARL o el de la empresa)
         moduleState.archivo = result.file || '';
         // 📦 1231: la ruta completa (dónde está el archivo de verdad).
@@ -254,27 +217,29 @@
       } else if (result.success && result.isEmpty) {
         DATA = [];
         moduleState.isEmpty = true;
-        moduleState.usingSampleData = false;
         moduleState.archivo = '';
         _avisoLectura(rutaPreferida || '', result, '');
       } else {
         // 📦1240: el motivo se lee del objeto {code, message}: antes salia
         // "[object Object]" y el owner no sabia que habia pasado.
         const motivo = _textoError(result.error);
-        console.warn('[3.2.3] IPC error, usando datos de muestra:', motivo);
+        console.warn('[3.2.3] IPC error:', motivo);
         moduleState.ultimaRutaLeida = '';
         moduleState.ultimaLecturaTs = 0;
         _avisoLectura(rutaPreferida || '', result, motivo);
-        DATA = SAMPLE_DATA.slice();
-        moduleState.usingSampleData = true;
-        moduleState.isEmpty = false;
+        // 📦 1244 — La tabla queda VACÍA: el módulo NO lleva datos
+        // dentro. Los 77 registros que estaban aquí eran filas REALES del
+        // Excel del cliente: un respaldo automático hacía que una captura
+        // de la tabla pareciera el dato del cliente en una auditoría.
+        DATA = [];
+        moduleState.isEmpty = true;
       }
     } catch (err) {
       console.error('[3.2.3] Error al cargar datos:', err);
       _avisoLectura(rutaPreferida || '', null, String((err && err.message) || err));
-      DATA = SAMPLE_DATA.slice();
-      moduleState.usingSampleData = true;
-      moduleState.isEmpty = false;
+      // 📦 1244 — Igual que en el camino del error: la tabla queda VACÍA.
+      DATA = [];
+      moduleState.isEmpty = true;
     }
 
     _finalizarCarga();
@@ -292,7 +257,7 @@
         const title = document.getElementById('kEmptyTitle');
         const desc = document.getElementById('kEmptyDesc');
         if (title) title.textContent = `No hay registros para ${moduleState.companyName || 'esta empresa'}`;
-        if (desc) desc.textContent = 'No se encontró el archivo Excel en la carpeta "3.2.3 Registro Estadístico". Crea el archivo o carga los datos de muestra para continuar.';
+        if (desc) desc.textContent = 'No se encontró el archivo Excel en la carpeta "3.2.3 Registro Estadístico". Conecta con la ARL y descarga el Excel de accidentes para ver los datos.';
         empty.style.display = 'flex';
       }
     } else {
@@ -701,6 +666,15 @@
     });
   }
 
+    // 📦 1241 — El editor de la base SG-SST (emergente: solo aparece
+    // cuando el owner lo abre).
+    const baseToggle = document.getElementById('kSgsstBaseToggle');
+    if (baseToggle) baseToggle.addEventListener('click', function () { _alternarBaseSgsst(); });
+    const baseGuardar = document.getElementById('kSgsstBaseGuardar');
+    if (baseGuardar) baseGuardar.addEventListener('click', _aplicarBaseSgsst);
+    const baseCancelar = document.getElementById('kSgsstBaseCancelar');
+    if (baseCancelar) baseCancelar.addEventListener('click', function () { _alternarBaseSgsst(false); });
+
   function destroyCharts() {
     dashCharts.forEach(c => { try { c.destroy(); } catch (e) { /* ignore */ } });
     dashCharts = [];
@@ -712,20 +686,18 @@
     return Object.entries(m).sort((a, b) => b[1] - a[1]);
   }
 
-  function trendHtml(curr, prev) {
-    if (prev === 0 && curr === 0) return '<span class="k-kpi-trend-neutral">— sin datos previos</span>';
-    if (prev === 0) return `<span class="k-kpi-trend-up">▲ nuevo (${curr})</span>`;
-    const diff = ((curr - prev) / prev) * 100;
-    const cls = diff > 0 ? 'k-kpi-trend-up' : diff < 0 ? 'k-kpi-trend-down' : 'k-kpi-trend-neutral';
-    const arrow = diff > 0 ? '▲' : diff < 0 ? '▼' : '—';
-    return `<span class="${cls}">${arrow} ${Math.abs(diff).toFixed(1)}% vs periodo anterior</span>`;
-  }
-
   function getPrevPeriod(df) {
     const span = df.hasta - df.desde + 1;
     return { desde: df.desde - span, hasta: df.hasta - span, ciudad: df.ciudad, tipoEvento: df.tipoEvento, severidad: df.severidad };
   }
 
+  /**
+   * 📦 1241 · LAS KPI COMO LAS DE GESTIÓN HUMANA (cards v2).
+   * La card es una EXTERNA de tono suave que envuelve a la INTERNA (la
+   * superficie clara): rótulo, cifra, CHIP (que dice lo que importa del dato)
+   * y CURVA (la evolución de esa cifra, año por año). El tono lo pone el
+   * DATO (el chip y la curva), no la tarjeta.
+   */
   function renderKPIs(data, df) {
     const prevData = filterData(getPrevPeriod(df));
     const total = data.length;
@@ -736,92 +708,459 @@
     const abiertos = data.filter(r => r[10] === 'Abierto').length;
     const atLab = data.filter(r => r[4] === 'At' && r[8] === 'Propios del trabajo').length;
     const atDep = data.filter(r => r[4] === 'At' && r[8] === 'Deportivo').length;
-    const uniqueMonths = new Set(data.map(r => r[2]));
-    const tasaXmes = uniqueMonths.size > 0 ? (total / uniqueMonths.size).toFixed(1) : 0;
+    // 📦1241 — Los meses con registro se cuentan AÑO-MES (no por nombre de mes).
+    const periodosConDatos = new Set(data.map(r => String(r[0]) + '-' + String(r[2])));
+    const tasaXmes = periodosConDatos.size > 0 ? (total / periodosConDatos.size).toFixed(1) : 0;
     const prevAt = prevData.filter(r => r[4] === 'At').length;
     const prevEp = prevData.filter(r => r[4] === 'Ep').length;
 
+    // La curva de cada KPI: su evolución por año.
+    const serieTotal = _serieAnual(data, null);
+    const serieAt = _serieAnual(data, r => r[4] === 'At');
+    const serieEp = _serieAnual(data, r => r[4] === 'Ep');
+    const serieSeveros = _serieAnual(data, r => r[9] === 'Severo' || r[11] === 'SI');
+    const serieCerrados = _serieAnual(data, r => r[10] === 'Cerrado');
+    const serieAbiertos = _serieAnual(data, r => r[10] === 'Abierto');
+    const serieLaboral = _serieAnual(data, r => r[4] === 'At' && r[8] === 'Propios del trabajo');
+    const serieTasa = _serieTasaAnual(data);
+
+    const tendenciaTotal = _chipTendencia(total, prevData.length);
+    const tendenciaAt = _chipTendencia(atCount, prevAt);
+    const tendenciaEp = _chipTendencia(epCount, prevEp);
+
     const kpis = [
-      { label: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg> Total Eventos', value: total, sub: trendHtml(total, prevData.length), accent: 'primary' },
-      { label: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg> Accidentes de Trabajo', value: atCount, sub: `${((atCount / total) * 100 || 0).toFixed(1)}% del total · ${trendHtml(atCount, prevAt)}`, accent: 'info' },
-      { label: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg> Enfermedades Laborales', value: epCount, sub: trendHtml(epCount, prevEp), accent: 'purple' },
-      { label: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg> Severos / Mortales', value: severos, sub: severos > 0 ? '<span class="k-kpi-trend-up">⚠ Requiere atención inmediata</span>' : '<span class="k-kpi-trend-down">✓ Sin casos severos</span>', accent: 'danger' },
-      { label: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg> Casos Cerrados', value: cerrados, sub: `${((cerrados / total) * 100 || 0).toFixed(1)}% de cierre`, accent: 'success' },
-      { label: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg> Casos Abiertos', value: abiertos, sub: abiertos > 0 ? `<span class="k-kpi-trend-up">${abiertos} pendiente(s) de cierre</span>` : '<span class="k-kpi-trend-down">Todos cerrados</span>', accent: 'warning' },
-      { label: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg> Tasa por Mes', value: tasaXmes, sub: `eventos promedio/mes (${uniqueMonths.size} meses con registro)`, accent: 'primary' },
-      { label: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> Laboral vs Deportivo', value: `${atLab} / ${atDep}`, sub: `Laboral ${((atLab / (atLab + atDep || 1)) * 100).toFixed(0)}% · Deportivo ${((atDep / (atLab + atDep || 1)) * 100).toFixed(0)}%`, accent: 'info' },
+      { id: 'total', label: 'Total Eventos', value: total, tone: tendenciaTotal.tone, chip: tendenciaTotal.texto, sub: 'eventos registrados en el periodo', serie: serieTotal },
+      { id: 'at', label: 'Accidentes de Trabajo', value: atCount, tone: tendenciaAt.tone, chip: tendenciaAt.texto, sub: ((atCount / total) * 100 || 0).toFixed(1) + '% del total · AT del periodo', serie: serieAt },
+      { id: 'el', label: 'Enfermedades Laborales', value: epCount, tone: tendenciaEp.tone, chip: tendenciaEp.texto, sub: ((epCount / total) * 100 || 0).toFixed(1) + '% del total · EL del periodo', serie: serieEp },
+      { id: 'severos', label: 'Severos / Mortales', value: severos, tone: severos > 0 ? 'danger' : 'success', chip: severos > 0 ? 'requiere atención' : 'sin casos severos', sub: 'eventos graves o fatales registrados', serie: serieSeveros },
+      { id: 'cerrados', label: 'Casos Cerrados', value: cerrados, tone: 'success', chip: ((cerrados / total) * 100 || 0).toFixed(1) + '% de cierre', sub: 'casos ya cerrados', serie: serieCerrados },
+      { id: 'abiertos', label: 'Casos Abiertos', value: abiertos, tone: abiertos > 0 ? 'warning' : 'success', chip: abiertos > 0 ? abiertos + ' pendiente(s)' : 'todos cerrados', sub: 'casos sin cerrar', serie: serieAbiertos },
+      { id: 'tasa', label: 'Tasa por Mes', value: tasaXmes, tone: 'primary', chip: periodosConDatos.size + ' meses con registro', sub: 'eventos promedio por mes', serie: serieTasa },
+      { id: 'tipos', label: 'Laboral vs Deportivo', value: atLab + ' / ' + atDep, tone: 'info', chip: ((atLab / (atLab + atDep || 1)) * 100).toFixed(0) + '% laboral', sub: 'accidentes de trabajo por tipo', serie: serieLaboral }
     ];
+
+    // 📦1242 — La curva de cada KPI tiene su PROPIO tono (la identidad
+    // de la card, como en Gestión Humana); el del CHIP lo pone el DATO
+    // (la tendencia). Así una card sin comparación no queda muerta.
+    const CURVA_KPI = {
+      total: 'primary', at: 'info', el: 'purple', severos: 'danger',
+      cerrados: 'success', abiertos: 'warning', tasa: 'primary', tipos: 'info'
+    };
 
     const grid = document.getElementById('kKpiGrid');
     if (grid) grid.innerHTML = kpis.map(k => `
-      <div class="kair-s323-kpi-card">
-        <div class="k-kpi-accent-bar kair-s323-kpi-accent-${k.accent}"></div>
-        <div class="k-kpi-label">${k.label}</div>
-        <div class="k-kpi-value">${k.value}</div>
-        <div class="k-kpi-sub">${k.sub}</div>
-      </div>
+      <article class="kair-s323-metric kair-s323-metric--${k.tone} kair-s323-metric--curva-${CURVA_KPI[k.id] || 'primary'}">
+        <div class="kair-s323-metric__inner">
+          <span class="kair-s323-metric__label">${k.label}</span>
+          <div class="kair-s323-metric__top">
+            <span class="kair-s323-metric__value">${k.value}</span>
+            <span class="kair-s323-metric__chip">${k.chip}</span>
+          </div>
+          <p class="kair-s323-metric__sub">${k.sub}</p>
+          <div class="kair-s323-metric__spark">${_spark(k.serie, k.id)}</div>
+        </div>
+      </article>
     `).join('');
   }
 
+  /** 📦 1241 — La serie de un KPI por año (es la curva de la card v2). */
+  function _serieAnual(data, filtro) {
+    const anios = [...new Set(data.map(r => r[0]))].sort((a, b) => a - b);
+    return anios.map(a => data.filter(r => r[0] === a && (!filtro || filtro(r))).length);
+  }
+
+  /** 📦 1241 — La tasa por mes de cada año (eventos ÷ meses con registro). */
+  function _serieTasaAnual(data) {
+    const anios = [...new Set(data.map(r => r[0]))].sort((a, b) => a - b);
+    return anios.map(a => {
+      const delAnio = data.filter(r => r[0] === a);
+      if (!delAnio.length) return 0;
+      const meses = new Set(delAnio.map(r => String(r[2])));
+      return Math.round((delAnio.length / meses.size) * 10) / 10;
+    });
+  }
+
+  /** 📦 1241 — El chip de la tendencia: el tono lo pone el DATO. */
+  function _chipTendencia(curr, prev) {
+    if (!prev) return { texto: 'sin periodo anterior', tone: 'slate' };
+    const diff = ((curr - prev) / prev) * 100;
+    if (Math.abs(diff) < 0.05) return { texto: 'igual que el anterior', tone: 'slate' };
+    return diff > 0
+      ? { texto: '▲ ' + diff.toFixed(1) + '% vs anterior', tone: 'danger' }
+      : { texto: '▼ ' + Math.abs(diff).toFixed(1) + '% vs anterior', tone: 'success' };
+  }
+
+  /**
+   * 📦 1241 — LA CURVA de la card v2. SVG nativo (design_system 5.8): el
+   * viewBox es fijo (200x34) y el CSS pone width:100% + height:auto, así la
+   * curva llena el ancho sin deformarse. Sin dato NO hay curva: se dibuja la
+   * línea de puntos.
+   */
+  function _spark(serie, id, alto) {
+    const W = 200, H = alto || 34, PADX = 4;
+    const PADY = Math.max(2, Math.round(H * 0.147));
+    const baseY = H - PADY;
+    const vals = (serie || []).map(function (v) {
+      const n = Number(v);
+      return isFinite(n) && n > 0 ? n : 0;
+    });
+    const max = vals.length ? Math.max.apply(null, vals) : 0;
+    const uid = 'spk-s323-' + String(id || 'k').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
+    if (!max) {
+      return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="kair-s323-metric__spark__svg" aria-hidden="true">' +
+        '<line x1="0" y1="' + baseY + '" x2="' + W + '" y2="' + baseY + '" ' +
+        'stroke="var(--k-border)" stroke-width="1.5" stroke-dasharray="3 4" />' +
+        '</svg>';
+    }
+
+    const paso = (W - PADX * 2) / Math.max(vals.length - 1, 1);
+    const pts = vals.map(function (v, i) {
+      return { x: PADX + i * paso, y: baseY - (v / max) * (baseY - PADY) };
+    });
+
+    // Un solo punto: no hay linea que dibujar.
+    if (pts.length === 1) {
+      return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="kair-s323-metric__spark__svg" aria-hidden="true">' +
+        '<circle class="kair-s323-metric__spark__dot" cx="' + pts[0].x.toFixed(1) + '" cy="' + pts[0].y.toFixed(1) + '" r="2.5" fill="currentColor" />' +
+        '</svg>';
+    }
+
+    let d = 'M ' + pts[0].x.toFixed(1) + ' ' + pts[0].y.toFixed(1);
+    for (let j = 1; j < pts.length - 1; j++) {
+      const mx = ((pts[j].x + pts[j + 1].x) / 2).toFixed(1);
+      const my = ((pts[j].y + pts[j + 1].y) / 2).toFixed(1);
+      d += ' Q ' + pts[j].x.toFixed(1) + ' ' + pts[j].y.toFixed(1) + ' ' + mx + ' ' + my;
+    }
+    const pen = pts[pts.length - 2];
+    const last = pts[pts.length - 1];
+    d += ' Q ' + pen.x.toFixed(1) + ' ' + pen.y.toFixed(1) + ' ' + last.x.toFixed(1) + ' ' + last.y.toFixed(1);
+    const area = d + ' L ' + last.x.toFixed(1) + ' ' + baseY + ' L ' + pts[0].x.toFixed(1) + ' ' + baseY + ' Z';
+    const rHalo = Math.max(3, H * 0.176);
+    const rDot = Math.max(2, H * 0.094);
+
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="kair-s323-metric__spark__svg" aria-hidden="true">' +
+      '<defs><linearGradient id="' + uid + '" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0%" stop-color="currentColor" stop-opacity="0.22" />' +
+      '<stop offset="100%" stop-color="currentColor" stop-opacity="0" />' +
+      '</linearGradient></defs>' +
+      '<path class="kair-s323-metric__spark__area" d="' + area + '" fill="url(#' + uid + ')" />' +
+      '<path class="kair-s323-metric__spark__line" d="' + d + '" fill="none" stroke="currentColor" stroke-width="2" ' +
+      'stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />' +
+      '<line class="kair-s323-metric__spark__guide" x1="' + last.x.toFixed(1) + '" y1="0" x2="' + last.x.toFixed(1) + '" y2="' + last.y.toFixed(1) + '" ' +
+      'stroke="currentColor" stroke-width="1" stroke-dasharray="2 3" opacity="0.35" />' +
+      '<circle class="kair-s323-metric__spark__halo" cx="' + last.x.toFixed(1) + '" cy="' + last.y.toFixed(1) + '" r="' + rHalo.toFixed(1) + '" ' +
+      'fill="currentColor" opacity="0.16" />' +
+      '<circle class="kair-s323-metric__spark__dot" cx="' + last.x.toFixed(1) + '" cy="' + last.y.toFixed(1) + '" r="' + rDot.toFixed(1) + '" ' +
+      'fill="currentColor" />' +
+      '</svg>';
+  }
+
+  /* ==========================================================
+     📦 1241 — LA BASE DE LOS ÍNDICES SG-SST
+     Los índices (IFA, IG, Proporción de Accidentabilidad) NO se calculan
+     solos: se calculan sobre una BASE (cuántos trabajadores expone la
+     empresa y cuántas horas trabajaron). Esa base estaba fija en el código
+     (200 trabajadores × 1.000 H-H/año) y NUNCA se mostraba: el owner
+     podía llevar a una auditoría un índice construido sobre una base
+     inventada. Ahora la base se VE, y el owner la ajusta con el dato real
+     (queda guardada en este equipo).
+     ========================================================== */
+  const BASE_SGSST_KEY = 'kair.s323.baseSgsst';
+  const BASE_SGSST_DEFECTO = { trabajadores: 200, horasPorTrabajador: 1920 };
+
+  function _leerBaseSgsst() {
+    let guardada = null;
+    try { guardada = JSON.parse(localStorage.getItem(BASE_SGSST_KEY) || 'null'); } catch (e) { guardada = null; }
+    const b = (guardada && typeof guardada === 'object') ? guardada : {};
+    const t = parseInt(b.trabajadores, 10);
+    const h = parseInt(b.horasPorTrabajador, 10);
+    return {
+      trabajadores: (!t || t <= 0) ? BASE_SGSST_DEFECTO.trabajadores : t,
+      horasPorTrabajador: (!h || h <= 0) ? BASE_SGSST_DEFECTO.horasPorTrabajador : h,
+      ajustada: !!(guardada && guardada.ajustada === true)
+    };
+  }
+
+  function _guardarBaseSgsst(trabajadores, horasPorTrabajador) {
+    const t = parseInt(trabajadores, 10);
+    const h = parseInt(horasPorTrabajador, 10);
+    if (!t || t <= 0 || !h || h <= 0) return false;
+    try {
+      localStorage.setItem(BASE_SGSST_KEY, JSON.stringify({
+        trabajadores: t, horasPorTrabajador: h, ajustada: true
+      }));
+    } catch (e) { return false; }
+    return true;
+  }
+
+  /** Números con separador de miles (es-CO) sin depender del Intl del equipo. */
+  function _miles(n) {
+    const txt = String(n);
+    const neg = txt.charAt(0) === '-';
+    const p = (neg ? txt.slice(1) : txt).split('.');
+    const ent = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    const dec = p.length > 1 ? '.' + p[1] : '';
+    return (neg ? '-' : '') + ent + dec;
+  }
+
+  /**
+   * 📦 1241 — LOS ÍNDICES SG-SST, con la base a la vista.
+   *
+   * Lo que estaba mal (medido contra el código):
+   * · Las HORAS TRABAJADAS se inventaban: 200.000 H-H por año (1.000 H-H por
+   *   trabajador) cuando la jornada de referencia de un trabajador de tiempo
+   *   completo son 1.920 H-H/año (48 h/semana —el máximo legal del art. 161
+   *   del CST— por 40 semanas). La jornada es una REFERENCIA: se muestra y
+   *   se puede ajustar con el dato real.
+   * · Los TRABAJADORES EXPUESTOS eran 200, en el código, sin decírselo a nadie.
+   * · Los DÍAS PERDIDOS se deducían de la severidad (Alta=1, Leve=3,
+   *   Severo=15) cuando el archivo trae la columna real "Días IT" (índice 18).
+   *
+   * Ahora: los días perdidos salen de "Días IT"; si el archivo no los trae, el
+   * IG dice "sin dato" (no se inventan); y la base se VE y se puede ajustar
+   * con el dato real del owner.
+   */
   function renderSGSST(data, df) {
     const atRecords = data.filter(r => r[4] === 'At');
     const numAT = atRecords.length;
-    const numYears = Math.max(df.hasta - df.desde + 1, 1);
-    const totalHoras = 200000 * numYears;
-    const baselineWorkers = 200;
+    const base = _leerBaseSgsst();
+
+    // Los años del periodo: los que TIENEN registros (no los del filtro).
+    const aniosConDatos = new Set(data.map(r => r[0]));
+    const numYears = aniosConDatos.size;
+    const totalHoras = base.trabajadores * base.horasPorTrabajador * numYears;
+
+    // 📦1241 — Los días perdidos salen de la columna "Días IT" (índice 18).
     let totalDiasPerdidos = 0;
+    let atConDias = 0;
     atRecords.forEach(r => {
-      const s = r[9];
-      if (s === 'Alta inmediata') totalDiasPerdidos += 1;
-      else if (s === 'Leve') totalDiasPerdidos += 3;
-      else if (s === 'Severo') totalDiasPerdidos += 15;
+      const crudo = String(r[18] === null || r[18] === undefined ? '' : r[18]).replace(',', '.');
+      const n = parseFloat(crudo);
+      if (!isNaN(n) && n > 0) { totalDiasPerdidos += n; atConDias++; }
     });
-    const ifa = totalHoras > 0 ? (numAT / totalHoras) * 1000000 : 0;
-    const ig = totalHoras > 0 ? (totalDiasPerdidos / totalHoras) * 1000000 : 0;
-    const pa = baselineWorkers > 0 ? (numAT / (baselineWorkers * numYears)) * 100 : 0;
-    const ifaS = ifa < 5 ? 'green' : ifa < 15 ? 'yellow' : 'red';
-    const igS = ig < 50 ? 'green' : ig < 200 ? 'yellow' : 'red';
-    const paS = pa < 3 ? 'green' : pa < 8 ? 'yellow' : 'red';
-    const lbl = { green: 'Aceptable', yellow: 'Moderado', red: 'Crítico' };
-    const colorOf = s => s === 'green' ? 'var(--k-success)' : s === 'yellow' ? '#e67e00' : 'var(--k-danger)';
-    const borderOf = s => s === 'green' ? 'var(--k-success)' : s === 'yellow' ? 'var(--k-warning)' : 'var(--k-danger)';
+    const hayDiasIT = atConDias > 0;
+
+    const hayPeriodo = numYears > 0 && totalHoras > 0;
+    const ifa = hayPeriodo ? (numAT / totalHoras) * 1000000 : 0;
+    const ig = (hayPeriodo && hayDiasIT) ? (totalDiasPerdidos / totalHoras) * 1000000 : null;
+    const expuestos = base.trabajadores * numYears;
+    const pa = expuestos > 0 ? (numAT / expuestos) * 100 : 0;
+
+    const ifaS = !hayPeriodo ? 'neutral' : (ifa < 5 ? 'green' : ifa < 15 ? 'yellow' : 'red');
+    const igS = ig === null ? 'neutral' : (ig < 50 ? 'green' : ig < 200 ? 'yellow' : 'red');
+    const paS = !hayPeriodo ? 'neutral' : (pa < 3 ? 'green' : pa < 8 ? 'yellow' : 'red');
+    const lbl = { green: 'Aceptable', yellow: 'Moderado', red: 'Crítico', neutral: 'Sin base' };
+    // 📦1242 — El estado del índice vive en el CHIP de la card (el tono lo
+    // pone el dato, no la tarjeta): verde/ámbar/rojo del módulo.
+    const TONO_SGSST = { green: 'success', yellow: 'warning', red: 'danger', neutral: 'slate' };
+
     const el = document.getElementById('kSgsstGrid');
     if (el) el.innerHTML = [
-      { label: 'Índice de Frecuencia de Accidentes (IFA)', val: ifa.toFixed(2), formula: '(No. AT ÷ Horas trabajadas) × 1.000.000', s: ifaS },
-      { label: 'Índice de Gravedad (IG)', val: ig.toFixed(2), formula: '(Días perdidos ÷ Horas trabajadas) × 1.000.000', s: igS },
-      { label: 'Proporción de Accidentabilidad', val: pa.toFixed(2) + '%', formula: '(No. AT ÷ Total trabajadores expuestos) × 100', s: paS },
+      { label: 'Índice de Frecuencia de Accidentes (IFA)', val: hayPeriodo ? ifa.toFixed(2) : '—', formula: '(No. AT ÷ Horas trabajadas) × 1.000.000', s: ifaS },
+      { label: 'Índice de Gravedad (IG)', val: ig === null ? '—' : ig.toFixed(2), formula: hayDiasIT ? '(Días perdidos ÷ Horas trabajadas) × 1.000.000' : 'El archivo no trae días de incapacidad (Días IT)', s: igS },
+      { label: 'Proporción de Accidentabilidad', val: hayPeriodo ? pa.toFixed(2) + '%' : '—', formula: '(No. AT ÷ Total trabajadores expuestos) × 100', s: paS },
     ].map(i => `
-      <div class="kair-s323-sgsst-item" style="border-top:3px solid ${borderOf(i.s)}">
-        <div class="k-sgsst-label">${i.label}</div>
-        <div class="k-sgsst-value" style="color:${colorOf(i.s)}">${i.val}</div>
-        <div class="k-sgsst-formula">${i.formula}</div>
-        <span class="k-sgsst-status kair-s323-sgsst-${i.s}">${lbl[i.s]}</span>
-      </div>
+      <article class="kair-s323-metric kair-s323-metric--lg kair-s323-metric--${TONO_SGSST[i.s]}">
+        <div class="kair-s323-metric__inner">
+          <span class="kair-s323-metric__label">${i.label}</span>
+          <div class="kair-s323-metric__top">
+            <span class="kair-s323-metric__value">${i.val}</span>
+            <span class="kair-s323-metric__chip">${lbl[i.s]}</span>
+          </div>
+          <p class="kair-s323-metric__sub">${i.formula}</p>
+        </div>
+      </article>
     `).join('');
+
+    _pintarBaseSgsst({
+      base: base,
+      numYears: numYears,
+      totalHoras: totalHoras,
+      numAT: numAT,
+      dias: totalDiasPerdidos,
+      atConDias: atConDias
+    });
+  }
+
+  /**
+   * 📦 1241 — La base se VE. Es lo que separa un índice MEDIDO de uno
+   * inventado: el owner (o el auditor) tiene que poder leer de dónde salen
+   * las horas trabajadas y cuántos trabajadores están expuestos.
+   */
+  function _pintarBaseSgsst(info) {
+    const el = document.getElementById('kSgsstBaseText');
+    if (!el) return;
+    const b = info.base;
+    const anios = info.numYears;
+    let txt = 'Base de cálculo: ' + b.trabajadores + ' trabajadores × ' +
+      _miles(b.horasPorTrabajador) + ' H-H/año × ' + anios +
+      (anios === 1 ? ' año con registro' : ' años con registro') + ' = ' +
+      _miles(info.totalHoras) + ' H-H trabajadas.';
+    if (info.atConDias > 0) {
+      txt += ' Días perdidos: ' + _miles(info.dias) + ' (columna Días IT de ' + info.atConDias + ' AT).';
+    } else {
+      txt += ' El archivo no trae días de incapacidad (Días IT): el IG no se puede calcular.';
+    }
+    txt += b.ajustada
+      ? ' Base ajustada por el owner.'
+      : ' Base estimada: ajustá el número de trabajadores si conocés el dato real.';
+    el.textContent = txt;
+  }
+
+  /**
+   * 📦 1241 — El editor de la base es EMERGENTE (aparece solo cuando el
+   * owner lo abre), no una sección permanente: así no ocupa espacio cuando
+   * nadie lo necesita.
+   */
+  function _alternarBaseSgsst(abrir) {
+    const editor = document.getElementById('kSgsstBaseEditor');
+    const btn = document.getElementById('kSgsstBaseToggle');
+    if (!editor) return;
+    const base = _leerBaseSgsst();
+    const t = document.getElementById('kSgsstTrabajadores');
+    const h = document.getElementById('kSgsstHoras');
+    const abrirAhora = (typeof abrir === 'boolean') ? abrir : !editor.classList.contains('is-open');
+    if (abrirAhora) {
+      if (t) t.value = base.trabajadores;
+      if (h) h.value = base.horasPorTrabajador;
+    }
+    editor.classList.toggle('is-open', abrirAhora);
+    if (btn) btn.textContent = abrirAhora ? 'Cerrar' : 'Ajustar base';
+    if (abrirAhora && t) t.focus();
+  }
+
+  function _aplicarBaseSgsst() {
+    const t = document.getElementById('kSgsstTrabajadores');
+    const h = document.getElementById('kSgsstHoras');
+    const ok = _guardarBaseSgsst(t ? t.value : 0, h ? h.value : 0);
+    if (!ok) {
+      console.warn('[3.2.3] La base no se guardó: los dos números deben ser mayores que cero.');
+      return;
+    }
+    _alternarBaseSgsst(false);
+    renderDashboard();
+  }
+
+  /**
+   * 📦 1241 — EL PANEL DE ALERTAS.
+   *
+   * Lo que estaba mal (medido contra el código):
+   * · El promedio mensual era "data.length / 12", como si TODO el historial
+   *   fuera de un solo año. Con 8 años de datos el umbral (promedio × 1,8)
+   *   quedaba en 11,6 eventos y el pico real (3 eventos en un mes) NUNCA se
+   *   resaltaba. Ahora el promedio es sobre los MESES CON DATOS (año-mes).
+   * · Los años se comparaban en orden de CANTIDAD (no cronológico): el panel
+   *   podía decir "aumento significativo... incremento del -58%".
+   * · Los emojis (rojo/naranja/amarillo/azul) eran el sistema de iconos: un
+   *   panel de alertas usa un ICONO por tipo y el color lo pone la barra
+   *   lateral de la card. El naranja además estaba fuera de la paleta
+   *   canónica (PROMPT §4): ahora hay TRES niveles con los tokens del tema.
+   */
+  const _ALERTA_ICONOS = {
+    alerta: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+    info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>'
+  };
+
+  function _iconoAlerta(tipo) {
+    return _ALERTA_ICONOS[tipo] || _ALERTA_ICONOS.info;
   }
 
   function renderAlerts(data) {
     const alerts = [];
-    const avgByMonth = data.length / 12;
-    countBy(data, 2).forEach(([mes, cnt]) => {
-      if (cnt >= avgByMonth * 1.8) alerts.push({ type: 'red', icon: '🔴', title: `Pico en ${mes}`, desc: `Se registraron ${cnt} eventos en ${mes}, por encima del promedio de ${avgByMonth.toFixed(1)} eventos/mes.` });
+
+    // 📦1241 — El promedio es sobre los MESES CON DATOS (año-mes), no sobre 12.
+    const porAnioMes = {};
+    data.forEach(r => {
+      const k = String(r[0]) + '-' + String(r[2]);
+      porAnioMes[k] = (porAnioMes[k] || 0) + 1;
     });
-    const byYear = countBy(data, 0);
+    const mesesConDatos = Object.keys(porAnioMes).length;
+    const avgByMonth = mesesConDatos > 0 ? data.length / mesesConDatos : 0;
+    Object.keys(porAnioMes).sort().forEach(k => {
+      const cnt = porAnioMes[k];
+      if (!avgByMonth || cnt < avgByMonth * 1.8) return;
+      const partes = k.split('-');
+      alerts.push({
+        type: 'red', icon: 'alerta',
+        title: 'Pico en ' + partes[1] + ' de ' + partes[0],
+        desc: 'Se registraron ' + cnt + ' eventos en ' + partes[1] + ' de ' + partes[0] +
+          ', por encima del promedio de ' + avgByMonth.toFixed(1) + ' eventos por mes con registro.'
+      });
+    });
+
+    // 📦1241 — Los años, en ORDEN CRONOLÓGICO (antes era por cantidad).
+    const byYear = countBy(data, 0).sort((a, b) => a[0] - b[0]);
     for (let i = 1; i < byYear.length; i++) {
       const prev = byYear[i - 1], curr = byYear[i];
-      if (prev[1] > 0 && curr[1] > prev[1] * 1.5) alerts.push({ type: 'orange', icon: '🟠', title: `Aumento significativo en ${curr[0]}`, desc: `${curr[1]} eventos vs ${prev[1]} en ${prev[0]}, un incremento del ${(((curr[1] - prev[1]) / prev[1]) * 100).toFixed(0)}%.` });
+      if (prev[1] > 0 && curr[1] > prev[1] * 1.5) {
+        alerts.push({
+          type: 'yellow', icon: 'alerta',
+          title: 'Aumento significativo en ' + curr[0],
+          desc: curr[1] + ' eventos vs ' + prev[1] + ' en ' + prev[0] +
+            ', un incremento del ' + (((curr[1] - prev[1]) / prev[1]) * 100).toFixed(0) + '%.'
+        });
+      }
     }
+
     const byCity = countBy(data, 3);
-    if (byCity.length > 1 && (byCity[0][1] / data.length) * 100 > 70) alerts.push({ type: 'yellow', icon: '🟡', title: `Concentración en ${byCity[0][0]}`, desc: `El ${((byCity[0][1] / data.length) * 100).toFixed(0)}% de los eventos ocurrieron en ${byCity[0][0]}.` });
-    countBy(data, 5).filter(p => p[1] >= 3).forEach(([name, cnt]) => alerts.push({ type: 'red', icon: '🔴', title: `Trabajador recurrente: ${name}`, desc: `Presenta ${cnt} eventos registrados. Se recomienda evaluación de puesto y capacitación.` }));
-    countBy(data, 5).filter(p => p[1] === 2).forEach(([name]) => alerts.push({ type: 'blue', icon: '🔵', title: `2 eventos: ${name}`, desc: 'Trabajador con 2 eventos registrados. Monitoreo recomendado.' }));
+    if (byCity.length > 1 && data.length > 0 && (byCity[0][1] / data.length) * 100 > 70) {
+      alerts.push({
+        type: 'yellow', icon: 'alerta',
+        title: 'Concentración en ' + byCity[0][0],
+        desc: 'El ' + ((byCity[0][1] / data.length) * 100).toFixed(0) + '% de los eventos ocurrieron en ' + byCity[0][0] + '.'
+      });
+    }
+
+    countBy(data, 5).filter(p => p[1] >= 3).forEach(([name, cnt]) => {
+      alerts.push({
+        type: 'red', icon: 'alerta',
+        title: 'Trabajador recurrente: ' + name,
+        desc: 'Presenta ' + cnt + ' eventos registrados. Se recomienda evaluación de puesto y capacitación.'
+      });
+    });
+
+    // 📦1241 — Los "2 eventos" se topan: quince nombres uno debajo del otro
+    // tapaban los hallazgos que sí importan. Se muestran los cinco
+    // primeros y el resto queda resumido en una línea.
+    const dosEventos = countBy(data, 5).filter(p => p[1] === 2);
+    dosEventos.slice(0, 5).forEach(([name]) => {
+      alerts.push({
+        type: 'blue', icon: 'info',
+        title: '2 eventos: ' + name,
+        desc: 'Trabajador con 2 eventos registrados. Monitoreo recomendado.'
+      });
+    });
+    if (dosEventos.length > 5) {
+      alerts.push({
+        type: 'blue', icon: 'info',
+        title: '+' + (dosEventos.length - 5) + ' trabajadores con 2 eventos',
+        desc: 'Varios trabajadores registran 2 eventos cada uno: conviene revisar la curva del ausentismo.'
+      });
+    }
+
     const byInjury = countBy(data, 12);
-    if (byInjury[0] && byInjury[0][1] >= 10) alerts.push({ type: 'yellow', icon: '🟡', title: 'Parte del cuerpo más afectada', desc: `"${byInjury[0][0]}" concentra ${byInjury[0][1]} eventos (${((byInjury[0][1] / data.length) * 100).toFixed(0)}%).` });
-    if (!alerts.length) alerts.push({ type: 'blue', icon: '🔵', title: 'Sin alertas críticas', desc: 'No se detectaron patrones de riesgo significativos en el periodo seleccionado.' });
+    if (byInjury[0] && byInjury[0][1] >= 10) {
+      alerts.push({
+        type: 'yellow', icon: 'alerta',
+        title: 'Parte del cuerpo más afectada',
+        desc: '"' + byInjury[0][0] + '" concentra ' + byInjury[0][1] + ' eventos (' +
+          ((byInjury[0][1] / data.length) * 100).toFixed(0) + '%).'
+      });
+    }
+
+    if (!alerts.length) {
+      alerts.push({
+        type: 'blue', icon: 'info',
+        title: 'Sin alertas críticas',
+        desc: 'No se detectaron patrones de riesgo significativos en el periodo seleccionado.'
+      });
+    }
+
     const el = document.getElementById('kAlertList');
     if (el) el.innerHTML = alerts.map(a => `
       <div class="kair-s323-alert-item kair-s323-alert-${a.type}">
-        <span class="k-alert-icon">${a.icon}</span>
+        <span class="k-alert-icon" aria-hidden="true">${_iconoAlerta(a.icon)}</span>
         <div class="k-alert-content">
           <div class="k-alert-title">${a.title}</div>
           <div class="k-alert-desc">${a.desc}</div>
@@ -830,85 +1169,180 @@
     `).join('');
   }
 
-  const CHART_COLORS = ['#2057b8','#1bb888','#e7a224','#da5563','#3f7fbf','#6d5bb8','#e08a2e','#2fbfa0','#c0506a','#5b6bd6'];
+  /**
+   * 📦 1241/1242 — LAS GRÁFICAS.
+   *
+   * Lo que estaba mal (medido contra el código):
+   * · Los colores de las SERIES estaban escritos a mano (#2057b8, #1bb888,
+   *   #e7a224, #da5563...). El módulo sí se remapeaba al tema oscuro, pero
+   *   las series no: con el tema oscuro quedaban barras oscuras sobre fondo
+   *   oscuro. Ahora el color sale de los tokens de la hoja de estilos.
+   * · "Distribución por Severidad" pintaba el ESTADO (índice 10: Cerrado /
+   *   Abierto) con el título de severidad: el índice de la severidad es el 9.
+   * · El color de cada severidad era POR POSICIÓN; ahora es SEMÁNTICO.
+   * · "Distribución Mensual" tenía umbrales ABSOLUTOS (10 y 6): con los datos
+   *   reales (pocos eventos por mes) ninguna barra se resaltaba nunca. Ahora
+   *   el umbral es RELATIVO al promedio del periodo.
+   *
+   * 📦 1242 — El lenguaje visual es el de Gestión Humana: la card es PLANA
+   * (borde, sin sombra), los donuts llevan la LEYENDA AL LADO (HTML, con los
+   * MISMOS colores que la figura) y las barras salen con los ejes y la rejilla
+   * del tema.
+   */
+  /**
+   * 📦 1242 — LAS OPCIONES DE LAS BARRAS.
+   * La rejilla y los ejes salen de los tokens del módulo (se ven igual de
+   * bien en claro y en oscuro) y las barras quedan con las puntas
+   * redondeadas. Una función y no un objeto compartido: Chart.js guarda
+   * referencias del config y dos gráficas con el MISMO objeto se pisan.
+   */
+  function _opcionesBarra(horizontal, pal) {
+    const ticks = { color: pal.muted };
+    const grid = { color: tok('--k-border-light', '#eef0f1') };
+    const escalas = horizontal ? {
+      x: { beginAtZero: true, grid: grid, border: { display: false }, ticks: Object.assign({ stepSize: 1 }, ticks) },
+      y: { grid: { display: false }, border: { display: false }, ticks: ticks }
+    } : {
+      x: { grid: { display: false }, border: { display: false }, ticks: ticks },
+      y: { beginAtZero: true, grid: grid, border: { display: false }, ticks: Object.assign({ stepSize: 1 }, ticks) }
+    };
+    return {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: escalas
+    };
+  }
+
+  /**
+   * 📦 1242 — LA LEYENDA AL LADO del donut (como el Dashboard de Gestión
+   * Humana): el nombre y el valor se leen sin saltar la mirada al gráfico.
+   * Los colores son los MISMOS que se pintaron en la figura (salen de los
+   * tokens), así que la leyenda nunca se contradice con el gráfico.
+   */
+  function _pintarLeyenda(id, items) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.innerHTML = (items || []).map(function (it) {
+      return '<li><span class="k-swatch" style="background:' + it.color + '"></span>' +
+        '<span class="k-legend-name">' + escHtml(it.label) + '</span>' +
+        '<span class="k-legend-value">' + it.value + '</span></li>';
+    }).join('');
+  }
 
   function renderCharts(data) {
     destroyCharts();
 
-    // Colores de ejes/leyenda/rejilla según el tema (claro / oscuro).
-    // Chart.js usa estos defaults globales para ticks, leyenda y grid.
-    const _isDark = (document.documentElement.getAttribute('data-theme') || '').indexOf('dark') === 0;
-    Chart.defaults.color = _isDark ? '#98a6bf' : '#748096';
-    Chart.defaults.borderColor = _isDark ? 'rgba(255,255,255,0.08)' : 'rgba(20,33,61,0.08)';
+    // Los ejes/leyenda/rejilla siguen el tema: salen de los tokens del módulo.
+    Chart.defaults.color = tok('--k-text-muted', '#748096');
+    Chart.defaults.borderColor = tok('--k-border', 'rgba(20,33,61,0.08)');
     Chart.defaults.font.family = "'DM Sans', system-ui, -apple-system, sans-serif";
+
+    const pal = palette();
+    const paletaSerie = [pal.primary, pal.success, pal.warning, pal.info, pal.purple, pal.danger];
 
     const byYear = countBy(data, 0).sort((a, b) => a[0] - b[0]);
     const avgYear = data.length / Math.max(byYear.length, 1);
     dashCharts.push(new Chart(document.getElementById('kChartByYear'), {
       type: 'bar',
-      data: { labels: byYear.map(y => y[0]), datasets: [{ label: 'Eventos', data: byYear.map(y => y[1]), backgroundColor: '#2057b8', borderRadius: 4 }] },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } },
+      data: { labels: byYear.map(y => y[0]), datasets: [{ label: 'Eventos', data: byYear.map(y => y[1]), backgroundColor: pal.primary, borderRadius: 6, borderSkipped: false, maxBarThickness: 48 }] },
+      options: _opcionesBarra(false, pal),
       plugins: [{ id: 'avgLine', afterDatasetsDraw(chart) {
         const { ctx, chartArea: { left, right }, scales: { y } } = chart;
         const yPos = y.getPixelForValue(avgYear);
-        ctx.save(); ctx.setLineDash([6, 4]); ctx.strokeStyle = '#da5563'; ctx.lineWidth = 1.5;
+        ctx.save(); ctx.setLineDash([6, 4]); ctx.strokeStyle = pal.danger; ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.moveTo(left, yPos); ctx.lineTo(right, yPos); ctx.stroke();
-        ctx.fillStyle = '#da5563'; ctx.font = '11px DM Sans'; ctx.textAlign = 'right';
+        ctx.fillStyle = pal.danger; ctx.font = '11px DM Sans'; ctx.textAlign = 'right';
         ctx.fillText(`Prom: ${avgYear.toFixed(1)}`, right, yPos - 5); ctx.restore();
       }}]
     }));
 
-    const bySev = countBy(data, 10);
+    // 📦1241 — La severidad es el índice 9 (el 10 es "Estado": Cerrado/Abierto).
+    // 📦1242 — El donut lleva la leyenda AL LADO (HTML), no la de Chart.js.
+    const bySev = countBy(data, 9);
+    const coloresSev = bySev.map(s => colorSeveridad(s[0], pal));
     dashCharts.push(new Chart(document.getElementById('kChartSeveridad'), {
       type: 'doughnut',
-      data: { labels: bySev.map(s => s[0]), datasets: [{ data: bySev.map(s => s[1]), backgroundColor: ['#1bb888','#e7a224','#3f7fbf','#da5563','#6d5bb8'] }] },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { padding: 12, usePointStyle: true, font: { size: 11 } } } } }
+      data: { labels: bySev.map(s => s[0]), datasets: [{ data: bySev.map(s => s[1]), backgroundColor: coloresSev, borderWidth: 0, hoverOffset: 6 }] },
+      options: {
+        responsive: true, maintainAspectRatio: false, cutout: '62%',
+        plugins: { legend: { display: false } }
+      }
     }));
+    _pintarLeyenda('kChartSeveridadLegend', bySev.map((s, i) => ({ label: s[0], value: s[1], color: coloresSev[i] })));
 
+    // 📦1241 — El umbral es RELATIVO: en rojo el mes que llega a 1,5× el
+    // promedio, en ámbar el que lo supera. Con umbrales absolutos (10 y 6)
+    // ninguna barra se resaltaba nunca con los datos reales.
     const monthCounts = MONTHS.map(m => data.filter(r => r[2] === m).length);
+    const avgMes = data.length / 12;
+    const coloresMes = monthCounts.map(c => {
+      if (!avgMes || c <= 0) return pal.primary;
+      if (c >= avgMes * 1.5) return pal.danger;
+      if (c > avgMes) return pal.warning;
+      return pal.primary;
+    });
     dashCharts.push(new Chart(document.getElementById('kChartMensual'), {
       type: 'bar',
-      data: { labels: MONTH_SHORT, datasets: [{ label: 'Eventos', data: monthCounts, backgroundColor: monthCounts.map(c => c >= 10 ? '#da5563' : c >= 6 ? '#e7a224' : '#2057b8'), borderRadius: 4 }] },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+      data: { labels: MONTH_SHORT, datasets: [{ label: 'Eventos', data: monthCounts, backgroundColor: coloresMes, borderRadius: 6, borderSkipped: false, maxBarThickness: 48 }] },
+      options: _opcionesBarra(false, pal)
     }));
+    const nota = document.getElementById('kChartMensualNote');
+    if (nota) {
+      nota.textContent = avgMes > 0
+        ? 'En rojo los meses con 1,5× el promedio (' + avgMes.toFixed(1) + ' eventos/mes) y en ámbar los que lo superan.'
+        : 'Sin eventos en el periodo seleccionado.';
+    }
 
     const byParte = countBy(data, 12).slice(0, 8);
     dashCharts.push(new Chart(document.getElementById('kChartParteCuerpo'), {
       type: 'bar',
-      data: { labels: byParte.map(p => p[0]), datasets: [{ label: 'Eventos', data: byParte.map(p => p[1]), backgroundColor: '#3f7fbf', borderRadius: 4 }] },
-      options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+      data: { labels: byParte.map(p => p[0]), datasets: [{ label: 'Eventos', data: byParte.map(p => p[1]), backgroundColor: pal.info, borderRadius: 6, borderSkipped: false, maxBarThickness: 28 }] },
+      options: _opcionesBarra(true, pal)
     }));
 
     const byMec = countBy(data, 13);
     dashCharts.push(new Chart(document.getElementById('kChartMecanismo'), {
       type: 'bar',
-      data: { labels: byMec.map(m => m[0].length > 35 ? m[0].substring(0, 35) + '…' : m[0]), datasets: [{ label: 'Eventos', data: byMec.map(m => m[1]), backgroundColor: '#1bb888', borderRadius: 4 }] },
-      options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+      data: { labels: byMec.map(m => m[0].length > 35 ? m[0].substring(0, 35) + '…' : m[0]), datasets: [{ label: 'Eventos', data: byMec.map(m => m[1]), backgroundColor: pal.success, borderRadius: 6, borderSkipped: false, maxBarThickness: 28 }] },
+      options: _opcionesBarra(true, pal)
     }));
 
     const byLugar = countBy(data, 14);
     dashCharts.push(new Chart(document.getElementById('kChartLugar'), {
       type: 'bar',
-      data: { labels: byLugar.map(l => l[0]), datasets: [{ label: 'Eventos', data: byLugar.map(l => l[1]), backgroundColor: '#6d5bb8', borderRadius: 4 }] },
-      options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+      data: { labels: byLugar.map(l => l[0]), datasets: [{ label: 'Eventos', data: byLugar.map(l => l[1]), backgroundColor: pal.purple, borderRadius: 6, borderSkipped: false, maxBarThickness: 28 }] },
+      options: _opcionesBarra(true, pal)
     }));
 
     const years = [...new Set(data.map(r => r[0]))].sort();
     dashCharts.push(new Chart(document.getElementById('kChartTipoAnio'), {
       type: 'bar',
       data: { labels: years, datasets: [
-        { label: 'Deportivo', data: years.map(y => data.filter(r => r[0] === y && r[8] === 'Deportivo').length), backgroundColor: '#e08a2e', borderRadius: 4 },
-        { label: 'Propios del trabajo', data: years.map(y => data.filter(r => r[0] === y && r[8] === 'Propios del trabajo').length), backgroundColor: '#2057b8', borderRadius: 4 },
+        { label: 'Deportivo', data: years.map(y => data.filter(r => r[0] === y && r[8] === 'Deportivo').length), backgroundColor: pal.warning, borderRadius: 6, borderSkipped: false, maxBarThickness: 48 },
+        { label: 'Propios del trabajo', data: years.map(y => data.filter(r => r[0] === y && r[8] === 'Propios del trabajo').length), backgroundColor: pal.primary, borderRadius: 6, borderSkipped: false, maxBarThickness: 48 },
       ]},
-      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, font: { size: 11 } } } }, scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true, ticks: { stepSize: 1 } } } }
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, padding: 14, color: pal.muted, font: { size: 11 } } } },
+        scales: {
+          x: { stacked: true, grid: { display: false }, border: { display: false }, ticks: { color: pal.muted } },
+          y: { stacked: true, beginAtZero: true, grid: { color: tok('--k-border-light', '#eef0f1') }, border: { display: false }, ticks: { color: pal.muted, stepSize: 1 } }
+        }
+      }
     }));
 
     const byLesion = countBy(data, 16).filter(l => l[0] !== 'Sin Definir');
+    const coloresLesion = byLesion.map((l, i) => paletaSerie[i % paletaSerie.length]);
     dashCharts.push(new Chart(document.getElementById('kChartTipoLesion'), {
       type: 'doughnut',
-      data: { labels: byLesion.map(l => l[0]), datasets: [{ data: byLesion.map(l => l[1]), backgroundColor: CHART_COLORS.slice(0, byLesion.length) }] },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { padding: 10, usePointStyle: true, font: { size: 10 } } } } }
+      data: { labels: byLesion.map(l => l[0]), datasets: [{ data: byLesion.map(l => l[1]), backgroundColor: coloresLesion, borderWidth: 0, hoverOffset: 6 }] },
+      options: {
+        responsive: true, maintainAspectRatio: false, cutout: '62%',
+        plugins: { legend: { display: false } }
+      }
     }));
+    _pintarLeyenda('kChartTipoLesionLegend', byLesion.map((l, i) => ({ label: l[0], value: l[1], color: coloresLesion[i] })));
 
   }
 
@@ -998,6 +1432,7 @@
    * solo mostraba el nombre del archivo: ahora se muestra la ruta completa y
    * hay un botón para abrir la carpeta.
    */
+
   function pintarFuente() {
     const fuente = document.getElementById('kFuenteArchivo');
     const abrir = document.getElementById('kFuenteAbrirBtn');
@@ -1380,21 +1815,6 @@
     const printBtn = document.getElementById('kBtnPrintDash');
     if (printBtn) printBtn.addEventListener('click', () => window.print());
 
-    const sampleBtn = document.getElementById('kBtnLoadSample');
-    if (sampleBtn) sampleBtn.addEventListener('click', () => {
-      DATA = SAMPLE_DATA.slice();
-      moduleState.isEmpty = false;
-      moduleState.usingSampleData = true;
-      const empty = document.getElementById('kEmptyState');
-      const content = document.getElementById('kDataContent');
-      if (empty) empty.style.display = 'none';
-      if (content) content.style.display = 'block';
-      populateTableFilters();
-      renderTable();
-      updateTabBadges();
-      populateDashFilters();
-    });
-
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape') closeModal();
       if ((e.ctrlKey || e.metaKey) && e.key === 'p') {
@@ -1420,7 +1840,6 @@
     refresh: cargarDatosEmpresa,
     getCount: () => DATA.length,
     getCompany: () => moduleState.companyName,
-    isUsingSampleData: () => moduleState.usingSampleData,
     isEmpty: () => moduleState.isEmpty,
   };
 

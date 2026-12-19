@@ -108,8 +108,7 @@
         <line x1="9" y1="15" x2="15" y2="15"/>
       </svg>
       <h3 id="kEmptyTitle">No hay registros</h3>
-      <p id="kEmptyDesc">No se encontró el archivo de Registro Estadístico en la carpeta 3.2.3 de esta empresa.</p>
-      <button class="k-btn-sample" id="kBtnLoadSample">Cargar datos de muestra</button>
+      <p id="kEmptyDesc">No se encontró el archivo de Registro Estadístico en la carpeta 3.2.3 de esta empresa. Conecta con la ARL y descarga el Excel de accidentes.</p>
     </div>
 
     <!-- Contenido principal (oculto hasta que carguen datos) -->
@@ -178,7 +177,7 @@
         <select id="kDashCiudad"><option value="Todos">Todas</option></select>
       </div>
       <div class="k-filter-group">
-        <label>Tipo Evento</label>
+        <label title="Accidente de trabajo (AT) o enfermedad laboral (EL)">Evento</label>
         <select id="kDashTipoEvento">
           <option value="Todos">Todos</option>
           <option value="At">Accidente de Trabajo</option>
@@ -208,25 +207,58 @@
       </div>
     </div>
 
-    <!-- B. KPI Cards -->
+    <!-- B. KPI Cards (cards v2: el lenguaje de Gestión Humana) -->
     <div class="kair-s323-kpi-grid" id="kKpiGrid"></div>
 
     <!-- C. SG-SST Indicators -->
     <div class="kair-s323-card">
       <div class="kair-s323-card-header">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
-        Indicadores SG-SST (Índices de Gestión en Seguridad y Salud en el Trabajo)
+        <span class="kair-s323-card-icon kair-s323-card-icon--primary" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+        </span>
+        <div class="kair-s323-card-head-text">
+          <h3>Indicadores SG-SST</h3>
+          <p>Índices de gestión en seguridad y salud en el trabajo · la base de cálculo se ve debajo</p>
+        </div>
       </div>
       <div class="kair-s323-card-body">
         <div class="kair-s323-sgsst-grid" id="kSgsstGrid"></div>
+        <!-- 📦 1241 — La base de los índices SG-SST. Se VE siempre (es lo que
+             separa un índice medido de uno inventado) y se AJUSTA en línea,
+             solo cuando el owner lo pide. -->
+        <div class="kair-s323-sgsst-base" id="kSgsstBase">
+          <div class="k-sgsst-base-info">
+            <p class="k-sgsst-base-text" id="kSgsstBaseText">—</p>
+            <button class="k-sgsst-base-toggle" id="kSgsstBaseToggle" type="button">Ajustar base</button>
+          </div>
+          <div class="k-sgsst-base-editor" id="kSgsstBaseEditor">
+            <div class="k-sgsst-base-field">
+              <label for="kSgsstTrabajadores">Trabajadores expuestos</label>
+              <input type="number" id="kSgsstTrabajadores" min="1" step="1" inputmode="numeric">
+            </div>
+            <div class="k-sgsst-base-field">
+              <label for="kSgsstHoras">H-H por trabajador al año</label>
+              <input type="number" id="kSgsstHoras" min="1" step="1" inputmode="numeric">
+            </div>
+            <div class="k-sgsst-base-actions">
+              <button class="k-sgsst-base-btn k-sgsst-base-btn--primary" id="kSgsstBaseGuardar" type="button">Aplicar</button>
+              <button class="k-sgsst-base-btn" id="kSgsstBaseCancelar" type="button">Cancelar</button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
     <!-- D. Alert Panel -->
     <div class="kair-s323-card">
       <div class="kair-s323-card-header">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-        Panel de Alertas — Hallazgos Automáticos
+        <span class="kair-s323-card-icon kair-s323-card-icon--warning" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        </span>
+        <div class="kair-s323-card-head-text">
+          <h3>Panel de Alertas</h3>
+          <p>Hallazgos automáticos sobre los datos del período seleccionado</p>
+        </div>
       </div>
       <div class="kair-s323-card-body">
         <div class="kair-s323-alert-list" id="kAlertList"></div>
@@ -236,36 +268,110 @@
     <!-- E. Charts Grid -->
     <div class="kair-s323-charts-grid" id="kChartsGrid">
       <div class="kair-s323-card">
-        <div class="kair-s323-card-header">Eventos por Año</div>
+        <div class="kair-s323-card-header">
+          <span class="kair-s323-card-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/></svg>
+          </span>
+          <div class="kair-s323-card-head-text">
+            <h3>Eventos por Año</h3>
+            <p>Cuántos eventos se registraron cada año</p>
+          </div>
+        </div>
         <div class="kair-s323-card-body"><div class="kair-s323-chart-container"><canvas id="kChartByYear"></canvas></div></div>
       </div>
       <div class="kair-s323-card">
-        <div class="kair-s323-card-header">Distribución por Severidad</div>
-        <div class="kair-s323-card-body"><div class="kair-s323-chart-container"><canvas id="kChartSeveridad"></canvas></div></div>
+        <div class="kair-s323-card-header">
+          <span class="kair-s323-card-icon kair-s323-card-icon--danger" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          </span>
+          <div class="kair-s323-card-head-text">
+            <h3>Distribución por Severidad</h3>
+            <p>Cómo se reparten los eventos según su severidad</p>
+          </div>
+        </div>
+        <div class="kair-s323-card-body">
+          <div class="kair-s323-chart-split">
+            <div class="kair-s323-chart-container"><canvas id="kChartSeveridad"></canvas></div>
+            <ul class="kair-s323-chart-legend" id="kChartSeveridadLegend"></ul>
+          </div>
+        </div>
       </div>
       <div class="kair-s323-card">
-        <div class="kair-s323-card-header">Distribución Mensual</div>
-        <div class="kair-s323-card-body"><div class="kair-s323-chart-container"><canvas id="kChartMensual"></canvas></div></div>
+        <div class="kair-s323-card-header">
+          <span class="kair-s323-card-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          </span>
+          <div class="kair-s323-card-head-text">
+            <h3>Distribución Mensual</h3>
+            <p>Eventos por mes · en rojo los que superan 1,5 veces el promedio</p>
+          </div>
+        </div>
+        <div class="kair-s323-card-body"><div class="kair-s323-chart-container"><canvas id="kChartMensual"></canvas></div><div class="kair-s323-chart-note" id="kChartMensualNote"></div></div>
       </div>
       <div class="kair-s323-card">
-        <div class="kair-s323-card-header">Parte del Cuerpo Afectada</div>
+        <div class="kair-s323-card-header">
+          <span class="kair-s323-card-icon kair-s323-card-icon--info" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          </span>
+          <div class="kair-s323-card-head-text">
+            <h3>Parte del Cuerpo Afectada</h3>
+            <p>Las partes del cuerpo con más eventos registrados</p>
+          </div>
+        </div>
         <div class="kair-s323-card-body"><div class="kair-s323-chart-container"><canvas id="kChartParteCuerpo"></canvas></div></div>
       </div>
       <div class="kair-s323-card">
-        <div class="kair-s323-card-header">Mecanismo del Evento</div>
+        <div class="kair-s323-card-header">
+          <span class="kair-s323-card-icon kair-s323-card-icon--success" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+          </span>
+          <div class="kair-s323-card-head-text">
+            <h3>Mecanismo del Evento</h3>
+            <p>Qué causa produce más eventos</p>
+          </div>
+        </div>
         <div class="kair-s323-card-body"><div class="kair-s323-chart-container"><canvas id="kChartMecanismo"></canvas></div></div>
       </div>
       <div class="kair-s323-card">
-        <div class="kair-s323-card-header">Lugar del Evento</div>
+        <div class="kair-s323-card-header">
+          <span class="kair-s323-card-icon kair-s323-card-icon--purple" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+          </span>
+          <div class="kair-s323-card-head-text">
+            <h3>Lugar del Evento</h3>
+            <p>Dónde ocurren más eventos</p>
+          </div>
+        </div>
         <div class="kair-s323-card-body"><div class="kair-s323-chart-container"><canvas id="kChartLugar"></canvas></div></div>
       </div>
       <div class="kair-s323-card">
-        <div class="kair-s323-card-header">Tipo de Evento por Año</div>
+        <div class="kair-s323-card-header">
+          <span class="kair-s323-card-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+          </span>
+          <div class="kair-s323-card-head-text">
+            <h3>Tipo de Evento por Año</h3>
+            <p>Deportivo frente a propios del trabajo, año por año</p>
+          </div>
+        </div>
         <div class="kair-s323-card-body"><div class="kair-s323-chart-container"><canvas id="kChartTipoAnio"></canvas></div></div>
       </div>
       <div class="kair-s323-card">
-        <div class="kair-s323-card-header">Tipo de Lesión</div>
-        <div class="kair-s323-card-body"><div class="kair-s323-chart-container"><canvas id="kChartTipoLesion"></canvas></div></div>
+        <div class="kair-s323-card-header">
+          <span class="kair-s323-card-icon kair-s323-card-icon--info" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          </span>
+          <div class="kair-s323-card-head-text">
+            <h3>Tipo de Lesión</h3>
+            <p>Las lesiones más frecuentes en el período</p>
+          </div>
+        </div>
+        <div class="kair-s323-card-body">
+          <div class="kair-s323-chart-split">
+            <div class="kair-s323-chart-container"><canvas id="kChartTipoLesion"></canvas></div>
+            <ul class="kair-s323-chart-legend" id="kChartTipoLesionLegend"></ul>
+          </div>
+        </div>
       </div>
 
     </div>
@@ -273,20 +379,41 @@
     <!-- F. Top 5 Tables -->
     <div class="kair-s323-top5-grid">
       <div class="kair-s323-card">
-        <div class="kair-s323-card-header">Top 5 Mecanismos Más Frecuentes</div>
+        <div class="kair-s323-card-header">
+          <span class="kair-s323-card-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+          </span>
+          <div class="kair-s323-card-head-text">
+            <h3>Top 5 Mecanismos</h3>
+            <p>Los mecanismos con más eventos registrados</p>
+          </div>
+        </div>
         <div class="kair-s323-card-body" id="kTop5Mecanismos"></div>
       </div>
       <div class="kair-s323-card">
-        <div class="kair-s323-card-header">Top 5 Lugares con Más Eventos</div>
+        <div class="kair-s323-card-header">
+          <span class="kair-s323-card-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+          </span>
+          <div class="kair-s323-card-head-text">
+            <h3>Top 5 Lugares</h3>
+            <p>Los lugares donde ocurren más eventos</p>
+          </div>
+        </div>
         <div class="kair-s323-card-body" id="kTop5Lugares"></div>
       </div>
     </div>
 
     <!-- G. Recommendations -->
-    <div class="kair-s323-card" style="border-left: 4px solid var(--k-primary);">
+    <div class="kair-s323-card">
       <div class="kair-s323-card-header">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-        Recomendaciones Generadas Automáticamente
+        <span class="kair-s323-card-icon kair-s323-card-icon--purple" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+        </span>
+        <div class="kair-s323-card-head-text">
+          <h3>Recomendaciones</h3>
+          <p>Generadas automáticamente a partir de los datos del período</p>
+        </div>
       </div>
       <div class="kair-s323-card-body">
         <ol class="kair-s323-recs-list" id="kRecsList"></ol>

@@ -19,7 +19,7 @@ module.exports = {
   ],
   features: [
     'Carga dinámica de datos vía IPC (empresa activa)',
-    'Fallback a datos de muestra si empresa sin datos',
+    'Sin datos de ejemplo: si la lectura del Excel falla la tabla queda vacia',
     'Chip de empresa activa en header',
     'Estados de carga, vacío y contenido (loading/empty/data)',
     'Tabla de datos con 19 columnas (sin Sexo, con Días IT)',

@@ -187,29 +187,66 @@
   display: block;
 }
 
-/* ---- Card ---- */
+/* ---- Card (plana: borde y SIN sombra, como el Dashboard de Gestión Humana) ---- */
 .kair-s323-card {
   background: var(--k-bg-card);
   border: 1px solid var(--k-border);
-  border-radius: var(--k-radius-card);
-  box-shadow: var(--k-shadow);
+  border-radius: var(--k-radius);
   margin-bottom: 20px;
   overflow: hidden;
 }
 .kair-s323-card-header {
-  padding: 14px 18px;
+  padding: 13px 18px;
   border-bottom: 1px solid var(--k-border-light);
-  font-family: var(--k-font-display);
-  font-weight: 700;
-  font-size: 0.92rem;
+  font-family: var(--k-font);
+  font-weight: 600;
+  font-size: 0.95rem;
   color: var(--k-text-dark);
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   background: var(--k-bg-card);
 }
-.kair-s323-card-header svg { width: 18px; height: 18px; color: var(--k-primary); }
-.kair-s323-card-body { padding: 18px; }
+/* El titulo con su bajada: el mismo head-text de las cards de Gestión Humana. */
+.kair-s323-card-head-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.kair-s323-card-head-text h3 {
+  margin: 0;
+  font: inherit;
+  color: inherit;
+}
+.kair-s323-card-head-text p {
+  margin: 0;
+  font-size: 0.7rem;
+  font-weight: 400;
+  color: var(--k-text-muted);
+}
+/* El icono del encabezado, en su cuadro de tono suave. */
+.kair-s323-card-icon {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: 9px;
+  background: var(--k-primary-light);
+  color: var(--k-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.kair-s323-card-icon svg { width: 16px; height: 16px; }
+
+/* 📦 1242 — El tono del icono del encabezado: cada card con el suyo. */
+.kair-s323-card-icon--primary { background: var(--k-primary-light); color: var(--k-primary); }
+.kair-s323-card-icon--success { background: var(--k-success-light); color: var(--k-success); }
+.kair-s323-card-icon--warning { background: var(--k-warning-light); color: #a06d10; }
+.kair-s323-card-icon--danger { background: var(--k-danger-light); color: var(--k-danger); }
+.kair-s323-card-icon--info { background: var(--k-info-light); color: var(--k-info); }
+.kair-s323-card-icon--purple { background: var(--k-purple-light); color: var(--k-purple); }
+.kair-s323-card-body { padding: 16px 18px 18px; }
 
 /* ---- Toolbar (search + filters) ---- */
 .kair-s323-toolbar {
@@ -436,11 +473,10 @@
 /* ---- KPI Grid ---- */
 .kair-s323-kpi-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: clamp(8px, 1vw, 14px);
   margin-bottom: 20px;
 }
-@media (max-width: 1200px) { .kair-s323-kpi-grid { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 600px) { .kair-s323-kpi-grid { grid-template-columns: 1fr; } }
 
 @media (max-width: 720px) {
@@ -448,57 +484,117 @@
   .kair-s323-company { display: none; }
 }
 
-.kair-s323-kpi-card {
-  background: var(--k-bg-card);
+/* ---- 📦 1241 · LAS CARDS v2 (card dentro de card) ----
+   Es el lenguaje de Gestión Humana (cards v2): la EXTERNA toma el tono suave y
+   envuelve a la INTERNA (la superficie clara). El TONO lo pone el DATO —el chip
+   y la curva—, no la tarjeta: asi la tarjeta no grita y el chip dice lo que
+   importa del dato. */
+.kair-s323-metric {
+  --k-m-gap: clamp(8px, .85vw, 11px);
+  --k-m-pad-x: clamp(15px, 1.6vw, 18px);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: var(--k-m-gap) var(--k-m-gap) 0;
+  background: var(--k-bg-app);
   border: 1px solid var(--k-border);
   border-radius: var(--k-radius-card);
-  padding: 18px;
-  box-shadow: var(--k-shadow);
-  transition: var(--k-transition);
-  position: relative;
   overflow: hidden;
+  width: 100%;
+  text-align: left;
+  transition: transform var(--k-transition);
 }
-.kair-s323-kpi-card:hover { box-shadow: var(--k-shadow-md); transform: translateY(-1px); }
-.kair-s323-kpi-card .k-kpi-label {
-  font-size: 0.78rem;
+.kair-s323-metric:hover { transform: translateY(-1px); }
+/* La INTERNA: la superficie clara. */
+.kair-s323-metric__inner {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--k-bg-card);
+  border: 1px solid var(--k-border);
+  border-radius: calc(var(--k-radius-card) - 6px);
+  padding: clamp(14px, 1.5vw, 18px) var(--k-m-pad-x) clamp(12px, 1.3vw, 15px);
+}
+.kair-s323-metric__label {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
   color: var(--k-text-muted);
-  font-weight: 500;
-  margin-bottom: 6px;
+}
+.kair-s323-metric__top {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 10px;
+  margin-top: 8px;
 }
-.kair-s323-kpi-card .k-kpi-label svg { width: 16px; height: 16px; }
-.kair-s323-kpi-card .k-kpi-value {
-  font-size: 1.7rem;
+.kair-s323-metric__value {
+  font-size: 1.55rem;
   font-weight: 700;
   color: var(--k-text-dark);
-  line-height: 1.2;
+  line-height: 1.15;
 }
-.kair-s323-kpi-card .k-kpi-sub {
-  font-size: 0.78rem;
+/* Los índices SG-SST: la cifra manda. */
+.kair-s323-metric--lg .kair-s323-metric__value { font-size: 1.95rem; }
+/* El chip: dice el dato. El tono lo pone el DATO, no la tarjeta. */
+.kair-s323-metric__chip {
+  margin-left: auto;
+  font: 700 11px/1 var(--k-font);
+  letter-spacing: .2px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  background: var(--k-primary-light);
+  color: var(--k-primary);
+}
+.kair-s323-metric__sub {
+  margin: 6px 0 0;
+  font-size: 11.5px;
+  line-height: 1.4;
   color: var(--k-text-muted);
-  margin-top: 4px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
 }
-.kair-s323-kpi-card .k-kpi-trend-up { color: var(--k-danger); }
-.kair-s323-kpi-card .k-kpi-trend-down { color: var(--k-success); }
-.kair-s323-kpi-card .k-kpi-trend-neutral { color: var(--k-text-muted); }
-.kair-s323-kpi-card .k-kpi-accent-bar {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
+/* La curva: se pega al fondo de la interna (las 8 quedan a la misma altura). */
+.kair-s323-metric__spark {
+  margin-top: auto;
+  padding-top: 12px;
+  color: var(--k-m-curva, var(--k-primary));
 }
-.kair-s323-kpi-accent-primary { background: var(--k-primary); }
-.kair-s323-kpi-accent-success { background: var(--k-success); }
-.kair-s323-kpi-accent-warning { background: var(--k-warning); }
-.kair-s323-kpi-accent-danger { background: var(--k-danger); }
-.kair-s323-kpi-accent-info { background: var(--k-info); }
-.kair-s323-kpi-accent-purple { background: var(--k-purple); }
+.kair-s323-metric__spark__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.kair-s323-metric__spark__area { fill-opacity: 1; }
+.kair-s323-metric__spark__line { stroke-linecap: round; stroke-linejoin: round; }
+.kair-s323-metric__spark__guide { stroke-dasharray: 2 3; }
+.kair-s323-metric__spark__halo { opacity: .16; }
+.kair-s323-metric__spark__dot { opacity: 1; }
+
+/* La curva tiene su PROPIO tono (la identidad de la card, como en Gestión
+   Humana); el del chip lo pone el DATO (la tendencia). */
+.kair-s323-metric--curva-primary { --k-m-curva: var(--k-primary); }
+.kair-s323-metric--curva-success { --k-m-curva: var(--k-success); }
+.kair-s323-metric--curva-warning { --k-m-curva: var(--k-warning); }
+.kair-s323-metric--curva-danger { --k-m-curva: var(--k-danger); }
+.kair-s323-metric--curva-info { --k-m-curva: var(--k-info); }
+.kair-s323-metric--curva-purple { --k-m-curva: var(--k-purple); }
+.kair-s323-metric--curva-slate { --k-m-curva: var(--k-text-muted); }
+
+/* Los seis tonos (el chip y la curva; la tarjeta es la misma). */
+.kair-s323-metric--primary .kair-s323-metric__chip { background: var(--k-primary-light); color: var(--k-primary); }
+.kair-s323-metric--success .kair-s323-metric__chip { background: var(--k-success-light); color: var(--k-success); }
+.kair-s323-metric--warning .kair-s323-metric__chip { background: var(--k-warning-light); color: #a06d10; }
+.kair-s323-metric--danger .kair-s323-metric__chip { background: var(--k-danger-light); color: var(--k-danger); }
+.kair-s323-metric--info .kair-s323-metric__chip { background: var(--k-info-light); color: var(--k-info); }
+.kair-s323-metric--purple .kair-s323-metric__chip { background: var(--k-purple-light); color: var(--k-purple); }
+.kair-s323-metric--slate .kair-s323-metric__chip {
+  background: color-mix(in srgb, var(--k-text-muted) 14%, transparent);
+  color: var(--k-text-muted);
+}
 
 /* ---- SG-SST Indicators ---- */
 .kair-s323-sgsst-grid {
@@ -508,87 +604,228 @@
 }
 @media (max-width: 900px) { .kair-s323-sgsst-grid { grid-template-columns: 1fr; } }
 
-.kair-s323-sgsst-item {
-  padding: 18px;
-  border-radius: var(--k-radius);
-  border: 1px solid var(--k-border);
-  text-align: center;
-  position: relative;
-}
-.kair-s323-sgsst-item .k-sgsst-label {
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--k-text-dark);
-  margin-bottom: 8px;
-}
-.kair-s323-sgsst-item .k-sgsst-value {
-  font-size: 2rem;
-  font-weight: 700;
-  line-height: 1.2;
-}
-.kair-s323-sgsst-item .k-sgsst-formula {
-  font-size: 0.72rem;
-  color: var(--k-text-muted);
-  margin-top: 6px;
-  font-style: italic;
-}
-.kair-s323-sgsst-item .k-sgsst-status {
-  display: inline-block;
-  margin-top: 8px;
-  padding: 3px 12px;
-  border-radius: 999px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  background: color-mix(in srgb, currentColor 12%, transparent);
-}
-.kair-s323-sgsst-green { color: var(--k-success); }
-.kair-s323-sgsst-yellow { color: #b07c1a; }
-.kair-s323-sgsst-red { color: var(--k-danger); }
+/* Los tres indices se pintan con las metric cards (mismo lenguaje que las
+   KPI): el valor manda y el estado va en el chip. */
 
-/* ---- Alert Panel ---- */
-.kair-s323-alert-list { display: flex; flex-direction: column; gap: 10px; }
+/* ---- Panel de Alertas (fila plana + icono en su cuadro de tono) ---- */
+.kair-s323-alert-list { display: flex; flex-direction: column; gap: 8px; }
 .kair-s323-alert-item {
   display: flex;
   gap: 12px;
   padding: 12px 14px;
   border-radius: var(--k-radius);
-  border-left: 4px solid;
-  background: var(--k-bg-card);
   border: 1px solid var(--k-border);
+  border-left: 3px solid var(--k-border);
+  background: var(--k-bg-card);
   align-items: flex-start;
+  transition: var(--k-transition);
 }
-.kair-s323-alert-item .k-alert-icon { font-size: 1.2rem; flex-shrink: 0; margin-top: 2px; }
-.kair-s323-alert-item .k-alert-content { flex: 1; }
-.kair-s323-alert-item .k-alert-title { font-weight: 600; font-size: 0.85rem; margin-bottom: 3px; }
-.kair-s323-alert-item .k-alert-desc { font-size: 0.8rem; color: var(--k-text-muted); }
-.kair-s323-alert-red { border-left-color: var(--k-danger) !important; background: color-mix(in srgb, var(--k-danger) 6%, var(--k-bg-card)); }
-.kair-s323-alert-orange { border-left-color: #e08a2e !important; background: color-mix(in srgb, #e08a2e 6%, var(--k-bg-card)); }
-.kair-s323-alert-yellow { border-left-color: var(--k-warning) !important; background: color-mix(in srgb, var(--k-warning) 8%, var(--k-bg-card)); }
-.kair-s323-alert-blue { border-left-color: var(--k-info) !important; background: color-mix(in srgb, var(--k-info) 6%, var(--k-bg-card)); }
-.kair-s323-alert-red .k-alert-icon { color: var(--k-danger); }
-.kair-s323-alert-orange .k-alert-icon { color: #e08a2e; }
-.kair-s323-alert-yellow .k-alert-icon { color: var(--k-warning); }
-.kair-s323-alert-blue .k-alert-icon { color: var(--k-info); }
+.kair-s323-alert-item:hover { border-color: var(--k-primary); }
+/* El icono, en su cuadro de tono suave. */
+.kair-s323-alert-item .k-alert-icon {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  margin-top: 0;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--k-info-light);
+  color: var(--k-info);
+}
+.kair-s323-alert-item .k-alert-icon svg { display: block; width: 15px; height: 15px; }
+.kair-s323-alert-item .k-alert-content { flex: 1; min-width: 0; }
+.kair-s323-alert-item .k-alert-title {
+  font-weight: 600;
+  font-size: 0.85rem;
+  margin-bottom: 3px;
+  color: var(--k-text-dark);
+}
+.kair-s323-alert-item .k-alert-desc {
+  font-size: 0.8rem;
+  color: var(--k-text-muted);
+  line-height: 1.45;
+}
+.kair-s323-alert-red { border-left-color: var(--k-danger); }
+.kair-s323-alert-red .k-alert-icon { background: var(--k-danger-light); color: var(--k-danger); }
+.kair-s323-alert-yellow { border-left-color: var(--k-warning); }
+.kair-s323-alert-yellow .k-alert-icon { background: var(--k-warning-light); color: #a06d10; }
+.kair-s323-alert-blue { border-left-color: var(--k-info); }
+.kair-s323-alert-blue .k-alert-icon { background: var(--k-info-light); color: var(--k-info); }
 
 /* ---- Charts Grid ---- */
 .kair-s323-charts-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 20px;
+  gap: 16px;
   margin-bottom: 20px;
 }
 @media (max-width: 900px) { .kair-s323-charts-grid { grid-template-columns: 1fr; } }
-.kair-s323-charts-grid .kair-s323-chart-full {
-  grid-column: 1 / -1;
-}
+.kair-s323-charts-grid .kair-s323-chart-full { grid-column: 1 / -1; }
+/* 📦 1242 — Los items de los grids tienen que PODER encogerse: el canvas
+ * tiene un ancho intrínseco y, sin esto, inflaba la columna y el tablero se
+ * desbordaba en horizontal (el donut tapaba su leyenda). */
+.kair-s323-charts-grid > *,
+.kair-s323-chart-split > *,
+.kair-s323-kpi-grid > *,
+.kair-s323-sgsst-grid > *,
+.kair-s323-top5-grid > * { min-width: 0; }
 .kair-s323-chart-container {
   position: relative;
   width: 100%;
-  min-height: 300px;
+  min-width: 0;
+  height: 260px;
 }
 .kair-s323-chart-container canvas {
+  position: absolute;
+  inset: 0;
   width: 100% !important;
-  max-height: 350px;
+  height: 100% !important;
+}
+/* 📦 1241 · El donut con la leyenda AL LADO (como el Dashboard de Gestión
+   Humana): el nombre y el valor se leen sin saltar la mirada al grafico. */
+.kair-s323-chart-split {
+  display: grid;
+  grid-template-columns: 1fr 150px;
+  gap: 16px;
+  align-items: center;
+}
+@media (max-width: 520px) { .kair-s323-chart-split { grid-template-columns: 1fr; } }
+.kair-s323-chart-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.kair-s323-chart-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.75rem;
+  color: var(--k-text-dark);
+}
+.kair-s323-chart-legend .k-swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+.kair-s323-chart-legend .k-legend-value {
+  margin-left: auto;
+  font-weight: 700;
+}
+/* ---- 📦 1241 — LA BASE DE LOS ÍNDICES SG-SST (se ve y se ajusta) ---- */
+.kair-s323-sgsst-base {
+  margin-top: 14px;
+  border-top: 1px solid var(--k-border-light);
+  padding-top: 12px;
+}
+.kair-s323-sgsst-base .k-sgsst-base-info {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.kair-s323-sgsst-base .k-sgsst-base-text {
+  font-size: 0.76rem;
+  color: var(--k-text-muted);
+  line-height: 1.55;
+  flex: 1 1 340px;
+}
+.kair-s323-sgsst-base .k-sgsst-base-toggle {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--k-primary);
+  background: var(--k-primary-light);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: 5px 12px;
+  cursor: pointer;
+  transition: var(--k-transition);
+  white-space: nowrap;
+}
+.kair-s323-sgsst-base .k-sgsst-base-toggle:hover {
+  background: var(--k-primary-lighter);
+  border-color: var(--k-primary);
+}
+.kair-s323-sgsst-base .k-sgsst-base-editor {
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  transition: max-height var(--k-transition), opacity var(--k-transition);
+}
+.kair-s323-sgsst-base .k-sgsst-base-editor.is-open {
+  max-height: 240px;
+  opacity: 1;
+  margin-top: 12px;
+}
+.kair-s323-sgsst-base .k-sgsst-base-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 190px;
+}
+.kair-s323-sgsst-base .k-sgsst-base-field label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--k-text-light);
+}
+.kair-s323-sgsst-base .k-sgsst-base-field input {
+  border: 1px solid var(--k-border);
+  border-radius: var(--k-radius);
+  padding: 7px 10px;
+  font-size: 0.82rem;
+  color: var(--k-text-dark);
+  background: var(--k-bg-card);
+  transition: var(--k-transition);
+}
+.kair-s323-sgsst-base .k-sgsst-base-field input:focus {
+  outline: none;
+  border-color: var(--k-primary);
+  box-shadow: 0 0 0 3px var(--k-primary-light);
+}
+.kair-s323-sgsst-base .k-sgsst-base-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.kair-s323-sgsst-base .k-sgsst-base-btn {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--k-text-light);
+  background: var(--k-bg-card);
+  border: 1px solid var(--k-border);
+  border-radius: var(--k-radius);
+  padding: 7px 14px;
+  cursor: pointer;
+  transition: var(--k-transition);
+}
+.kair-s323-sgsst-base .k-sgsst-base-btn:hover {
+  border-color: var(--k-primary);
+  color: var(--k-primary);
+}
+.kair-s323-sgsst-base .k-sgsst-base-btn--primary {
+  background: var(--k-primary);
+  border-color: var(--k-primary);
+  color: #ffffff;
+}
+.kair-s323-sgsst-base .k-sgsst-base-btn--primary:hover {
+  background: var(--k-primary-hover);
+  border-color: var(--k-primary-hover);
+  color: #ffffff;
+}
+
+/* ---- 📦 1241 — NOTA DE LOS GRÁFICOS (qué significa el resaltado) ---- */
+.kair-s323-chart-note {
+  font-size: 0.72rem;
+  color: var(--k-text-muted);
+  text-align: center;
+  margin-top: 8px;
+  line-height: 1.45;
 }
 
 /* ---- Top 5 Tables ---- */
@@ -735,20 +972,6 @@
 .kair-s323-empty svg { opacity: 0.2; color: var(--k-text-muted); }
 .kair-s323-empty h3 { font-size: 1.05rem; font-weight: 600; color: var(--k-text-dark); margin-top: 4px; }
 .kair-s323-empty p { font-size: 0.87rem; max-width: 380px; line-height: 1.6; }
-.kair-s323 .k-btn-sample {
-  margin-top: 8px;
-  padding: 8px 22px;
-  border: 1px dashed var(--k-primary);
-  border-radius: var(--k-radius);
-  background: var(--k-primary-light);
-  color: var(--k-primary);
-  font-size: 0.85rem;
-  font-family: var(--k-font);
-  cursor: pointer;
-  transition: var(--k-transition);
-  font-weight: 500;
-}
-.kair-s323 .k-btn-sample:hover { background: var(--k-primary); color: var(--k-text-white); border-style: solid; }
 
 /* ---- Action Buttons ---- */
 .kair-s323 .k-action-btns {
@@ -956,7 +1179,6 @@
 [data-theme^="dark"] .kair-s323 .kair-s323-pagination .k-page-btn:hover:not(:disabled),
 [data-theme^="dark"] .kair-s323 .kair-s323-recs-list li::before,
 [data-theme^="dark"] .kair-s323 .k-btn-action:hover,
-[data-theme^="dark"] .kair-s323 .k-btn-sample:hover,
 [data-theme^="dark"] .kair-s323 .kair-s323-modal-close {
   background: #2f5fa8;
   border-color: #2f5fa8;
@@ -969,6 +1191,16 @@
 [data-theme^="dark"] .kair-s323 ::-webkit-scrollbar-thumb { background: #3a4a66; }
 [data-theme^="dark"] .kair-s323 ::-webkit-scrollbar-thumb:hover { background: #4a5c7d; }
 [data-theme^="dark"] .kair-s323 .kair-s323-empty svg { opacity: 0.35; }
+[data-theme^="dark"] .kair-s323 .kair-s323-alert-yellow .k-alert-icon { color: var(--k-warning); }
+[data-theme^="dark"] .kair-s323 .kair-s323-metric--warning .kair-s323-metric__chip { color: var(--k-warning); }
+[data-theme^="dark"] .kair-s323 .kair-s323-card-icon--warning { color: var(--k-warning); }
+[data-theme^="dark"] .kair-s323 .kair-s323-sgsst-yellow { color: var(--k-warning); }
+[data-theme^="dark"] .kair-s323 .kair-s323-sgsst-yellow { color: var(--k-warning); }
+[data-theme^="dark"] .kair-s323 .kair-s323-sgsst-base .k-sgsst-base-btn--primary {
+  background: #2f5fa8;
+  border-color: #2f5fa8;
+  color: #ffffff;
+}
 
 /* ---- 📦 1230 — ARL Colmena (estado, botón y modal) ---- */
 .kair-s323-arl-status {

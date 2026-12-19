@@ -30,6 +30,11 @@ const ROOT = path.join(__dirname, '..', '..');
 const F_JS = path.join(ROOT, 'modules', 'gestion-salud', 'registro-estadistico', 'registro-estadistico.js');
 const codigo = fs.readFileSync(F_JS, 'utf8');
 
+/* 📦 1244 — Los datos de prueba salen del FIXTURE (inventados): el
+ * módulo del 3.2.3 ya no lleva datos dentro (los 77 registros que tenía eran
+ * filas REALES del Excel del cliente). El caso necesita más de 50 filas. */
+const DATOS = require(path.join(ROOT, 'tests', 'registro-estadistico', 'fixtures', 'datos-demo-3-2-3.js'));
+
 /* ══════════════ DOM mínimo ══════════════ */
 
 class Nodo {
@@ -100,11 +105,14 @@ const sandbox = {
   clearTimeout: clearTimeout,
   innerWidth: 1100,
   innerHeight: 800,
-  currentCompany: '',
+  currentCompany: 'EMPRESA DEMO',
   localStorage: { getItem: () => null, setItem: () => {} },
   navigator: { userAgent: 'test' },
   electronAPI: {
     isMaximized: () => Promise.resolve(maximizadaSistema),
+    registroEstadisticoCargarDatos: function () {
+      return Promise.resolve({ success: true, data: DATOS, file: 'demo.xlsx', ruta: '/tmp/demo.xlsx' });
+    },
   },
   document: {
     getElementById: (id) => (desmontado ? null : nodo(id)),
@@ -132,8 +140,8 @@ function cargar() {
 }
 
 // El estado de la ventana llega por IPC (promesa) + debounce de 150ms.
-function esperar() {
-  return new Promise((resolve) => setTimeout(resolve, 260));
+function esperar(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms || 260));
 }
 
 function filas() {
@@ -174,7 +182,7 @@ function check(name, ok) { checks.push({ name: name, ok: !!ok }); }
 
   const total = totalRegistros();
   check('JS compila y carga sin errores', total > 0);
-  check('datos de muestra con más de 50 filas (si no, el caso no se puede probar)', total > 50);
+  check('datos de prueba con más de 50 filas (si no, el caso no se puede probar)', total > 50);
   check('ventana 1100px → 15 filas', filas() === 15);
   check('ventana 1100px → pie "Mostrando 1–15 de ' + total + '"', pie().indexOf('Mostrando 1–15 de ' + total) >= 0);
   check('quedó UNA sola escucha de resize', (winListeners.resize || []).length === 1);
@@ -254,6 +262,10 @@ function check(name, ok) { checks.push({ name: name, ok: !!ok }); }
 
   sandbox.innerWidth = 1100;
   cargar();                   // reapertura ANTES de que venza el temporizador viejo
+  // 📦 1244 — La lectura del Excel es ASÍ}NCRONA (viene por la API): la
+  // tabla se pinta cuando llega el dato. Antes llegaba de una, porque el
+  // módulo traía una muestra propia (síncrona) que ya no existe.
+  await esperar(40);
   const pieDeLaCargaNueva = pie();
   check('la reapertura en 1100px pinta 15 filas en la página 1', filas() === 15 &&
     pieDeLaCargaNueva.indexOf('Mostrando 1–15 de ' + total) >= 0);

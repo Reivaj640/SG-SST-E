@@ -60,7 +60,7 @@ const IDS = [
   'kCompanyName', 'kBtnBack', 'kTabBadgeDatos', 'kTabBadgeTablero',
   'kLoadingState', 'kEmptyState', 'kEmptyTitle', 'kEmptyDesc', 'kDataContent',
   'kSearchInput', 'kFilterAnio', 'kFilterSeveridad', 'kFilterEvento', 'kFilterCiudad',
-  'kBtnRefresh', 'kBtnExportCsv', 'kBtnLoadSample',
+  'kBtnRefresh', 'kBtnExportCsv',
   'kTableHead', 'kTableBody', 'kPagination',
   'kModalBackdrop', 'kModalGrid', 'kModalTitle', 'kModalClose',
   'kBtnPrintDash', 'kBtnClearFilters',
@@ -86,9 +86,11 @@ check('CSS: tipografía DM Sans + Manrope y radio de tarjeta 20px',
   /--k-radius-card: 20px;/.test(css));
 check('CSS: sin :root (los tokens viven en .kair-s323)',
   !/(^|\n)\s*:root\s*\{/.test(cssLimpio));
-check('CSS: las tarjetas usan el radio 20px (--k-radius-card)',
-  /\.kair-s323-card \{[^}]*border-radius: var\(--k-radius-card\);/.test(cssLimpio.replace(/\n/g, ' ')) &&
-  /\.kair-s323-kpi-card \{[^}]*border-radius: var\(--k-radius-card\);/.test(cssLimpio.replace(/\n/g, ' ')));
+const cardPlana = (cssLimpio.replace(/\n/g, ' ').match(/\.kair-s323-card \{[^}]*\}/) || [''])[0];
+check('CSS: la card es PLANA (radio 12px, sin sombra) y la card v2 de KPI usa el radio 20px',
+  /border-radius: var\(--k-radius\);/.test(cardPlana) &&
+  !/box-shadow/.test(cardPlana) &&
+  /\.kair-s323-metric \{[^}]*border-radius: var\(--k-radius-card\);/.test(cssLimpio.replace(/\n/g, ' ')));
 
 /* ══════════════ D. CSS — SIN FUGA A OTROS MÓDULOS ══════════════ */
 check('CSS: se eliminaron las reglas globales .k-section-card / .header-back-btn',
@@ -128,7 +130,7 @@ check('CSS: superficies con fondo azul usan un azul oscuro en modo oscuro (texto
   /background: #2f5fa8;/.test(css));
 check('CSS: chips y estados derivan el fondo con color-mix (sirven en claro y oscuro)',
   /\.kair-s323-badge \{[^}]*background: color-mix\(in srgb, currentColor 12%, transparent\);/.test(css.replace(/\n/g, ' ')) &&
-  /\.k-sgsst-status \{[^}]*background: color-mix\(in srgb, currentColor 12%, transparent\);/.test(css.replace(/\n/g, ' ')));
+  /\.kair-s323-metric--slate \.kair-s323-metric__chip \{[^}]*background: color-mix\(in srgb, var\(--k-text-muted\) 14%, transparent\);/.test(css.replace(/\n/g, ' ')));
 
 /* ══════════════ F. CSS — SIN HEX VIEJOS ══════════════ */
 const VIEJOS = ['#174ea6', '#28a745', '#ffc107', '#dc3545', '#17a2b8', '#6f42c1', '#dee2e6', '#f8f9fa', '#e67e00'];
@@ -142,9 +144,15 @@ const presentesJs = VIEJOS_JS.filter(function (h) { return js.includes(h); });
 check('JS: los 9 gráficos usan la paleta canónica' +
   (presentesJs.length ? ' (quedan: ' + presentesJs.join(', ') + ')' : ''),
   presentesJs.length === 0);
-check('JS: los ejes/leyenda/rejilla de Chart.js siguen el tema (claro / oscuro)',
-  /Chart\.defaults\.color = _isDark/.test(js) && /Chart\.defaults\.borderColor = _isDark/.test(js) &&
-  /Chart\.defaults\.font\.family/.test(js) && /getAttribute\('data-theme'\)/.test(js));
+check('JS: los ejes/leyenda/rejilla de Chart.js salen de los tokens del módulo (claro / oscuro)',
+  /Chart\.defaults\.color = tok\(/.test(js) && /Chart\.defaults\.borderColor = tok\(/.test(js) &&
+  /Chart\.defaults\.font\.family/.test(js) && /function tok\(name, fallback\)/.test(js) &&
+  /getPropertyValue\(name\)/.test(js) &&
+  /\[data-theme\^="dark"\] \.kair-s323 \{[^}]*--k-text-muted: #98a6bf;/.test(css.replace(/\n/g, ' ')) &&
+  /\[data-theme\^="dark"\] \.kair-s323 \{[^}]*--k-border: #2f3d55;/.test(css.replace(/\n/g, ' ')));
+check('JS: las series de los gráficos salen de la paleta del tema (nada escrito a mano)',
+  /const pal = palette\(\);/.test(js) && /backgroundColor: pal\./.test(js) &&
+  !/backgroundColor: '#[0-9a-f]{6}'/i.test(js));
 check('JS: conserva el contrato (IIFE + window.kairRegistroEstadistico + canal IPC)',
   /window\.kairRegistroEstadistico\s*=/.test(js) &&
   js.includes('registroEstadisticoCargarDatos'));
@@ -153,6 +161,11 @@ check('JS: compila (node --check)',
     try { require('child_process').execSync('node --check "' + F_JS + '"', { stdio: 'pipe' }); return true; }
     catch (e) { return false; }
   })());
+
+check('JS/CSS: las KPI son las cards v2 (card dentro de card, con chip y curva)',
+  js.includes('kair-s323-metric__inner') && js.includes('kair-s323-metric__chip') &&
+  js.includes('kair-s323-metric__spark') &&
+  /\.kair-s323-metric__inner \{[^}]*background: var\(--k-bg-card\);/.test(css.replace(/\n/g, ' ')));
 
 /* ══════════════ H. RENDERER.JS — MONTAJE ══════════════ */
 check('renderer.js: token de cache-bust propio en CSS, HTML y JS',
