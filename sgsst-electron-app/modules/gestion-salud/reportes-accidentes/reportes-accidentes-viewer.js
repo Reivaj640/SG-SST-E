@@ -388,12 +388,32 @@ async function loadAnalytics(filePaths) {
  * Carga la conciliación. Si todavía no hay un Excel elegido, muestra el
  * estado vacío (no inventa datos: sin archivo de Colmena no hay cruce).
  */
+/**
+ * El Excel que bajo del portal de la ARL (la ultima captura). Si el owner
+ * exporto el reporte en la ventana de la ARL, la app lo toma sola: no hay que
+ * volver a elegir el archivo a mano.
+ */
+async function tomarExcelDeLaARL() {
+    try {
+        var est = await callParentAPI('arl-estado', {});
+        if (est && est.success && est.data && est.data.descargas && est.data.descargas.length) {
+            return est.data.descargas[0].ruta || null;
+        }
+    } catch (e) { /* sin descargas de la ARL */ }
+    return null;
+}
+
 async function loadConciliation() {
     var empty = document.getElementById('concEmpty');
     var results = document.getElementById('concResults');
     var hint = document.getElementById('concHint');
     var fileName = document.getElementById('concFileName');
     var reload = document.getElementById('reloadConciliationBtn');
+    if (!furatColmenaExcelPath) {
+        // 📦1229 — Si el owner ya exporto el reporte en la ventana de la ARL,
+        // el Excel esta guardado en la carpeta de la empresa: se usa ese.
+        furatColmenaExcelPath = await tomarExcelDeLaARL();
+    }
     if (reload) reload.hidden = !furatColmenaExcelPath;
     if (fileName) fileName.textContent = furatColmenaExcelPath ? furatColmenaExcelPath.split(/[\\/]/).pop() : '';
     if (!furatColmenaExcelPath) {
@@ -429,6 +449,11 @@ async function runConciliation() {
     var results = document.getElementById('concResults');
     var empty = document.getElementById('concEmpty');
     if (hint) hint.textContent = 'Conciliando...';
+    // 📦1229 — Si el Excel se bajó del portal de la ARL (no se eligió a mano),
+    // se usa ese: el main lo guardó en la carpeta del 3.2.1 al descargarlo.
+    if (!furatColmenaExcelPath) {
+        furatColmenaExcelPath = await tomarExcelDeLaARL();
+    }
     try {
         if (!furatFilePaths || !furatFilePaths.length) {
             var dash = await callParentAPI('furat-get-dashboard-data', getModuleParams());

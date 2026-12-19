@@ -140,6 +140,12 @@ const { EMAIL_SCHEMA_SQL, EMAIL_MIGRATIONS_SQL } = require('./main/email-schema-
 // 📦658 — FURAT (Reportes de Accidentes) — Schema + handler
 const { FURAT_SCHEMA_SQL, FURAT_MIGRATIONS_SQL } = require('./main/furat-schema-sql');
 const { registerFuratHandlers } = require('./main/furat-bridge');
+// 📦1229 — ARL Colmena: conectar con la ARL (login, sesión y Excel de accidentes).
+// El configPath es el mismo que usa auth-credentials.js: de ahí se deriva el .enc de la ARL.
+const { registerArlHandlers } = require('./main/arl-colmena-bridge');
+// 📦1230 — Lector del Excel del 3.2.3 (acepta el archivo de la empresa y el
+// que exporta la ARL Colmena: los encabezados se buscan por nombre).
+const { leerRegistroEstadistico } = require('./utils/registroEstadisticoExcel');
 // 📦708 (2026-08-15) — Presupuesto SG-SST (1.1.3 Asignación de Recursos) — Schema + bridge
 // FASE 0: Bridge registrado, schema creado, handlers stub. La UI sigue usando
 // Excel. El bridge NO está expuesto en preload.js — los canales existen pero
@@ -11332,6 +11338,8 @@ try {
   registerSyncHandlers(app, { getDb });
   // 📦658 — Handlers IPC del módulo FURAT (upload-file, list-metadata)
   registerFuratHandlers(app);
+  // 📦1229 — Handlers IPC de la conexión con la ARL Colmena
+  registerArlHandlers(app, { getConfigPath: () => configPath, sendLog: sendLog });
   // 📦708 (2026-08-15) — Handlers IPC del submódulo Presupuesto (1.1.3).
   // FASE 0: 15 canales registrados (14 stubs + 1 diag). Ninguno expuesto en
   // preload.js todavía. La UI sigue usando el flujo viejo (Excel) intacto.
@@ -12303,155 +12311,143 @@ ipcMain.handle('delete-ausentismo-row', async (event, payload) => {
 });
 
 // =============================================================================
-// Handler: registro-estadistico:cargar-datos (Submódulo 3.2.3)
+// 📦1230 — Registro Estadístico (3.2.3): la carpeta del submódulo y el Excel
+// que se lee. El archivo puede ser el de la empresa o el que baja del portal de
+// la ARL Colmena (que cae en la subcarpeta "ARL Colmena").
 // =============================================================================
-ipcMain.handle('registro-estadistico:cargar-datos', async (event, { companyName }) => {
+
+/**
+ * 📍 La carpeta del 3.2.3 de la empresa: donde vive el Excel que se lee
+ * y donde tiene que caer el que exporta la ARL.
+ */
+async function carpetaRegistroEstadistico(companyName) {
+  const configData = await fsp.readFile(configPath, 'utf8').catch(() => '{}');
+  const config = JSON.parse(configData);
+  const normalizedInput = (companyName || '').toLowerCase();
+  const companyKey = Object.keys(config.companyPaths || {}).find(
+    key => key.toLowerCase() === normalizedInput
+  );
+  const companyConfig = companyKey ? config.companyPaths[companyKey] : null;
+  if (!companyConfig || !companyConfig.root) return null;
+
+  const gestionSaludDir = path.join(companyConfig.root, '3. Gestión de la Salud');
+  let gestionEntries;
+  try {
+    gestionEntries = await fsp.readdir(gestionSaludDir);
+  } catch (err) {
+    return null;
+  }
+  const folder = gestionEntries.find(f => f.startsWith('3.2.3'));
+  if (!folder) return null;
+  return path.join(gestionSaludDir, folder);
+}
+
+/**
+ * 📍 El Excel que se lee. Primero el que baja de la ARL (la subcarpeta
+ * "ARL Colmena", que es el que el owner acaba de exportar); si no hay ninguno,
+ * el que la empresa tiene en la raíz del 3.2.3. Dentro de cada carpeta se
+ * toma el más reciente (aí se leen los temporales de Excel).
+ */
+async function buscarExcelRegistroEstadistico(submoduleDir, rutaPreferida) {
+  const CARPETA_ARL = 'ARL Colmena';
+
+  // 📦1238: si el renderer manda la ruta exacta del Excel que se acaba de
+  // descargar de la ARL, se lee ESA (existe, es .xls/.xlsx y no es temporal).
+  // Asi no depende de que su mtime siga siendo el mas nuevo de la carpeta.
+  if (rutaPreferida) {
+    try {
+      const abs = path.resolve(String(rutaPreferida));
+      const nombre = path.basename(abs);
+      if (/\.(xlsx|xls)$/i.test(nombre) && !nombre.startsWith('~$')) {
+        const info = await fsp.stat(abs);
+        if (info && info.isFile()) return { ruta: abs, origen: 'descarga' };
+      }
+    } catch (err) { /* la ruta exacta ya no existe: se busca la mas reciente */ }
+  }
+
+  const masRecientes = async function (dir) {
+    let entries = [];
+    try { entries = await fsp.readdir(dir); } catch (err) { return []; }
+    const info = [];
+    for (const f of entries) {
+      // 📦 1231: la ARL exporta .xls (medido), no solo .xlsx.
+      if (!/\.(xlsx|xls)$/i.test(f)) continue;
+      if (f.startsWith('~$')) continue;   // archivo temporal de Excel abierto
+      let mtime = 0;
+      try { mtime = (await fsp.stat(path.join(dir, f))).mtimeMs; } catch (err) { mtime = 0; }
+      info.push({ nombre: f, mtime: mtime });
+    }
+    info.sort((a, b) => b.mtime - a.mtime);
+    return info;
+  };
+
+  const carpetaArl = path.join(submoduleDir, CARPETA_ARL);
+  const deArl = await masRecientes(carpetaArl);
+  if (deArl.length) {
+    return { ruta: path.join(carpetaArl, deArl[0].nombre), origen: 'arl' };
+  }
+  const deRaiz = await masRecientes(submoduleDir);
+  if (deRaiz.length) {
+    return { ruta: path.join(submoduleDir, deRaiz[0].nombre), origen: 'empresa' };
+  }
+  return null;
+}
+
+// La carpeta donde el Excel de la ARL tiene que caer (la usa el 3.2.3 para
+// preparar la descarga antes de abrir el portal).
+ipcMain.handle('registro-estadistico:carpeta', async (event, { companyName }) => {
+  try {
+    const dir = await carpetaRegistroEstadistico(companyName);
+    if (!dir) {
+      return {
+        success: false,
+        error: { code: 'FOLDER_NOT_FOUND', message: 'No se encontro la carpeta 3.2.3 de la empresa' }
+      };
+    }
+    return {
+      success: true,
+      data: { ruta: dir, subcarpetaArl: path.join(dir, 'ARL Colmena') }
+    };
+  } catch (error) {
+    console.error('[REGISTRO-EST] Error buscando la carpeta:', error.message);
+    return { success: false, error: { code: error.code || 'READ_ERROR', message: error.message } };
+  }
+});
+
+ipcMain.handle('registro-estadistico:cargar-datos', async (event, params) => {
+  const { companyName, ruta } = params || {};
   console.log('[REGISTRO-EST] Handler llamado para empresa:', companyName);
   try {
-    const configData = await fsp.readFile(configPath, 'utf8').catch(() => '{}');
-    const config = JSON.parse(configData);
-
-    const normalizedInput = (companyName || '').toLowerCase();
-    const companyKey = Object.keys(config.companyPaths || {}).find(
-      key => key.toLowerCase() === normalizedInput
-    );
-    const companyConfig = companyKey ? config.companyPaths[companyKey] : null;
-
-    if (!companyConfig || !companyConfig.root) {
-      console.warn(`[REGISTRO-EST] Empresa "${companyName}" no encontrada`);
-      return { success: true, data: [], isEmpty: true, reason: 'COMPANY_NOT_FOUND' };
-    }
-
-    // Buscar carpeta "3. Gestión de la Salud" y dentro cualquier carpeta que empiece con "3.2.3"
-    const gestionSaludDir = path.join(companyConfig.root, '3. Gestión de la Salud');
-    let gestionEntries;
-    try {
-      gestionEntries = await fsp.readdir(gestionSaludDir);
-    } catch (err) {
-      if (err.code === 'ENOENT') return { success: true, data: [], isEmpty: true, reason: 'FOLDER_NOT_FOUND' };
-      throw err;
-    }
-
-    const registro323Folder = gestionEntries.find(f => f.startsWith('3.2.3'));
-    if (!registro323Folder) {
-      console.log('[REGISTRO-EST] Carpeta 3.2.3 no encontrada en:', gestionSaludDir);
+    const submoduleDir = await carpetaRegistroEstadistico(companyName);
+    if (!submoduleDir) {
+      console.warn('[REGISTRO-EST] Empresa "' + companyName + '" sin carpeta 3.2.3');
       return { success: true, data: [], isEmpty: true, reason: 'FOLDER_NOT_FOUND' };
     }
 
-    const submoduleDir = path.join(gestionSaludDir, registro323Folder);
-    let entries;
-    try {
-      entries = await fsp.readdir(submoduleDir);
-    } catch (err) {
-      if (err.code === 'ENOENT') return { success: true, data: [], isEmpty: true, reason: 'FOLDER_NOT_FOUND' };
-      throw err;
-    }
-
-    const excelFile = entries.find(f => f.toLowerCase().endsWith('.xlsx') && !f.startsWith('~$'));
-    if (!excelFile) {
-      console.log('[REGISTRO-EST] No se encontró archivo .xlsx en:', submoduleDir);
+    const excel = await buscarExcelRegistroEstadistico(submoduleDir, ruta);
+    if (!excel) {
+      console.log('[REGISTRO-EST] No se encontro archivo .xlsx o .xls en:', submoduleDir);
       return { success: true, data: [], isEmpty: true, reason: 'FILE_NOT_FOUND' };
     }
 
-    const filePath = path.join(submoduleDir, excelFile);
-    console.log('[REGISTRO-EST] Leyendo:', filePath);
-
-    let XLSX;
-    try {
-      XLSX = require('xlsx');
-    } catch (e) {
-      console.warn('[REGISTRO-EST] xlsx no disponible:', e.message);
-      return { success: false, error: { code: 'XLSX_NOT_AVAILABLE', message: 'xlsx module not available' } };
-    }
-    if (!XLSX) {
-      return { success: false, error: { code: 'XLSX_NOT_AVAILABLE', message: 'xlsx module not available' } };
-    }
-    const wb = XLSX.readFile(filePath);
-    const ws = wb.Sheets[wb.SheetNames[0]];
-    if (!ws) return { success: true, data: [], isEmpty: true, reason: 'NO_SHEET' };
-
-    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
-    if (rows.length < 2) return { success: true, data: [], isEmpty: true, reason: 'NO_DATA' };
-
-    // Detectar fila de encabezados (buscar "Ciudad" o "Año" en primeras 10 filas)
-    let headerIdx = 0;
-    for (let i = 0; i < Math.min(10, rows.length); i++) {
-      const row = rows[i];
-      if (row.some(c => {
-        const s = String(c).trim().toLowerCase();
-        return s === 'ciudad' || s === 'año' || s === 'evento';
-      })) {
-        headerIdx = i;
-        break;
-      }
+    console.log('[REGISTRO-EST] Leyendo (' + excel.origen + '):', excel.ruta);
+    const leido = leerRegistroEstadistico(excel.ruta);
+    if (!leido.success) {
+      return { success: false, error: leido.error };
     }
 
-    // Mapear columnas por nombre de encabezado
-    const headers = rows[headerIdx].map(h => String(h).trim().replace(/\r\n|\r|\n/g, ''));
-    const idx = (name) => headers.findIndex(h => h.toLowerCase() === name.toLowerCase());
-
-    const iCiudad      = idx('Ciudad');
-    const iAnio        = idx('Año');
-    const iFecha       = idx('Fecha del incidente');
-    const iMes         = idx('Mes');
-    const iEvento      = idx('Evento');
-    const iNombre      = idx('Nombre Completo');
-    const iSexo        = idx('Sexo');
-    const iId          = idx('Identificación');
-    const iCargo       = idx('Cargo');
-    const iTipoEvento  = idx('Tipo Evento');
-    const iSeveridad   = idx('Severidad');
-    const iEstado      = idx('Estado');
-    const iMortal      = idx('Eventos Mortales');
-    const iParteAt     = idx('Parte Afectada AT');
-    const iMecanismo   = idx('Mecanismo');
-    const iLugar       = idx('Lugar');
-    const iAgente      = idx('Agente');
-    const iTipoLesion  = idx('Tipo Lesión');
-    const iDesc        = idx('Descripción del evento');
-
-    // Convertir serial de fecha Excel a string ISO YYYY-MM-DD
-    const toISO = (v) => {
-      if (!v) return '';
-      if (typeof v === 'number') {
-        const d = XLSX.SSF.parse_date_code(Math.floor(v));
-        return `${d.y}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}`;
-      }
-      return String(v).trim();
+    console.log('[REGISTRO-EST] Registros parseados: ' + leido.registros.length + ' de ' + excel.ruta);
+    return {
+      success: true,
+      data: leido.registros,
+      isEmpty: leido.registros.length === 0,
+      file: path.basename(excel.ruta),
+      // 📦 1231: la ruta completa (el owner necesita saber DONDE quedo).
+      ruta: excel.ruta,
+      origen: excel.origen,
+      avisos: leido.avisos,
+      omitidos: leido.omitidos
     };
-
-    const cell = (row, i) => i >= 0 ? String(row[i] ?? '').trim() : '';
-
-    const records = [];
-    for (let r = headerIdx + 1; r < rows.length; r++) {
-      const row = rows[r];
-      const anio = parseInt(cell(row, iAnio));
-      if (!anio || anio < 2000 || anio > 2099) continue;
-      records.push([
-        anio,                          // 0: anio
-        toISO(row[iFecha]),            // 1: fecha
-        cell(row, iMes),               // 2: mes
-        cell(row, iCiudad),            // 3: ciudad
-        cell(row, iEvento),            // 4: evento
-        cell(row, iNombre),            // 5: nombreCompleto
-        cell(row, iSexo),              // 6: sexo
-        cell(row, iId),                // 7: identificacion
-        cell(row, iCargo),             // 8: cargo
-        cell(row, iTipoEvento),        // 9: tipoEvento
-        cell(row, iSeveridad),         // 10: severidad
-        cell(row, iEstado),            // 11: estado
-        cell(row, iMortal),            // 12: mortal
-        cell(row, iParteAt),           // 13: parteAfectada
-        cell(row, iMecanismo),         // 14: mecanismo
-        cell(row, iLugar),             // 15: lugar
-        cell(row, iAgente),            // 16: agente
-        cell(row, iTipoLesion),        // 17: tipoLesion
-        cell(row, iDesc),              // 18: descripcion
-      ]);
-    }
-
-    console.log(`[REGISTRO-EST] Registros parseados: ${records.length} de ${filePath}`);
-    return { success: true, data: records, isEmpty: records.length === 0, file: excelFile };
 
   } catch (error) {
     console.error('[REGISTRO-EST] Error:', error.message);

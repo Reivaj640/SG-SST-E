@@ -38,6 +38,16 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/></svg>
           <span id="kCompanyName">—</span>
         </span>
+        <!-- 📦 1230 — La ARL se conecta desde acá: es donde se lee el Excel. -->
+        <span class="kair-s323-arl-status" id="arlStatus"></span>
+        <button class="kair-s323-btn" id="arlConnectBtn" title="Conectar con la ARL y bajar el Excel de accidentes">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+          Conectar con la ARL
+        </button>
+        <button class="kair-s323-btn" id="arlExportBtn" title="Descargar el Excel de accidentes de la ARL (la app lo hace sola)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span id="arlExportBtnText">Descargar Excel de la ARL</span>
+        </button>
         <button class="kair-s323-btn kair-s323-btn--primary" id="kBtnBack" title="Volver al módulo">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
           Volver
@@ -57,7 +67,28 @@
         <span class="k-tab-badge" id="kTabBadgeTablero">0</span>
       </button>
     </div>
+
   </header>
+
+  <!-- 📦 1231 — El aviso de la descarga: el archivo y donde quedo. Aparece
+       solo cuando hay algo que avisar (emergente, no una seccion fija). -->
+  <div class="kair-s323-arl-aviso" id="arlAvisoPanel">
+    <div class="kair-s323-arl-aviso-texto">
+      <span class="kair-s323-arl-aviso-icon" id="arlAvisoIcon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      </span>
+      <div>
+        <strong id="arlAvisoTitulo">Excel descargado</strong>
+        <span class="kair-s323-arl-aviso-detalle" id="arlAvisoDetalle"></span>
+      </div>
+    </div>
+    <div class="kair-s323-arl-aviso-acciones">
+      <button class="kair-s323-btn kair-s323-btn--sm" id="arlAvisoAbrir" hidden>Abrir carpeta</button>
+      <button class="kair-s323-arl-aviso-x" id="arlAvisoCerrar" type="button" aria-label="Cerrar el aviso">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+  </div>
 
   <!-- ==================== PANEL: VISTA DE DATOS ==================== -->
   <section class="kair-s323-panel active" id="panelDatos">
@@ -93,6 +124,10 @@
         <select id="kFilterSeveridad"><option value="">Todas las severidades</option></select>
         <select id="kFilterEvento"><option value="">Todos los eventos</option></select>
         <select id="kFilterCiudad"><option value="">Todas las ciudades</option></select>
+        <span class="kair-s323-fuente" id="kFuenteArchivo"></span>
+        <button class="kair-s323-fuente-abrir" id="kFuenteAbrirBtn" type="button" title="Abrir la carpeta donde está el Excel" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+        </button>
         <div class="k-action-btns">
           <button class="k-btn-action" id="kBtnRefresh" title="Actualizar datos desde archivo">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
@@ -232,10 +267,7 @@
         <div class="kair-s323-card-header">Tipo de Lesión</div>
         <div class="kair-s323-card-body"><div class="kair-s323-chart-container"><canvas id="kChartTipoLesion"></canvas></div></div>
       </div>
-      <div class="kair-s323-card kair-s323-chart-full">
-        <div class="kair-s323-card-header">Severidad por Sexo</div>
-        <div class="kair-s323-card-body"><div class="kair-s323-chart-container"><canvas id="kChartSevSexo"></canvas></div></div>
-      </div>
+
     </div>
 
     <!-- F. Top 5 Tables -->
@@ -277,6 +309,56 @@
       </div>
       <div class="kair-s323-modal-body">
         <div class="kair-s323-modal-grid" id="kModalGrid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CONEXIÓN CON LA ARL ==================== -->
+  <div class="kair-s323-modal-backdrop" id="arlModal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="arlModalTitle">
+    <div class="kair-s323-modal kair-s323-arl-modal">
+      <div class="kair-s323-modal-header">
+        <div class="kair-s323-modal-title">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span id="arlModalTitle">Conectar con la ARL Colmena</span>
+        </div>
+        <button class="kair-s323-modal-close" id="arlModalClose" aria-label="Cerrar" type="button">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="kair-s323-modal-body">
+        <p class="kair-s323-arl-text">
+          Se abre el portal de la ARL en una ventana aparte, se ingresa con tus datos y el
+          Excel de accidentes queda en la carpeta <strong>3.2.3 / ARL Colmena</strong>, que es
+          de donde se lee esta tabla. Si la ARL pide un segundo factor, la ventana queda a la
+          vista y lo resolvés ahí: ninguna verificación se salta.
+          Tus credenciales no se guardan en la base de datos: si dejás marcada la casilla,
+          quedan cifradas en este equipo.
+        </p>
+        <form id="arlForm" onsubmit="return false;">
+          <div class="kair-s323-arl-field">
+            <label class="kair-s323-arl-label" for="arlUserInput">
+              Usuario de la ARL <span class="kair-s323-arl-req">*</span>
+            </label>
+            <input type="text" class="kair-s323-arl-input" id="arlUserInput"
+              autocomplete="username" placeholder="Nombre de usuario de Colmena" maxlength="120" required>
+          </div>
+          <div class="kair-s323-arl-field">
+            <label class="kair-s323-arl-label" for="arlPassInput">
+              Contraseña <span class="kair-s323-arl-req">*</span>
+            </label>
+            <input type="password" class="kair-s323-arl-input" id="arlPassInput"
+              autocomplete="current-password" placeholder="Tu contraseña de Colmena" maxlength="200" required>
+          </div>
+          <label class="kair-s323-arl-check">
+            <input type="checkbox" id="arlRememberInput" checked>
+            <span>Recordar en este equipo (cifrado con Windows)</span>
+          </label>
+          <p class="kair-s323-arl-hint" id="arlModalHint"></p>
+        </form>
+      </div>
+      <div class="kair-s323-modal-footer">
+        <button class="kair-s323-btn" id="arlModalCancel" type="button">Cancelar</button>
+        <button class="kair-s323-btn kair-s323-btn--primary" id="arlModalSubmit" type="button">Conectar</button>
       </div>
     </div>
   </div>

@@ -969,3 +969,196 @@
 [data-theme^="dark"] .kair-s323 ::-webkit-scrollbar-thumb { background: #3a4a66; }
 [data-theme^="dark"] .kair-s323 ::-webkit-scrollbar-thumb:hover { background: #4a5c7d; }
 [data-theme^="dark"] .kair-s323 .kair-s323-empty svg { opacity: 0.35; }
+
+/* ---- 📦 1230 — ARL Colmena (estado, botón y modal) ---- */
+.kair-s323-arl-status {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--k-success);
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--k-success-light);
+  min-height: 18px;
+}
+.kair-s323-arl-status:empty { display: none; }
+
+.kair-s323-fuente {
+  align-self: center;
+  font-size: 0.72rem;
+  color: var(--k-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 260px;
+}
+.kair-s323-fuente:empty { display: none; }
+
+.kair-s323-arl-modal { max-width: 480px; }
+
+.kair-s323-arl-text {
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: var(--k-text-light);
+  margin-bottom: 16px;
+}
+.kair-s323-arl-field { margin-bottom: 14px; }
+.kair-s323-arl-label {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--k-text-dark);
+  margin-bottom: 6px;
+}
+.kair-s323-arl-req { color: var(--k-danger); }
+.kair-s323-arl-input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--k-border);
+  border-radius: var(--k-radius);
+  background: var(--k-bg-card);
+  color: var(--k-text-dark);
+  font-size: 0.85rem;
+  font-family: var(--k-font);
+  transition: var(--k-transition);
+}
+.kair-s323-arl-input:focus {
+  outline: none;
+  border-color: var(--k-primary);
+  box-shadow: 0 0 0 3px rgba(32, 87, 184, 0.15);
+}
+.kair-s323-arl-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  color: var(--k-text-light);
+  cursor: pointer;
+}
+.kair-s323-arl-hint {
+  margin: 12px 0 0;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--k-text-muted);
+  min-height: 1.1em;
+}
+.kair-s323-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--k-border-light);
+}
+
+[data-theme^="dark"] .kair-s323 .kair-s323-arl-input {
+  background: var(--k-bg-app);
+  color: var(--k-text-dark);
+}
+
+/* ==========================================================
+   📦 1231 — El aviso de la descarga del Excel de la ARL.
+   Aparece SOLO cuando hay algo que avisar (emergente): el nombre
+   del archivo y DONDE quedo, con el boton para abrir la carpeta.
+   ========================================================== */
+.kair-s323-fuente-abrir {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--k-border);
+  border-radius: var(--k-radius);
+  background: var(--k-bg-card);
+  color: var(--k-text-muted);
+  cursor: pointer;
+  transition: color .15s ease, border-color .15s ease, background .15s ease;
+}
+.kair-s323-fuente-abrir:hover {
+  color: var(--k-text-dark);
+  border-color: var(--k-success);
+  background: var(--k-success-light);
+}
+.kair-s323-fuente-abrir svg { width: 13px; height: 13px; }
+.kair-s323-fuente-abrir[hidden] { display: none; }
+
+.kair-s323-arl-aviso {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  margin: 0 18px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: var(--k-radius);
+  background: var(--k-success-light);
+  transition: max-height .24s ease, opacity .18s ease, margin .24s ease, padding .24s ease;
+}
+.kair-s323-arl-aviso.is-open {
+  max-height: 140px;
+  opacity: 1;
+  margin: 10px 18px;
+  padding: 10px 14px;
+  border-color: var(--k-success);
+}
+.kair-s323-arl-aviso.is-error {
+  background: var(--k-danger-light);
+  border-color: var(--k-danger);
+}
+.kair-s323-arl-aviso-texto {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.kair-s323-arl-aviso-texto > div { min-width: 0; }
+.kair-s323-arl-aviso-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--k-bg-card);
+  color: var(--k-success);
+}
+.kair-s323-arl-aviso.is-error .kair-s323-arl-aviso-icon { color: var(--k-danger); }
+.kair-s323-arl-aviso-icon svg { width: 16px; height: 16px; }
+.kair-s323-arl-aviso strong {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--k-text-dark);
+}
+.kair-s323-arl-aviso-detalle {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--k-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 560px;
+}
+.kair-s323-arl-aviso-acciones {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+.kair-s323-arl-aviso-x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--k-text-muted);
+  cursor: pointer;
+}
+.kair-s323-arl-aviso-x svg { width: 14px; height: 14px; }
+.kair-s323-btn--sm { padding: 6px 10px; font-size: 0.72rem; }

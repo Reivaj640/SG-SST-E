@@ -330,6 +330,24 @@ contextBridge.exposeInMainWorld('electronAPI', {
   furatPickColmenaExcel: () => ipcRenderer.invoke('furat:pick-colmena-excel'),
   furatConciliar: (payload) => ipcRenderer.invoke('furat:conciliar', payload),
 
+  // --- 📦1229 — ARL Colmena (conectar, sesión y Excel de accidentes) ---
+  arlCredencialesEstado: () => ipcRenderer.invoke('arl:credenciales-estado'),
+  arlCredencialesGuardar: (payload) => ipcRenderer.invoke('arl:credenciales-guardar', payload),
+  arlCredencialesBorrar: () => ipcRenderer.invoke('arl:credenciales-borrar'),
+  arlConectar: (payload) => ipcRenderer.invoke('arl:conectar', payload),
+  arlAbrirPortal: () => ipcRenderer.invoke('arl:abrir-portal'),
+  arlPrepararDescarga: (payload) => ipcRenderer.invoke('arl:preparar-descarga', payload),
+  arlEstado: () => ipcRenderer.invoke('arl:estado'),
+  arlCerrar: () => ipcRenderer.invoke('arl:cerrar'),
+  // 📦 1231: la app navega al reporte, busca y exporta el Excel sola.
+  // 📦1233: la empresa (para elegir el contrato del portal).
+  arlExportar: (params) => ipcRenderer.invoke('arl:exportar', params || {}),
+  onArlEstadoCambio: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('arl:estado-cambio', listener);
+    return () => ipcRenderer.off('arl:estado-cambio', listener);
+  },
+
   // --- Remisiones ---
   getControlRemisionesData: (companyName) =>
     ipcRenderer.invoke('get-control-remisiones-data', companyName),
@@ -774,8 +792,17 @@ contextBridge.exposeInMainWorld('electronAPI', {
   findFuratByName: (companyName, caseName) => ipcRenderer.invoke('investigacion-accidentes-find-furat-by-name', { companyName, caseName }),
 
   // --- Registro Estadístico (3.2.3) ---
-  registroEstadisticoCargarDatos: (companyName) =>
-    ipcRenderer.invoke('registro-estadistico:cargar-datos', { companyName }),
+  // 📦1238: la ruta exacta del Excel descargado (opcional) para no depender
+  // de que su mtime siga siendo el mas nuevo de la carpeta.
+  registroEstadisticoCargarDatos: (companyName, ruta) =>
+    ipcRenderer.invoke('registro-estadistico:cargar-datos', {
+      companyName,
+      ruta: (typeof ruta === 'string' && ruta) ? ruta : null
+    }),
+  // 📦1230 — La carpeta del 3.2.3: dónde tiene que caer el Excel que
+  // baja del portal de la ARL (no en el Descargas de Windows).
+  registroEstadisticoCarpeta: (companyName) =>
+    ipcRenderer.invoke('registro-estadistico:carpeta', { companyName }),
 
   readAusentismoData: (companyName) =>
     ipcRenderer.invoke('get-ausentismo-data', companyName),

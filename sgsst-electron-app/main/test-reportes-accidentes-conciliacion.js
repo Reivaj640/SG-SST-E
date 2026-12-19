@@ -653,7 +653,7 @@ ok('G3 los cuatro sellos son el mismo token',
   !!selloCss && selloCss === selloJs && selloCss === selloLogic && selloCss === selloIframe,
   'los cuatro=' + selloCss);
 ok('G4 el sello es NUEVO (no el de la ronda anterior)',
-  selloCss !== 'FURAT-20261207-v5-analisis' && selloCss.indexOf('conciliacion') !== -1,
+  selloCss !== 'FURAT-20261207-v6-conciliacion' && selloCss.indexOf('arl') !== -1,
   'sello=' + selloCss);
 
 // ═══════════════════════════════════════════════════════════════

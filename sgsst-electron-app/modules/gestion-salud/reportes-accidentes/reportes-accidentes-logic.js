@@ -30,7 +30,7 @@ class ReportesAccidentesComponent {
 
         // Construir la URL con parámetros de la empresa y módulo
         // 📦773 — ?v= cache-bust: sin esto un rediseño no se ve hasta limpiar la caché
-        const viewerUrl = `./modules/gestion-salud/reportes-accidentes/reportes-accidentes-view.html?company=${encodeURIComponent(this.currentCompany)}&module=${encodeURIComponent(this.moduleName)}&submodule=${encodeURIComponent(this.submoduleName)}&v=FURAT-20261207-v6-conciliacion`;
+        const viewerUrl = `./modules/gestion-salud/reportes-accidentes/reportes-accidentes-view.html?company=${encodeURIComponent(this.currentCompany)}&module=${encodeURIComponent(this.moduleName)}&submodule=${encodeURIComponent(this.submoduleName)}&v=FURAT-20261218-v8-arl-movida`;
         viewerFrame.src = viewerUrl;
 
         // Limpiar contenedor y agregar iframe
@@ -209,6 +209,19 @@ class ReportesAccidentesComponent {
                 case 'furat-extract-metadata':
                     result = await window.electronAPI.furatExtractMetadata(payload);
                     break;
+
+
+                // 📦1230 — ARL Colmena: el estado de la conexión (la
+                // conciliación usa el Excel que bajó del portal). El botón para
+                // conectar vive ahora en el 3.2.3.
+                case 'arl-estado':
+                    result = await window.electronAPI.arlEstado();
+                    break;
+
+
+
+
+
 
                 default:
                     throw new Error(`API type '${requestType}' not supported`);

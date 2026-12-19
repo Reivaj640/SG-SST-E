@@ -22,7 +22,7 @@ module.exports = {
     'Fallback a datos de muestra si empresa sin datos',
     'Chip de empresa activa en header',
     'Estados de carga, vacío y contenido (loading/empty/data)',
-    'Tabla de datos con 19 columnas',
+    'Tabla de datos con 19 columnas (sin Sexo, con Días IT)',
     'Filtros por año, severidad, evento y ciudad',
     'Búsqueda global',
     'Ordenamiento de columnas',
@@ -34,13 +34,15 @@ module.exports = {
     'KPIs de eventos',
     'Indicadores SG-SST (IFA, IG, PA)',
     'Panel de alertas',
-    '9 gráficos estadísticos',
+    '8 gráficos estadísticos',
     'Top 5 mecanismos y lugares',
     'Recomendaciones automáticas',
     'Impresión del tablero estadístico',
+    'Conexión con la ARL Colmena (login en el portal y descarga del Excel)',
     'API pública window.kairRegistroEstadistico'
   ],
   ipcChannels: [
-    'registro-estadistico:cargar-datos'
+    'registro-estadistico:cargar-datos',
+    'registro-estadistico:carpeta'
   ]
 };

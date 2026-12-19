@@ -67,7 +67,7 @@ const IDS = [
   'kDashDesde', 'kDashHasta', 'kDashCiudad', 'kDashTipoEvento', 'kDashSeveridad',
   'kPeriodText', 'kKpiGrid', 'kSgsstGrid', 'kAlertList',
   'kChartByYear', 'kChartSeveridad', 'kChartMensual', 'kChartParteCuerpo',
-  'kChartMecanismo', 'kChartLugar', 'kChartTipoAnio', 'kChartTipoLesion', 'kChartSevSexo',
+  'kChartMecanismo', 'kChartLugar', 'kChartTipoAnio', 'kChartTipoLesion',
   'kTop5Mecanismos', 'kTop5Lugares', 'kRecsList',
   'panelDatos', 'panelTablero'
 ];
