@@ -69,6 +69,9 @@ const IDS = [
   'kChartByYear', 'kChartSeveridad', 'kChartMensual', 'kChartParteCuerpo',
   'kChartMecanismo', 'kChartLugar', 'kChartTipoAnio', 'kChartTipoLesion',
   'kTop5Mecanismos', 'kTop5Lugares', 'kRecsList',
+  // 📦1246 — El panel de la descarga automática (emergente).
+  'kAutoBtn', 'kAutoPanel', 'kAutoActiva', 'kAutoDias', 'kAutoHora',
+  'kAutoEstado', 'kAutoGuardar', 'kAutoAhora',
   'panelDatos', 'panelTablero'
 ];
 const idsFaltantes = IDS.filter(function (id) { return !html.includes('id="' + id + '"'); });

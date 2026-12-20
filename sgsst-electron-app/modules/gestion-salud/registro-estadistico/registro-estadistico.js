@@ -107,6 +107,11 @@
     return localStorage.getItem('currentCompanyName') || '';
   }
 
+  /** 📦1247 — La misma empresa (sin importar espacios ni mayúsculas). */
+  function _mismaEmpresa(a, b) {
+    return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+  }
+
   // 📦1238: `rutaPreferida` es el Excel que se acaba de descargar de la ARL.
   // Si viene, se lee ESA ruta exacta (aunque otro archivo de la carpeta tenga
   // un mtime mas nuevo); si no viene, se busca el mas reciente como siempre.
@@ -1651,7 +1656,12 @@
     if (!api || !api.registroEstadisticoCarpeta || !api.arlPrepararDescarga) return null;
     const res = await api.registroEstadisticoCarpeta(moduleState.companyName);
     if (!res || !res.success || !res.data || !res.data.subcarpetaArl) return null;
-    await api.arlPrepararDescarga({ carpeta: res.data.subcarpetaArl, etiqueta: 'excel-accidentes-arl' });
+    await api.arlPrepararDescarga({
+      carpeta: res.data.subcarpetaArl,
+      etiqueta: 'excel-accidentes-arl',
+      // 📦1247: el bridge marca la descarga con la empresa dueña.
+      empresa: moduleState.companyName || getCurrentCompany()
+    });
     return res.data.subcarpetaArl;
   }
 
@@ -1741,6 +1751,14 @@
       if (!info) return;
       pintarEstadoArl(info.estado);
       if (info.descarga) {
+        // 📦1247: una corrida automatica baja el Excel de TODAS las empresas.
+        // Esta vista es de UNA empresa: si la descarga es de otra, no se toca
+        // la tabla ni se pisa el archivo que el owner esta mirando.
+        const empresaActual = moduleState.companyName || getCurrentCompany();
+        if (info.descarga.empresa && !_mismaEmpresa(info.descarga.empresa, empresaActual)) {
+          console.log('[3.2.3][ARL] Descarga de otra empresa ignorada:', info.descarga.empresa, '->', empresaActual);
+          return;
+        }
         console.log('[3.2.3][ARL] Excel descargado:', info.descarga.nombre);
         // 📦 1231: el aviso dice el nombre y la ruta (lo que el owner no encontraba).
         mostrarAvisoArl(
@@ -1775,6 +1793,229 @@
   }
 
   /* ==========================================================
+     📦 1246 — LA DESCARGA AUTOMÁTICA (lunes y viernes)
+     El reloj vive en el proceso principal (main/arl-programador.js): el botón
+     de acá solo configura (qué días, qué hora) y muestra cómo terminó la
+     última corrida. El módulo NO programa nada: programa el main.
+     ========================================================== */
+  const autoEstado = {
+    activa: true,
+    dias: [1, 5],
+    diasElegidos: [1, 5],
+    hora: '09:00',
+    empresas: [],
+    ultimaCorrida: null,
+    abierto: false
+  };
+
+  const DIAS_ETIQUETA = {
+    0: 'domingo', 1: 'lunes', 2: 'martes', 3: 'miércoles',
+    4: 'jueves', 5: 'viernes', 6: 'sábado'
+  };
+
+  const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  const DIAS_CORTOS = ['dom', 'lun', 'mar', 'mie', 'jue', 'vie', 'sab'];
+
+  /** '2026-12-18' -> 'vie 18-dic' (la fecha se lee, no se decodifica). */
+  function _fechaLegible(fecha) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(fecha || ''));
+    if (!m) return String(fecha || '');
+    const anio = Number(m[1]);
+    const mes = Number(m[2]);
+    const dia = Number(m[3]);
+    if (mes < 1 || mes > 12 || dia < 1 || dia > 31) return String(fecha);
+    const d = new Date(anio, mes - 1, dia);
+    if (isNaN(d.getTime())) return String(fecha);
+    return DIAS_CORTOS[d.getDay()] + ' ' + dia + '-' + MESES_CORTOS[mes - 1];
+  }
+
+  function _diasLegibles(dias) {
+    if (!dias || !dias.length) return 'ningún día';
+    return dias.map(function (d) { return DIAS_ETIQUETA[d] || ('día ' + d); }).join(' y ');
+  }
+
+  function pintarAuto() {
+    const btn = document.getElementById('kAutoBtn');
+    const panel = document.getElementById('kAutoPanel');
+    const activa = document.getElementById('kAutoActiva');
+    const hora = document.getElementById('kAutoHora');
+    const resumen = document.getElementById('kAutoResumen');
+    const estado = document.getElementById('kAutoEstado');
+    const dias = document.getElementById('kAutoDias');
+
+    if (activa) activa.checked = !!autoEstado.activa;
+    if (hora) hora.value = autoEstado.hora || '09:00';
+    if (dias) {
+      Array.prototype.forEach.call(dias.querySelectorAll('.kair-s323-auto-dia'), function (b) {
+        const d = Number(b.getAttribute('data-dia'));
+        const marcado = autoEstado.diasElegidos.indexOf(d) >= 0;
+        b.classList.toggle('is-on', marcado);
+        b.setAttribute('aria-pressed', marcado ? 'true' : 'false');
+      });
+    }
+    if (resumen) {
+      if (autoEstado.activa) {
+        const empresas = autoEstado.empresas && autoEstado.empresas.length
+          ? autoEstado.empresas.length + (autoEstado.empresas.length === 1 ? ' empresa' : ' empresas') + ' con carpeta 3.2.3'
+          : 'las empresas con carpeta 3.2.3';
+        resumen.textContent = 'La app baja el Excel sola: ' + _diasLegibles(autoEstado.diasElegidos) +
+          ' a las ' + (autoEstado.hora || '09:00') + ', para ' + empresas + '.';
+      } else {
+        resumen.textContent = 'Está apagada. Prendela y la app baja el Excel sola.';
+      }
+    }
+    if (estado) {
+      const u = autoEstado.ultimaCorrida;
+      if (!u) {
+        estado.textContent = 'Todavía no corrió sola.';
+      } else {
+        const ok = Number(u.ok || 0);
+        const tot = Number(u.empresas || 0);
+        estado.textContent = 'Última corrida: ' + _fechaLegible(u.fecha) + ' a las ' + (u.hora || '') + ' — ' +
+          ok + ' de ' + tot + (tot === 1 ? ' empresa' : ' empresas') +
+          (ok === tot ? '.' : ' (hubo fallas: mirá el aviso de la ARL).');
+      }
+    }
+    if (btn) {
+      btn.classList.toggle('is-on', !!autoEstado.activa);
+      btn.setAttribute('aria-expanded', autoEstado.abierto ? 'true' : 'false');
+    }
+    if (panel) {
+      panel.classList.toggle('is-open', !!autoEstado.abierto);
+      panel.setAttribute('aria-hidden', autoEstado.abierto ? 'false' : 'true');
+    }
+  }
+
+  async function cargarAuto() {
+    const api = arlApi();
+    if (!api || !api.arlProgramacionEstado) return;
+    try {
+      const res = await api.arlProgramacionEstado();
+      if (!res || !res.success || !res.data) return;
+      const d = res.data;
+      autoEstado.activa = !!d.activa;
+      autoEstado.dias = Array.isArray(d.dias) ? d.dias.slice() : [1, 5];
+      autoEstado.hora = d.hora || '09:00';
+      autoEstado.empresas = d.empresas || [];
+      autoEstado.ultimaCorrida = d.ultimaCorrida || null;
+      autoEstado.diasElegidos = autoEstado.dias.slice();
+      pintarAuto();
+    } catch (e) {
+      // Sin programacion todavia: el panel queda con el valor por defecto.
+    }
+  }
+
+  async function guardarAuto() {
+    const api = arlApi();
+    if (!api || !api.arlProgramacionGuardar) return false;
+    const res = await api.arlProgramacionGuardar({
+      activa: autoEstado.activa,
+      dias: autoEstado.diasElegidos,
+      hora: autoEstado.hora
+    });
+    if (res && res.success && res.data) {
+      autoEstado.activa = !!res.data.activa;
+      autoEstado.dias = res.data.dias.slice();
+      autoEstado.hora = res.data.hora;
+    }
+    pintarAuto();
+    return !!(res && res.success);
+  }
+
+  function setupAuto() {
+    const btn = document.getElementById('kAutoBtn');
+    const activa = document.getElementById('kAutoActiva');
+    const hora = document.getElementById('kAutoHora');
+    const dias = document.getElementById('kAutoDias');
+    const guardar = document.getElementById('kAutoGuardar');
+    const ahora = document.getElementById('kAutoAhora');
+    const estado = document.getElementById('kAutoEstado');
+
+    if (btn) {
+      btn.addEventListener('click', function () {
+        autoEstado.abierto = !autoEstado.abierto;
+        pintarAuto();
+      });
+    }
+    if (activa) {
+      activa.addEventListener('change', function () {
+        autoEstado.activa = !!activa.checked;
+        pintarAuto();
+      });
+    }
+    if (hora) {
+      hora.addEventListener('change', function () {
+        autoEstado.hora = hora.value || '09:00';
+        pintarAuto();
+      });
+    }
+    if (dias) {
+      dias.addEventListener('click', function (e) {
+        const b = e.target && e.target.closest ? e.target.closest('.kair-s323-auto-dia') : null;
+        if (!b) return;
+        const d = Number(b.getAttribute('data-dia'));
+        const i = autoEstado.diasElegidos.indexOf(d);
+        if (i >= 0) autoEstado.diasElegidos.splice(i, 1);
+        else autoEstado.diasElegidos.push(d);
+        autoEstado.diasElegidos.sort(function (x, y) { return x - y; });
+        pintarAuto();
+      });
+    }
+    if (guardar) {
+      guardar.addEventListener('click', async function () {
+        const ok = await guardarAuto();
+        if (estado) {
+          estado.textContent = ok
+            ? 'Guardado. Quedó programado para ' + _diasLegibles(autoEstado.diasElegidos) + ' a las ' + (autoEstado.hora || '09:00') + '.'
+            : 'No se pudo guardar. Probá de nuevo.';
+        }
+      });
+    }
+    if (ahora) {
+      ahora.addEventListener('click', async function () {
+        const api = arlApi();
+        if (!api || !api.arlProgramacionCorrer) return;
+        if (ahora.disabled) return;
+        ahora.disabled = true;
+        if (estado) estado.textContent = 'Descargando... (la ventana de la ARL puede abrirse sola)';
+        try {
+          const res = await api.arlProgramacionCorrer();
+          if (res && res.success && res.data) {
+            autoEstado.ultimaCorrida = res.data;
+            if (estado) {
+              estado.textContent = 'Listo: ' + res.data.ok + ' de ' + res.data.empresas + ' empresas.';
+            }
+          } else {
+            const err = (res && res.error) || {};
+            if (estado) estado.textContent = 'No se pudo descargar: ' + (err.message || 'revisá la ventana de la ARL');
+          }
+        } catch (e) {
+          if (estado) estado.textContent = 'No se pudo descargar: ' + (e && e.message ? e.message : 'error desconocido');
+        } finally {
+          ahora.disabled = false;
+          pintarAuto();
+        }
+      });
+    }
+
+    // La corrida automática avisa por su propio canal: el panel se entera
+    // aunque el owner no esté mirando el 3.2.3 en ese momento.
+    const api = arlApi();
+    if (api && api.onArlProgramacion) {
+      if (window.__kairS323AutoUnsubscribe) {
+        try { window.__kairS323AutoUnsubscribe(); } catch (e) { /* la vieja ya no esta */ }
+      }
+      window.__kairS323AutoUnsubscribe = api.onArlProgramacion(function (corrida) {
+        if (!corrida) return;
+        autoEstado.ultimaCorrida = corrida;
+        pintarAuto();
+      });
+    }
+
+    cargarAuto();
+  }
+
+  /* ==========================================================
      INIT
      ========================================================== */
   function init() {
@@ -1793,6 +2034,7 @@
     setupArlModal();
     escucharEstadoArl();
     refrescarEstadoArl();
+    setupAuto();
 
     const backBtn = document.getElementById('kBtnBack');
     if (backBtn) backBtn.addEventListener('click', () => {

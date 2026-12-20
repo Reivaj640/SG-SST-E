@@ -93,6 +93,8 @@ chk('A1 existe el paso "Selecciona el contrato" en el bridge', function () {
 });
 
 chk('A2 el flujo lo llama (con la empresa)', function () {
+  // 📦1246 (re-apuntado): la llamada vuelve a su forma (la excepcion de
+  // "un solo contrato" se elimino: era la puerta de la contaminacion).
   return bridge.indexOf('await _seleccionarContrato(win, params.empresa)') >= 0;
 });
 
@@ -142,8 +144,11 @@ chk('B3 el bridge usa la empresa que llega', function () {
 
 chk('B4 si ningun contrato coincide, NO se adivina: se devuelve la lista', function () {
   const s = scriptDelBridge('SELECCIONAR_CONTRATO') || '';
+  // 📦1246 (re-apuntado): la excepcion de "un solo contrato" se elimino
+  // (era la puerta por la que la empresa equivocada entraba), asi que el
+  // contrato tiene que COINCIDIR con la empresa.
   return s.indexOf('ningun contrato coincide con la empresa') >= 0 &&
-    s.indexOf('items.length === 1') >= 0;
+    s.indexOf('items.length === 1') < 0;
 });
 
 chk('B5 el error al renderer dice si lo que falto fue el contrato', function () {
@@ -269,7 +274,10 @@ if (jsdom && jsdom.JSDOM) {
     chk('D2 FUNCIONAL: si nada coincide NO se hace clic y se devuelve la lista', false, e.message);
   }
 
-  // D3: un solo contrato: se elige ese.
+  // D3: un solo contrato que NO es de la empresa: NO se elige.
+  // 📦1246 (re-apuntado): la excepcion de "un solo contrato" se elimino
+  // (medido el 19-dic-2026: el portal mostraba un solo contrato, el de la
+  // empresa anterior, y la app lo tomaba sin mirar el nombre).
   try {
     const html = `
       <div>
@@ -280,14 +288,13 @@ if (jsdom && jsdom.JSDOM) {
         </div>
       </div>`;
     const out = correrContratos(html, 'Otra Empresa');
-    chk('D3 FUNCIONAL: con un solo contrato se elige ese', function () {
-      return !!(out.r && out.r.ok) &&
-        out.r.nit === '123456789' &&
-        out.r.numero === '9001' &&
-        out.clics.length === 1;
+    chk('D3 FUNCIONAL: con un solo contrato que NO es de la empresa NO se elige', function () {
+      return !(out.r && out.r.ok) &&
+        out.clics.length === 0 &&
+        Array.isArray(out.r.contratos) && out.r.contratos.length === 1;
     }, JSON.stringify(out.r) + ' clics=' + JSON.stringify(out.clics));
   } catch (e) {
-    chk('D3 FUNCIONAL: con un solo contrato se elige ese', false, e.message);
+    chk('D3 FUNCIONAL: con un solo contrato que NO es de la empresa NO se elige', false, e.message);
   }
 
   // D4: en una pagina que NO es la de contratos, no se hace clic.
@@ -302,7 +309,7 @@ if (jsdom && jsdom.JSDOM) {
 } else {
   chk('D1 FUNCIONAL: con la lista real se elige ASEPLUS CARIBE SAS (y solo ese)', false, 'jsdom no esta disponible');
   chk('D2 FUNCIONAL: si nada coincide NO se hace clic y se devuelve la lista', false, 'jsdom no esta disponible');
-  chk('D3 FUNCIONAL: con un solo contrato se elige ese', false, 'jsdom no esta disponible');
+  chk('D3 FUNCIONAL: con un solo contrato que NO es de la empresa NO se elige', false, 'jsdom no esta disponible');
   chk('D4 FUNCIONAL: en otra pagina no se hace clic', false, 'jsdom no esta disponible');
 }
 

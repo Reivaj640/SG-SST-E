@@ -39,10 +39,14 @@ module.exports = {
     'Recomendaciones automáticas',
     'Impresión del tablero estadístico',
     'Conexión con la ARL Colmena (login en el portal y descarga del Excel)',
+    'Descarga automática de la ARL (panel emergente: días, hora y última corrida)',
     'API pública window.kairRegistroEstadistico'
   ],
   ipcChannels: [
     'registro-estadistico:cargar-datos',
-    'registro-estadistico:carpeta'
+    'registro-estadistico:carpeta',
+    'arl:programacion-estado',
+    'arl:programacion-guardar',
+    'arl:programacion-correr'
   ]
 };

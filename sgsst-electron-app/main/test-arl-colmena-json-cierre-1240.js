@@ -457,11 +457,25 @@ async function escenarioExportConDescarga(src) {
     await dormir(10);
     capturas = env.estado.descargas;
   }
-  await dormir(1000);                      // pasa el retardo del cierre viejo
-  const cerradasDurante = env.cerradas.length;
+  // 📦1246 · La mirada es POR EVENTO, no por reloj: el cierre que rompe el
+  // export es el del "done" (800 ms despues de la descarga) y el cierre
+  // PROPIO del export pasa 600 ms DESPUES de que el export termina.
+  let cerradasDurante = 0;
+  let termino = false;
+  const vigilar = (async function () {
+    while (!termino) {
+      const n = env.cerradas.length;
+      if (n > cerradasDurante) cerradasDurante = n;
+      await dormir(20);
+    }
+  })();
   const res = await exporting;
+  termino = true;
+  await vigilar;
   const cerradasAlTerminar = env.cerradas.length;
-  await dormir(800);                      // el cierre del final del export
+  await dormir(300);                      // margen: el cierre del "done" puede caer aqui
+  if (env.cerradas.length > cerradasDurante) cerradasDurante = env.cerradas.length;
+  await dormir(600);                      // el cierre del final del export
   return {
     ingreso: ingreso,
     res: res,
@@ -787,13 +801,33 @@ async function escenarioErrorLegible(codigo) {
 
   // ── Mordidas ─────────────────────────────────────────────────────────────
 
-  // M1: sin la bandera, el "done" cierra la ventana y el export se cae.
+
+  // M1: sin la bandera del export, el "done" cierra la ventana y el export
+  // se cae. La mirada es por evento (arriba): el cierre del "done" cae
+  // dentro de la corrida.
   const M1 = await escenarioExportConDescarga(
     bridge.split('if (!_exportEnCurso) _cerrarVentanaPortal(800);').join('_cerrarVentanaPortal(800);')
   );
-  chk('M1 la mordida: sin la bandera del export, el check A1 y el A2 muerden', function () {
-    return M1.cerradasDurante >= 1 && !(M1.res && M1.res.success);
+  // 📦1246 · La M1 se re-apunta: lo que la bandera protege es que la ventana
+  // NO se cierre durante el export (eso sigue siendo cierto y A1 sigue
+  // morderlo). La otra mitad (que el export se caiga) ya no se puede medir
+  // en este escenario: con el fix 7 el export usa el archivo que el portal
+  // YA habia bajado y no vuelve a tocar la ventana, asi que sobrevive
+  // aunque la ventana muera. La mordida de A2 vive ahora en la M5.
+  chk('M1 la mordida: sin la bandera del export, el check A1 muerde (la ventana se cierra durante el export)', function () {
+    return M1.cerradasDurante >= 1;
   }, 'cerradas=' + M1.cerradasDurante + ' ok=' + !!(M1.res && M1.res.success));
+
+  // M5: si la ventana del portal muere ANTES del clic en Excel (la unica
+  // parte del export que todavia la necesita), el export se cae: asi se ve
+  // que A2 no es un check vacio.
+  const M5 = await escenarioExportConDescarga(
+    bridge.split("const excel = await _clicBoton(win, 'excel');")
+      .join("await _cerrarVentanaPortal(0); const excel = await _clicBoton(win, 'excel');")
+  );
+  chk('M5 la mordida: si la ventana del portal muere antes del clic en Excel, el export se cae (A2 muerde)', function () {
+    return M5.cerradasDurante >= 1 && !(M5.res && M5.res.success);
+  }, 'cerradas=' + M5.cerradasDurante + ' ok=' + !!(M5.res && M5.res.success));
 
   // M2: sin desempaquetar, la API guarda el JSON crudo.
   const M2 = await escenarioApiJson(

@@ -48,12 +48,57 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           <span id="arlExportBtnText">Descargar Excel de la ARL</span>
         </button>
+        <button class="kair-s323-btn kair-s323-btn--auto" id="kAutoBtn" title="Que la app baje el Excel de la ARL sola, los lunes y los viernes" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+          Automática
+        </button>
         <button class="kair-s323-btn kair-s323-btn--primary" id="kBtnBack" title="Volver al módulo">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
           Volver
         </button>
       </div>
     </div>
+
+    <!-- 📦 1246 — LA DESCARGA AUTOMÁTICA: emergente (solo aparece si la abrís) -->
+    <div class="kair-s323-auto" id="kAutoPanel" aria-hidden="true">
+      <div class="kair-s323-auto-cuerpo">
+        <label class="kair-s323-auto-fila">
+          <input type="checkbox" id="kAutoActiva">
+          <span class="kair-s323-auto-pista"><span class="kair-s323-auto-boton"></span></span>
+          <span class="kair-s323-auto-texto">
+            <strong>Que la app baje el Excel sola</strong>
+            <small id="kAutoResumen">Sin que tengas que apretar "Descargar Excel de la ARL".</small>
+          </span>
+        </label>
+
+        <div class="kair-s323-auto-campos">
+          <div class="kair-s323-auto-campo">
+            <span class="kair-s323-auto-etiqueta">Días</span>
+            <div class="kair-s323-auto-dias" id="kAutoDias">
+              <button type="button" class="kair-s323-auto-dia" data-dia="1" title="Lunes" aria-pressed="false">L</button>
+              <button type="button" class="kair-s323-auto-dia" data-dia="2" title="Martes" aria-pressed="false">M</button>
+              <button type="button" class="kair-s323-auto-dia" data-dia="3" title="Miércoles" aria-pressed="false">X</button>
+              <button type="button" class="kair-s323-auto-dia" data-dia="4" title="Jueves" aria-pressed="false">J</button>
+              <button type="button" class="kair-s323-auto-dia" data-dia="5" title="Viernes" aria-pressed="false">V</button>
+              <button type="button" class="kair-s323-auto-dia" data-dia="6" title="Sábado" aria-pressed="false">S</button>
+              <button type="button" class="kair-s323-auto-dia" data-dia="0" title="Domingo" aria-pressed="false">D</button>
+            </div>
+          </div>
+          <div class="kair-s323-auto-campo">
+            <label class="kair-s323-auto-etiqueta" for="kAutoHora">Hora</label>
+            <input type="time" id="kAutoHora" value="09:00">
+          </div>
+        </div>
+
+        <p class="kair-s323-auto-estado" id="kAutoEstado">Todavía no corrió sola.</p>
+
+        <div class="kair-s323-auto-acciones">
+          <button type="button" class="kair-s323-btn" id="kAutoAhora">Descargar ahora</button>
+          <button type="button" class="kair-s323-btn kair-s323-btn--primary" id="kAutoGuardar">Guardar</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Tabs -->
     <div class="kair-s323-tabs">
       <button class="kair-s323-tab active" data-tab="datos">

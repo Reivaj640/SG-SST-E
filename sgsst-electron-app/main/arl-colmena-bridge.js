@@ -45,7 +45,7 @@ let _ventana = null;
 let _sesion = null;
 let _estado = 'cerrado';        // cerrado |connecting |conectado |manual
 let _ultimaUrl = '';
-let _destinoPendiente = null;   // { carpeta, etiqueta }
+let _destinoPendiente = null;   // { carpeta, etiqueta, empresa }
 let _descargas = [];             // lo que se ha capturado en esta sesión
 let _apiReciente = [];          // las peticiones XHR que hace la SPA
 let _tokenPortal = '';           // el Authorization medido de la sesion (1233)
@@ -101,12 +101,15 @@ function _notificarEstado(extra) {
   } catch (e) { /* sin ventanas */ }
 }
 
-function _crearVentana() {
+function _crearVentana(silencioso) {
   const sesion = _obtenerSesion();
   const win = new BrowserWindow({
     width: 560,
     height: 780,
-    show: true,
+    // 📦1246 — La corrida automatica no abre la ventana del portal a la vista:
+    // se muestra SOLO si la ARL pide un captcha o un segundo factor (que hay
+    // que resolver a mano).
+    show: !silencioso,
     title: 'ARL Colmena — iniciar sesión',
     autoHideMenuBar: true,
     webPreferences: {
@@ -128,9 +131,9 @@ function _crearVentana() {
   return win;
 }
 
-function _obtenerVentana() {
+function _obtenerVentana(silencioso) {
   if (_ventana && !_ventana.isDestroyed()) return _ventana;
-  _ventana = _crearVentana();
+  _ventana = _crearVentana(!!silencioso);
   return _ventana;
 }
 
@@ -1348,7 +1351,11 @@ const SELECCIONAR_CONTRATO = `(function (empresa) {
     if (normaliza(items[j].etiqueta).indexOf(clave) < 0) continue;
     if (!mejor) mejor = items[j];
   }
-  if (!mejor && items.length === 1) mejor = items[0];
+  // 📦1246 · NO hay excepcion de "un solo contrato": la app NUNCA toma un
+  // contrato que no es de la empresa. Medido el 19-dic-2026: con la sesion
+  // viva el portal muestra UN SOLO contrato (el de la empresa anterior) y la
+  // app lo tomaba sin mirar el nombre: el archivo caia en la carpeta de
+  // otra empresa. Sin la excepcion, el flujo se detiene y no se descarga.
   if (!mejor) {
     return {
       ok: false,
@@ -1461,6 +1468,9 @@ async function _intentarIngreso(win, usuario, clave, timeoutMs) {
       // NO se salta: se avisa y el owner lo resuelve en la ventana.
       _log('la ARL pidio una verificacion (captcha o segundo factor): resolvela en la ventana', 'WARN');
       _estado = 'manual';
+      // 📦1246 — Aunque la corrida sea automatica, la ventana del portal se
+      // muestra: un captcha o un segundo factor NO se puede resolver solo.
+      try { win.show(); win.focus(); } catch (e) { /* noop */ }
       _notificarEstado({ requiereVerificacion: true });
     }
     if (!medido) {
@@ -1533,7 +1543,7 @@ async function conectar(params) {
     _configurarDescargas(sesion);
     _configurarExplorador(sesion);
 
-    const win = _obtenerVentana();
+    const win = _obtenerVentana(!!params.silencioso);
     _log('abriendo el portal de la ARL', 'INFO');
     _estado = 'connecting';
     _notificarEstado({});
@@ -1645,6 +1655,29 @@ function _cerrarVentanaPortal(despuesMs) {
     else cerrar();
   } catch (e) { cerrar(); }
 }
+/**
+ * 📦1246 (fix 7) · El PORTAL baja el Excel SOLO al buscar: la captura
+ * llega ~2 s despues del clic y el boton de Excel no existe en esa
+ * pantalla (medido el 19-dic-2026, 4 de 4 empresas). Si el archivo ya esta
+ * en disco, se USA ese y NO se pide de nuevo por la API: se descargaba
+ * DOS veces (medido: 23 archivos en la carpeta de Tempoactiva).
+ */
+function _excelYaDescargado(cap, params) {
+  if (!cap) return null;
+  params = params || {};
+  _log('el portal ya habia bajado el Excel: no se pide de nuevo (' + cap.ruta + ')', 'INFO');
+  if (params.silencioso) _cerrarVentanaPortal(0);
+  else _cerrarVentanaPortal(600);
+  return {
+    success: true,
+    data: {
+      nombre: cap.nombre,
+      ruta: cap.ruta,
+      carpeta: cap.ruta ? path.dirname(cap.ruta) : null,
+      mensaje: 'Excel descargado.'
+    }
+  };
+}
 function _configurarDescargas(sesion) {
   if (!sesion || sesion.__kairArlDescargas) return;
   sesion.__kairArlDescargas = true;
@@ -1688,6 +1721,11 @@ function _configurarDescargas(sesion) {
           ruta: destino,
           url: url,
           etiqueta: (_destinoPendiente && _destinoPendiente.etiqueta) || 'arl',
+          // 📦1247: de que empresa es esta descarga. El renderer solo
+          // recarga la tabla si coincide con la empresa que esta mirando:
+          // una corrida automatica baja la de todas y la vista abierta no
+          // puede mostrar el Excel de otra empresa.
+          empresa: (_destinoPendiente && _destinoPendiente.empresa) || null,
           fecha: new Date().toISOString()
         };
         if (destino) {
@@ -2034,6 +2072,45 @@ function _fechasFiltro() {
   };
 }
 /**
+ * 📦1246 · La pantalla de contratos del portal. URL MEDIDA el 19-dic-2026
+ * (salio en el error del flujo: "ERR_ABORTED (-3) loading
+ * https://portalcliente.colmenaseguros.com/portal-selection").
+ */
+const PANTALLA_CONTRATOS = 'https://portalcliente.colmenaseguros.com/portal-selection';
+
+/**
+ * 📦1246 · El portal es una SPA y sigue moviendose: antes de tocarlo se
+ * espera a que la pagina termine de cargar (si no, una navegacion aborta a
+ * la otra: ERR_ABORTED -3, medido el 19-dic-2026 con Temposum).
+ */
+async function _esperarPaginaQuieta(win, limiteMs) {
+  const limite = Date.now() + (limiteMs || 12000);
+  while (Date.now() < limite) {
+    try {
+      if (win.isDestroyed()) return false;
+      if (!win.webContents.isLoading()) return true;
+    } catch (e) { return false; }
+    await _sleep(300);
+  }
+  return false;
+}
+
+/**
+ * 📦1246 · Abrir la pantalla de contratos (URL medida) cuando la lista no
+ * esta a la vista: sin ella no hay donde elegir el contrato de la empresa.
+ */
+async function _abrirPantallaDeContratos(win) {
+  try {
+    _log('se abre la pantalla de contratos del portal (URL medida)', 'INFO');
+    await win.loadURL(PANTALLA_CONTRATOS);
+    await _esperarPaginaQuieta(win, 12000);
+    return true;
+  } catch (e) {
+    _log('no se pudo abrir la pantalla de contratos: ' + e.message, 'WARN');
+    return false;
+  }
+}
+/**
  * 📦1233 — Elegir el contrato. Los reportes del portal viven dentro de un
  * contrato: sin elegirlo, la pagina no deja cargar el reporte y el flujo se
  * queda en "Selecciona el contrato".
@@ -2240,17 +2317,122 @@ async function _descargarPorApi(destino, params) {
   });
 }
 
+/**
+ * 📦1246 · En una corrida AUTOMATICA cada empresa entra con su PROPIA
+ * sesion.
+ *
+ * Medido el 19-dic-2026: el portal **recuerda el ultimo contrato elegido**.
+ * Con la sesion viva, la segunda empresa caia en el reporte de la primera
+ * (la SPA pidio `consecutiveContract=60307`, el de Tempoactiva) y no habia
+ * lista de contratos donde elegir el suyo: la corrida se detenia y esa
+ * empresa se quedaba sin descargar. Entrar de nuevo (con las credenciales
+ * guardadas de este equipo) deja al portal en la PANTALLA DE CONTRATOS,
+ * que es donde hay que estar.
+ *
+ * Solo se toca la sesion del portal de la ARL (su particion propia):
+ * ni la base ni el resto de la app se enteran.
+ */
+async function _reiniciarSesionPortal() {
+  _estado = 'cerrado';
+  try {
+    const sesion = _obtenerSesion();
+    // 📦1246 · La API que EXISTE: `cookies.clear()` no existe en Electron
+    // (medido el 19-dic-2026: "sesion.cookies.clear is not a function" y la
+    // sesion NO se reiniciaba, que es justo lo que hacia falta).
+    if (typeof sesion.clearStorageData === 'function') {
+      await sesion.clearStorageData();
+    } else {
+      const cookies = await sesion.cookies.get({ url: PORTAL_URL });
+      for (const c of cookies || []) await sesion.cookies.remove(PORTAL_URL, c.name);
+    }
+    _log('sesion del portal reiniciada (cada empresa entra con la suya)', 'INFO');
+  } catch (e) {
+    _log('no se pudo reiniciar la sesion del portal: ' + e.message, 'WARN');
+  }
+}
+
+/**
+ * 📦1246 — Preparar donde cae la proxima descarga. Lo usa el boton del 3.2.3
+ * (por IPC) y la corrida automatica (por funcion): es la MISMA regla, asi que
+ * el archivo automatico cae en la carpeta de la empresa igual que el manual.
+ */
+function prepararDescarga(params) {
+  params = params || {};
+  // 📦1247 — Mientras hay un export en curso la carpeta NO se cambia: la
+  // descarga que esta por caer es de la empresa que ya lo preparo. Si se
+  // mezclara, el Excel de una empresa terminaria en la carpeta de otra.
+  if (_exportEnCurso) {
+    return {
+      success: false,
+      error: { code: 'EXPORT_EN_CURSO', message: 'Ya hay una descarga de la ARL en curso.' }
+    };
+  }
+  _destinoPendiente = {
+    carpeta: params.carpeta || null,
+    etiqueta: params.etiqueta || 'arl',
+    empresa: params.empresa || null
+  };
+  return { success: true, data: { preparado: true } };
+}
+
 async function exportarReporte(params) {
   params = params || {};
+  // 📦1246 — Una sola descarga a la vez: la ARL tiene una sola sesion y una
+  // sola ventana. Si ya hay una en curso, esta no se encadena encima.
+  if (_exportEnCurso) {
+    return {
+      success: false,
+      error: { code: 'EXPORT_EN_CURSO', message: 'Ya hay una descarga de la ARL en curso.' }
+    };
+  }
   // 1240: mientras el export este corriendo, la ventana del portal NO se
   // cierra sola: el cierre va al FINAL del export (ver _exportarReporteFlujo).
   _exportEnCurso = true;
+  let temporizador = null;
   try {
-    return await _exportarReporteFlujo(params);
+    // 📦1246 · El export tiene un RELOJ: si el portal se cuelga (o su
+    // ventana se cierra a mitad de camino), el flujo NO puede quedarse
+    // esperando para siempre. Medido el 19-dic-2026: la corrida se colgo en
+    // la segunda empresa y el cerrojo de "ya hay una descarga en curso"
+    // quedo puesto (ninguna corrida futura volvia a arrancar).
+    return await Promise.race([
+      _exportarReporteFlujo(params),
+      new Promise(function (resolver) {
+        temporizador = setTimeout(function () {
+          _log('el export no termino a tiempo (se corta la corrida de esta empresa)', 'WARN');
+          resolver({
+            success: false,
+            error: {
+              code: 'TIMEOUT_EXPORT',
+              message: 'El portal de la ARL no respondio a tiempo.'
+            }
+          });
+        }, TIMEOUT_EXPORT_MS);
+      })
+    ]);
   } finally {
+    if (temporizador) clearTimeout(temporizador);
     _exportEnCurso = false;
   }
 }
+
+/**
+ * 📦1246 · Un export NUNCA puede quedar esperando para siempre.
+ *
+ * Lo midio la corrida real del 19-dic-2026: la ventana del portal se
+ * cerraba al terminar la empresa #1 y la empresa #2 ya la estaba
+ * usando. Su `executeJavaScript` quedo esperando una ventana destruida y
+ * la promesa NUNCA se resolvio: la corrida se colgo y el cerrojo de
+ * "ya hay una descarga en curso" quedo puesto (ninguna corrida futura
+ * volvia a arrancar).
+ *
+ * El export se racing contra un reloj (en `exportarReporte`): si se vence,
+ * se devuelve un error entendible, el cerrojo se libera y la corrida sigue
+ * con la siguiente empresa (una empresa colgada no puede tumbar a las
+ * demas). El flujo NO cambia de forma: los tests de la familia ARL lo leen
+ * por su nombre y por su secuencia.
+ */
+const TIMEOUT_EXPORT_MS = 6 * 60 * 1000;
 
 async function _exportarReporteFlujo(params) {
   params = params || {};
@@ -2262,6 +2444,12 @@ async function _exportarReporteFlujo(params) {
     const sesion = _obtenerSesion();
     _configurarDescargas(sesion);
     _configurarExplorador(sesion);
+
+    // 📦1246 — En una corrida AUTOMATICA cada empresa entra con su propia
+    // sesion: el portal recuerda el ULTIMO contrato elegido y, con la sesion
+    // viva, la segunda empresa caia en el reporte de la primera (medido el
+    // 19-dic-2026: Temposum, Aseplus y Asel se quedaron sin descargar).
+    if (params.silencioso) await _reiniciarSesionPortal();
 
     // 1) La sesion tiene que estar viva. Si no, se usa lo que el owner dejo
     //    cifrado en este equipo (si guardo "Recordar en este equipo").
@@ -2283,8 +2471,25 @@ async function _exportarReporteFlujo(params) {
     }
 
     // 2) La ventana del portal, a la vista (el owner puede tomar el control).
-    const win = _obtenerVentana();
-    try { win.show(); win.focus(); } catch (e) { /* noop */ }
+    // 📦1246 — En una corrida AUTOMATICA la ventana no salta a la vista: solo
+    // se muestra si la ARL pide una verificacion (ver _intentarIngreso).
+    const win = _obtenerVentana(!!params.silencioso);
+    if (!params.silencioso) {
+      try { win.show(); win.focus(); } catch (e) { /* noop */ }
+    }
+    // 📦1246 — Una ventana NUEVA (la empresa anterior la dejo cerrada) llega
+    // en BLANCO: hay que abrirle el portal. Sin esto, el flujo se queda
+    // esperando una pagina que nunca llega (medido el 19-dic-2026: la
+    // corrida de las 20:31 se colgo en la segunda empresa por esto). La
+    // sesion vive en la particion: entra sin usuario y clave.
+    try {
+      if (!win.webContents.getURL()) {
+        _log('ventana nueva: se abre el portal de la ARL', 'INFO');
+        await win.loadURL(PORTAL_URL);
+      }
+    } catch (e) {
+      _log('no se pudo abrir el portal en la ventana nueva: ' + e.message, 'WARN');
+    }
 
     // 3) La pantalla "Selecciona un modulo": los reportes estan en OFICINA DIGITAL.
     const modulo = await _clicModulo(win);
@@ -2295,18 +2500,82 @@ async function _exportarReporteFlujo(params) {
 
     // 1233: la pantalla "Selecciona el contrato". Los reportes viven dentro
     // de un contrato: sin elegirlo, el portal no deja cargar el reporte.
-    const contrato = await _seleccionarContrato(win, params.empresa);
+    await _esperarPaginaQuieta(win, 12000);
+    let contrato = await _seleccionarContrato(win, params.empresa);
+    if (!(contrato && contrato.ok)) {
+      // 📦1246 · Si la lista de contratos no esta a la vista, se ABRE la
+      // pantalla de contratos (URL medida) y se reintenta la eleccion.
+      if (await _abrirPantallaDeContratos(win)) {
+        contrato = await _seleccionarContrato(win, params.empresa);
+      }
+    }
     if (contrato && contrato.ok) {
       await _sleep(2500);
       // 1235: la URL despues de elegir el contrato puede llevar el id.
       try { _log('la URL despues de elegir el contrato: ' + (win.webContents.getURL() || '(vacia)'), 'INFO'); } catch (e) { /* noop */ }
+    }
+    // 📦1246 — En una corrida AUTOMATICA el freno es DURO: si el contrato de
+    // ESTA empresa no quedo elegido y medido, la corrida se detiene. El
+    // portal seguiria mostrando el contrato de la empresa anterior y el
+    // archivo caeria en la carpeta de esta empresa CON LOS DATOS DE OTRA
+    // (medido el 19-dic-2026: Temposum, Aseplus y Asel recibieron el
+    // reporte de Tempoactiva). En el boton de a mano NO se detiene: la
+    // ventana queda lista para que el owner haga clic en el Excel.
+    // 📦1246 · El contrato de ESTA empresa es la PUERTA: sin el, el flujo
+    // sigue adelante, el portal muestra el reporte de OTRA empresa y el
+    // archivo cae en la carpeta de esta con los datos de otra (medido el
+    // 19-dic-2026). Si no se pudo elegir, NO se toca el portal: en
+    // automatico la corrida se detiene; a mano, la ventana queda lista
+    // para que el owner elija el contrato.
+    if (!(contrato && contrato.ok)) {
+      _log('sin el contrato de ' + (params.empresa || 'la empresa') + ': no se toca el portal', 'WARN');
+      return {
+        success: false,
+        error: {
+          code: 'SIN_CONTRATO',
+          message: params.silencioso
+            ? 'No se pudo elegir el contrato de ' + (params.empresa || 'la empresa') +
+              ' en el portal: la corrida se detiene (nadie puede hacer clic a mano).'
+            : 'No se pudo elegir el contrato en el portal: revisá la ventana del portal.'
+        }
+      };
+    }
+    // 📦1246 · El NIT es la PRUEBA OBJETIVA de que el contrato es el de ESTA
+    // empresa: el portal muestra el Nit del contrato y la app tiene el Nit
+    // de la empresa (config.companyPaths). Si los dos se conocen y NO
+    // coinciden, el archivo seria de otra empresa: no se descarga. Es la
+    // garantia que pidio el owner ("que se asegure que esta descargando la
+    // empresa con la que requiere").
+    if (params.nit && contrato && contrato.ok && contrato.nit &&
+        String(contrato.nit).replace(/\D/g, '') !== String(params.nit).replace(/\D/g, '')) {
+      _log('el contrato medido es de otra empresa (nit ' + contrato.nit + ' y esta empresa es ' + params.nit + '): no se descarga', 'WARN');
+      return {
+        success: false,
+        error: {
+          code: 'NIT_DISTINTO',
+          message: 'El contrato del portal es de otra empresa (Nit ' + contrato.nit +
+            '); no se descarga para no dejar el archivo de otra empresa en esta carpeta.'
+        }
+      };
     }
 
     // 4) El reporte: la URL medida.
     const urlActual = win.webContents.getURL() || '';
     if (urlActual.indexOf(CLAVE_REPORTE) < 0) {
       _log('abriendo el reporte de la ARL', 'INFO');
-      await win.loadURL(URL_REPORTE);
+      // 📦1246 · La SPA del portal sigue navigating despues de elegir el
+      // contrato: se espera a que la pagina se quiete y, si la carga se
+      // aborta, se reintenta (medido el 19-dic-2026: ERR_ABORTED -3 con
+      // Temposum).
+      await _esperarPaginaQuieta(win, 12000);
+      try {
+        await win.loadURL(URL_REPORTE);
+      } catch (e) {
+        if (!/ERR_ABORTED|-3/.test(String(e && e.message))) throw e;
+        _log('la carga del reporte se aborto (la pagina seguia moviendose): se espera y se reintenta', 'WARN');
+        await _esperarPaginaQuieta(win, 12000);
+        await win.loadURL(URL_REPORTE);
+      }
     }
     let espera = await _esperarReporte(win);
     let medir = espera.ok ? await _medirReporte(win) : null;
@@ -2400,8 +2669,21 @@ async function _exportarReporteFlujo(params) {
     await _sleep(800);
 
     // 6) Buscar. El boton de Excel solo aparece cuando hay resultados.
+    // 📦1246 (fix 7) · La linea de base se toma ANTES del clic: el PORTAL
+    // baja el Excel solo al buscar (medido el 19-dic-2026: la captura llega
+    // ~2 s despues del clic y el boton de Excel NO existe en esa pantalla).
+    const descargasAntesDeBuscar = _descargas.length;
     const busqueda = await _clicBoton(win, 'buscar');
     _log('boton Buscar: ' + JSON.stringify(busqueda), 'INFO');
+    // Si el Excel llega, se USA ese: no se pide de nuevo por la API (se
+    // descargaba DOS veces). Si no llega, el flujo sigue igual que antes.
+    const limiteBuscar = Date.now() + 8000;
+    while (_descargas.length <= descargasAntesDeBuscar && Date.now() < limiteBuscar) {
+      await _sleep(400);
+    }
+    if (_descargas.length > descargasAntesDeBuscar) {
+      return _excelYaDescargado(_descargas[0], params);
+    }
     await _sleep(4000);
 
     // 7) Exportar a Excel.
@@ -2409,6 +2691,11 @@ async function _exportarReporteFlujo(params) {
     const excel = await _clicBoton(win, 'excel');
     _log('boton Excel: ' + JSON.stringify(excel), 'INFO');
     if (!excel.ok) {
+      // 📦1246 (fix 7) · Si el Excel llego mientras se buscaba, se USA ese:
+      // no se pide de nuevo por la API (se descargaba DOS veces).
+      if (_descargas.length > descargasAntesDeBuscar) {
+        return _excelYaDescargado(_descargas[0], params);
+      }
       // 1233: el boton de Excel no aparecio en la pagina. Se pide el MISMO
       // archivo por la API que usa la SPA (endpoint MEDIDO el 18-dic-2026),
       // con los filtros que se midieron. Solo si el contrato esta MEDIDO: si
@@ -2422,12 +2709,27 @@ async function _exportarReporteFlujo(params) {
         if (porApi.ok) {
           _log('Excel descargado por la API: ' + porApi.ruta + ' (' + porApi.bytes + ' bytes)' + (porApi.nota || ''), 'INFO');
           // 📦1239: el archivo ya esta en disco: la ventana del portal se cierra.
-          _cerrarVentanaPortal(600);
+          // 📦1246 — En una corrida AUTOMATICA NO se cierra: la siguiente
+          // empresa reutiliza esa MISMA ventana (y su sesion). Si se cerrara
+          // aqui, el flujo de la siguiente empresa se quedaria esperando una
+          // ventana destruida y la corrida entera se colgaria (medido el
+          // 19-dic-2026: la corrida se colgo en la segunda empresa).
+          // 📦1246 — En una corrida AUTOMATICA la ventana se cierra YA: la
+          // siguiente empresa necesita una ventana NUEVA (si se reutiliza, el
+          // portal sigue en el contrato de la empresa anterior y el archivo
+          // cae en la carpeta equivocada con los datos de otra empresa —
+          // medido el 19-dic-2026: Temposum, Aseplus y Asel recibieron el
+          // reporte de Tempoactiva). Con el boton de a mano se deja 600 ms.
+          if (params.silencioso) _cerrarVentanaPortal(0);
+          else _cerrarVentanaPortal(600);
           const registro = {
             nombre: path.basename(porApi.ruta),
             ruta: porApi.ruta,
             url: porApi.url,
             etiqueta: (_destinoPendiente && _destinoPendiente.etiqueta) || 'arl',
+            // 📦1247: la empresa dueña de esta descarga (mismo contrato que
+            // el aviso de will-download).
+            empresa: (_destinoPendiente && _destinoPendiente.empresa) || null,
             fecha: new Date().toISOString()
           };
           _descargas.unshift(registro);
@@ -2469,7 +2771,12 @@ async function _exportarReporteFlujo(params) {
         const d = _descargas[0];
         // 1240: el export ya termino y el Excel esta en disco: ahora si se
         // cierra la ventana del portal (no antes: el flujo la estaba usando).
-        _cerrarVentanaPortal(600);
+        // 📦1246 — En una corrida automatica la ventana se queda viva (la
+        // usa la siguiente empresa); al terminar la corrida se cierra.
+        // 📦1246 — En una corrida automatica la ventana se cierra YA (la
+        // siguiente empresa abre la suya); con el boton de a mano, 600 ms.
+        if (params.silencioso) _cerrarVentanaPortal(0);
+        else _cerrarVentanaPortal(600);
         return {
           success: true,
           data: {
@@ -2583,12 +2890,7 @@ function registerArlHandlers(ipcMainArg, deps) {
   // Preparar dónde cae la próxima descarga (la carpeta del submódulo).
   ipc.handle('arl:preparar-descarga', async function (event, params) {
     try {
-      params = params || {};
-      _destinoPendiente = {
-        carpeta: params.carpeta || null,
-        etiqueta: params.etiqueta || 'arl'
-      };
-      return { success: true, data: { preparado: true } };
+      return prepararDescarga(params);
     } catch (e) {
       return { success: false, error: { code: 'ERROR_PREPARAR', message: e.message } };
     }
@@ -2632,6 +2934,13 @@ function registerArlHandlers(ipcMainArg, deps) {
 
 module.exports = {
   registerArlHandlers,
+  // 📦1246 — La corrida automatica usa la MISMA descarga y la MISMA carpeta
+  // que el boton del 3.2.3: no hay un segundo camino de export.
+  exportarReporte,
+  prepararDescarga,
+  // 📦1246 — La corrida automatica cierra la ventana del portal al terminar
+  // (durante la corrida la ventana la usan todas las empresas, una por una).
+  cerrarPortal: function () { _cerrarVentanaPortal(0); },
   PARTICION,
   PORTAL_URL,
   URL_REPORTE

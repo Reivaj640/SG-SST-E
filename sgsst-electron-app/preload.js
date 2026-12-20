@@ -347,6 +347,15 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.on('arl:estado-cambio', listener);
     return () => ipcRenderer.off('arl:estado-cambio', listener);
   },
+  // 📦1246 — La descarga automática de la ARL (lunes y viernes).
+  arlProgramacionEstado: () => ipcRenderer.invoke('arl:programacion-estado'),
+  arlProgramacionGuardar: (payload) => ipcRenderer.invoke('arl:programacion-guardar', payload || {}),
+  arlProgramacionCorrer: () => ipcRenderer.invoke('arl:programacion-correr'),
+  onArlProgramacion: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('arl:programacion-cambio', listener);
+    return () => ipcRenderer.off('arl:programacion-cambio', listener);
+  },
 
   // --- Remisiones ---
   getControlRemisionesData: (companyName) =>

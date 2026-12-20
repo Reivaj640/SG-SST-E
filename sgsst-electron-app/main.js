@@ -142,7 +142,11 @@ const { FURAT_SCHEMA_SQL, FURAT_MIGRATIONS_SQL } = require('./main/furat-schema-
 const { registerFuratHandlers } = require('./main/furat-bridge');
 // 📦1229 — ARL Colmena: conectar con la ARL (login, sesión y Excel de accidentes).
 // El configPath es el mismo que usa auth-credentials.js: de ahí se deriva el .enc de la ARL.
-const { registerArlHandlers } = require('./main/arl-colmena-bridge');
+const { registerArlHandlers, exportarReporte: arlExportarReporte, prepararDescarga: arlPrepararDescarga, cerrarPortal: arlCerrarPortal } = require('./main/arl-colmena-bridge');
+// 📦1246 — La descarga AUTOMATICA del Excel de la ARL (lunes y viernes). El
+// reloj vive en el proceso principal y usa la MISMA descarga y la MISMA
+// carpeta que el boton del 3.2.3: no hay un segundo camino de export.
+const { registrarProgramadorArl } = require('./main/arl-programador');
 // 📦1230 — Lector del Excel del 3.2.3 (acepta el archivo de la empresa y el
 // que exporta la ARL Colmena: los encabezados se buscan por nombre).
 const { leerRegistroEstadistico } = require('./utils/registroEstadisticoExcel');
@@ -11340,6 +11344,29 @@ try {
   registerFuratHandlers(app);
   // 📦1229 — Handlers IPC de la conexión con la ARL Colmena
   registerArlHandlers(app, { getConfigPath: () => configPath, sendLog: sendLog });
+  // 📦1246 — El reloj de la descarga automática (lunes y viernes a las 9:00
+  // por defecto). Corre solo con la app abierta; si estaba cerrada a la hora,
+  // la corrida se recupera al abrirla (es la misma regla, evaluada mas tarde).
+  registrarProgramadorArl(app, {
+    configPath: configPath,
+    resolverCarpetaArl: async function (empresa) {
+      const dir = await carpetaRegistroEstadistico(empresa);
+      return dir ? path.join(dir, 'ARL Colmena') : null;
+    },
+    exportar: function (params) { return arlExportarReporte(params); },
+    preparar: function (carpeta, etiqueta, empresa) {
+      arlPrepararDescarga({ carpeta: carpeta, etiqueta: etiqueta, empresa: empresa });
+    },
+    cerrarPortal: function () { arlCerrarPortal(); },
+    notificar: function (corrida) {
+      try {
+        BrowserWindow.getAllWindows().forEach(function (w) {
+          if (!w.isDestroyed() && w.webContents) w.webContents.send('arl:programacion-cambio', corrida);
+        });
+      } catch (e) { /* sin ventanas */ }
+    },
+    log: function (msg) { sendLog('[ArlProgramador] ' + msg, 'INFO'); }
+  });
   // 📦708 (2026-08-15) — Handlers IPC del submódulo Presupuesto (1.1.3).
   // FASE 0: 15 canales registrados (14 stubs + 1 diag). Ninguno expuesto en
   // preload.js todavía. La UI sigue usando el flujo viejo (Excel) intacto.
@@ -12354,13 +12381,20 @@ async function buscarExcelRegistroEstadistico(submoduleDir, rutaPreferida) {
   // 📦1238: si el renderer manda la ruta exacta del Excel que se acaba de
   // descargar de la ARL, se lee ESA (existe, es .xls/.xlsx y no es temporal).
   // Asi no depende de que su mtime siga siendo el mas nuevo de la carpeta.
+  // 📦1247: la ruta tiene que estar DENTRO de la carpeta 3.2.3 de ESTA
+  // empresa: un aviso de otra empresa no puede hacer que la tabla muestre
+  // el Excel ajeno.
   if (rutaPreferida) {
     try {
       const abs = path.resolve(String(rutaPreferida));
-      const nombre = path.basename(abs);
-      if (/\.(xlsx|xls)$/i.test(nombre) && !nombre.startsWith('~$')) {
-        const info = await fsp.stat(abs);
-        if (info && info.isFile()) return { ruta: abs, origen: 'descarga' };
+      const raiz = path.resolve(submoduleDir);
+      const rel = path.relative(raiz, abs);
+      if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) {
+        const nombre = path.basename(abs);
+        if (/\.(xlsx|xls)$/i.test(nombre) && !nombre.startsWith('~$')) {
+          const info = await fsp.stat(abs);
+          if (info && info.isFile()) return { ruta: abs, origen: 'descarga' };
+        }
       }
     } catch (err) { /* la ruta exacta ya no existe: se busca la mas reciente */ }
   }
