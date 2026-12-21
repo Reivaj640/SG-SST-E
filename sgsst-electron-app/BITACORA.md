@@ -13322,3 +13322,46 @@ Sello de la vista: `GH-20261209-psico1175h`.
 
 **El commit y el push.** El código de las rondas 📦1245 y 📦1246 queda **sin commitear** (§5.1): el commit es del owner ("dale" / "OK" / "commit" / "perfecto"); el **push** solo si lo dice ("pushea").
 
+
+## 📦 1249 (21-dic-2026) — LA HORA DEL PANEL, CON EL ASPECTO DE LA APP
+
+**Lo que pidió el owner.** Miró el panel de la descarga automática (3.2.3) y dijo: *"actualiza el aspecto visual de la selección de la hora, se ve muy antiguo, no está alineado con los estilos modernos de la app"*. La captura que pegó no se pudo leer (el archivo nunca llegó a existir), así que el trabajo salió del **código**.
+
+**Lo que se midió.** La fila "Hora" del panel usaba un `<input type="time">` **NATIVO**: el control gris de Windows, con su relojito y su ventanita. **Ningún token de la app lo vuelve moderno** (es del sistema operativo, no del módulo), así que la fila se rehízo.
+
+**Lo que se hizo.**
+1. **El input nativo queda ESCONDIDO y sigue siendo el valor de verdad**: `<input type="time" id="kAutoHora" value="09:00" class="kair-s323-hora-nativo" hidden>`. El guardado, el resumen ("La app baja el Excel sola: lunes y viernes a las 09:00…") y el reloj del proceso principal **no cambian ni una línea** — y el `id` + el `value` son el contrato con los tests.
+2. **Lo que se ve es un chip con reloj**: un botón redondeado con el ícono de reloj, la hora en cifras tabulares y una flechita; abre una rejilla **emergente** (la misma arquitectura de "aparece solo cuando la decisión lo habilita") con las **24 horas** y los **60 minutos**, en el lenguaje visual de los chips de día (L M X J V S D).
+3. **Emergente inline, no ventana flotante**: la rejilla crece dentro de la tarjeta (slide-down de `max-height`), y un clic afuera o el `Escape` la cierran. El panel se adapta a la ventana (`max-height: min(660px, calc(100vh - 150px))`) y la tarjeta hace scroll sola si la ventana es baja.
+4. **El chip avisa como el input**: al elegir, se escribe el "HH:MM" en el input escondido y se despacha un `change` — el resumen, el guardado y la próxima corrida siguen igual.
+5. **El token de cache-bust se bumpeó**: `RES-20261221-v12-reloj-hora-1249`. Sin eso el Electron sirve el CSS y el JS viejos y el reloj **no cambia en pantalla** (design_system §8). El check que lo medía (📦1248, C18) se **re-apuntó** al token nuevo, nunca se borró.
+6. **El tema oscuro tiene su azul**: el `--k-primary` del oscuro es un azul claro y el texto blanco no se leía; la opción activa (y los días marcados) usan el azul oscuro `#2f5fa8`, como los botones primarios.
+
+**La prueba.** Test propio nuevo `main/test-arl-hora-visual-1249.js`: **27/27 + 4 mordidas** — el contrato de ids (los viejos siguen, los nuevos llegan), el input escondido, el CSS con tokens y sin colores sueltos, el panel que se adapta a la ventana, y el **módulo real en jsdom** (el chip muestra la hora configurada, la rejilla se abre con 24 + 60 opciones, al elegir hora y minuto cambian el valor, el chip y el resumen, **lo que se guarda es la hora nueva**, un clic afuera y el `Escape` cierran, y los días siguen funcionando). Las mordidas: si el chip deja de avisar el `change`, **lo que se guarda es la hora VIEJA** (D1); si el input deja de estar oculto, el control viejo vuelve (D2); si la rejilla no se construye, no hay 24 ni 60 (D3); si el token no se bumpea, la app sirve el CSS viejo y **el reloj no cambia en pantalla** (D4).
+
+**Verificación.** La familia ARL entera en verde (progreso 📦1248 **62/62**, programador 📦1246 **70/70**, contrato 📦1233 **29/29**, json-cierre 📦1240 **27/27**, export 📦1231 **38/38**, recarga-excel 📦1238 **21/21**, solo-empresa 📦1247 **20/20**) y el premium del 3.2.3 **26/26**. **Batería global: 277 tests, 273 en verde, 4 con fallos (los 4 de siempre, que ya fallaban en HEAD limpio). Cero regresiones.** Integridad **39 archivos OK**; barrido de caracteres prohibidos **0**; los finales de línea siguen siendo **LF puro** (sin BOM).
+
+**Lo que NO se tocó.** El reloj del proceso principal, la descarga, la carpeta de destino, el contrato de la ARL, la base de datos, el resto del panel y la paleta del módulo (solo tokens).
+
+**Lo que falta probar en la app.** Mirar el panel con el reloj abierto y elegir una hora (el chip, la rejilla y el guardado).
+
+## 📦 1250 (21-dic-2026) — LA HORA, COMO EL DESPLEGABLE DE "REGISTRAR AVANCE"
+
+**Lo que pidió el owner.** Con la captura de "Registrar avance" (Selección y Contratación): *"podemos cambiar la forma de la selección de la hora como ya lo hacemos en registrar avance"*. La forma de la 📦1249 (chip con reloj y dos rejillas) era correcta pero **distinta** de la que ya usa la app.
+
+**Lo que se copió (y no se inventó).** El desplegable de la app es un **toggle tipo select + un menú propio con la rejilla de cuartos de hora**, sobre el `<input type="time">` nativo escondido (fuente de verdad). En Selección son las clases `selg-dd*`; en el 3.2.3 son las mismas con el prefijo del módulo: `kair-s323-dd*`.
+
+**Lo que se hizo.**
+1. **El toggle** es un botón con borde (icono de reloj, la hora en cifras tabulares y un chevron que gira) y **el menú propio** se abre debajo: **96 casillas** en **4 columnas** (00:00 a 23:45, en cuartos de hora) con scroll, la elegida resaltada y el menú **centrado en ella** — igual que en "Registrar avance".
+2. **El input nativo sigue escondido y sigue siendo el valor de verdad**: al elegir, se escribe el "HH:MM" y se avisa con un `change` (el guardado, el resumen y el reloj no cambian ni una línea).
+3. **La tarjeta dejó de recortar el menú**: se cerraba con `max-height` + `overflow: hidden`, y **el desplegable se cortaba** (era un `overflow: hidden` de la propia tarjeta). Ahora la tarjeta se cierra con **`visibility`** (y no con `max-height`), así el menú flota sobre la página como el de Selección.
+4. **Cerrar y abrir**: un click afuera o el `Escape` cierran el menú; al elegir, el menú se cierra y la rejilla queda repintada con la hora nueva.
+5. **La hora es obligatoria** (en "Registrar avance" es opcional y por eso tiene "Sin hora"): acá la descarga siempre pasa a alguna hora, así que no hay botón de limpiar. La granularidad es la del patrón: **cuartos de hora**.
+
+**La prueba.** Test propio `main/test-arl-hora-visual-1249.js` (el mismo archivo de la 📦1249, con los checks **re-apuntados** al nuevo componente): **26/26 + 4 mordidas** — el contrato de ids y el input escondido, el CSS con tokens y sin colores sueltos, el menú propio (no el del sistema), la rejilla de 4 columnas con scroll, la tarjeta que deja salir el menú, el tema oscuro con su azul, y el **módulo real en jsdom** (el toggle muestra la hora configurada, el menú abre con 96 casillas de 00:00 a 23:45 con la activa marcada, al elegir cambian el valor, el toggle y el resumen, **lo que se guarda es la hora nueva**, el menú se cierra, un click afuera y el `Escape` lo cierran, y los días siguen funcionando).
+
+**Checks re-apuntados (§7.3, ninguno borrado).** El C8 del test de la 📦1246 ("el panel es EMERGENTE") ahora mira el cierre con `visibility` + `opacity` (el panel sigue siendo emergente, pero ya no con `max-height`); el C18 del test de la 📦1248 y el A7/D4 del propio miran el token nuevo.
+
+**Verificación.** La familia ARL entera en verde (programador 📦1246 **70/70**, contrato 📦1233 **29/29**, json-cierre 📦1240 **27/27**, export 📦1231 **38/38**, recarga-excel 📦1238 **21/21**, solo-empresa 📦1247 **20/20**, progreso 📦1248 **62/62**) y el premium del 3.2.3 **26/26**. El token de cache-bust sube a `RES-20261221-v13-desplegable-hora-1250`.
+
+**Mirado en pantalla.** Tema claro y oscuro: el toggle con su reloj y su chevron, el menú flotando sobre la página con las cuatro columnas y la hora elegida resaltada.
