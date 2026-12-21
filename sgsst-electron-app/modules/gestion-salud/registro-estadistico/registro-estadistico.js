@@ -134,6 +134,9 @@
    * el Excel y que la tabla quedo actualizada (no solo que se descargo).
    */
   function _avisoLectura(rutaPreferida, result, motivo) {
+    // 📦1248: la fase 4 del botón se completa cuando termina la lectura real
+    // (también si la vista se abrió con la validación ya en curso).
+    _progresoValidacionArl(result, motivo);
     if (!rutaPreferida) return;                 // solo tras una descarga
     const archivo = (result && result.file) ||
       (result && result.ruta ? String(result.ruta).split(/[\\/]/).pop() : '') ||
@@ -1515,11 +1518,7 @@
    */
   async function exportarArl() {
     const api = arlApi();
-    const btn = document.getElementById('arlExportBtn');
-    const texto = document.getElementById('arlExportBtnText');
     if (!api || !api.arlExportar) return;
-    if (btn) btn.disabled = true;
-    if (texto) texto.textContent = 'Descargando...';
     try {
       const carpeta = await prepararDestinoArl();
       // 📦1233: la empresa, para que el bridge elija el contrato del portal.
@@ -1557,9 +1556,6 @@
     } catch (e) {
       console.error('[3.2.3][ARL] Error exportando:', e);
       mostrarAvisoArl('No se pudo descargar el Excel', (e && e.message) || 'Revisá la ventana de la ARL.', '', true);
-    } finally {
-      if (btn) btn.disabled = false;
-      if (texto) texto.textContent = 'Descargar Excel de la ARL';
     }
   }
 
@@ -1586,9 +1582,6 @@
     if (userInput) userInput.addEventListener('input', updateArlSubmitState);
     if (passInput) passInput.addEventListener('input', updateArlSubmitState);
     if (rememberInput) rememberInput.addEventListener('change', updateArlSubmitState);
-    // 📦 1231: la descarga del Excel (la app la hace sola).
-    const exportBtn = document.getElementById('arlExportBtn');
-    if (exportBtn) exportBtn.addEventListener('click', exportarArl);
     const avisoCerrar = document.getElementById('arlAvisoCerrar');
     if (avisoCerrar) avisoCerrar.addEventListener('click', cerrarAvisoArl);
     const fuenteAbrir = document.getElementById('kFuenteAbrirBtn');
@@ -1803,10 +1796,472 @@
     dias: [1, 5],
     diasElegidos: [1, 5],
     hora: '09:00',
+    mostrarVentana: false,
     empresas: [],
     ultimaCorrida: null,
+    proxima: null,
     abierto: false
   };
+
+  /* ==========================================================
+     📦1248 — EL PROGRESO REAL DE LA DESCARGA (botón Automática)
+     4 fases: Sesión, Consulta, Descarga y Validación. Los avisos
+     llegan del proceso principal por `arl:progreso`; la fase 4 se
+     cierra acá cuando termina de leerse el Excel y se actualiza la
+     tabla. No hay datos simulados: si un aviso no llega, la fase
+     queda en espera.
+     ========================================================== */
+  const FASES_PROGRESO = ['Sesión', 'Consulta', 'Descarga', 'Validación'];
+  const ESTADO_FASE_PROGRESO = {
+    pending: 'En espera',
+    running: 'En curso',
+    done: 'Completada',
+    error: 'Error'
+  };
+
+  const arlProgreso = {
+    estado: 'reposo',          // reposo | corriendo | validando | terminado | error | ajeno
+    empresa: '',
+    ajenaEmpresa: '',
+    fase: 0,
+    pct: 0,
+    mensaje: '',
+    inicioTs: 0,
+    finTs: 0,
+    corrida: 0,
+    origen: 'manual',
+    fases: [],
+    detalleAbierto: false,
+    temporizador: null,
+    ocultarTemporizador: null
+  };
+
+  function _fasesVaciasProgreso() {
+    return FASES_PROGRESO.map(function () {
+      return { estado: 'pending', mensaje: '', logs: [] };
+    });
+  }
+  arlProgreso.fases = _fasesVaciasProgreso();
+
+  function _empresaActualArl() {
+    return moduleState.companyName || getCurrentCompany() || '';
+  }
+
+  function _progresoPropioEnCurso() {
+    return arlProgreso.estado === 'corriendo' || arlProgreso.estado === 'validando';
+  }
+
+  function _progresoPropioVisible() {
+    return arlProgreso.estado === 'corriendo' || arlProgreso.estado === 'validando' ||
+      arlProgreso.estado === 'terminado' || arlProgreso.estado === 'error';
+  }
+
+  function _horaProgreso() {
+    const d = new Date();
+    function dos(n) { return (n < 10 ? '0' : '') + n; }
+    return dos(d.getHours()) + ':' + dos(d.getMinutes()) + ':' + dos(d.getSeconds());
+  }
+
+  function _tiempoLegibleProgreso(ms) {
+    const s = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
+    if (s < 60) return s + 's';
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return m + 'm ' + (r < 10 ? '0' : '') + r + 's';
+  }
+
+  function _agregarLogProgreso(indice, texto, nivel) {
+    if (!texto) return;
+    const f = arlProgreso.fases[indice];
+    if (!f) return;
+    const ultimo = f.logs.length ? f.logs[f.logs.length - 1] : null;
+    if (ultimo && ultimo.texto === texto && ultimo.nivel === (nivel || 'info')) return;
+    f.logs.push({ hora: _horaProgreso(), texto: String(texto), nivel: nivel || 'info' });
+    if (f.logs.length > 30) f.logs.shift();
+  }
+
+  function _detenerRelojProgreso() {
+    if (arlProgreso.temporizador) {
+      clearTimeout(arlProgreso.temporizador);
+      arlProgreso.temporizador = null;
+    }
+  }
+
+  function _detenerTiemposProgreso() {
+    _detenerRelojProgreso();
+    if (arlProgreso.ocultarTemporizador) {
+      clearTimeout(arlProgreso.ocultarTemporizador);
+      arlProgreso.ocultarTemporizador = null;
+    }
+  }
+
+  function _asegurarRelojProgreso() {
+    if (arlProgreso.temporizador) return;
+    function paso() {
+      arlProgreso.temporizador = null;
+      if (arlProgreso.estado !== 'corriendo' && arlProgreso.estado !== 'validando') return;
+      pintarProgreso();
+      if (arlProgreso.estado === 'corriendo' || arlProgreso.estado === 'validando') {
+        arlProgreso.temporizador = setTimeout(paso, 1000);
+      }
+    }
+    arlProgreso.temporizador = setTimeout(paso, 1000);
+  }
+
+  function _programarOcultarProgreso(ms) {
+    if (arlProgreso.ocultarTemporizador) clearTimeout(arlProgreso.ocultarTemporizador);
+    arlProgreso.ocultarTemporizador = setTimeout(function () {
+      arlProgreso.ocultarTemporizador = null;
+      if (arlProgreso.estado === 'terminado' || arlProgreso.estado === 'error') {
+        _reiniciarProgresoUI();
+        pintarProgreso();
+      }
+    }, ms);
+  }
+
+  function _reiniciarProgresoUI() {
+    _detenerTiemposProgreso();
+    arlProgreso.estado = 'reposo';
+    arlProgreso.empresa = '';
+    arlProgreso.ajenaEmpresa = '';
+    arlProgreso.fase = 0;
+    arlProgreso.pct = 0;
+    arlProgreso.mensaje = '';
+    arlProgreso.inicioTs = 0;
+    arlProgreso.finTs = 0;
+    arlProgreso.corrida = 0;
+    arlProgreso.origen = 'manual';
+    arlProgreso.fases = _fasesVaciasProgreso();
+    arlProgreso.detalleAbierto = false;
+  }
+
+  /** 'vie 09:00' de la próxima corrida (la fecha y hora que devuelve el main). */
+  function _proximaTextoAuto() {
+    if (!autoEstado.activa) return 'Apagada';
+    if (!autoEstado.proxima) return 'Próxima: —';
+    const d = new Date(autoEstado.proxima);
+    if (isNaN(d.getTime())) return 'Próxima: —';
+    function dos(n) { return (n < 10 ? '0' : '') + n; }
+    return 'Próxima: ' + DIAS_CORTOS[d.getDay()] + ' ' + dos(d.getHours()) + ':' + dos(d.getMinutes());
+  }
+
+  function pintarProgreso() {
+    const wrap = document.getElementById('kAutoWrap');
+    if (!wrap) return;
+    const visiblePropio = _progresoPropioVisible();
+    const esAjeno = arlProgreso.estado === 'ajeno';
+    const terminado = arlProgreso.estado === 'terminado';
+    const conError = arlProgreso.estado === 'error';
+
+    wrap.classList.toggle('is-progreso', visiblePropio);
+    wrap.classList.toggle('is-ajena', esAjeno);
+    wrap.classList.toggle('is-terminado', terminado);
+    wrap.classList.toggle('is-error', conError);
+    wrap.classList.toggle('is-open', !!autoEstado.abierto);
+
+    const prox = document.getElementById('kAutoProxima');
+    if (prox) prox.textContent = _proximaTextoAuto();
+    const gear = document.getElementById('kAutoGear');
+    if (gear) gear.setAttribute('aria-expanded', autoEstado.abierto ? 'true' : 'false');
+
+    const ajena = document.getElementById('kAutoAjena');
+    if (ajena) {
+      ajena.textContent = esAjeno && arlProgreso.ajenaEmpresa
+        ? ('Automatización en curso · ' + arlProgreso.ajenaEmpresa)
+        : 'Automatización en curso';
+    }
+
+    const faseEl = document.getElementById('kAutoProgFase');
+    const pctEl = document.getElementById('kAutoProgPct');
+    const tiempoEl = document.getElementById('kAutoProgTiempo');
+    const fillEl = document.getElementById('kAutoProgFill');
+    const msgEl = document.getElementById('kAutoProgMsg');
+
+    const pctMostrar = terminado ? 100 : Math.max(0, Math.min(100, Number(arlProgreso.pct) || 0));
+    if (faseEl) {
+      if (terminado) faseEl.textContent = 'Proceso completado';
+      else if (conError) faseEl.textContent = 'Error en ' + (FASES_PROGRESO[(arlProgreso.fase || 1) - 1] || 'la descarga');
+      else if (arlProgreso.estado === 'validando') faseEl.textContent = 'Validación';
+      else faseEl.textContent = FASES_PROGRESO[(arlProgreso.fase || 1) - 1] || FASES_PROGRESO[0];
+    }
+    if (pctEl) {
+      if (terminado) {
+        pctEl.innerHTML = '100% <svg class="kair-s323-auto-prog-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+      } else if (conError) pctEl.textContent = pctMostrar > 0 ? (pctMostrar + '%') : '—';
+      else pctEl.textContent = pctMostrar + '%';
+    }
+    if (tiempoEl) {
+      const fin = (terminado || conError) && arlProgreso.finTs ? arlProgreso.finTs : Date.now();
+      tiempoEl.textContent = arlProgreso.inicioTs
+        ? _tiempoLegibleProgreso(fin - arlProgreso.inicioTs)
+        : '0s';
+    }
+    if (fillEl) fillEl.style.width = (conError ? Math.max(pctMostrar, 0) : pctMostrar) + '%';
+    if (msgEl) {
+      msgEl.textContent = arlProgreso.mensaje || (terminado ? 'Proceso completado' : 'Preparando…');
+    }
+
+    // Los 4 nodos: su estado sale de las fases reales, no de un temporizador.
+    const nodos = wrap.querySelectorAll('.kair-s323-auto-prog-nodo');
+    Array.prototype.forEach.call(nodos, function (n) {
+      const f = Number(n.getAttribute('data-fase'));
+      const fase = arlProgreso.fases[f - 1];
+      const est = fase ? fase.estado : 'pending';
+      n.classList.toggle('is-done', est === 'done');
+      n.classList.toggle('is-running', est === 'running');
+      n.classList.toggle('is-error', est === 'error');
+    });
+
+    // El detalle flotante.
+    const detalle = document.getElementById('kAutoDetalle');
+    const abierto = !!arlProgreso.detalleAbierto && visiblePropio;
+    if (detalle) {
+      detalle.classList.toggle('is-open', abierto);
+      detalle.setAttribute('aria-hidden', abierto ? 'false' : 'true');
+    }
+    if (visiblePropio) {
+      const titulo = document.getElementById('kAutoDetalleTitulo');
+      if (titulo) {
+        titulo.textContent = terminado ? 'Descarga completada'
+          : (conError ? 'La descarga no se pudo completar'
+            : (arlProgreso.estado === 'validando' ? 'Validando el Excel…' : 'Progreso de la descarga'));
+      }
+      const emp = document.getElementById('kAutoDetalleEmpresa');
+      if (emp) emp.textContent = arlProgreso.empresa || _empresaActualArl();
+
+      const lista = document.getElementById('kAutoDetalleFases');
+      if (lista) {
+        // Solo las 4 filas de fase: los <li> de los avisos van anidados dentro
+        // de cada fila y no son fases.
+        const items = lista.children;
+        Array.prototype.forEach.call(items, function (li, i) {
+          const fase = arlProgreso.fases[i] || { estado: 'pending', logs: [] };
+          li.className = 'is-' + (fase.estado || 'pending');
+          const nombre = li.querySelector('.kair-s323-auto-detalle-nombre');
+          if (nombre) nombre.textContent = FASES_PROGRESO[i];
+          const est = li.querySelector('.kair-s323-auto-detalle-estado');
+          if (est) est.textContent = ESTADO_FASE_PROGRESO[fase.estado] || ESTADO_FASE_PROGRESO.pending;
+          const logs = li.querySelector('.kair-s323-auto-detalle-logs');
+          if (logs) {
+            logs.innerHTML = (fase.logs || []).map(function (l) {
+              return '<li class="nivel-' + escHtml(l.nivel || 'info') + '">' +
+                '<span class="kair-s323-auto-detalle-hora">' + escHtml(l.hora || '') + '</span>' +
+                escHtml(l.texto || '') + '</li>';
+            }).join('');
+          }
+        });
+      }
+    }
+  }
+
+  function _iniciarProgresoArl(ev) {
+    ev = ev || {};
+    const empresa = ev.empresa || _empresaActualArl();
+    _reiniciarProgresoUI();
+    arlProgreso.estado = 'corriendo';
+    arlProgreso.empresa = empresa || '';
+    arlProgreso.inicioTs = Date.now();
+    arlProgreso.corrida = ev.corrida || 0;
+    arlProgreso.origen = ev.origen || 'manual';
+    arlProgreso.fases = _fasesVaciasProgreso();
+    arlProgreso.mensaje = 'Iniciando la descarga…';
+    autoEstado.abierto = false;
+    _agregarLogProgreso(0, 'Descarga iniciada (' + (arlProgreso.origen === 'automatico' ? 'automática' : 'manual') + ')', 'info');
+    _asegurarRelojProgreso();
+    pintarAuto();
+  }
+
+  function _faseProgresoArl(ev) {
+    if (!ev) return;
+    if (arlProgreso.corrida && ev.corrida && ev.corrida < arlProgreso.corrida) return;
+    if (!_progresoPropioEnCurso() && arlProgreso.estado !== 'terminado' && arlProgreso.estado !== 'error') {
+      // La vista se abrió con la descarga ya empezada: se arranca desde acá.
+      _iniciarProgresoArl({ empresa: ev.empresa, corrida: ev.corrida, origen: ev.origen || 'manual' });
+    }
+    if (arlProgreso.estado === 'terminado') return;
+    if (arlProgreso.estado === 'error' && ev.estado !== 'error') return;
+
+    const f = Math.max(1, Math.min(4, Number(ev.fase) || 1));
+    if (ev.corrida && !arlProgreso.corrida) arlProgreso.corrida = ev.corrida;
+
+    // Las fases anteriores ya están hechas si el aviso llegó a esta.
+    for (let i = 0; i < f - 1; i++) {
+      if (arlProgreso.fases[i] && arlProgreso.fases[i].estado !== 'done' && arlProgreso.fases[i].estado !== 'error') {
+        arlProgreso.fases[i].estado = 'done';
+      }
+    }
+    let estadoFase = 'running';
+    if (ev.estado === 'done') estadoFase = 'done';
+    else if (ev.estado === 'error') estadoFase = 'error';
+    const fase = arlProgreso.fases[f - 1];
+    if (fase) {
+      fase.estado = estadoFase;
+      if (ev.mensaje) fase.mensaje = String(ev.mensaje);
+    }
+    if (ev.mensaje) _agregarLogProgreso(f - 1, ev.mensaje, ev.nivel || 'info');
+    arlProgreso.fase = f;
+    if (typeof ev.pct === 'number' && isFinite(ev.pct)) {
+      arlProgreso.pct = Math.max(Number(arlProgreso.pct) || 0, Math.max(0, Math.min(100, Math.round(ev.pct))));
+    }
+    if (ev.mensaje) arlProgreso.mensaje = String(ev.mensaje);
+
+    if (ev.estado === 'error') {
+      arlProgreso.estado = 'error';
+      arlProgreso.finTs = Date.now();
+      arlProgreso.mensaje = String(ev.mensaje || 'No se pudo descargar el Excel de la ARL.');
+      _detenerRelojProgreso();
+      _programarOcultarProgreso(10000);
+    } else if (f >= 4) {
+      arlProgreso.estado = 'validando';
+    } else {
+      arlProgreso.estado = 'corriendo';
+    }
+    pintarProgreso();
+  }
+
+  function _terminarProgresoOk(mensaje) {
+    arlProgreso.estado = 'terminado';
+    arlProgreso.fase = 4;
+    arlProgreso.pct = 100;
+    arlProgreso.mensaje = mensaje || 'Proceso completado';
+    arlProgreso.finTs = Date.now();
+    if (arlProgreso.fases[3]) arlProgreso.fases[3].estado = 'done';
+    _detenerRelojProgreso();
+    _programarOcultarProgreso(6000);
+    pintarProgreso();
+  }
+
+  function _finProgresoArl(ev) {
+    if (!ev) return;
+    if (arlProgreso.corrida && ev.corrida && ev.corrida < arlProgreso.corrida) return;
+    if (arlProgreso.estado === 'terminado') return;
+    if (!_progresoPropioEnCurso() && arlProgreso.estado !== 'error') {
+      _iniciarProgresoArl({ empresa: ev.empresa, corrida: ev.corrida, origen: ev.origen || 'manual' });
+    }
+    if (ev.ok) {
+      if (arlProgreso.fases[3] && arlProgreso.fases[3].estado === 'done') {
+        _terminarProgresoOk('Proceso completado');
+        return;
+      }
+      if (arlProgreso.estado === 'error') return;
+      // La fase 4 la termina la vista cuando la lectura de la tabla confirma.
+      arlProgreso.estado = 'validando';
+      arlProgreso.fase = 4;
+      arlProgreso.pct = Math.max(Number(arlProgreso.pct) || 0, 98);
+      if (arlProgreso.fases[3] && arlProgreso.fases[3].estado === 'pending') {
+        arlProgreso.fases[3].estado = 'running';
+      }
+      const msg = 'Revisando el archivo y actualizando la tabla…';
+      arlProgreso.mensaje = msg;
+      _agregarLogProgreso(3, msg, 'info');
+      _asegurarRelojProgreso();
+      pintarProgreso();
+      return;
+    }
+    if (arlProgreso.estado === 'error') return;
+    arlProgreso.estado = 'error';
+    arlProgreso.mensaje = ev.error || 'No se pudo descargar el Excel de la ARL.';
+    const idx = Math.max(0, Math.min(3, (arlProgreso.fase || 1) - 1));
+    if (arlProgreso.fases[idx] && arlProgreso.fases[idx].estado !== 'done') {
+      arlProgreso.fases[idx].estado = 'error';
+    }
+    _agregarLogProgreso(idx, arlProgreso.mensaje, 'err');
+    arlProgreso.finTs = Date.now();
+    _detenerRelojProgreso();
+    _programarOcultarProgreso(10000);
+    pintarProgreso();
+  }
+
+  /** La fase 4 (Validación) se cierra con la lectura real de la tabla. */
+  function _progresoValidacionArl(result, motivo) {
+    if (arlProgreso.estado !== 'corriendo' && arlProgreso.estado !== 'validando') return;
+    const f4 = arlProgreso.fases[3];
+    if (result && result.success) {
+      const n = (result.data && result.data.length) ? result.data.length : 0;
+      const msg = n > 0
+        ? ('Tabla actualizada (' + n + ' registro' + (n === 1 ? '' : 's') + ')')
+        : 'Excel leído (sin registros)';
+      if (f4) f4.estado = 'done';
+      _agregarLogProgreso(3, msg, 'ok');
+      arlProgreso.fase = 4;
+      arlProgreso.pct = 100;
+      _terminarProgresoOk(msg);
+      return;
+    }
+    const m = 'No se pudo leer el Excel' + (motivo ? ': ' + motivo : '');
+    if (f4) f4.estado = 'error';
+    _agregarLogProgreso(3, m, 'err');
+    arlProgreso.estado = 'error';
+    arlProgreso.fase = 4;
+    arlProgreso.mensaje = m;
+    arlProgreso.finTs = Date.now();
+    _detenerRelojProgreso();
+    _programarOcultarProgreso(10000);
+    pintarProgreso();
+  }
+
+  function _eventoProgresoArl(payload) {
+    if (!payload || !payload.tipo) return;
+    const empresaEvento = payload.empresa || '';
+    const actual = _empresaActualArl();
+    // Sin empresa (avisos viejos) se toma como de la empresa abierta.
+    const propia = !empresaEvento || !actual || _mismaEmpresa(empresaEvento, actual);
+
+    if (!propia) {
+      if (payload.tipo === 'inicio') {
+        // El resultado propio (completado o con error) se queda unos
+        // segundos a la vista antes de pasar al resumen ajeno.
+        if (_progresoPropioEnCurso() || arlProgreso.estado === 'terminado' || arlProgreso.estado === 'error') return;
+        _detenerTiemposProgreso();
+        arlProgreso.estado = 'ajeno';
+        arlProgreso.ajenaEmpresa = empresaEvento;
+        arlProgreso.detalleAbierto = false;
+        pintarProgreso();
+      } else if (payload.tipo === 'fase') {
+        // La vista se abrió con otra empresa ya en curso: se muestra el
+        // resumen corto (sin tocar lo que se está viendo de la propia).
+        if (!_progresoPropioEnCurso() &&
+            (arlProgreso.estado === 'reposo' || arlProgreso.estado === 'ajeno')) {
+          arlProgreso.estado = 'ajeno';
+          arlProgreso.ajenaEmpresa = empresaEvento;
+          arlProgreso.detalleAbierto = false;
+          pintarProgreso();
+        }
+      } else if (payload.tipo === 'fin' && arlProgreso.estado === 'ajeno') {
+        if (!arlProgreso.ajenaEmpresa || _mismaEmpresa(arlProgreso.ajenaEmpresa, empresaEvento)) {
+          arlProgreso.estado = 'reposo';
+          arlProgreso.ajenaEmpresa = '';
+          pintarProgreso();
+        }
+      }
+      // Fases de otra empresa: solo se mantiene el resumen corto.
+      return;
+    }
+
+    if (payload.tipo === 'inicio') {
+      _iniciarProgresoArl(payload);
+    } else if (payload.tipo === 'fase') {
+      _faseProgresoArl(payload);
+    } else if (payload.tipo === 'fin') {
+      _finProgresoArl(payload);
+    }
+  }
+
+  function escucharProgresoArl() {
+    const api = arlApi();
+    if (!api || !api.onArlProgreso) return;
+    if (window.__kairS323ProgresoUnsubscribe) {
+      try { window.__kairS323ProgresoUnsubscribe(); } catch (e) { /* la vieja ya no esta */ }
+      window.__kairS323ProgresoUnsubscribe = null;
+    }
+    window.__kairS323ProgresoUnsubscribe = api.onArlProgreso(function (payload) {
+      try {
+        _eventoProgresoArl(payload);
+      } catch (e) {
+        console.error('[3.2.3][ARL] Error pintando el progreso:', e);
+      }
+    });
+  }
 
   const DIAS_ETIQUETA = {
     0: 'domingo', 1: 'lunes', 2: 'martes', 3: 'miércoles',
@@ -1838,13 +2293,22 @@
     const btn = document.getElementById('kAutoBtn');
     const panel = document.getElementById('kAutoPanel');
     const activa = document.getElementById('kAutoActiva');
+    const ventana = document.getElementById('kAutoVentana');
+    const ventanaResumen = document.getElementById('kAutoVentanaResumen');
     const hora = document.getElementById('kAutoHora');
     const resumen = document.getElementById('kAutoResumen');
     const estado = document.getElementById('kAutoEstado');
     const dias = document.getElementById('kAutoDias');
 
     if (activa) activa.checked = !!autoEstado.activa;
+    if (ventana) ventana.checked = !!autoEstado.mostrarVentana;
+    if (ventanaResumen) {
+      ventanaResumen.textContent = autoEstado.mostrarVentana
+        ? 'Encendida: las ventanas de la ARL se ven durante toda la descarga.'
+        : 'Apagada: la descarga corre igual, sin abrir ventanas.';
+    }
     if (hora) hora.value = autoEstado.hora || '09:00';
+    _pintarHoraVisual();
     if (dias) {
       Array.prototype.forEach.call(dias.querySelectorAll('.kair-s323-auto-dia'), function (b) {
         const d = Number(b.getAttribute('data-dia'));
@@ -1880,10 +2344,18 @@
       btn.classList.toggle('is-on', !!autoEstado.activa);
       btn.setAttribute('aria-expanded', autoEstado.abierto ? 'true' : 'false');
     }
+    const filaActiva = document.getElementById('kAutoFilaActiva');
+    if (filaActiva) filaActiva.classList.toggle('is-on', !!autoEstado.activa);
+    const filaVentana = document.getElementById('kAutoFilaVentana');
+    if (filaVentana) filaVentana.classList.toggle('is-on', !!autoEstado.mostrarVentana);
     if (panel) {
       panel.classList.toggle('is-open', !!autoEstado.abierto);
       panel.setAttribute('aria-hidden', autoEstado.abierto ? 'false' : 'true');
     }
+    const gear = document.getElementById('kAutoGear');
+    if (gear) gear.setAttribute('aria-expanded', autoEstado.abierto ? 'true' : 'false');
+    // 📦1248: el botón puede estar mostrando el progreso real de la descarga.
+    pintarProgreso();
   }
 
   async function cargarAuto() {
@@ -1896,8 +2368,10 @@
       autoEstado.activa = !!d.activa;
       autoEstado.dias = Array.isArray(d.dias) ? d.dias.slice() : [1, 5];
       autoEstado.hora = d.hora || '09:00';
+      autoEstado.mostrarVentana = !!d.mostrarVentana;
       autoEstado.empresas = d.empresas || [];
       autoEstado.ultimaCorrida = d.ultimaCorrida || null;
+      autoEstado.proxima = d.proxima || null;
       autoEstado.diasElegidos = autoEstado.dias.slice();
       pintarAuto();
     } catch (e) {
@@ -1911,35 +2385,195 @@
     const res = await api.arlProgramacionGuardar({
       activa: autoEstado.activa,
       dias: autoEstado.diasElegidos,
-      hora: autoEstado.hora
+      hora: autoEstado.hora,
+      mostrarVentana: !!autoEstado.mostrarVentana
     });
     if (res && res.success && res.data) {
       autoEstado.activa = !!res.data.activa;
       autoEstado.dias = res.data.dias.slice();
       autoEstado.hora = res.data.hora;
+      autoEstado.mostrarVentana = !!res.data.mostrarVentana;
+      autoEstado.diasElegidos = autoEstado.dias.slice();
+      autoEstado.proxima = res.data.proxima || null;
     }
     pintarAuto();
     return !!(res && res.success);
   }
 
+  /* 📦1250 — LA HORA, CON EL DESPLEGABLE DE "REGISTRAR AVANCE".
+     Mismo patrón que Selección (📦1216): el <input type="time"> nativo
+     queda ESCONDIDO y sigue siendo el valor de verdad (el guardado, el
+     resumen y el reloj del proceso principal no cambian ni una linea);
+     lo que se ve es un toggle tipo select que abre un menu propio con
+     la rejilla de cuartos de hora (00:00 a 23:45). */
+  let horaMenuAbierto = false;
+
+  function _horasDelPanel() {
+    const slots = [];
+    for (let h = 0; h < 24; h++) {
+      for (let m = 0; m < 60; m += 15) {
+        slots.push((h < 10 ? ('0' + h) : String(h)) + ':' + (m < 10 ? ('0' + m) : String(m)));
+      }
+    }
+    return slots;
+  }
+
+  function _pintarHoraVisual() {
+    const hora = document.getElementById('kAutoHora');
+    const texto = document.getElementById('kAutoHoraTexto');
+    const chip = document.getElementById('kAutoHoraChip');
+    const valor = (hora && hora.value) ? hora.value : '09:00';
+    if (texto) texto.textContent = valor;
+    if (chip) chip.setAttribute('aria-expanded', horaMenuAbierto ? 'true' : 'false');
+  }
+
+  function _pintarMenuHora() {
+    const menu = document.getElementById('kAutoHoraMenu');
+    const hora = document.getElementById('kAutoHora');
+    if (!menu || !hora) return;
+    const actual = (hora.value || '09:00');
+    const slots = _horasDelPanel();
+    let html = '<div class="kair-s323-horas">';
+    slots.forEach(function (s) {
+      const activa = (s === actual);
+      html += '<button type="button" class="kair-s323-dd__option' +
+        (activa ? ' kair-s323-dd__option--active' : '') +
+        '" data-kair-hora="' + s + '" aria-pressed="' + (activa ? 'true' : 'false') + '">' + s + '</button>';
+    });
+    html += '</div>';
+    menu.innerHTML = html;
+  }
+
+  function _centrarMenuHora() {
+    const menu = document.getElementById('kAutoHoraMenu');
+    if (!menu) return;
+    const grid = menu.querySelector('.kair-s323-horas');
+    const activa = grid ? grid.querySelector('.kair-s323-dd__option--active') : null;
+    if (!grid || !activa) return;
+    grid.scrollTop = Math.max(0, (activa.offsetTop - grid.offsetTop) -
+      (grid.clientHeight / 2) + (activa.offsetHeight / 2));
+  }
+
+  function setupHoraVisual() {
+    const hora = document.getElementById('kAutoHora');
+    const chip = document.getElementById('kAutoHoraChip');
+    const menu = document.getElementById('kAutoHoraMenu');
+    const dd = document.getElementById('kAutoHoraDd');
+    if (!hora || !chip || !menu || !dd) return;
+
+    function abrirMenuHora() {
+      if (horaMenuAbierto) return;
+      _pintarMenuHora();
+      menu.hidden = false;
+      horaMenuAbierto = true;
+      dd.classList.add('kair-s323-dd--open');
+      chip.setAttribute('aria-expanded', 'true');
+      _centrarMenuHora();
+    }
+    function cerrarMenuHora() {
+      if (!horaMenuAbierto) return;
+      menu.hidden = true;
+      horaMenuAbierto = false;
+      dd.classList.remove('kair-s323-dd--open');
+      chip.setAttribute('aria-expanded', 'false');
+    }
+
+    chip.addEventListener('click', function (e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      if (horaMenuAbierto) cerrarMenuHora();
+      else abrirMenuHora();
+    });
+
+    menu.addEventListener('click', function (e) {
+      const b = e.target && e.target.closest ? e.target.closest('.kair-s323-dd__option') : null;
+      if (!b) return;
+      const valor = b.getAttribute('data-kair-hora');
+      if (!valor) return;
+      hora.value = valor;
+      // El input escondido es el valor de verdad: se avisa con 'change' para
+      // que el guardado y el resumen se enteren (sin tocar esa logica).
+      try { hora.dispatchEvent(new Event('change')); } catch (e) { /* sin Event */ }
+      // La rejilla se repinta con la hora nueva: el estado marcado tiene
+      // que ser el de verdad aunque el menu este cerrado.
+      _pintarMenuHora();
+      cerrarMenuHora();
+      _pintarHoraVisual();
+    });
+
+    // Un click afuera o el Escape cierran el menu.
+    if (window.__kairS323HoraCerrar) {
+      try {
+        document.removeEventListener('click', window.__kairS323HoraCerrar, true);
+        document.removeEventListener('keydown', window.__kairS323HoraCerrar, true);
+      } catch (e) { /* la vieja ya no esta */ }
+    }
+    window.__kairS323HoraCerrar = function (e) {
+      if (!horaMenuAbierto) return;
+      if (e && e.type === 'click') {
+        const cont = document.getElementById('kAutoHoraDd');
+        if (cont && e.target && cont.contains(e.target)) return;
+      } else if (e && e.type === 'keydown') {
+        if (e.key !== 'Escape') return;
+      }
+      cerrarMenuHora();
+    };
+    document.addEventListener('click', window.__kairS323HoraCerrar, true);
+    document.addEventListener('keydown', window.__kairS323HoraCerrar, true);
+
+    _pintarHoraVisual();
+  }
+
   function setupAuto() {
     const btn = document.getElementById('kAutoBtn');
+    const gear = document.getElementById('kAutoGear');
     const activa = document.getElementById('kAutoActiva');
+    const ventana = document.getElementById('kAutoVentana');
     const hora = document.getElementById('kAutoHora');
     const dias = document.getElementById('kAutoDias');
     const guardar = document.getElementById('kAutoGuardar');
     const ahora = document.getElementById('kAutoAhora');
     const estado = document.getElementById('kAutoEstado');
 
+    function alternarConfigAuto() {
+      autoEstado.abierto = !autoEstado.abierto;
+      if (autoEstado.abierto) arlProgreso.detalleAbierto = false;
+      pintarAuto();
+    }
+
     if (btn) {
       btn.addEventListener('click', function () {
-        autoEstado.abierto = !autoEstado.abierto;
-        pintarAuto();
+        // 📦1248: mientras corre la descarga de ESTA empresa, el clic abre el
+        // detalle flotante. Nunca inicia una descarga.
+        if (_progresoPropioVisible()) {
+          arlProgreso.detalleAbierto = !arlProgreso.detalleAbierto;
+          autoEstado.abierto = false;
+          pintarAuto();
+          return;
+        }
+        alternarConfigAuto();
+      });
+    }
+    if (gear) {
+      gear.addEventListener('click', function (e) {
+        if (e && e.stopPropagation) e.stopPropagation();
+        alternarConfigAuto();
+      });
+      gear.addEventListener('keydown', function (e) {
+        if (!e || (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar')) return;
+        if (e.preventDefault) e.preventDefault();
+        if (e.stopPropagation) e.stopPropagation();
+        alternarConfigAuto();
       });
     }
     if (activa) {
       activa.addEventListener('change', function () {
         autoEstado.activa = !!activa.checked;
+        pintarAuto();
+      });
+    }
+    if (ventana) {
+      ventana.addEventListener('change', function () {
+        autoEstado.mostrarVentana = !!ventana.checked;
         pintarAuto();
       });
     }
@@ -1949,6 +2583,7 @@
         pintarAuto();
       });
     }
+    setupHoraVisual();
     if (dias) {
       dias.addEventListener('click', function (e) {
         const b = e.target && e.target.closest ? e.target.closest('.kair-s323-auto-dia') : null;
@@ -1977,8 +2612,11 @@
         if (!api || !api.arlProgramacionCorrer) return;
         if (ahora.disabled) return;
         ahora.disabled = true;
-        if (estado) estado.textContent = 'Descargando... (la ventana de la ARL puede abrirse sola)';
+        if (estado) estado.textContent = 'Descargando...';
         try {
+          // Lo que se ve en el panel es lo que corre: la visibilidad de las
+          // ventanas también se guarda antes de arrancar la descarga.
+          await guardarAuto();
           const res = await api.arlProgramacionCorrer();
           if (res && res.success && res.data) {
             autoEstado.ultimaCorrida = res.data;
@@ -2009,6 +2647,7 @@
         if (!corrida) return;
         autoEstado.ultimaCorrida = corrida;
         pintarAuto();
+        cargarAuto();
       });
     }
 
@@ -2033,6 +2672,7 @@
     bindModal();
     setupArlModal();
     escucharEstadoArl();
+    escucharProgresoArl();
     refrescarEstadoArl();
     setupAuto();
 

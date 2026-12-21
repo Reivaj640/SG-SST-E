@@ -1395,25 +1395,48 @@
 .kair-s323-arl-aviso-x svg { width: 14px; height: 14px; }
 .kair-s323-btn--sm { padding: 6px 10px; font-size: 0.72rem; }
 
-/* ---- 📦 1246 — LA DESCARGA AUTOMÁTICA (emergente: solo aparece si la abrís) ---- */
+/* ---- 📦 1246 / 1248 — LA DESCARGA AUTOMÁTICA: menú desplegable debajo del
+   botón, con la arquitectura visual de un filtro (tarjeta flotante redondeada
+   con sombra y opciones apiladas, la activa resaltada en azul). ---- */
 .kair-s323-auto {
-  max-height: 0;
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 320px;
+  max-width: min(320px, calc(100vw - 32px));
   opacity: 0;
-  overflow: hidden;
-  transition: max-height var(--k-transition), opacity var(--k-transition);
+  visibility: hidden;
+  /* 📦1250 · El desplegable de la hora tiene que SALIR de la tarjeta:
+     con overflow:hidden se recortaba. La tarjeta se cierra con
+     visibility (y no con max-height), asi el menu flota sobre la pagina. */
+  overflow: visible;
+  pointer-events: none;
+  z-index: 80;
+  transform: translateY(-6px) scale(0.98);
+  transform-origin: top right;
+  transition: opacity var(--k-transition), transform var(--k-transition), visibility 0s linear var(--k-transition);
 }
 .kair-s323-auto.is-open {
-  max-height: 460px;
   opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
+  transition: opacity var(--k-transition), transform var(--k-transition), visibility 0s;
 }
 .kair-s323-auto-cuerpo {
-  border: 1px solid var(--k-border);
-  border-radius: var(--k-radius);
+  border: 1px solid var(--k-border-light);
+  border-radius: 14px;
   background: var(--k-bg-card);
-  padding: 14px 16px;
-  margin: 12px 0 4px;
+  padding: 8px;
+  margin: 0;
+  box-shadow: 0 16px 40px rgba(20, 33, 61, 0.16), 0 2px 8px rgba(20, 33, 61, 0.06);
 }
 .kair-s323-btn--auto.is-on {
+  border-color: var(--k-primary);
+  color: var(--k-primary);
+  background: var(--k-primary-light);
+}
+.kair-s323-auto-wrap.is-open .kair-s323-btn--auto {
   border-color: var(--k-primary);
   color: var(--k-primary);
   background: var(--k-primary-light);
@@ -1422,8 +1445,19 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
   cursor: pointer;
+  transition: var(--k-transition);
 }
+.kair-s323-auto-fila:hover { background: var(--k-bg-app); }
+.kair-s323-auto-fila.is-on { background: var(--k-primary-light); }
+.kair-s323-auto-fila--ventana {
+  margin-top: 4px;
+  box-shadow: inset 0 1px 0 var(--k-border-light);
+  border-radius: 0 0 10px 10px;
+}
+.kair-s323-auto-fila.is-on .kair-s323-auto-texto strong { color: var(--k-primary); }
 .kair-s323-auto-fila input[type="checkbox"] {
   position: absolute;
   opacity: 0;
@@ -1452,54 +1486,319 @@
 .kair-s323-auto-fila input:checked + .kair-s323-auto-pista { background: var(--k-primary); }
 .kair-s323-auto-fila input:checked + .kair-s323-auto-pista .kair-s323-auto-boton { transform: translateX(17px); }
 .kair-s323-auto-fila input:focus-visible + .kair-s323-auto-pista { box-shadow: 0 0 0 3px var(--k-primary-light); }
-.kair-s323-auto-texto { display: flex; flex-direction: column; gap: 2px; }
-.kair-s323-auto-texto strong { font-size: 0.84rem; font-weight: 700; color: var(--k-text-dark); }
+.kair-s323-auto-texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.kair-s323-auto-texto strong { font-size: 0.86rem; font-weight: 700; color: var(--k-text-dark); }
 .kair-s323-auto-texto small { font-size: 0.75rem; color: var(--k-text-muted); line-height: 1.45; }
 .kair-s323-auto-campos {
   display: flex;
-  gap: 18px;
-  align-items: flex-end;
-  flex-wrap: wrap;
-  margin-top: 14px;
-  padding-top: 12px;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+  padding-top: 4px;
   border-top: 1px solid var(--k-border-light);
 }
-.kair-s323-auto-campo { display: flex; flex-direction: column; gap: 6px; }
-.kair-s323-auto-etiqueta { font-size: 0.72rem; font-weight: 600; color: var(--k-text-light); }
-.kair-s323-auto-dias { display: flex; gap: 5px; }
+.kair-s323-auto-campo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  transition: var(--k-transition);
+}
+.kair-s323-auto-campo:hover { background: var(--k-bg-app); }
+.kair-s323-auto-etiqueta { font-size: 0.8rem; font-weight: 700; color: var(--k-text-dark); white-space: nowrap; }
+.kair-s323-auto-dias { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
 .kair-s323-auto-dia {
-  width: 30px;
-  height: 30px;
+  width: 27px;
+  height: 27px;
   border-radius: 50%;
   border: 1px solid var(--k-border);
   background: var(--k-bg-card);
   color: var(--k-text-light);
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   font-weight: 700;
   cursor: pointer;
   transition: var(--k-transition);
 }
 .kair-s323-auto-dia:hover { border-color: var(--k-primary); color: var(--k-primary); }
 .kair-s323-auto-dia.is-on { background: var(--k-primary); border-color: var(--k-primary); color: #ffffff; }
-.kair-s323-auto-campo input[type="time"] {
-  border: 1px solid var(--k-border);
-  border-radius: var(--k-radius);
+/* ---- 📦1250 — LA HORA, con el desplegable de "Registrar avance".
+   Mismo patrón que Selección (📦1216): el <input type="time"> nativo
+   queda ESCONDIDO y sigue siendo la fuente de verdad; lo que se ve es
+   un toggle tipo select que abre un menú PROPIO con la rejilla de
+   cuartos de hora (00:00 a 23:45). ---- */
+.kair-s323-hora-nativo { display: none; }
+.kair-s323-auto-campo--hora { gap: 10px; }
+.kair-s323-dd { position: relative; display: inline-block; }
+.kair-s323-dd__toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 112px;
   padding: 6px 10px;
-  font-size: 0.82rem;
-  color: var(--k-text-dark);
   background: var(--k-bg-card);
+  border: 1px solid var(--k-border);
+  border-radius: 10px;
+  font-family: var(--k-font);
+  font-size: 0.82rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--k-text-dark);
+  text-align: left;
+  cursor: pointer;
   transition: var(--k-transition);
 }
-.kair-s323-auto-campo input[type="time"]:focus {
-  outline: none;
-  border-color: var(--k-primary);
-  box-shadow: 0 0 0 3px var(--k-primary-light);
+.kair-s323-dd__toggle:hover { border-color: var(--k-primary); background: var(--k-primary-lighter); }
+.kair-s323-dd__toggle:focus-visible { outline: none; border-color: var(--k-primary); box-shadow: 0 0 0 3px var(--k-primary-light); }
+.kair-s323-dd--open .kair-s323-dd__toggle { border-color: var(--k-primary); box-shadow: 0 0 0 3px var(--k-primary-light); }
+.kair-s323-dd__value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kair-s323-dd__icon { width: 15px; height: 15px; flex-shrink: 0; color: var(--k-text-muted); }
+.kair-s323-dd__chevron { width: 14px; height: 14px; flex-shrink: 0; color: var(--k-text-muted); transition: transform var(--k-transition); }
+.kair-s323-dd--open .kair-s323-dd__chevron { transform: rotate(180deg); }
+.kair-s323-dd__menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 90;
+  width: 272px;
+  min-width: 272px;
+  max-width: 272px;
+  padding: 8px;
+  background: var(--k-bg-card);
+  border: 1px solid var(--k-border);
+  border-radius: 12px;
+  box-shadow: 0 16px 40px rgba(20, 33, 61, 0.16);
 }
+.kair-s323-dd__menu[hidden] { display: none; }
+.kair-s323-horas {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px;
+  max-height: 288px;
+  overflow-y: auto;
+}
+.kair-s323-dd__option {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  font-family: var(--k-font);
+  font-size: 0.72rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--k-text-dark);
+  cursor: pointer;
+  transition: var(--k-transition);
+}
+.kair-s323-dd__option:hover { background: var(--k-primary-lighter); color: var(--k-primary); }
+.kair-s323-dd__option--active { background: var(--k-primary-light); color: var(--k-primary); font-weight: 800; }
 .kair-s323-auto-estado {
-  margin: 12px 0 0;
-  font-size: 0.76rem;
+  margin: 4px 0 0;
+  padding: 9px 12px 4px;
+  border-top: 1px solid var(--k-border-light);
+  font-size: 0.75rem;
   color: var(--k-text-muted);
   line-height: 1.5;
 }
-.kair-s323-auto-acciones { display: flex; gap: 8px; margin-top: 12px; }
-.kair-s323-auto-acciones .kair-s323-btn { padding: 7px 14px; font-size: 0.78rem; }
+.kair-s323-auto-acciones { display: flex; gap: 8px; padding: 6px 4px 4px; }
+.kair-s323-auto-acciones .kair-s323-btn { flex: 1; justify-content: center; padding: 7px 12px; font-size: 0.78rem; }
+
+/* ---- 📦1248 — El botón Automática con el progreso REAL de la descarga ---- */
+.kair-s323-auto-wrap { position: relative; display: inline-flex; align-items: stretch; }
+.kair-s323-auto-botones { display: inline-flex; align-items: stretch; }
+.kair-s323-auto-btn-idle { display: inline-flex; align-items: center; gap: 7px; }
+.kair-s323-auto-btn-hover { display: none; align-items: center; font-size: 12px; font-weight: 600; color: var(--k-primary); }
+.kair-s323-auto-wrap:hover .kair-s323-auto-btn-idle,
+.kair-s323-auto-wrap:focus-within .kair-s323-auto-btn-idle { display: none; }
+.kair-s323-auto-wrap:hover .kair-s323-auto-btn-hover,
+.kair-s323-auto-wrap:focus-within .kair-s323-auto-btn-hover { display: inline-flex; }
+
+/* El engranaje vive DENTRO del botón Automática: aparece al pasar el mouse,
+   cuando la configuración está abierta o mientras hay progreso. */
+.kair-s323-auto-gear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 0;
+  height: 20px;
+  margin-left: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--k-text-muted);
+  cursor: pointer;
+  opacity: 0;
+  overflow: hidden;
+  flex-shrink: 0;
+  transition: var(--k-transition);
+}
+.kair-s323-auto-gear svg { width: 14px; height: 14px; flex-shrink: 0; transition: transform var(--k-transition); }
+.kair-s323-auto-wrap.is-open .kair-s323-auto-gear svg { transform: rotate(45deg); }
+.kair-s323-auto-wrap:hover .kair-s323-auto-gear,
+.kair-s323-auto-wrap:focus-within .kair-s323-auto-gear,
+.kair-s323-auto-wrap.is-open .kair-s323-auto-gear,
+.kair-s323-auto-wrap.is-progreso .kair-s323-auto-gear,
+.kair-s323-auto-wrap.is-ajena .kair-s323-auto-gear {
+  width: 20px;
+  margin-left: 2px;
+  opacity: 1;
+}
+.kair-s323-auto-wrap .kair-s323-auto-gear:hover,
+.kair-s323-auto-wrap .kair-s323-auto-gear:focus-visible {
+  color: var(--k-primary);
+  background: var(--k-primary-light);
+  outline: none;
+}
+.kair-s323-auto-prog { flex: 1 1 auto; }
+
+/* La barra de progreso: 4 fases, chip de % y tiempo transcurrido. */
+.kair-s323-auto-prog { display: none; flex-direction: column; gap: 3px; width: 100%; text-align: left; }
+.kair-s323-auto-ajena { display: none; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; }
+.kair-s323-auto-ajena::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--k-primary);
+  animation: kair-s323-latido 1.2s ease-in-out infinite;
+}
+.kair-s323-auto-wrap.is-progreso .kair-s323-btn--auto,
+.kair-s323-auto-wrap.is-ajena .kair-s323-btn--auto {
+  min-width: 270px;
+  max-width: 380px;
+  justify-content: flex-start;
+  padding: 6px 11px;
+  text-align: left;
+  white-space: normal;
+}
+.kair-s323-auto-wrap.is-progreso .kair-s323-btn--auto { cursor: pointer; }
+.kair-s323-auto-wrap.is-progreso .kair-s323-auto-btn-idle,
+.kair-s323-auto-wrap.is-progreso .kair-s323-auto-btn-hover,
+.kair-s323-auto-wrap.is-progreso .kair-s323-auto-ajena { display: none; }
+.kair-s323-auto-wrap.is-progreso .kair-s323-auto-prog { display: inline-flex; }
+.kair-s323-auto-wrap.is-ajena .kair-s323-auto-btn-idle,
+.kair-s323-auto-wrap.is-ajena .kair-s323-auto-btn-hover,
+.kair-s323-auto-wrap.is-ajena .kair-s323-auto-prog { display: none; }
+.kair-s323-auto-wrap.is-ajena .kair-s323-auto-ajena { display: inline-flex; }
+.kair-s323-auto-wrap.is-progreso.is-terminado .kair-s323-btn--auto,
+.kair-s323-auto-wrap.is-progreso.is-error .kair-s323-btn--auto { border-color: var(--k-success); }
+.kair-s323-auto-wrap.is-progreso.is-error .kair-s323-btn--auto { border-color: var(--k-danger); }
+
+.kair-s323-auto-prog-top { display: flex; align-items: center; gap: 6px; width: 100%; }
+.kair-s323-auto-prog-fase { font-size: 11px; font-weight: 700; color: var(--k-text-dark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
+.kair-s323-auto-prog-pct {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--k-primary);
+  color: #ffffff;
+  white-space: nowrap;
+}
+.kair-s323-auto-prog-check { width: 9px; height: 9px; flex-shrink: 0; }
+.kair-s323-auto-prog-tiempo { font-size: 10px; font-weight: 600; color: var(--k-text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.kair-s323-auto-prog-track {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 4px;
+  margin: 2px 0 1px;
+  border-radius: 999px;
+  background: var(--k-border);
+}
+.kair-s323-auto-prog-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0%;
+  border-radius: 999px;
+  background: var(--k-primary);
+  transition: width 220ms ease-out;
+}
+.kair-s323-auto-prog-nodos { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; }
+.kair-s323-auto-prog-nodo {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--k-bg-card);
+  border: 2px solid var(--k-border);
+  transition: var(--k-transition);
+}
+.kair-s323-auto-prog-nodo.is-running { border-color: var(--k-primary); background: var(--k-primary); animation: kair-s323-latido 1s ease-in-out infinite; }
+.kair-s323-auto-prog-nodo.is-done { border-color: var(--k-success); background: var(--k-success); }
+.kair-s323-auto-prog-nodo.is-error { border-color: var(--k-danger); background: var(--k-danger); }
+.kair-s323-auto-prog-msg { font-size: 10.5px; color: var(--k-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%; }
+.kair-s323-auto-wrap.is-error .kair-s323-auto-prog-msg { color: var(--k-danger); }
+.kair-s323-auto-wrap.is-terminado .kair-s323-auto-prog-pct { background: var(--k-success); }
+.kair-s323-auto-wrap.is-error .kair-s323-auto-prog-pct { background: var(--k-danger); }
+
+/* El detalle flotante: no empuja el encabezado. */
+.kair-s323-auto-detalle {
+  display: none;
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 390px;
+  max-width: min(390px, calc(100vw - 32px));
+  max-height: 360px;
+  overflow-y: auto;
+  background: var(--k-bg-card);
+  border: 1px solid var(--k-border);
+  border-radius: var(--k-radius);
+  box-shadow: var(--k-shadow-lg);
+  padding: 12px 14px;
+  z-index: 70;
+  text-align: left;
+}
+.kair-s323-auto-detalle.is-open { display: block; }
+.kair-s323-auto-detalle-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--k-border-light); }
+.kair-s323-auto-detalle-head strong { font-size: 12px; font-weight: 700; color: var(--k-text-dark); }
+.kair-s323-auto-detalle-head span { font-size: 10px; font-weight: 600; color: var(--k-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kair-s323-auto-detalle-fases { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.kair-s323-auto-detalle-fases li { display: grid; grid-template-columns: 74px 1fr; column-gap: 8px; row-gap: 2px; align-items: baseline; }
+.kair-s323-auto-detalle-nombre { font-size: 11px; font-weight: 700; color: var(--k-text-muted); }
+.kair-s323-auto-detalle-estado { font-size: 10.5px; font-weight: 600; color: var(--k-text-light); }
+.kair-s323-auto-detalle-fases li.is-running .kair-s323-auto-detalle-nombre,
+.kair-s323-auto-detalle-fases li.is-running .kair-s323-auto-detalle-estado { color: var(--k-primary); }
+.kair-s323-auto-detalle-fases li.is-done .kair-s323-auto-detalle-nombre,
+.kair-s323-auto-detalle-fases li.is-done .kair-s323-auto-detalle-estado { color: var(--k-success); }
+.kair-s323-auto-detalle-fases li.is-error .kair-s323-auto-detalle-nombre,
+.kair-s323-auto-detalle-fases li.is-error .kair-s323-auto-detalle-estado { color: var(--k-danger); }
+.kair-s323-auto-detalle-logs { grid-column: 2; list-style: none; display: flex; flex-direction: column; gap: 1px; margin-top: 1px; }
+.kair-s323-auto-detalle-logs:empty { display: none; }
+.kair-s323-auto-detalle-logs li { display: block; font-size: 10px; line-height: 1.4; color: var(--k-text-muted); }
+.kair-s323-auto-detalle-logs li .kair-s323-auto-detalle-hora { color: var(--k-text-light); margin-right: 4px; font-variant-numeric: tabular-nums; }
+.kair-s323-auto-detalle-logs li.nivel-ok { color: var(--k-success); }
+.kair-s323-auto-detalle-logs li.nivel-warn { color: var(--k-warning); }
+.kair-s323-auto-detalle-logs li.nivel-err { color: var(--k-danger); }
+
+@keyframes kair-s323-latido {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kair-s323-auto-prog-nodo.is-running,
+  .kair-s323-auto-ajena::before { animation: none; }
+}
+
+[data-theme^="dark"] .kair-s323 .kair-s323-auto-fila:hover { background: rgba(255, 255, 255, 0.05); }
+[data-theme^="dark"] .kair-s323 .kair-s323-auto-fila.is-on { background: rgba(59, 130, 246, 0.18); }
+[data-theme^="dark"] .kair-s323 .kair-s323-auto-fila--ventana { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08); }
+[data-theme^="dark"] .kair-s323 .kair-s323-auto-prog-pct { background: #2f5fa8; color: #ffffff; }
+[data-theme^="dark"] .kair-s323 .kair-s323-auto-wrap.is-terminado .kair-s323-auto-prog-pct { background: var(--k-success); color: #0f172a; }
+[data-theme^="dark"] .kair-s323 .kair-s323-auto-wrap.is-error .kair-s323-auto-prog-pct { background: var(--k-danger); color: #0f172a; }
+
+/* 📦1249 — El fondo azul del tema oscuro: el texto blanco necesita un azul
+   oscuro (misma regla que los botones primarios). */
+[data-theme^="dark"] .kair-s323 .kair-s323-dd__option--active { background: #2f5fa8; color: #ffffff; }
+[data-theme^="dark"] .kair-s323 .kair-s323-auto-dia.is-on { background: #2f5fa8; border-color: #2f5fa8; color: #ffffff; }

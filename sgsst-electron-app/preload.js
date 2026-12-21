@@ -347,6 +347,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.on('arl:estado-cambio', listener);
     return () => ipcRenderer.off('arl:estado-cambio', listener);
   },
+  // 📦1248 — El avance real de la descarga de la ARL (4 fases del botón).
+  onArlProgreso: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('arl:progreso', listener);
+    return () => ipcRenderer.off('arl:progreso', listener);
+  },
   // 📦1246 — La descarga automática de la ARL (lunes y viernes).
   arlProgramacionEstado: () => ipcRenderer.invoke('arl:programacion-estado'),
   arlProgramacionGuardar: (payload) => ipcRenderer.invoke('arl:programacion-guardar', payload || {}),

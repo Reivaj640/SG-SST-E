@@ -534,7 +534,18 @@ async function escenarioModulo(srcOverride) {
     detalle: m.d.getElementById('arlAvisoDetalle').textContent,
     llamadas: m.llamadas.cargar.slice()
   };
-  m.d.getElementById('arlExportBtn').click();
+  // El botón suelto del header ya no está: la descarga manual es la que sigue
+  // sola después de iniciar sesión con la ARL (submitArl -> exportarArl).
+  m.d.getElementById('arlConnectBtn').click();
+  await ticks(4);
+  const u = m.d.getElementById('arlUserInput');
+  const p = m.d.getElementById('arlPassInput');
+  u.value = 'usuario@prueba';
+  p.value = 'clave-prueba';
+  u.dispatchEvent(new m.w.Event('input', { bubbles: true }));
+  p.dispatchEvent(new m.w.Event('input', { bubbles: true }));
+  m.d.getElementById('arlModalSubmit').click();
+  await new Promise(function (r) { setTimeout(r, 840); });
   await ticks(10);
   const trasExport = {
     texto: m.d.getElementById('kTableBody').textContent,
@@ -648,11 +659,13 @@ async function mordidaModuloSinEmpresaEnPreparar() {
       D.trasPropia.fuente.indexOf('Actual (2).xls') >= 0 &&
       D.trasPropia.detalle === RUTA_ACTUAL_NUEVA;
   }, JSON.stringify({ fuente: D.trasPropia.fuente, detalle: D.trasPropia.detalle }));
-  chk('D4 FUNCIONAL: el botón manual prepara la descarga con la empresa actual', function () {
-    return D.trasExport.preparadas.length === 1 &&
-      D.trasExport.preparadas[0].empresa === 'Tempoactiva' &&
-      D.trasExport.preparadas[0].etiqueta === 'excel-accidentes-arl' &&
-      D.trasExport.preparadas[0].carpeta.indexOf('Tempoactiva') >= 0 &&
+  chk('D4 FUNCIONAL: al iniciar sesión, la descarga manual prepara con la empresa actual', function () {
+    return D.trasExport.preparadas.length >= 1 &&
+      D.trasExport.preparadas.every(function (p) {
+        return p.empresa === 'Tempoactiva' &&
+          p.etiqueta === 'excel-accidentes-arl' &&
+          p.carpeta.indexOf('Tempoactiva') >= 0;
+      }) &&
       D.trasExport.texto.indexOf('Persona Export') >= 0;
   }, JSON.stringify(D.trasExport.preparadas));
 
@@ -740,9 +753,9 @@ async function mordidaModuloSinEmpresaEnPreparar() {
   }, D_mut.trasAjena.texto.slice(0, 80));
 
   const D_mut2 = await mordidaModuloSinEmpresaEnPreparar();
-  chk('M7 la mordida: sin la empresa en el botón manual, D4 muerde', function () {
-    return D_mut2.trasExport.preparadas.length === 1 &&
-      !D_mut2.trasExport.preparadas[0].empresa;
+  chk('M7 la mordida: sin la empresa en la preparación manual, D4 muerde', function () {
+    return D_mut2.trasExport.preparadas.length >= 1 &&
+      D_mut2.trasExport.preparadas.every(function (p) { return !p.empresa; });
   }, JSON.stringify(D_mut2.trasExport.preparadas));
 
   correr();

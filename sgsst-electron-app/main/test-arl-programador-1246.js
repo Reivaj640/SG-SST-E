@@ -264,8 +264,11 @@ function armar(opciones) {
 
   chk('C1 · el bridge exporta la descarga y la preparacion de la carpeta',
     /module\.exports = \{[\s\S]*exportarReporte,[\s\S]*prepararDescarga,/.test(bridge));
-  chk('C2 · el bridge tiene el MODO SILENCIOSO (la ventana oculta)',
-    /show: !silencioso/.test(bridge) && /_obtenerVentana\(!!params\.silencioso\)/.test(bridge));
+  chk('C2 · el bridge tiene el MODO SILENCIOSO (la ventana oculta) y la opción para mostrarla',
+    /show: !silencioso/.test(bridge) &&
+    /const visible = !silencioso \|\| !!mostrarVentana;/.test(bridge) &&
+    /if \(visible\) _ventana\.show\(\);/.test(bridge) &&
+    /_ventana = _crearVentana\(!visible\);/.test(bridge));
   chk('C3 · el bridge avisa si ya hay una descarga en curso',
     /EXPORT_EN_CURSO/.test(bridge) && /if \(_exportEnCurso\)/.test(bridge));
   chk('C4 · el bridge MUESTRA la ventana si la ARL pide captcha o segundo factor',
@@ -284,7 +287,10 @@ function armar(opciones) {
   chk('C7 · el panel tiene sus ' + IDS_AUTO.length + ' ids en el HTML',
     faltan.length === 0, faltan.join(', '));
   chk('C8 · el panel es EMERGENTE (arranca cerrado y se abre con .is-open)',
-    /\.kair-s323-auto \{[^}]*max-height: 0/.test(css) && /\.kair-s323-auto\.is-open \{[^}]*max-height:/.test(css));
+    /\.kair-s323-auto \{[^}]*visibility:\s*hidden/.test(css) &&
+    /\.kair-s323-auto \{[^}]*opacity:\s*0/.test(css) &&
+    /\.kair-s323-auto\.is-open \{[^}]*visibility:\s*visible/.test(css) &&
+    /\.kair-s323-auto\.is-open \{[^}]*opacity:\s*1/.test(css));
   chk('C9 · los dias del panel son los de la regla (lun y vie)',
     (function () {
       const d = html.split('data-dia="').length - 1;

@@ -49,6 +49,9 @@ const DEFAULTS = {
   activa: true,
   dias: [1, 5],
   hora: '09:00',
+  // 📦1248 · Por defecto las corridas automaticas no abren ventanas; el owner
+  // puede prender "Mostrar las ventanas durante la descarga" desde el panel.
+  mostrarVentana: false,
   ultimaCorrida: null
 };
 
@@ -85,6 +88,9 @@ function normalizarConfig(bruto) {
     activa: base.activa === undefined || base.activa === null ? DEFAULTS.activa : !!base.activa,
     dias: dias,
     hora: _normalizarHora(base.hora === undefined || base.hora === null ? DEFAULTS.hora : base.hora),
+    mostrarVentana: base.mostrarVentana === undefined || base.mostrarVentana === null
+      ? DEFAULTS.mostrarVentana
+      : !!base.mostrarVentana,
     ultimaCorrida: (base.ultimaCorrida && typeof base.ultimaCorrida === 'object') ? base.ultimaCorrida : null
   };
 }
@@ -293,7 +299,15 @@ function crearProgramador(opciones) {
           // el Nit del contrato del portal y NO descarga si no coinciden
           // (el archivo seria de otra empresa).
           const nit = await nitDeEmpresa(empresa);
-          const r = await _conTimeout(exportar({ empresa: empresa, silencioso: true, nit: nit }), timeoutEmpresa, empresa);
+          const r = await _conTimeout(exportar({
+            empresa: empresa,
+            silencioso: true,
+            // 📦1248 · La visibilidad de las ventanas es independiente del
+            // modo silencioso: automatizar sigue igual (sesion, cierre,
+            // origen) pero la ventana puede quedar a la vista si el owner lo pidio.
+            mostrarVentana: !!cfg.mostrarVentana,
+            nit: nit
+          }), timeoutEmpresa, empresa);
           if (r && r.success) {
             const d = r.data || {};
             res = { ok: true, mensaje: d.nombre || d.ruta || 'Excel descargado', codigo: '' };
@@ -389,15 +403,19 @@ function crearProgramador(opciones) {
     const cfg = await leer();
     let empresas = [];
     try { empresas = await leerEmpresas(); } catch (e) { empresas = []; }
+    // 📦1248 · La próxima corrida (para el botón del 3.2.3 en reposo).
+    const proxima = proximaCorrida(cfg, ahora());
     return {
       success: true,
       data: {
         activa: cfg.activa,
         dias: cfg.dias,
         hora: cfg.hora,
+        mostrarVentana: cfg.mostrarVentana,
         empresas: empresas,
         ultimaCorrida: cfg.ultimaCorrida,
-        corriendo: corriendo
+        corriendo: corriendo,
+        proxima: proxima ? proxima.toISOString() : null
       }
     };
   }
@@ -409,13 +427,27 @@ function crearProgramador(opciones) {
       activa: p.activa === undefined || p.activa === null ? cfg.activa : !!p.activa,
       dias: p.dias === undefined || p.dias === null ? cfg.dias : p.dias,
       hora: p.hora === undefined || p.hora === null ? cfg.hora : p.hora,
+      mostrarVentana: p.mostrarVentana === undefined || p.mostrarVentana === null
+        ? cfg.mostrarVentana
+        : !!p.mostrarVentana,
       ultimaCorrida: cfg.ultimaCorrida
     });
     await guardar(nuevo);
     // El reloj se rearma con la config nueva: el proximo despertar es el dia
     // y la hora que el owner acaba de dejar.
     if (arrancado) programarSiguiente(nuevo);
-    return { success: true, data: { activa: nuevo.activa, dias: nuevo.dias, hora: nuevo.hora } };
+    // 📦1248 · También se devuelve la próxima corrida (el botón la muestra).
+    const proxima = proximaCorrida(nuevo, ahora());
+    return {
+      success: true,
+      data: {
+        activa: nuevo.activa,
+        dias: nuevo.dias,
+        hora: nuevo.hora,
+        mostrarVentana: nuevo.mostrarVentana,
+        proxima: proxima ? proxima.toISOString() : null
+      }
+    };
   }
 
   return {

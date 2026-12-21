@@ -444,6 +444,23 @@ const escenarioEvento = (async function () {
   };
 })();
 
+async function iniciarSesionYExportar(m) {
+  // El botón suelto "Descargar Excel de la ARL" ya no está: el export manual
+  // es el que sigue solo después de iniciar sesión con la ARL.
+  const d = m.d;
+  d.getElementById('arlConnectBtn').click();
+  await ticks(4);
+  const u = d.getElementById('arlUserInput');
+  const p = d.getElementById('arlPassInput');
+  u.value = 'usuario@prueba';
+  p.value = 'clave-prueba';
+  u.dispatchEvent(new m.w.Event('input', { bubbles: true }));
+  p.dispatchEvent(new m.w.Event('input', { bubbles: true }));
+  d.getElementById('arlModalSubmit').click();
+  await new Promise(function (r) { setTimeout(r, 840); });
+  await ticks(12);
+}
+
 const escenarioExport = (async function () {
   const m = montarModulo(modulo, {
     datosIniciales: [FILA_VIEJA],
@@ -451,8 +468,7 @@ const escenarioExport = (async function () {
     rutaExport: RUTA_EXPORT
   });
   await ticks(4);
-  m.d.getElementById('arlExportBtn').click();
-  await ticks(10);
+  await iniciarSesionYExportar(m);
   const texto = m.d.getElementById('kTableBody').textContent;
   const fuente = m.d.getElementById('kFuenteArchivo').textContent;
   const detalle = m.d.getElementById('arlAvisoDetalle').textContent;
@@ -550,7 +566,7 @@ const escenarioExport = (async function () {
 
   const E = await escenarioExport;
 
-  chk('C5 FUNCIONAL: exportarArl exitoso recarga con la ruta del Excel bajado', function () {
+  chk('C5 FUNCIONAL: el export manual (al iniciar sesión) recarga con la ruta del Excel bajado', function () {
     return E.m.llamadas.exportar === 1 &&
       E.llamadas.some(function (x) {
         return x[0] === 'Empresa Demo' && x[1] === RUTA_EXPORT;
@@ -625,8 +641,7 @@ const escenarioExport = (async function () {
       rutaExport: RUTA_EXPORT
     });
     await ticks(4);
-    m.d.getElementById('arlExportBtn').click();
-    await ticks(10);
+    await iniciarSesionYExportar(m);
     return m;
   })();
   chk('M4 la mordida: sin la ruta en exportarArl, el check C5 muerde', function () {

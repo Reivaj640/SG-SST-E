@@ -7335,7 +7335,7 @@ function showRegistroEstadisticoContent(container, currentCompany, moduleName, s
   container.innerHTML = '<p>Cargando registro estadístico...</p>';
 
   const BASE = 'modules/gestion-salud/registro-estadistico/';
-  const TOKEN = 'RES-20261220-v10-solo-empresa-1247';
+  const TOKEN = 'RES-20261221-v13-desplegable-hora-1250';
 
   if (!document.querySelector(`link[href="${BASE}registro-estadistico.css?v=${TOKEN}"]`)) {
     const cssLink = document.createElement('link');

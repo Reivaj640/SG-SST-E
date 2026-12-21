@@ -241,9 +241,13 @@ chk('C4 sin carpeta preparada avisa que va al Descargas', C4, ctx);
 const D1 = function (c) { return c.preload.indexOf('arlExportar:') >= 0; };
 chk('D1 el preload expone arlExportar', D1, ctx);
 
-// D2: el boton que descarga.
-const D2 = function (c) { return c.html.indexOf('id="arlExportBtn"') >= 0; };
-chk('D2 el 3.2.3 tiene el boton de descargar el Excel', D2, ctx);
+// D2: el botón de descarga quedó DENTRO del panel automático; el botón
+// suelto del header ("Descargar Excel de la ARL") ya no está.
+const D2 = function (c) {
+  return c.html.indexOf('id="kAutoAhora"') >= 0 &&
+    c.html.indexOf('id="arlExportBtn"') < 0;
+};
+chk('D2 el 3.2.3 tiene la descarga dentro del panel automático (sin botón suelto en el header)', D2, ctx);
 
 // D3: el aviso emergente.
 const D3 = function (c) { return c.html.indexOf('id="arlAvisoPanel"') >= 0; };
@@ -316,9 +320,9 @@ chk('M5 la mordida: sin el nombre libre, el check C2 muerde', function () {
   return !C2({ bridge: b });
 }, ctx);
 
-chk('M6 la mordida: sin el boton en el HTML, el check D2 muerde', function () {
-  const h = ctx.html.split('id="arlExportBtn"').join('id="arlExportBtnX"');
-  return !D2({ html: h });
+chk('M6 la mordida: sin el boton de descarga en el panel, el check D2 muerde', function () {
+  const h = ctx.html.split('id="kAutoAhora"').join('id="kAutoAhoraX"');
+  return !D2({ html: h }) && ctx.html.indexOf('id="arlExportBtn"') < 0;
 }, ctx);
 
 // ── E · Checks FUNCIONALES: el bridge de verdad, con un electron de mentira ─

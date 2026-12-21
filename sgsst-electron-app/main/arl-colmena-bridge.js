@@ -101,6 +101,79 @@ function _notificarEstado(extra) {
   } catch (e) { /* sin ventanas */ }
 }
 
+// ─── 📦1248 · El avance REAL de la descarga (el botón del 3.2.3) ───────────
+// La vista muestra 4 fases (Sesión, Consulta, Descarga, Validación) SOLO
+// cuando la descarga es de la empresa que está mirando. Cada aviso lleva la
+// empresa dueña (la misma de 📦1247), la fase, el porcentaje y lo que pasó.
+// Los logs de main.log NO cambian: esto es un canal aparte (`arl:progreso`).
+let _progresoEmpresa = null;
+let _progresoCorrida = 0;
+let _progresoFase = 1;
+
+function _progresoBroadcast(payload) {
+  try {
+    const ventanas = BrowserWindow.getAllWindows() || [];
+    ventanas.forEach(function (win) {
+      if (!win) return;
+      try {
+        if (typeof win.isDestroyed === 'function' && win.isDestroyed()) return;
+        if (win.webContents && typeof win.webContents.send === 'function') {
+          win.webContents.send('arl:progreso', payload);
+        }
+      } catch (e) { /* una ventana que no escucha no corta el aviso */ }
+    });
+  } catch (e) { /* sin ventanas */ }
+}
+
+/** Arranca una descarga: la vista reinicia sus 4 fases si es de SU empresa. */
+function _progresoIniciar(empresa, origen) {
+  _progresoEmpresa = empresa || null;
+  _progresoCorrida++;
+  _progresoFase = 1;
+  _progresoBroadcast({
+    tipo: 'inicio',
+    empresa: _progresoEmpresa,
+    origen: origen || 'manual',
+    corrida: _progresoCorrida,
+    fecha: new Date().toISOString()
+  });
+}
+
+/** Un hito de la descarga: fase 1..4, estado running|done|error, % y mensaje. */
+function _progreso(fase, estado, pct, mensaje, nivel, extra) {
+  const f = Number(fase) || _progresoFase || 1;
+  if (estado === 'running' || estado === 'done' || estado === 'error') _progresoFase = f;
+  const payload = {
+    tipo: 'fase',
+    empresa: _progresoEmpresa || (_destinoPendiente && _destinoPendiente.empresa) || null,
+    corrida: _progresoCorrida,
+    fase: f,
+    estado: estado || 'running',
+    pct: (typeof pct === 'number' && isFinite(pct)) ? Math.max(0, Math.min(100, Math.round(pct))) : null,
+    mensaje: String(mensaje || ''),
+    nivel: nivel || 'info',
+    fecha: new Date().toISOString()
+  };
+  if (extra && typeof extra === 'object') {
+    if (extra.ruta) payload.ruta = extra.ruta;
+    if (extra.nombre) payload.nombre = extra.nombre;
+    if (extra.bytes) payload.bytes = extra.bytes;
+  }
+  _progresoBroadcast(payload);
+}
+
+/** La descarga de esta empresa terminó (bien o mal): la vista lo sabe. */
+function _progresoFin(ok, error) {
+  _progresoBroadcast({
+    tipo: 'fin',
+    empresa: _progresoEmpresa || (_destinoPendiente && _destinoPendiente.empresa) || null,
+    corrida: _progresoCorrida,
+    ok: !!ok,
+    error: error ? String(error) : '',
+    fecha: new Date().toISOString()
+  });
+}
+
 function _crearVentana(silencioso) {
   const sesion = _obtenerSesion();
   const win = new BrowserWindow({
@@ -131,9 +204,20 @@ function _crearVentana(silencioso) {
   return win;
 }
 
-function _obtenerVentana(silencioso) {
-  if (_ventana && !_ventana.isDestroyed()) return _ventana;
-  _ventana = _crearVentana(!!silencioso);
+function _obtenerVentana(silencioso, mostrarVentana) {
+  // 📦1248 — La ventana puede quedar a la vista aunque la corrida sea
+  // automatica (opcion "Mostrar las ventanas durante la descarga"). El modo
+  // silencioso sigue gobernando el resto (sesion, cierre, origen); solo la
+  // visibilidad depende de las dos banderas.
+  const visible = !silencioso || !!mostrarVentana;
+  if (_ventana && !_ventana.isDestroyed()) {
+    try {
+      if (visible) _ventana.show();
+      else if (typeof _ventana.hide === 'function') _ventana.hide();
+    } catch (e) { /* noop */ }
+    return _ventana;
+  }
+  _ventana = _crearVentana(!visible);
   return _ventana;
 }
 
@@ -1543,7 +1627,7 @@ async function conectar(params) {
     _configurarDescargas(sesion);
     _configurarExplorador(sesion);
 
-    const win = _obtenerVentana(!!params.silencioso);
+    const win = _obtenerVentana(!!params.silencioso, !!params.mostrarVentana);
     _log('abriendo el portal de la ARL', 'INFO');
     _estado = 'connecting';
     _notificarEstado({});
@@ -1666,6 +1750,10 @@ function _excelYaDescargado(cap, params) {
   if (!cap) return null;
   params = params || {};
   _log('el portal ya habia bajado el Excel: no se pide de nuevo (' + cap.ruta + ')', 'INFO');
+  _progreso(2, 'done', 78, 'Consulta completada', 'ok');
+  _progreso(3, 'running', 90, 'El portal ya bajó el Excel: guardando el archivo…');
+  _progreso(3, 'done', 96, 'Excel descargado: ' + cap.nombre, 'ok', { ruta: cap.ruta, nombre: cap.nombre });
+  _progreso(4, 'running', 98, 'Revisando el archivo y actualizando la tabla…');
   if (params.silencioso) _cerrarVentanaPortal(0);
   else _cerrarVentanaPortal(600);
   return {
@@ -1736,6 +1824,7 @@ function _configurarDescargas(sesion) {
         _descargas.unshift(registro);
         if (_descargas.length > 50) _descargas.length = 50;
         _notificarEstado({ descarga: registro });
+        if (_exportEnCurso) _progreso(3, 'running', 90, 'Descarga capturada: ' + registro.nombre, 'ok', { ruta: registro.ruta, nombre: registro.nombre });
         // 📦1239: el Excel ya esta en disco y la app lo lee sin la ventana:
         // la ventana del portal se cierra sola (su modal de "descargado" no
         // queda pegado esperando que el owner lo cierre).
@@ -2395,7 +2484,7 @@ async function exportarReporte(params) {
     // esperando para siempre. Medido el 19-dic-2026: la corrida se colgo en
     // la segunda empresa y el cerrojo de "ya hay una descarga en curso"
     // quedo puesto (ninguna corrida futura volvia a arrancar).
-    return await Promise.race([
+    const res = await Promise.race([
       _exportarReporteFlujo(params),
       new Promise(function (resolver) {
         temporizador = setTimeout(function () {
@@ -2410,6 +2499,14 @@ async function exportarReporte(params) {
         }, TIMEOUT_EXPORT_MS);
       })
     ]);
+    // 📦1248: el aviso de fin (bien o mal) para el botón del 3.2.3.
+    if (res && res.success) {
+      _progresoFin(true, '');
+    } else {
+      const msg = (res && res.error && res.error.message) || 'No se pudo descargar el Excel de la ARL.';
+      _progresoFin(false, msg);
+    }
+    return res;
   } finally {
     if (temporizador) clearTimeout(temporizador);
     _exportEnCurso = false;
@@ -2440,6 +2537,9 @@ async function _exportarReporteFlujo(params) {
   // presionaba "Conectar", no habia NI UNA linea de export en el log y no
   // se podia saber si el flujo habia arrancado.
   _log('arranca la descarga del Excel (empresa: ' + (params.empresa || 'sin empresa') + ')', 'INFO');
+  // 📦1248: arranca el aviso de progreso para el botón del 3.2.3.
+  _progresoIniciar(params.empresa || (_destinoPendiente && _destinoPendiente.empresa) || null, params.silencioso ? 'automatico' : 'manual');
+  _progreso(1, 'running', 4, 'Abriendo el portal de la ARL Colmena…');
   try {
     const sesion = _obtenerSesion();
     _configurarDescargas(sesion);
@@ -2449,6 +2549,7 @@ async function _exportarReporteFlujo(params) {
     // sesion: el portal recuerda el ULTIMO contrato elegido y, con la sesion
     // viva, la segunda empresa caia en el reporte de la primera (medido el
     // 19-dic-2026: Temposum, Aseplus y Asel se quedaron sin descargar).
+    if (params.silencioso) _progreso(1, 'running', 8, 'Reiniciando la sesión del portal para ' + (params.empresa || 'la empresa') + '…');
     if (params.silencioso) await _reiniciarSesionPortal();
 
     // 1) La sesion tiene que estar viva. Si no, se usa lo que el owner dejo
@@ -2461,20 +2562,39 @@ async function _exportarReporteFlujo(params) {
         cred = mod.hasCredentials(cfg) ? mod.loadCredentials(cfg) : null;
       } catch (e) { cred = null; }
       if (!cred || !cred.usuario) {
+        _progreso(1, 'error', null, 'Primero conectate con la ARL: no hay credenciales guardadas en este equipo.', 'err');
         return {
           success: false,
           error: { code: 'CONECTATE_PRIMERO', message: 'Primero conectate con la ARL.' }
         };
       }
-      const ingreso = await conectar({ usuario: cred.usuario, clave: cred.clave });
-      if (!ingreso.success) return ingreso;
+      _progreso(1, 'running', 12, 'Ingresando con las credenciales guardadas de este equipo…');
+      const ingreso = await conectar({
+        usuario: cred.usuario,
+        clave: cred.clave,
+        silencioso: !!params.silencioso,
+        mostrarVentana: !!params.mostrarVentana
+      });
+      if (!ingreso.success) {
+        _progreso(1, 'error', null, (ingreso.error && ingreso.error.message) || 'No se pudo iniciar sesión en la ARL.', 'err');
+        return ingreso;
+      }
+      if (ingreso.data && ingreso.data.estado === 'manual') {
+        _progreso(1, 'running', 16, 'La ARL pide verificación: resolvela en la ventana del portal.', 'warn');
+      } else {
+        _progreso(1, 'running', 24, 'Credenciales aceptadas · sesión iniciada', 'ok');
+      }
+    } else {
+      _progreso(1, 'running', 14, 'Reutilizando la sesión de la ARL');
     }
+    _progreso(1, 'done', 25, 'Sesión de la ARL lista', 'ok');
+    _progreso(2, 'running', 28, 'Entrando a Oficina Digital…');
 
     // 2) La ventana del portal, a la vista (el owner puede tomar el control).
     // 📦1246 — En una corrida AUTOMATICA la ventana no salta a la vista: solo
     // se muestra si la ARL pide una verificacion (ver _intentarIngreso).
-    const win = _obtenerVentana(!!params.silencioso);
-    if (!params.silencioso) {
+    const win = _obtenerVentana(!!params.silencioso, !!params.mostrarVentana);
+    if (!params.silencioso || params.mostrarVentana) {
       try { win.show(); win.focus(); } catch (e) { /* noop */ }
     }
     // 📦1246 — Una ventana NUEVA (la empresa anterior la dejo cerrada) llega
@@ -2495,7 +2615,10 @@ async function _exportarReporteFlujo(params) {
     const modulo = await _clicModulo(win);
     if (modulo && modulo.ok) {
       _log('modulo elegido: ' + modulo.etiqueta, 'INFO');
+      _progreso(2, 'running', 34, 'Módulo elegido: ' + modulo.etiqueta, 'ok');
       await _sleep(2500);
+    } else {
+      _progreso(2, 'running', 32, 'Buscando la pantalla de contratos…', 'warn');
     }
 
     // 1233: la pantalla "Selecciona el contrato". Los reportes viven dentro
@@ -2510,6 +2633,7 @@ async function _exportarReporteFlujo(params) {
       }
     }
     if (contrato && contrato.ok) {
+      _progreso(2, 'running', 46, 'Contrato de ' + (params.empresa || 'la empresa') + ' elegido' + (contrato.nit ? ' (Nit ' + contrato.nit + ')' : ''), 'ok');
       await _sleep(2500);
       // 1235: la URL despues de elegir el contrato puede llevar el id.
       try { _log('la URL despues de elegir el contrato: ' + (win.webContents.getURL() || '(vacia)'), 'INFO'); } catch (e) { /* noop */ }
@@ -2529,6 +2653,7 @@ async function _exportarReporteFlujo(params) {
     // para que el owner elija el contrato.
     if (!(contrato && contrato.ok)) {
       _log('sin el contrato de ' + (params.empresa || 'la empresa') + ': no se toca el portal', 'WARN');
+      _progreso(2, 'error', null, 'No se pudo elegir el contrato de ' + (params.empresa || 'la empresa') + ' en el portal.', 'err');
       return {
         success: false,
         error: {
@@ -2549,6 +2674,7 @@ async function _exportarReporteFlujo(params) {
     if (params.nit && contrato && contrato.ok && contrato.nit &&
         String(contrato.nit).replace(/\D/g, '') !== String(params.nit).replace(/\D/g, '')) {
       _log('el contrato medido es de otra empresa (nit ' + contrato.nit + ' y esta empresa es ' + params.nit + '): no se descarga', 'WARN');
+      _progreso(2, 'error', null, 'El contrato del portal es de otra empresa (Nit ' + contrato.nit + ').', 'err');
       return {
         success: false,
         error: {
@@ -2563,6 +2689,7 @@ async function _exportarReporteFlujo(params) {
     const urlActual = win.webContents.getURL() || '';
     if (urlActual.indexOf(CLAVE_REPORTE) < 0) {
       _log('abriendo el reporte de la ARL', 'INFO');
+      _progreso(2, 'running', 54, 'Abriendo el reporte de accidentes…');
       // 📦1246 · La SPA del portal sigue navigating despues de elegir el
       // contrato: se espera a que la pagina se quiete y, si la carga se
       // aborta, se reintenta (medido el 19-dic-2026: ERR_ABORTED -3 con
@@ -2603,6 +2730,7 @@ async function _exportarReporteFlujo(params) {
       fechas: medir ? (medir.fechas || []).length : 0
     }).slice(0, 400), 'INFO');
     if (!espera.ok || !medir) {
+      _progreso(2, 'error', null, 'No se pudo abrir el reporte de la ARL.', 'err');
       return {
         success: false,
         error: {
@@ -2619,6 +2747,7 @@ async function _exportarReporteFlujo(params) {
     }).slice(0, 700), 'INFO');
 
     // 5) Los filtros del reporte: en una sesion nueva vienen vacios.
+    _progreso(2, 'running', 58, 'Poniendo los filtros del reporte…');
     const lleno = await _llenarReporte(win, _fechasFiltro());
     if (lleno && lleno.ok) {
       _log('filtros puestos: ' + (lleno.puestos || []).join(' | '), 'INFO');
@@ -2667,6 +2796,7 @@ async function _exportarReporteFlujo(params) {
         fechasVacias.length ? 'WARN' : 'INFO');
     }
     await _sleep(800);
+    _progreso(2, 'running', 68, 'Filtros listos · buscando los eventos…', 'ok');
 
     // 6) Buscar. El boton de Excel solo aparece cuando hay resultados.
     // 📦1246 (fix 7) · La linea de base se toma ANTES del clic: el PORTAL
@@ -2675,6 +2805,7 @@ async function _exportarReporteFlujo(params) {
     const descargasAntesDeBuscar = _descargas.length;
     const busqueda = await _clicBoton(win, 'buscar');
     _log('boton Buscar: ' + JSON.stringify(busqueda), 'INFO');
+    _progreso(2, 'running', 74, 'Consulta enviada · esperando el reporte…', 'ok');
     // Si el Excel llega, se USA ese: no se pide de nuevo por la API (se
     // descargaba DOS veces). Si no llega, el flujo sigue igual que antes.
     const limiteBuscar = Date.now() + 8000;
@@ -2685,8 +2816,10 @@ async function _exportarReporteFlujo(params) {
       return _excelYaDescargado(_descargas[0], params);
     }
     await _sleep(4000);
+    _progreso(2, 'done', 78, 'Consulta completada', 'ok');
 
     // 7) Exportar a Excel.
+    _progreso(3, 'running', 82, 'Generando el Excel del reporte…');
     const descargasAntes = _descargas.length;
     const excel = await _clicBoton(win, 'excel');
     _log('boton Excel: ' + JSON.stringify(excel), 'INFO');
@@ -2705,9 +2838,12 @@ async function _exportarReporteFlujo(params) {
       if (destinoApi && contrato && contrato.ok && contrato.numero && contractId) {
         const parametros = _parametrosExport(medir, contrato, _fechasFiltro(), contractId);
         _log('el boton de Excel no salio: se pide el archivo por la API (medida)', 'WARN');
+        _progreso(3, 'running', 86, 'Pidiendo el Excel por la API del portal…', 'warn');
         const porApi = await _descargarPorApi(destinoApi, parametros);
         if (porApi.ok) {
           _log('Excel descargado por la API: ' + porApi.ruta + ' (' + porApi.bytes + ' bytes)' + (porApi.nota || ''), 'INFO');
+          _progreso(3, 'done', 96, 'Excel descargado: ' + path.basename(porApi.ruta), 'ok', { ruta: porApi.ruta, nombre: path.basename(porApi.ruta), bytes: porApi.bytes });
+          _progreso(4, 'running', 98, 'Revisando el archivo y actualizando la tabla…');
           // 📦1239: el archivo ya esta en disco: la ventana del portal se cierra.
           // 📦1246 — En una corrida AUTOMATICA NO se cierra: la siguiente
           // empresa reutiliza esa MISMA ventana (y su sesion). Si se cerrara
@@ -2746,10 +2882,12 @@ async function _exportarReporteFlujo(params) {
           };
         }
         _log('la API no sirvio el Excel: ' + porApi.motivo, 'WARN');
+        _progreso(3, 'running', 86, 'La API no sirvió el Excel: ' + porApi.motivo, 'warn');
       } else if (!contrato || !contrato.ok || !contrato.numero) {
         _log('no se pide el archivo por API: el contrato no quedo medido', 'WARN');
       }
       const sinContrato = !(contrato && contrato.ok);
+      _progreso(3, 'error', null, 'Dejé la ventana lista: hacé clic en el botón de Excel y el archivo se guarda solo.', 'err');
       return {
         success: false,
         error: {
@@ -2764,11 +2902,14 @@ async function _exportarReporteFlujo(params) {
     }
 
     // 8) Esperar la descarga (un export grande puede tardar).
+    _progreso(3, 'running', 88, 'Esperando que el portal baje el Excel…');
     const limite = Date.now() + 90_000;
     while (Date.now() < limite) {
       await _sleep(700);
       if (_descargas.length > descargasAntes) {
         const d = _descargas[0];
+        _progreso(3, 'done', 96, 'Excel descargado: ' + d.nombre, 'ok', { ruta: d.ruta, nombre: d.nombre });
+        _progreso(4, 'running', 98, 'Revisando el archivo y actualizando la tabla…');
         // 1240: el export ya termino y el Excel esta en disco: ahora si se
         // cierra la ventana del portal (no antes: el flujo la estaba usando).
         // 📦1246 — En una corrida automatica la ventana se queda viva (la
@@ -2788,12 +2929,14 @@ async function _exportarReporteFlujo(params) {
         };
       }
     }
+    _progreso(3, 'error', null, 'El portal no descargó el Excel. Revisá la ventana.', 'err');
     return {
       success: false,
       error: { code: 'TIMEOUT_DESCARGA', message: 'El portal no descargó el Excel. Revisá la ventana.' }
     };
   } catch (e) {
     _log('error al exportar: ' + e.message, 'ERROR');
+    _progreso(_progresoFase, 'error', null, e.message, 'err');
     return { success: false, error: { code: 'ERROR_EXPORTAR', message: e.message } };
   }
 }
