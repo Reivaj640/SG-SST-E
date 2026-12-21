@@ -142,11 +142,15 @@ const { FURAT_SCHEMA_SQL, FURAT_MIGRATIONS_SQL } = require('./main/furat-schema-
 const { registerFuratHandlers } = require('./main/furat-bridge');
 // 📦1229 — ARL Colmena: conectar con la ARL (login, sesión y Excel de accidentes).
 // El configPath es el mismo que usa auth-credentials.js: de ahí se deriva el .enc de la ARL.
-const { registerArlHandlers, exportarReporte: arlExportarReporte, prepararDescarga: arlPrepararDescarga, cerrarPortal: arlCerrarPortal } = require('./main/arl-colmena-bridge');
+const { registerArlHandlers, exportarReporte: arlExportarReporte, prepararDescarga: arlPrepararDescarga, cerrarPortal: arlCerrarPortal, consultarAccidentesSinRadicar: arlConsultarAccidentesSinRadicar } = require('./main/arl-colmena-bridge');
 // 📦1246 — La descarga AUTOMATICA del Excel de la ARL (lunes y viernes). El
 // reloj vive en el proceso principal y usa la MISMA descarga y la MISMA
 // carpeta que el boton del 3.2.3: no hay un segundo camino de export.
 const { registrarProgramadorArl } = require('./main/arl-programador');
+// 📦1253 — El reloj de la CONSULTA automatica de los accidentes sin radicar
+// (3.2.1). Es el MISMO reloj del 3.2.3: solo cambian el archivo donde vive
+// la configuracion y la consulta que hace (la de los accidentes sin radicar).
+const { registrarProgramadorFurat } = require('./main/furat-programador');
 // 📦1230 — Lector del Excel del 3.2.3 (acepta el archivo de la empresa y el
 // que exporta la ARL Colmena: los encabezados se buscan por nombre).
 const { leerRegistroEstadistico } = require('./utils/registroEstadisticoExcel');
@@ -11366,6 +11370,24 @@ try {
       } catch (e) { /* sin ventanas */ }
     },
     log: function (msg) { sendLog('[ArlProgramador] ' + msg, 'INFO'); }
+  });
+  // 📦1253 — El reloj de la consulta automatica de los accidentes sin radicar
+  // (3.2.1). Corre con la app abierta; si estaba cerrada a la hora, la
+  // corrida se recupera al abrirla (es la misma regla del 3.2.3).
+  // La empresa con la que se consulta la registra el 3.2.1 al abrirse:
+  // sin empresa NO se adivina (el reloj no puede elegir por el owner).
+  registrarProgramadorFurat(app, {
+    configPath: configPath,
+    consultar: function (params) { return arlConsultarAccidentesSinRadicar(params); },
+    cerrarPortal: function () { arlCerrarPortal(); },
+    notificar: function (corrida) {
+      try {
+        BrowserWindow.getAllWindows().forEach(function (w) {
+          if (!w.isDestroyed() && w.webContents) w.webContents.send('furat:programacion-cambio', corrida);
+        });
+      } catch (e) { /* sin ventanas */ }
+    },
+    log: function (msg) { sendLog('[FuratProgramador] ' + msg, 'INFO'); }
   });
   // 📦708 (2026-08-15) — Handlers IPC del submódulo Presupuesto (1.1.3).
   // FASE 0: 15 canales registrados (14 stubs + 1 diag). Ninguno expuesto en

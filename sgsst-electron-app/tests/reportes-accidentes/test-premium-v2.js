@@ -91,8 +91,9 @@ check('Tabs: hover solo cambia el color (sin fondo)',
 check('Tabs: contrato conservado (.em-tabs/.em-tab/.em-tab--active + data-view)',
   html.includes('class="em-tabs"') && html.includes('class="em-tab em-tab--active"') &&
   html.includes('data-view="dashboard"') && html.includes('data-view="library"'));
-check('Tabs: los 3 tabs usan SVG inline (sin FA)',
-  (html.match(/<button class="em-tab[^"]*"[^>]*>\s*<svg/g) || []).length === 3);
+check('Tabs: 📦1252 (invertido) los 2 tabs que quedan usan SVG inline (sin FA) y el de Conciliación ya no está',
+  (html.match(/<button class="em-tab[^"]*"[^>]*>\s*<svg/g) || []).length === 2 &&
+  !html.includes('data-view="conciliation"'));
 
 // ══════════════ D. MODO OSCURO (2 atributos) ══════════════
 check('Dark: el selector ^="dark" cubre dark Y dark-legacy sin duplicar reglas',

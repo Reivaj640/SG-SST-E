@@ -286,8 +286,9 @@ const APIS = ['arlCredencialesEstado', 'arlCredencialesGuardar', 'arlCredenciale
   chk('C13 el 3.2.1 ya no tiene el botón ni el modal de la ARL (se mudaron)',
     html321.indexOf('id="arlModal"') === -1 && html321.indexOf('arlConnectBtn') === -1 &&
     js321.indexOf('function setupArlModal') === -1);
-  chk('C14 el 3.2.1 conserva la función que toma el Excel que bajó de la ARL',
-    /function tomarExcelDeLaARL\(\)/.test(js321) && /callParentAPI\('arl-estado'/.test(js321));
+  chk('C14 (invertido en 📦1252) el 3.2.1 ya NO tiene la función que tomaba el Excel de la ARL: su puente es la consulta de accidentes sin radicar',
+    /function tomarExcelDeLaARL\(\)/.test(js321) === false &&
+    js321.indexOf("callParentAPI('arl-accidentes-sin-legalizar'") !== -1);
   chk('C10 el watcher del bridge está registrado en main.js',
     /registerArlHandlers/.test(mainJs) && /arl-colmena-bridge/.test(mainJs));
   chk('C11 el preload expone las 8 APIs de la ARL',

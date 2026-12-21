@@ -24,9 +24,6 @@ let allFiles = [];
 // que lea los PDF y el Análisis tenga datos; se guarda acá para no perderla
 // cuando se refresca solo el Análisis.
 var furatFilePaths = [];
-// 📦1172 — El Excel de Colmena que eligió el owner (ruta). Se recuerda
-// para poder volver a conciliar sin volver a elegir el archivo.
-var furatColmenaExcelPath = null;
 let filteredFiles = [];
 let currentView = 'dashboard';
 let activeFolder = null;
@@ -66,7 +63,13 @@ function callParentAPI(type, payload) {
                 if (response.payload && response.payload.success) {
                     resolve(response.payload);
                 } else {
-                    const errorMsg = (response.payload && response.payload.error) || 'Error desconocido';
+                    // 📦1252-fix — El main devuelve el error como {code, message}: si
+                    // se pasa el objeto tal cual, el Error queda como "[object Object]".
+                    // Se toma el mensaje (o el codigo) para que el usuario lea la causa.
+                    const errorCrudo = (response.payload && response.payload.error) || 'Error desconocido';
+                    const errorMsg = (typeof errorCrudo === 'string')
+                        ? errorCrudo
+                        : (errorCrudo.message || errorCrudo.code || 'Error desconocido');
                     reject(new Error(errorMsg));
                 }
             }
@@ -98,17 +101,16 @@ function setupEventListeners() {
         tab.addEventListener('click', () => switchView(tab.dataset.view));
     });
 
-    // 📦1172 — Conciliación con la ARL: elegir el Excel y volver a cruzar.
-    var pickExcelBtn = document.getElementById('pickColmenaExcelBtn');
-    if (pickExcelBtn) pickExcelBtn.addEventListener('click', () => pickColmenaExcel());
-    var reloadConcBtn = document.getElementById('reloadConciliationBtn');
-    if (reloadConcBtn) reloadConcBtn.addEventListener('click', () => runConciliation());
 
     // 📦680 — Botón "Agregar período" + modal de crear carpeta
     setupCreateFolderModal();
 
     // 📦1169 — Pies de las 4 cards del Resumen
     setupFuratKpiFeet();
+    setupSinRadicar();
+
+    // 📦1253 — El panel de la consulta automatica (el engranaje).
+    setupAutoSinRadicar();
 
     // 📦1169 · No hay listener de resize: con el viewBox FIJO de la
     // referencia, la curva escala sola con el ancho (es el CSS el que
@@ -304,7 +306,6 @@ function switchView(viewName) {
     // Load data for the view
     if (viewName === 'dashboard') loadDashboard();
     else if (viewName === 'library') loadLibrary();
-    else if (viewName === 'conciliation') loadConciliation();
 }
 
 // ═══════════════════════════════════════════════════════
@@ -378,205 +379,6 @@ async function loadAnalytics(filePaths) {
     } catch (e) {
         console.warn('[FURAT] Error en loadAnalytics:', e);
     }
-}
-
-// ═══════════════════════════════════════════════════════════════
-// 📦1172 — CONCILIACIÓN CON LA ARL (Colmena Seguros)
-// ═══════════════════════════════════════════════════════════════
-
-/**
- * Carga la conciliación. Si todavía no hay un Excel elegido, muestra el
- * estado vacío (no inventa datos: sin archivo de Colmena no hay cruce).
- */
-/**
- * El Excel que bajo del portal de la ARL (la ultima captura). Si el owner
- * exporto el reporte en la ventana de la ARL, la app lo toma sola: no hay que
- * volver a elegir el archivo a mano.
- */
-async function tomarExcelDeLaARL() {
-    try {
-        var est = await callParentAPI('arl-estado', {});
-        if (est && est.success && est.data && est.data.descargas && est.data.descargas.length) {
-            return est.data.descargas[0].ruta || null;
-        }
-    } catch (e) { /* sin descargas de la ARL */ }
-    return null;
-}
-
-async function loadConciliation() {
-    var empty = document.getElementById('concEmpty');
-    var results = document.getElementById('concResults');
-    var hint = document.getElementById('concHint');
-    var fileName = document.getElementById('concFileName');
-    var reload = document.getElementById('reloadConciliationBtn');
-    if (!furatColmenaExcelPath) {
-        // 📦1229 — Si el owner ya exporto el reporte en la ventana de la ARL,
-        // el Excel esta guardado en la carpeta de la empresa: se usa ese.
-        furatColmenaExcelPath = await tomarExcelDeLaARL();
-    }
-    if (reload) reload.hidden = !furatColmenaExcelPath;
-    if (fileName) fileName.textContent = furatColmenaExcelPath ? furatColmenaExcelPath.split(/[\\/]/).pop() : '';
-    if (!furatColmenaExcelPath) {
-        if (empty) empty.hidden = false;
-        if (results) results.hidden = true;
-        if (hint) hint.textContent = 'Sin archivo de Colmena';
-        return;
-    }
-    await runConciliation();
-}
-
-/**
- * El owner elige el Excel exportado de la Oficina Virtual. El diálogo es
- * nativo (lo abre el main): el renderer solo pide la ruta.
- */
-async function pickColmenaExcel() {
-    try {
-        var picked = await callParentAPI('furat-pick-colmena-excel', {});
-        if (!picked || !picked.path) return;
-        furatColmenaExcelPath = picked.path;
-        await runConciliation();
-    } catch (e) {
-        console.error('[FURAT] Error en pickColmenaExcel:', e);
-    }
-}
-
-/**
- * Pide el cruce al main y lo pinta. La lista de FURAT se pide acá si el
- * owner fue directo a la pestaña sin pasar por el Resumen.
- */
-async function runConciliation() {
-    var hint = document.getElementById('concHint');
-    var results = document.getElementById('concResults');
-    var empty = document.getElementById('concEmpty');
-    if (hint) hint.textContent = 'Conciliando...';
-    // 📦1229 — Si el Excel se bajó del portal de la ARL (no se eligió a mano),
-    // se usa ese: el main lo guardó en la carpeta del 3.2.1 al descargarlo.
-    if (!furatColmenaExcelPath) {
-        furatColmenaExcelPath = await tomarExcelDeLaARL();
-    }
-    try {
-        if (!furatFilePaths || !furatFilePaths.length) {
-            var dash = await callParentAPI('furat-get-dashboard-data', getModuleParams());
-            furatFilePaths = (dash && Array.isArray(dash.furatFiles)) ? dash.furatFiles : [];
-        }
-        var params = getModuleParams();
-        var res = await callParentAPI('furat-conciliar', {
-            companyName: params.companyName,
-            filePaths: furatFilePaths || [],
-            excelPath: furatColmenaExcelPath
-        });
-        if (!res || !res.conc) {
-            var err = (res && res.error && res.error.message) || 'No se pudo conciliar';
-            if (hint) hint.textContent = err;
-            if (empty) empty.hidden = false;
-            if (results) results.hidden = true;
-            return;
-        }
-        renderConciliation(res.conc, res.excel);
-    } catch (e) {
-        console.error('[FURAT] Error en runConciliation:', e);
-        if (hint) hint.textContent = 'No se pudo conciliar';
-    }
-}
-
-/** Pinta las tres listas y los tres contadores. */
-function renderConciliation(conc, excel) {
-    var resumen = (conc && conc.resumen) || {};
-    var hint = document.getElementById('concHint');
-    var empty = document.getElementById('concEmpty');
-    var results = document.getElementById('concResults');
-    var fileName = document.getElementById('concFileName');
-    var reload = document.getElementById('reloadConciliationBtn');
-    var avisos = document.getElementById('concAvisos');
-
-    if (fileName && excel && excel.nombre) fileName.textContent = excel.nombre;
-    if (reload) reload.hidden = false;
-    if (empty) empty.hidden = true;
-    if (results) results.hidden = false;
-
-    var base = 'Cruce por radicado · ' + (resumen.pdfConRadicado || 0) + ' de ' +
-        (resumen.pdfTotal || 0) + ' PDF con radicado';
-    if (hint) hint.textContent = base;
-
-    var summary = document.getElementById('concSummary');
-    if (summary) {
-        summary.innerHTML = [
-            tarjetaConciliacion('Sin respaldo en la ARL', resumen.sinRespaldo || 0, 'danger',
-                'Un FURAT de la carpeta que Colmena no tiene registrado'),
-            tarjetaConciliacion('Sin PDF en la carpeta', resumen.sinPdf || 0, 'warning',
-                'Colmena tiene el caso y acá no hay el PDF'),
-            tarjetaConciliacion('Datos que no coinciden', resumen.discrepancias || 0, 'info',
-                'El mismo radicado con datos distintos en las dos fuentes')
-        ].join('');
-    }
-
-    var lists = document.getElementById('concLists');
-    if (lists) {
-        lists.innerHTML =
-            listaConciliacion('FURAT que no están en Colmena', conc.sinRespaldo || [], 'sinRespaldo') +
-            listaConciliacion('Casos de Colmena sin PDF en la carpeta', conc.sinPdf || [], 'sinPdf') +
-            listaConciliacion('Datos que no coinciden', conc.discrepancias || [], 'discrepancias');
-    }
-
-    var listaAvisos = ((conc && conc.avisos) || []).concat((excel && excel.avisos) || []);
-    if (conc && conc.sinRadicar && conc.sinRadicar.length) {
-        listaAvisos.push(conc.sinRadicar.length + ' PDF no se pudieron verificar (no se les leyó el radicado)');
-    }
-    if (avisos) {
-        avisos.innerHTML = listaAvisos.length
-            ? listaAvisos.map(function (a) {
-                return '<p class="furat-conc__aviso"><i class="fas fa-circle-info"></i> ' + escapeHtml(a) + '</p>';
-            }).join('')
-            : '';
-    }
-}
-
-/** Un contador de la conciliación. */
-function tarjetaConciliacion(titulo, valor, tono, bajada) {
-    return '<article class="furat-conc__card furat-conc__card--' + tono + '">' +
-        '<span class="furat-conc__card-title">' + escapeHtml(titulo) + '</span>' +
-        '<span class="furat-conc__card-value">' + valor + '</span>' +
-        '<span class="furat-conc__card-sub">' + escapeHtml(bajada) + '</span>' +
-        '</article>';
-}
-
-/** Una de las tres listas. */
-function listaConciliacion(titulo, items, tipo) {
-    var cuerpo = items.length
-        ? items.map(function (it) {
-            if (tipo === 'discrepancias') {
-                return '<li class="furat-conc__item">' +
-                    '<span class="furat-conc__radicado">' + escapeHtml(it.radicado) + '</span>' +
-                    '<span class="furat-conc__detalle">' + escapeHtml(it.etiqueta || it.campo || '') +
-                        ': PDF ' + escapeHtml(it.valorPdf || '—') +
-                        ' · Colmena ' + escapeHtml(it.valorExcel || '—') + '</span>' +
-                    '</li>';
-            }
-            if (tipo === 'sinPdf') {
-                return '<li class="furat-conc__item">' +
-                    '<span class="furat-conc__radicado">' + escapeHtml(it.radicado) + '</span>' +
-                    '<span class="furat-conc__detalle">' +
-                        escapeHtml(it.trabajador || 'Sin nombre') +
-                        (it.sede ? ' · ' + escapeHtml(it.sede) : '') +
-                        (it.fechaAccidente ? ' · ' + escapeHtml(it.fechaAccidente) : '') +
-                        '</span></li>';
-            }
-            return '<li class="furat-conc__item">' +
-                '<span class="furat-conc__radicado">' + escapeHtml(it.radicado) + '</span>' +
-                '<span class="furat-conc__detalle">' +
-                    escapeHtml(it.nombre || 'Sin nombre de archivo') +
-                    (it.fechaAccidente ? ' · ' + escapeHtml(it.fechaAccidente) : '') +
-                    '</span></li>';
-        }).join('')
-        : '<li class="furat-conc__empty">Nada en esta lista</li>';
-
-    return '<div class="furat-conc__list">' +
-        '<div class="furat-conc__list-head">' +
-            '<span class="furat-conc__list-title">' + escapeHtml(titulo) + '</span>' +
-            '<span class="furat-conc__list-count">' + items.length + '</span>' +
-        '</div>' +
-        '<ul class="furat-conc__list-body">' + cuerpo + '</ul>' +
-    '</div>';
 }
 
 function renderChartEmpty(chartId, icon, title, text) {
@@ -2773,4 +2575,420 @@ function submitUpload() {
             }
             updateSubmitButtonState();
         });
+}
+
+// ═══════════════════════════════════════════════════════════════
+// 📦1252 — LOS ACCIDENTES SIN RADICAR EN LA ARL
+//
+// La consulta la hace el MAIN (el renderer no habla con el portal):
+// el 3.2.1 pide el caso 'arl-accidentes-sin-legalizar' y el main
+// navega al portal de la ARL con la sesion viva, busca los accidentes
+// sin radicar y devuelve los datos. Aca solo se pintan.
+//
+// NADA se inventa: si la consulta falla, se dice por que; si la ARL no
+// reporta ninguno, se dice eso (que es la buena noticia).
+// ═══════════════════════════════════════════════════════════════
+
+/** El boton del encabezado y el de la tarjeta: los dos preguntan lo mismo. */
+function setupSinRadicar() {
+    var btn = document.getElementById('consultarSinRadicarBtn');
+    if (btn) btn.addEventListener('click', function () { consultarSinRadicar(); });
+    var btnHeader = document.getElementById('consultarSinRadicarHeaderBtn');
+    if (btnHeader) btnHeader.addEventListener('click', function () { consultarSinRadicar(); });
+}
+
+/**
+ * Pregunta a la ARL por los accidentes sin radicar. El main responde: si
+ * no hay sesion, conecta con lo que hay guardado en este equipo (o avisa
+ * que se conecte).
+ */
+async function consultarSinRadicar() {
+    var btn = document.getElementById('consultarSinRadicarBtn');
+    var btnHeader = document.getElementById('consultarSinRadicarHeaderBtn');
+    var hint = document.getElementById('sinRadicarHint');
+    if (btn) btn.disabled = true;
+    if (btnHeader) btnHeader.disabled = true;
+    if (hint) hint.textContent = 'Consultando en la ARL...';
+    try {
+        var params = getModuleParams();
+        var res = await callParentAPI('arl-accidentes-sin-legalizar', {
+            empresa: (params && params.companyName) || ''
+        });
+        if (!res || !res.success) {
+            var err = (res && res.error && res.error.message) || 'No se pudo consultar la ARL.';
+            if (hint) hint.textContent = err;
+            mostrarAvisoSinRadicar(err);
+            return;
+        }
+        renderSinRadicar(res.data || {});
+    } catch (e) {
+        console.error('[FURAT] Error en consultarSinRadicar:', e);
+        // 📦1252-fix — Se muestra el motivo real (el mensaje del main ya lo trae):
+        // un texto generico no le sirve a nadie.
+        const motivo = (e && e.message) ? e.message : 'No se pudo consultar la ARL.';
+        if (hint) hint.textContent = motivo;
+        mostrarAvisoSinRadicar(motivo);
+    } finally {
+        if (btn) btn.disabled = false;
+        if (btnHeader) btnHeader.disabled = false;
+    }
+}
+
+/** Pinta la tabla de accidentes sin radicar. */
+function renderSinRadicar(datos) {
+    var hint = document.getElementById('sinRadicarHint');
+    var panel = document.getElementById('sinRadicarPanel');
+    var empresa = document.getElementById('sinRadicarEmpresa');
+    var tabla = document.getElementById('sinRadicarTabla');
+    var rango = document.getElementById('sinRadicarRango');
+    var items = Array.isArray(datos.items) ? datos.items : [];
+    var emp = datos.empresa || {};
+
+    if (rango) rango.textContent = datos.rango || '';
+    if (hint) {
+        hint.textContent = items.length
+            ? (items.length + (items.length === 1 ? ' accidente sin radicar' : ' accidentes sin radicar'))
+            : 'Sin accidentes sin radicar';
+    }
+
+    if (empresa) {
+        empresa.innerHTML = [
+            ['Contrato', emp.contrato],
+            ['Razón social', emp.razonSocial],
+            ['Identificación', emp.identificacion]
+        ].filter(function (p) { return p[1]; }).map(function (p) {
+            return '<span>' + escapeHtml(p[0]) + ': <b>' + escapeHtml(String(p[1])) + '</b></span>';
+        }).join('');
+    }
+
+    if (tabla) {
+        tabla.innerHTML = items.length ? tablaSinRadicar(items) : vacioSinRadicar();
+    }
+    abrirPanelSinRadicar();
+}
+
+/** La tabla con los accidentes que la ARL todavia no tiene legalizados. */
+function tablaSinRadicar(items) {
+    var filas = items.map(function (it) {
+        return '<tr>' +
+            '<td>' + escapeHtml(String(it.numero || '—')) + '</td>' +
+            '<td>' + escapeHtml(String(it.fechaOcurrencia || '—')) + '</td>' +
+            '<td>' + escapeHtml(String(it.identificacion || '—')) + '</td>' +
+            '<td>' + escapeHtml(String(it.tipoTrabajador || '—')) + '</td>' +
+            '</tr>';
+    }).join('');
+    return '<div class="furat-table-wrapper"><table class="furat-table">' +
+        '<thead><tr><th>Número</th><th>Fecha de ocurrencia</th><th>Identificación</th>' +
+        '<th>Tipo de trabajador</th></tr></thead>' +
+        '<tbody>' + filas + '</tbody></table></div>';
+}
+
+/** Sin accidentes sin radicar: es la buena noticia. */
+function vacioSinRadicar() {
+    return '<div class="furat-sinradicar__vacio">La ARL no reporta accidentes de trabajo sin radicar.</div>';
+}
+
+/** El aviso de error (dentro del panel, sin sacar lo que ya estaba). */
+function mostrarAvisoSinRadicar(mensaje) {
+    var tabla = document.getElementById('sinRadicarTabla');
+    if (tabla) {
+        tabla.innerHTML = '<div class="furat-sinradicar__vacio">' + escapeHtml(mensaje) + '</div>';
+    }
+    abrirPanelSinRadicar();
+}
+
+/** El panel EMERGENTE: se abre con la transicion (max-height + opacidad). */
+function abrirPanelSinRadicar() {
+    var panel = document.getElementById('sinRadicarPanel');
+    if (!panel) return;
+    panel.hidden = false;
+    requestAnimationFrame(function () {
+        panel.classList.add('furat-sinradicar__panel--abierto');
+    });
+}
+// ═══════════════════════════════════════════════════════════════
+// 📦1253 · LA CONSULTA AUTOMATICA (los mismos controles que el 3.2.3)
+// ═══════════════════════════════════════════════════════════════
+//
+// Es la MISMA configuracion que la del 3.2.3 (prender la automatizacion,
+// mostrar las ventanas, los dias, la hora, "Consultar ahora" y "Guardar"),
+// con la paleta del 3.2.1 y en el estilo EMERGENTE del owner: el engranaje
+// abre una fila que se crece (max-height + opacidad), no una seccion
+// permanente.
+//
+// NADA se inventa: si el main no tiene configuracion, el panel queda con el
+// valor por defecto (APAGADO) y lo dice. La empresa con la que se consulta
+// la sabe el main (se la registra el 3.2.1 al abrirse): si no hay, el reloj no
+// puede adivinar y lo avisa.
+
+/** El panel: el engranaje, los dias, la hora, "ahora" y "guardar". */
+function setupAutoSinRadicar() {
+    var gear = document.getElementById('autoSinRadicarGear');
+    if (gear) {
+        gear.addEventListener('click', function () { alternarPanelAutoSinRadicar(); });
+    }
+    var ahora = document.getElementById('autoSinRadicarAhora');
+    if (ahora) ahora.addEventListener('click', function () { consultarAhoraAutoSinRadicar(); });
+    var guardar = document.getElementById('autoSinRadicarGuardar');
+    if (guardar) guardar.addEventListener('click', function () { guardarAutoSinRadicar(); });
+    var chip = document.getElementById('autoSinRadicarHoraChip');
+    if (chip) chip.addEventListener('click', function () { alternarMenuHoraAutoSinRadicar(); });
+    var dias = document.getElementById('autoSinRadicarDias');
+    if (dias) {
+        dias.addEventListener('click', function (ev) {
+            var btn = ev.target && ev.target.closest ? ev.target.closest('.furat-auto__dia') : null;
+            if (!btn) return;
+            var prendido = btn.getAttribute('aria-pressed') === 'true';
+            btn.setAttribute('aria-pressed', prendido ? 'false' : 'true');
+        });
+    }
+    document.addEventListener('click', function (ev) {
+        var menu = document.getElementById('autoSinRadicarHoraMenu');
+        if (!menu || menu.hidden) return;
+        var dentro = ev.target && ev.target.closest ? ev.target.closest('#autoSinRadicarHoraDd') : null;
+        if (!dentro) cerrarMenuHoraAutoSinRadicar();
+    });
+    // La empresa con la que se esta trabajando: el main la necesita para
+    // saber a quien consultar (y para que el reloj sobreviva al cierre).
+    try {
+        var params = getModuleParams();
+        if (params && params.companyName) {
+            callParentAPI('furat-programacion-empresa', { empresa: params.companyName })
+                .catch(function () { /* sin empresa: el reloj lo avisa */ });
+        }
+    } catch (e) { /* sin parametros */ }
+    cargarAutoSinRadicar();
+    cargarUltimaAutoSinRadicar();
+}
+
+/** Abrir y cerrar el panel (emergente). */
+function alternarPanelAutoSinRadicar() {
+    var panel = document.getElementById('autoSinRadicarPanel');
+    var gear = document.getElementById('autoSinRadicarGear');
+    if (!panel) return;
+    if (panel.classList.contains('furat-auto--abierto')) {
+        panel.classList.remove('furat-auto--abierto');
+        panel.hidden = true;
+        panel.setAttribute('aria-hidden', 'true');
+        if (gear) gear.setAttribute('aria-expanded', 'false');
+        return;
+    }
+    panel.hidden = false;
+    panel.setAttribute('aria-hidden', 'false');
+    requestAnimationFrame(function () {
+        panel.classList.add('furat-auto--abierto');
+    });
+    if (gear) gear.setAttribute('aria-expanded', 'true');
+}
+
+/** El menu de la hora: 96 casillas (cada cuarto de hora), como el 3.2.3. */
+function construirMenuHoraAutoSinRadicar() {
+    var menu = document.getElementById('autoSinRadicarHoraMenu');
+    if (!menu || menu.getAttribute('data-lleno') === '1') return;
+    var html = '';
+    for (var h = 0; h < 24; h++) {
+        for (var q = 0; q < 4; q++) {
+            var min = q * 15;
+            var valor = (h < 10 ? '0' + h : String(h)) + ':' + (min < 10 ? '0' + min : String(min));
+            html += '<button type="button" class="furat-auto__hora-opcion" role="option" aria-selected="false" data-hora="' +
+                valor + '">' + valor + '</button>';
+        }
+    }
+    menu.innerHTML = html;
+    menu.setAttribute('data-lleno', '1');
+    menu.addEventListener('click', function (ev) {
+        var op = ev.target && ev.target.closest ? ev.target.closest('.furat-auto__hora-opcion') : null;
+        if (!op) return;
+        var v = op.getAttribute('data-hora') || '09:00';
+        var inputHora = document.getElementById('autoSinRadicarHora');
+        if (inputHora) inputHora.value = v;
+        var textoHora = document.getElementById('autoSinRadicarHoraTexto');
+        if (textoHora) textoHora.textContent = v;
+        marcarHoraAutoSinRadicar(v);
+        cerrarMenuHoraAutoSinRadicar();
+    });
+}
+
+function alternarMenuHoraAutoSinRadicar() {
+    var menu = document.getElementById('autoSinRadicarHoraMenu');
+    var chip = document.getElementById('autoSinRadicarHoraChip');
+    if (!menu) return;
+    if (!menu.hidden) {
+        cerrarMenuHoraAutoSinRadicar();
+        return;
+    }
+    construirMenuHoraAutoSinRadicar();
+    var textoHora = document.getElementById('autoSinRadicarHoraTexto');
+    marcarHoraAutoSinRadicar(textoHora ? textoHora.textContent : '09:00');
+    menu.hidden = false;
+    if (chip) chip.setAttribute('aria-expanded', 'true');
+}
+
+function cerrarMenuHoraAutoSinRadicar() {
+    var menu = document.getElementById('autoSinRadicarHoraMenu');
+    var chip = document.getElementById('autoSinRadicarHoraChip');
+    if (menu) menu.hidden = true;
+    if (chip) chip.setAttribute('aria-expanded', 'false');
+}
+
+function marcarHoraAutoSinRadicar(valor) {
+    var opciones = document.querySelectorAll('#autoSinRadicarHoraMenu .furat-auto__hora-opcion');
+    for (var i = 0; i < opciones.length; i++) {
+        opciones[i].setAttribute('aria-selected', opciones[i].getAttribute('data-hora') === valor ? 'true' : 'false');
+    }
+}
+
+/** El estado del reloj, pintado en el panel. */
+async function cargarAutoSinRadicar() {
+    var res = null;
+    try {
+        res = await callParentAPI('furat-programacion-estado', {});
+    } catch (e) {
+        res = null;
+    }
+    var d = (res && res.data) || {};
+    var activa = document.getElementById('autoSinRadicarActiva');
+    if (activa) activa.checked = !!d.activa;
+    var ventana = document.getElementById('autoSinRadicarVentana');
+    if (ventana) ventana.checked = !!d.mostrarVentana;
+
+    var dias = Array.isArray(d.dias) ? d.dias : [];
+    var botones = document.querySelectorAll('#autoSinRadicarDias .furat-auto__dia');
+    for (var i = 0; i < botones.length; i++) {
+        var n = Number(botones[i].getAttribute('data-dia'));
+        botones[i].setAttribute('aria-pressed', dias.indexOf(n) >= 0 ? 'true' : 'false');
+    }
+
+    var hora = d.hora || '09:00';
+    var inputHora = document.getElementById('autoSinRadicarHora');
+    if (inputHora) inputHora.value = hora;
+    var textoHora = document.getElementById('autoSinRadicarHoraTexto');
+    if (textoHora) textoHora.textContent = hora;
+    marcarHoraAutoSinRadicar(hora);
+
+    var estado = document.getElementById('autoSinRadicarEstado');
+    if (estado) {
+        var u = d.ultimaCorrida;
+        if (u && u.fecha) {
+            estado.textContent = 'Última corrida: ' + u.fecha + ' a las ' + (u.hora || '?') + '.';
+        } else {
+            estado.textContent = 'Todavía no corrió sola.';
+        }
+    }
+    pintarResumenAutoSinRadicar(d);
+    pintarResumenVentanaAutoSinRadicar(d);
+    pintarProximaAutoSinRadicar(d);
+}
+
+/** El resumen de la fila principal (que dice si corre y cuando). */
+function pintarResumenAutoSinRadicar(d) {
+    var resumen = document.getElementById('autoSinRadicarResumen');
+    if (!resumen) return;
+    var dias = Array.isArray(d.dias) ? d.dias : [];
+    var nombres = { 0: 'domingo', 1: 'lunes', 2: 'martes', 3: 'miércoles', 4: 'jueves', 5: 'viernes', 6: 'sábado' };
+    var lista = dias.map(function (n) { return nombres[n] || ''; }).filter(function (t) { return !!t; });
+    if (!d.activa) {
+        resumen.textContent = 'Apagada: cuando quieras, consultas a mano.';
+        return;
+    }
+    if (!lista.length) {
+        resumen.textContent = 'Prendida, pero sin días marcados: no corre nunca.';
+        return;
+    }
+    resumen.textContent = 'Corre los ' + lista.join(' y ') + ' a las ' + (d.hora || '09:00') + '.';
+}
+
+/** El resumen de la fila de las ventanas. */
+function pintarResumenVentanaAutoSinRadicar(d) {
+    var resumen = document.getElementById('autoSinRadicarVentanaResumen');
+    if (!resumen) return;
+    resumen.textContent = d.mostrarVentana
+        ? 'Encendida: se ve la ventana del portal mientras consulta.'
+        : 'Apagada: la consulta corre igual, sin abrir ventanas.';
+}
+
+/** La proxima corrida (en el engranaje). */
+function pintarProximaAutoSinRadicar(d) {
+    var proxima = document.getElementById('autoSinRadicarProxima');
+    if (!proxima) return;
+    proxima.textContent = 'Próxima: ' + textoProximaAutoSinRadicar(d.proxima);
+}
+
+/** "lun 21/12 09:00" (o un guion si no hay). */
+function textoProximaAutoSinRadicar(iso) {
+    if (!iso) return '—';
+    var f = new Date(iso);
+    if (isNaN(f.getTime())) return '—';
+    var dias = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+    var dd = String(f.getDate());
+    if (dd.length < 2) dd = '0' + dd;
+    var mm = String(f.getMonth() + 1);
+    if (mm.length < 2) mm = '0' + mm;
+    var hh = String(f.getHours());
+    if (hh.length < 2) hh = '0' + hh;
+    var mi = String(f.getMinutes());
+    if (mi.length < 2) mi = '0' + mi;
+    return dias[f.getDay()] + ' ' + dd + '/' + mm + ' ' + hh + ':' + mi;
+}
+
+/** Guardar la configuracion (el main la escribe en su archivo). */
+async function guardarAutoSinRadicar() {
+    var estado = document.getElementById('autoSinRadicarEstado');
+    var activa = document.getElementById('autoSinRadicarActiva');
+    var ventana = document.getElementById('autoSinRadicarVentana');
+    var inputHora = document.getElementById('autoSinRadicarHora');
+    var dias = [];
+    var botones = document.querySelectorAll('#autoSinRadicarDias .furat-auto__dia');
+    for (var i = 0; i < botones.length; i++) {
+        if (botones[i].getAttribute('aria-pressed') === 'true') {
+            dias.push(Number(botones[i].getAttribute('data-dia')));
+        }
+    }
+    try {
+        await callParentAPI('furat-programacion-guardar', {
+            activa: !!(activa && activa.checked),
+            dias: dias,
+            hora: (inputHora && inputHora.value) || '09:00',
+            mostrarVentana: !!(ventana && ventana.checked)
+        });
+        await cargarAutoSinRadicar();
+        if (estado) estado.textContent = 'Guardado.';
+    } catch (e) {
+        if (estado) estado.textContent = (e && e.message) ? e.message : 'No se pudo guardar.';
+    }
+}
+
+/** "Consultar ahora": la misma consulta de la ARL, por el reloj. */
+async function consultarAhoraAutoSinRadicar() {
+    var estado = document.getElementById('autoSinRadicarEstado');
+    if (estado) estado.textContent = 'Consultando en la ARL...';
+    try {
+        await callParentAPI('furat-programacion-correr', {});
+        await cargarAutoSinRadicar();
+        await cargarUltimaAutoSinRadicar();
+        if (estado) estado.textContent = 'Consulta hecha.';
+    } catch (e) {
+        if (estado) estado.textContent = (e && e.message) ? e.message : 'No se pudo consultar.';
+    }
+}
+
+/**
+ * La ultima consulta guardada (la de la corrida automatica). Asi el 3.2.1
+ * muestra lo que ya se consulto, sin pegarle a la ARL otra vez.
+ */
+async function cargarUltimaAutoSinRadicar() {
+    try {
+        var params = getModuleParams();
+        var res = await callParentAPI('furat-sin-radicar-ultimo', {
+            empresa: (params && params.companyName) || ''
+        });
+        var u = (res && res.data && res.data.ultima) || null;
+        if (!u || !u.datos) return;
+        renderSinRadicar(u.datos);
+        var rango = document.getElementById('sinRadicarRango');
+        var fecha = String(u.fecha || '').slice(0, 10);
+        if (rango && fecha) {
+            rango.textContent = (rango.textContent ? rango.textContent + ' · ' : '') + 'consulta del ' + fecha;
+        }
+    } catch (e) { /* todavia no hay consulta guardada */ }
 }

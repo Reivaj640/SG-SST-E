@@ -54,6 +54,7 @@ let _configPathFn = null;
 let _exploradorListo = false;
 let _logFn = null;              // sendLog del main (la app lo pasa por deps)
 let _exportEnCurso = false;     // 1240: hay un export corriendo (la ventana NO se cierra)
+let _consultaEnCurso = false;   // 1252: hay una consulta de la ARL en curso
 
 /**
  * Traza. NUNCA lleva la clave ni el usuario: solo dice que paso.
@@ -2944,6 +2945,637 @@ async function _exportarReporteFlujo(params) {
 // ─── Handlers IPC ──────────────────────────────────────────────────────────
 
 
+// ═══════════════════════════════════════════════════════════════
+// 📦1252 — LA CONSULTA DE "ACCIDENTES SIN RADICAR" (3.2.1)
+// ═══════════════════════════════════════════════════════════════
+//
+// QUE ES ESTO
+// La ARL Colmena avisa en su portada que hay "Accidentes de Trabajo por
+// legalizar". Desde el portal, "Empresa > Accidentes por Legalizar" deja
+// buscar los casos que todavia NO estan legalizados: por "Radicacion del
+// accidente", con la fecha inicial del 1 de enero del anio en curso y la
+// fecha final de hoy, y con el tipo de trabajador en "Todos". La respuesta
+// es la tabla "Accidentes no radicados".
+//
+// EL FLUJO ES EL MISMO DEL EXCEL (📦1229-1246)
+// sesion -> la pagina -> la API -> la lista. Lo que cambia es el final: aqui
+// NO se descarga un archivo, se devuelve la lista al 3.2.1, que la pinta.
+// El renderer nunca habla con el portal: el main consulta y el 3.2.1 pinta.
+//
+// LO QUE NO SE ADIVINA
+// - La URL de la pagina esta MEDIDA (la del owner, 21-dic-2026).
+// - El endpoint de la API esta MEDIDO en los bundles de la pagina (modulo
+//   78229 del portal).
+// - El token es el MISMO que ya mide el 3.2.3 (`_tokenPortal`: el header
+//   "Authorization" de la sesion) y, si todavia no se ha medido, la cookie
+//   "token" del portal con el prefijo "Bearer ".
+// - El contrato ("consecutiveContract") sale de la pagina: primero de la
+//   peticion que la propia pagina hace, luego con el metodo del 3.2.3
+//   (`_contractIdMedido`) y, por ultimo, de los datos de sesion del HTML.
+//
+// POR QUE NO SE AUTOMATIZA EL FORMULARIO (medido el 21-dic-2026)
+// La pagina "Accidentes de Trabajo sin Legalizar" es una SPA de React
+// (Next.js) y su formulario NO se puede automatizar con el DOM:
+//  - el campo de fecha es un input de solo lectura y su calendario es el
+//    PICKER NATIVO del navegador (no existe en el DOM: no se puede abrir ni
+//    tocar desde el codigo);
+//  - el boton "Buscar" arranca deshabilitado y solo se habilita con fecha
+//    valida;
+//  - por debajo de 768 px de ancho el portal muestra el layout MOVIL, donde el
+//    menu lateral tapa el formulario.
+// Por eso la consulta va por la MISMA API que usa la pagina.
+
+/** La pagina de "accidentes de trabajo sin legalizar" (URL MEDIDA). */
+const URL_SIN_LEGALIZAR = 'https://portalcliente.colmenaseguros.com/empresas/accidentes-de-trabajo-sin-legalizar/1.1.2.4';
+
+/**
+ * La API que usa esa pagina (MEDIDA en sus bundles, el modulo 78229 del
+ * portal). Es la misma familia que la del Excel del 3.2.3, con su ruta.
+ */
+const API_SIN_LEGALIZAR = 'https://portalcliente.colmenaseguros.com/portal/back/accidentality/unlegalized/';
+// El portal lee su token de la cookie "token" (asi lo hace su modulo 57601).
+const COOKIE_TOKEN = 'token';
+// "Todos" en el desplegable de tipo de trabajador: el portal lo traduce a
+// "Ambos" para la consulta (su modulo 9964: "0" -> "Ambos").
+const TIPO_TRABAJADOR_TODOS = 'Ambos';
+// El codigo de la opcion "Todos" (el parametro quoteType es un entero).
+const QUOTE_TYPE_TODOS = 0;
+// El radio "Radicacion del accidente" (el portal lo manda asi, sin tilde).
+const TIPO_BUSQUEDA_RADICACION = 'Radicacion';
+
+/**
+ * 📦1252 · La autorizacion de la API: el MISMO token que ya mide el 3.2.3
+ * (`_tokenPortal`) y, si todavia no se ha medido, la cookie "token" del
+ * portal con el prefijo "Bearer " (medido el 21-dic-2026: sin el prefijo la
+ * API responde 401).
+ */
+async function _autorizacionDeLaPortal() {
+  // 📦1253 · El token de la sesion: primero la COOKIE "token" del portal.
+  // MEDIDO el 21-dic-2026: cuando se cambia de contrato, la ARL renueva esa
+  // cookie con el token de la sesion nueva. El token medido en las
+  // peticiones de la SPA (_tokenPortal) puede ser el de la sesion anterior:
+  // con ese la ARL responde 401 "El contrato no coincide" (medido con
+  // Aseplus el 21-dic-2026: 60307 = Tempoactiva, 69819 = Aseplus).
+  try {
+    const cookies = await _obtenerSesion().cookies.get({ url: PORTAL_URL });
+    for (const c of cookies || []) {
+      if (c.name === COOKIE_TOKEN && c.value) return 'Bearer ' + c.value;
+    }
+  } catch (e) { /* sin token */ }
+  if (_tokenPortal) return _tokenPortal;
+  return '';
+}
+
+
+/**
+ * 📦1252 · El contrato con el que consulta la ARL ("consecutiveContract"). Se
+ * busca, en este orden: en la peticion que la PROPIA pagina acaba de hacer
+ * (lo mas fiel), luego con el metodo del 3.2.3 (`_contractIdMedido`) y, por
+ * ultimo, en los datos de sesion del HTML de la pagina.
+ */
+async function _contratoDeLaConsulta(win, desdeApi, nit) {
+  // 📦1253 · El id interno del contrato con el que consulta la ARL
+  // ("consecutiveContract"). MEDIDO el 21-dic-2026: hay tres fuentes.
+  //
+  // 1) La peticion de la EMPRESA elegida: al cambiar de contrato la SPA
+  //    pide "company/by-identification?contractNumber=<id>&...
+  //    &identification=<NIT>". Es la rapida y la exacta (trae el NIT).
+  // 2) La peticion de la pagina de accidentes: "accidentality/unlegalized?
+  //    ...&consecutiveContract=<id>".
+  //
+  // Solo se miran las peticiones que se hicieron DESPUES del marcador
+  // (`desdeApi`): las anteriores son de la empresa anterior.
+  const nuevas = function () {
+    if (typeof desdeApi !== 'number') return _apiReciente.length;
+    return Math.max(0, _apiReciente.length - desdeApi);
+  };
+  const hasta = Date.now() + 25000;
+  while (Date.now() < hasta) {
+    const total = nuevas();
+    for (let i = 0; i < total; i++) {
+      const url = String((_apiReciente[i] || {}).url || '');
+      if (nit && url.indexOf('identification=' + nit) >= 0) {
+        const m = url.match(/[?&]contract(?:Number|Id)=(\d+)/i);
+        if (m) {
+          _log('contrato de la consulta (el de la empresa): ' + m[1], 'INFO');
+          return m[1];
+        }
+      }
+    }
+    for (let i = 0; i < total; i++) {
+      const url = String((_apiReciente[i] || {}).url || '');
+      if (url.indexOf('accidentality/unlegalized') >= 0) {
+        const m = url.match(/[?&]consecutiveContract=(\d+)/);
+        if (m) {
+          _log('contrato de la consulta (lo pidio la pagina): ' + m[1], 'INFO');
+          return m[1];
+        }
+      }
+    }
+    await _sleep(500);
+  }
+  // 3) El HTML de la pagina (medido: "authContractId<numero>").
+  try {
+    const crudo = await win.webContents.executeJavaScript(
+      "(function(){var h='';try{h=document.documentElement.innerHTML;}catch(e){}" +
+      "var m=/authContractId[^0-9]{0,12}(\\d{3,10})/.exec(h);" +
+      "return m?m[1]:'';})()", true);
+    const val = String(crudo || '').trim();
+    if (val) {
+      _log('contrato de la consulta (del HTML de la pagina): ' + val, 'INFO');
+      return val;
+    }
+  } catch (e) { /* noop */ }
+  // 4) El metodo del 3.2.3 (la sesion).
+  const medido = await _contractIdMedido();
+  if (medido) return medido;
+  return '';
+}
+
+
+
+/** La fecha de la ARL (2026-04-19T10:30:00) en el formato del portal: 19/04/2026. */
+function _fechaCorta(valor) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(valor || ''));
+  if (!m) return String(valor || '');
+  return m[3] + '/' + m[2] + '/' + m[1];
+}
+
+/** Los accidentes sin radicar que devuelve la API, en el formato de la tabla. */
+function _itemsDeSinLegalizar(datos) {
+  const lista = (datos && Array.isArray(datos.unlegalizedAccident)) ? datos.unlegalizedAccident : [];
+  return lista.map(function (a) {
+    const id = String(a.identificationNumber || '');
+    const tipo = String(a.typeIdentification || '');
+    return {
+      numero: String(a.accidentNumber || ''),
+      fechaOcurrencia: _fechaCorta(a.accidentDate),
+      identificacion: (id ? id : '') + (tipo ? ' ' + tipo : ''),
+      tipoTrabajador: String(a.nameTypeQuoteor || '')
+    };
+  });
+}
+
+/**
+ * 📦1252 · La consulta a la API del portal: el MISMO camino que la descarga
+ * del Excel del 3.2.3 (token + cookie, pedido desde el main), pero aqui la
+ * respuesta es un JSON con la lista de accidentes.
+ */
+function _consultarSinRadicarPorApi(url, autorizacion) {
+  return new Promise(function (resolve) {
+    const sesion = _obtenerSesion();
+    let cookie = '';
+    sesion.cookies.get({ url: PORTAL_URL }).then(function (cookies) {
+      if (cookies && cookies.length) {
+        cookie = cookies.map(function (c) { return c.name + '=' + c.value; }).join('; ');
+      }
+      const headers = { Authorization: autorizacion, Accept: 'application/json' };
+      if (cookie) headers.Cookie = cookie;
+      let req;
+      try {
+        req = https.request(url, { method: 'GET', headers: headers }, function (res) {
+          const partes = [];
+          res.on('data', function (d) { partes.push(d); });
+          res.on('end', function () {
+            const buf = Buffer.concat(partes);
+            if (res.statusCode !== 200) {
+              const cuerpo = buf.toString('utf8').slice(0, 300);
+              _log('la API respondio HTTP ' + res.statusCode + ': ' + cuerpo, 'WARN');
+              resolve({ ok: false, motivo: 'la API respondio HTTP ' + res.statusCode + ' (' + buf.length + ' bytes)' });
+              return;
+            }
+            let datos = null;
+            try { datos = JSON.parse(buf.toString('utf8')); } catch (e) {
+              resolve({ ok: false, motivo: 'la API no devolvio un JSON legible' });
+              return;
+            }
+            resolve({ ok: true, datos: datos });
+          });
+        });
+      } catch (e) {
+        resolve({ ok: false, motivo: 'no se pudo llamar la API: ' + e.message });
+        return;
+      }
+      req.on('error', function (e) { resolve({ ok: false, motivo: 'error de red: ' + e.message }); });
+      req.end();
+    }).catch(function (e) { resolve({ ok: false, motivo: e.message }); });
+  });
+}
+
+/**
+ * 📦1252 · La consulta completa: la sesion, la pagina, el token, el contrato
+ * y la API. Devuelve la lista de accidentes sin radicar para el 3.2.1.
+ */
+/**
+ * 📦1253 · Elegir el contrato de la EMPRESA con la que se esta trabajando.
+ *
+ * POR QUE ESTE PASO (medido el 21-dic-2026): el portal RECUERDA el ultimo
+ * contrato elegido (la misma trampa del 3.2.3, 📦1246). Sin elegirlo, la
+ * consulta sale con los datos de la empresa anterior: la app mostro los
+ * accidentes sin radicar de TEMPOACTIVA EST SAS mientras se estaba
+ * trabajando con ASEPLUS.
+ *
+ * Es el MISMO camino del 3.2.3 (`_seleccionarContrato`), con la pantalla de
+ * contratos de la URL MEDIDA (`PANTALLA_CONTRATOS`).
+ */
+async function _elegirContratoDeEmpresa(win, empresa) {
+  const clave = String(empresa || '').trim();
+  if (!clave) return { ok: true, motivo: 'sin empresa: se usa el contrato de la sesion' };
+
+  // El contrato elegido, con su NIT (la prueba objetiva, como en el 3.2.3).
+  const listo = function (r) {
+    _log('contrato elegido para ' + clave + ': ' + (r.etiqueta || '') +
+      ' (nit ' + (r.nit || '?') + ')', 'INFO');
+    return { ok: true, nit: r.nit || '', numero: r.numero || '', nombre: r.nombre || '' };
+  };
+
+  // 📦1253 · 1) LA PANTALLA QUE YA ESTA A LA VISTA.
+  //    MEDIDO el 21-dic-2026 en el log del 3.2.3: a los 8 ms del login la
+  //    pantalla de contratos YA esta en la pagina (la del login, en
+  //    /auth?code=...). Por eso el 3.2.3 elige el contrato SIN navegar:
+  //    si se navega a otra pagina, esa pantalla se pierde.
+  // 📦1253 · El marcador es PROPIO de esta funcion (no el de la consulta):
+  // las peticiones del ingreso al portal tambien preguntan la empresa por
+  // su NIT, y esas NO pueden contar como un cambio de contrato.
+  const desdeApi = _apiReciente.length;
+  let r = null;
+  for (let intento = 0; intento < 3; intento++) {
+    r = await _seleccionarContrato(win, clave);
+    if (!(r && r.ok)) break;
+    // MEDIDO el 21-dic-2026: a veces el clic no lo agarra la SPA todavia
+    // (1 de 5 corridas: la sesion se quedó en la empresa anterior). Se
+    // espera a que la ARL confirme el cambio y, si no llega, se hace clic
+    // otra vez (la pantalla sigue a la vista si el clic no sirvio).
+    if (await _esperarCambioDeContrato(r.nit, desdeApi)) {
+      const out = listo(r);
+      await _sleep(2000);
+      return out;
+    }
+    _log('el clic en el contrato de ' + clave + ' no lo agarro la SPA: se reintenta', 'WARN');
+    await _sleep(1500);
+  }
+  if (r && r.ok) {
+    const out = listo(r);
+    await _sleep(2000);
+    return out;
+  }
+
+  // 2) El modulo 'Oficina Digital' (el mismo paso del 3.2.3): de ahi sale
+  //    la lista de contratos.
+  const modulo = await _clicModulo(win);
+  if (modulo && modulo.ok) {
+    _log('modulo elegido: ' + modulo.etiqueta, 'INFO');
+    await _sleep(2500);
+  } else {
+    _log('no se pudo elegir el modulo del portal (se sigue: la lista de contratos puede estar a la vista)', 'WARN');
+  }
+  await _esperarPaginaQuieta(win, 12000);
+  r = await _seleccionarContrato(win, clave);
+  if (r && r.ok) {
+    const out = listo(r);
+    await _sleep(2000);
+    return out;
+  }
+
+  // 3) La pantalla de contratos (URL medida).
+  if (await _abrirPantallaDeContratos(win)) {
+    r = await _seleccionarContrato(win, clave);
+    if (r && r.ok) {
+      const out = listo(r);
+      await _sleep(2000);
+      return out;
+    }
+  }
+
+  return {
+    ok: false,
+    codigo: 'SIN_CONTRATO',
+    mensaje: 'El portal de la ARL no tiene el contrato de ' + clave +
+      ((r && r.motivo) ? ': ' + r.motivo : '.') +
+      ' Revisa que ese usuario de la ARL tenga ese contrato.',
+    contratos: (r && r.contratos) || []
+  };
+}
+
+/**
+ * 📦1253 · ¿La ARL confirmo el cambio de contrato?
+ *
+ * MEDIDO el 21-dic-2026: al elegir un contrato, la SPA le pide a la ARL
+ * "new-login-with-new-contract" (con el effectiveContractId de ese
+ * contrato) y despues consulta la empresa por su NIT
+ * ("company/by-identification?...identification=<NIT>"). Si ninguna de las
+ * dos cosas aparece, el clic no lo agarro la SPA y la sesion sigue en la
+ * empresa anterior (medido: pidio Tempoactiva cuando se eligio Aseplus).
+ */
+async function _esperarCambioDeContrato(nit, desdeApi) {
+  const limite = Date.now() + 12000;
+  while (Date.now() < limite) {
+    const total = Math.max(0, _apiReciente.length - desdeApi);
+    for (let i = 0; i < total; i++) {
+      const url = String((_apiReciente[i] || {}).url || '');
+      if (url.indexOf('new-login-with-new-contract') >= 0) return true;
+      if (nit && url.indexOf('identification=' + nit) >= 0) return true;
+    }
+    await _sleep(400);
+  }
+  return false;
+}
+
+
+/**
+ * 📦1253 · El NIT de la empresa (config.companyPaths[clave].nit): es la
+ * PRUEBA OBJETIVA de que los datos son de esta empresa (el mismo criterio
+ * que usa el 3.2.3 con el Excel). Si la empresa no tiene NIT en la config,
+ * se devuelve null y la comprobacion se salta (compara el nombre).
+ */
+async function _nitDeLaEmpresa(empresa) {
+  try {
+    const cfgPath = _configPathFn ? _configPathFn() : null;
+    if (!cfgPath) return null;
+    const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+    const paths = (cfg && cfg.companyPaths) || {};
+    const clave = String(empresa || '').trim().toLowerCase();
+    const keys = Object.keys(paths);
+    for (let i = 0; i < keys.length; i++) {
+      if (String(keys[i]).trim().toLowerCase() === clave) {
+        return (paths[keys[i]] && paths[keys[i]].nit) ? String(paths[keys[i]].nit) : null;
+      }
+    }
+  } catch (e) { /* sin NIT */ }
+  return null;
+}
+
+/** Los digitos de un valor (para comparar NITs sin guiones ni puntos). */
+function _soloDigitos(valor) {
+  return String(valor || '').replace(/\D/g, '');
+}
+
+/** Un nombre sin tildes, sin signos y en mayusculas (para comparar). */
+function _normalizaNombre(valor) {
+  return String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^A-Za-z0-9]+/g, ' ').trim().toUpperCase();
+}
+
+/**
+ * 📦1253 · ¿Los datos que devuelve la ARL son de la empresa que pedimos?
+ *  1) El NIT, si los dos se conocen: es la prueba objetiva (como el 3.2.3).
+ *  2) Si la empresa no tiene NIT en la config, el NOMBRE (el del portal
+ *     contra el de la app). Si no hay con que comparar, no se inventa un
+ *     fallo: se devuelve lo que la ARL dijo.
+ */
+function _laEmpresaEsLaPedida(empresa, nitApp, nitApi, razonApi) {
+  if (nitApp && nitApi) return _soloDigitos(nitApp) === _soloDigitos(nitApi);
+  const a = _normalizaNombre(razonApi);
+  const b = _normalizaNombre(empresa);
+  if (!a || !b) return true;
+  return a.indexOf(b) >= 0 || b.indexOf(a) >= 0;
+}
+
+/**
+ * 📦1252 · 📦1253 · La consulta completa: la sesion, el CONTRATO de la
+ * empresa con la que se esta trabajando, la pagina, el token y la API.
+ */
+async function consultarAccidentesSinRadicar(params) {
+  params = params || {};
+  const hoy = new Date();
+  const anio = hoy.getFullYear();
+  const dd = String(hoy.getDate()).padStart(2, '0');
+  const mm = String(hoy.getMonth() + 1).padStart(2, '0');
+  // El rango que pidio el owner: del 1 de enero del anio en curso a hoy.
+  const rango = {
+    desde: anio + '-01-01',
+    hasta: anio + '-' + mm + '-' + dd,
+    texto: '01/01/' + anio + ' - ' + dd + '/' + mm + '/' + anio
+  };
+  const empresa = String(params.empresa || '').trim();
+
+  if (_consultaEnCurso) {
+    return {
+      success: false,
+      error: { code: 'CONSULTA_EN_CURSO', message: 'Ya hay una consulta de la ARL en curso.' }
+    };
+  }
+  // 📦1253 · La ARL tiene UNA sola sesion y UNA sola ventana: la descarga del
+  // Excel (3.2.3) y esta consulta no pueden pisarse.
+  if (_exportEnCurso) {
+    return {
+      success: false,
+      error: { code: 'ARL_OCUPADA', message: 'Hay una descarga de la ARL en curso: espera a que termine.' }
+    };
+  }
+  _consultaEnCurso = true;
+  try {
+    // 📦1253 · MARCADOR: las peticiones que haga la SPA desde aqui en
+    //    adelante son las de ESTA consulta (las anteriores son de la
+    //    empresa anterior y no sirven).
+    const desdeApi = _apiReciente.length;
+    // 1) La sesion. Si no hay, se entra con lo que hay guardado en este
+    //    equipo (o se avisa que se conecte). Es el MISMO camino del 3.2.3.
+    let cred = null;
+    try {
+      const mod = require('./arl-credentials');
+      const cfg = _configPathFn ? _configPathFn() : null;
+      cred = mod.hasCredentials(cfg) ? mod.loadCredentials(cfg) : null;
+    } catch (e) { cred = null; }
+    if (_estado !== 'conectado') {
+      if (!cred || !cred.usuario) {
+        return {
+          success: false,
+          error: {
+            code: 'CONECTATE_PRIMERO',
+            message: 'Primero conectate con la ARL: no hay credenciales guardadas en este equipo.'
+          }
+        };
+      }
+      _log('no hay sesion: se entra con las credenciales guardadas de este equipo', 'INFO');
+      const ingreso = await conectar({
+        usuario: cred.usuario,
+        clave: cred.clave,
+        silencioso: true,
+        mostrarVentana: false
+      });
+      if (!ingreso.success) return ingreso;
+      if (ingreso.data && ingreso.data.estado === 'manual') {
+        return {
+          success: false,
+          error: {
+            code: 'VERIFICACION_NECESARIA',
+            message: 'La ARL pide verificacion: termina de ingresar en la ventana del portal y consulta de nuevo.'
+          }
+        };
+      }
+    }
+
+    // 2) La ventana del portal (silenciosa: solo se ve si la ARL lo pide,
+    //    o si el owner pidio ver las ventanas).
+    let win = _obtenerVentana(!!params.silencioso, !!params.mostrarVentana);
+    if (win.isDestroyed()) {
+      return { success: false, error: { code: 'VENTANA_CERRADA', message: 'La ventana del portal no esta abierta.' } };
+    }
+
+    // 3) 📦1253 · EL CONTRATO DE LA EMPRESA. Sin esto, la consulta sale con
+    //    los datos de la empresa que el portal tiene recuerda (medido el
+    //    21-dic-2026: Tempoactiva en vez de Aseplus).
+    let eleccion = { ok: true };
+    let nitElegido = '';
+    if (empresa) {
+      eleccion = await _elegirContratoDeEmpresa(win, empresa);
+      if (!eleccion.ok) {
+        // 📦1253 · Con la sesion viva el portal NO muestra la pantalla de
+        // contratos (solo la muestra cuando se entra de cero): se reinicia
+        // la sesion del portal y se entra de nuevo. Es EXACTAMENTE lo que
+        // hace la corrida automatica del 3.2.3 ("cada empresa entra con la
+        // suya"): asi el 3.2.3 elige el contrato de las 4 empresas.
+        _log('con la sesion viva no se pudo elegir el contrato de ' + empresa +
+          ': se reinicia la sesion del portal y se entra de nuevo', 'WARN');
+        if (!cred || !cred.usuario) {
+          return {
+            success: false,
+            error: {
+              code: 'CONECTATE_PRIMERO',
+              message: 'Primero conectate con la ARL: no hay credenciales guardadas en este equipo.'
+            }
+          };
+        }
+        await _reiniciarSesionPortal();
+        _cerrarVentanaPortal(0);
+        await _sleep(800);
+        const ingreso = await conectar({
+          usuario: cred.usuario,
+          clave: cred.clave,
+          silencioso: true,
+          mostrarVentana: !!params.mostrarVentana
+        });
+        if (!ingreso.success) return ingreso;
+        if (ingreso.data && ingreso.data.estado === 'manual') {
+          return {
+            success: false,
+            error: {
+              code: 'VERIFICACION_NECESARIA',
+              message: 'La ARL pide verificacion: termina de ingresar en la ventana del portal y consulta de nuevo.'
+            }
+          };
+        }
+        win = _obtenerVentana(!!params.silencioso, !!params.mostrarVentana);
+        if (win.isDestroyed()) {
+          return { success: false, error: { code: 'VENTANA_CERRADA', message: 'La ventana del portal no esta abierta.' } };
+        }
+        eleccion = await _elegirContratoDeEmpresa(win, empresa);
+      }
+      if (!eleccion.ok) {
+        return {
+          success: false,
+          error: { code: eleccion.codigo || 'SIN_CONTRATO', message: eleccion.mensaje }
+        };
+      }
+      nitElegido = String(eleccion.nit || '');
+    }
+
+    // 4) La pagina de "accidentes sin legalizar": de ahi salen el token y el
+    //    contrato con el que consulta la ARL.
+    _log('abriendo la pagina de accidentes sin legalizar de la ARL', 'INFO');
+    // 📦1253 · Las peticiones de la pagina que se acaba de abrir.
+    const desdePagina = _apiReciente.length;
+    try {
+      await win.loadURL(URL_SIN_LEGALIZAR);
+    } catch (e) {
+      if (!/ERR_ABORTED|-3/.test(String(e && e.message))) throw e;
+      await _esperarPaginaQuieta(win, 12000);
+      await win.loadURL(URL_SIN_LEGALIZAR);
+    }
+    await _esperarPaginaQuieta(win, 12000);
+
+    // 5) El token de la sesion y el contrato.
+    const autorizacion = await _autorizacionDeLaPortal();
+    if (!autorizacion) {
+      return {
+        success: false,
+        error: {
+          code: 'SIN_SESION',
+          message: 'La sesion de la ARL no esta activa: conectate de nuevo con la ARL.'
+        }
+      };
+    }
+    const contrato = await _contratoDeLaConsulta(win, desdeApi, nitElegido);
+    if (!contrato) {
+      return {
+        success: false,
+        error: {
+          code: 'SIN_CONTRATO',
+          message: 'No se pudo leer el contrato de la ARL: volve a consultar.'
+        }
+      };
+    }
+
+    // 6) La consulta: "Radicacion del accidente", del 1 de enero a hoy y
+    //    todos los tipos de trabajador (es lo que pidio el owner).
+    const qs = 'quoteType=' + QUOTE_TYPE_TODOS +
+      '&finalDate=' + rango.hasta +
+      '&initialDate=' + rango.desde +
+      '&typeWorkerSearchAccidentsUnreported=' + TIPO_TRABAJADOR_TODOS +
+      '&typeSearchAccidentsUnfiled=' + TIPO_BUSQUEDA_RADICACION +
+      '&consecutiveContract=' + contrato;
+    const url = API_SIN_LEGALIZAR + '?' + qs;
+    _log('API: GET accidentes sin legalizar (contrato ' + contrato + ')', 'INFO');
+    const res = await _consultarSinRadicarPorApi(url, autorizacion);
+    if (!res.ok) {
+      _log('la API de la ARL no respondio: ' + (res.motivo || 'sin motivo'), 'WARN');
+      if (/HTTP 40[13]/.test(String(res.motivo || ''))) {
+        return {
+          success: false,
+          error: {
+            code: 'SIN_SESION',
+            message: 'La sesion de la ARL caduco: conectate de nuevo con la ARL.'
+          }
+        };
+      }
+      return { success: false, error: { code: 'ERROR_CONSULTA', message: res.motivo } };
+    }
+
+    const datos = res.datos || {};
+    const items = _itemsDeSinLegalizar(datos);
+    const nitApi = String(datos.companyIdentificationNumber || '');
+    const razonApi = String(datos.businessName || '');
+
+    // 7) 📦1253 · ¿Son los datos de la empresa con la que se esta
+    //    trabajando? Si no, NO se muestran: seria mostrarle a una empresa
+    //    los accidentes de otra.
+    if (empresa) {
+      const nitApp = await _nitDeLaEmpresa(empresa);
+      if (!_laEmpresaEsLaPedida(empresa, nitApp, nitApi, razonApi)) {
+        _log('la ARL devolvio los datos de otra empresa (' + (razonApi || 'sin nombre') +
+          ', nit ' + (nitApi || '?') + '): no se muestran', 'WARN');
+        return {
+          success: false,
+          error: {
+            code: 'EMPRESA_DISTINTA',
+            message: 'La ARL devolvió los datos de otra empresa (' + (razonApi || 'sin nombre') +
+              (nitApi ? ', NIT ' + nitApi : '') + '): no se muestran los accidentes sin radicar de ' +
+              empresa + '.'
+          }
+        };
+      }
+    }
+
+    _log('accidentes sin radicar: ' + items.length, 'INFO');
+    return {
+      success: true,
+      data: {
+        empresa: {
+          contrato: String(datos.contractNumber || ''),
+          razonSocial: razonApi,
+          identificacion: nitApi
+        },
+        items: items,
+        rango: rango.texto,
+        sinResultados: items.length === 0
+      }
+    };
+  } finally {
+    _consultaEnCurso = false;
+  }
+}
+
 function registerArlHandlers(ipcMainArg, deps) {
   const ipc = ipcMainArg && typeof ipcMainArg.handle === 'function' ? ipcMainArg : ipcMain;
   if (deps && typeof deps.sendLog === 'function') _logFn = deps.sendLog;
@@ -3061,6 +3693,16 @@ function registerArlHandlers(ipcMainArg, deps) {
   ipc.handle('arl:exportar', async function (event, params) {
     return await exportarReporte(params || {});
   });
+  // 📦1252 — La consulta de accidentes sin radicar (3.2.1): el main entra al
+  // portal con la sesion y consulta la API de la ARL (el 3.2.1 solo pinta).
+  ipc.handle('arl:accidentes-sin-legalizar', async function (event, params) {
+    try {
+      return await consultarAccidentesSinRadicar(params || {});
+    } catch (e) {
+      _log('error en la consulta de accidentes sin legalizar: ' + e.message, 'ERROR');
+      return { success: false, error: { code: 'ERROR_CONSULTA', message: e.message } };
+    }
+  });
   // Cerrar la ventana de la ARL (la sesión queda en la partición).
   ipc.handle('arl:cerrar', async function () {
     try {
@@ -3081,6 +3723,9 @@ module.exports = {
   // que el boton del 3.2.3: no hay un segundo camino de export.
   exportarReporte,
   prepararDescarga,
+  // 📦1253 — La consulta de accidentes sin radicar (la usa el reloj
+  // automatico del 3.2.1 y la prueba en vivo contra el portal).
+  consultarAccidentesSinRadicar,
   // 📦1246 — La corrida automatica cierra la ventana del portal al terminar
   // (durante la corrida la ventana la usan todas las empresas, una por una).
   cerrarPortal: function () { _cerrarVentanaPortal(0); },

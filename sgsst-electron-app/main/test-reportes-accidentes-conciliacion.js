@@ -169,34 +169,6 @@ function correrLogica(src, capturado) {
   return caja.window.ReportesAccidentesComponent;
 }
 
-/**
- * Extrae del visor las funciones de la conciliación y las corre contra un
- * DOM de mentira: se mira el HTML que SALIÓ, no el código (PROMPT §7.2b).
- */
-function correrRender(visorSrc) {
-  var src = aLf(visorSrc);
-  var nombres = ['escapeHtml', 'tarjetaConciliacion', 'listaConciliacion', 'renderConciliation'];
-  var partes = [];
-  for (var i = 0; i < nombres.length; i++) {
-    var re = new RegExp('function ' + nombres[i] + '\\([\\s\\S]*?\\n\\}');
-    var m = re.exec(src);
-    if (!m) throw new Error('no se encontro la funcion ' + nombres[i]);
-    partes.push(m[0]);
-  }
-  var elems = {};
-  function makeEl(id) {
-    if (!elems[id]) elems[id] = { id: id, innerHTML: '', textContent: '', hidden: false };
-    return elems[id];
-  }
-  var caja = {
-    console: { log: function () {}, warn: function () {}, error: function () {} },
-    document: { getElementById: function (id) { return makeEl(id); } }
-  };
-  caja.globalThis = caja;
-  vm.createContext(caja);
-  vm.runInContext(partes.join('\n\n'), caja, { filename: 'render-conciliacion.js' });
-  return { render: caja.renderConciliation, elems: elems, makeEl: makeEl };
-}
 
 /** El cuerpo de una función del archivo, para checks que miran DÓNDE. */
 function cuerpoFuncion(src, nombre) {
@@ -542,99 +514,44 @@ ok('E4 el preload invoca los canales correctos',
 // F · LA VISTA: markup + el render montado
 // ═══════════════════════════════════════════════════════════════
 
-ok('F1 hay una pestaña de Conciliación con el data-view que deriva de su id',
-  /data-view="conciliation"/.test(f.html) &&
-  (function () {
-    // El switchView arma el id como 'view' + el data-view con la primera
-    // letra en mayuscula: el data-view tiene que derivar el id de la seccion.
-    var m = /data-view="([a-zA-Z]+)"/.exec(f.html);
-    if (!m) return false;
-    var esperado = 'view' + m[1].charAt(0).toUpperCase() + m[1].slice(1);
-    return f.html.indexOf('id="' + esperado + '"') !== -1;
-  })(),
-  '');
-ok('F2 la sección de conciliación existe',
-  /id="viewConciliation"/.test(f.html), '');
-ok('F3 hay botón para importar el Excel y botón para volver a conciliar',
-  /id="pickColmenaExcelBtn"/.test(f.html) && /id="reloadConciliationBtn"/.test(f.html), '');
-ok('F4 el visor cambia a la vista de conciliación (el MISMO data-view que el HTML)',
-  /viewName === 'conciliation'/.test(f.js) && /loadConciliation\(\)/.test(f.js) &&
-  (f.html.match(/data-view="conciliation"/) || []).length === 1, '');
-ok('F5 la vista llama al main por los dos casos',
-  /furat-pick-colmena-excel/.test(f.js) && /furat-conciliar/.test(f.js), '');
-
-// F6 · el render REAL, corrido contra un DOM de mentira
-var render = correrRender(f.js);
-// El mismo cruce, pero con un nombre de archivo que trae HTML: sirve para
-// verificar que el render lo ESCAPA.
-var CONC_XSS = {
-  resumen: { pdfTotal: 4, pdfConRadicado: 3, pdfsSinRadicado: 1, filasConRadicado: 3, coinciden: 2, sinRespaldo: 1, sinPdf: 1, discrepancias: 1 },
-  sinRespaldo: [{ radicado: '9999999', nombre: '<img src=x onerror=alert(1)>', fechaAccidente: '2026-03-11' }],
-  sinPdf: [{ radicado: '2728756', trabajador: 'Sara Diaz', sede: 'Sede Norte', fechaAccidente: '2025-03-11' }],
-  discrepancias: [{ radicado: '2732560', campo: 'fechaAccidente', etiqueta: 'Fecha del accidente', valorPdf: '2026-02-03', valorExcel: '2026-02-04' }],
-  sinRadicar: [{ nombre: 'Furat Sin radicado.pdf' }],
-  avisos: ['una columna no reconocida']
-};
-
-var CONC = {
-  resumen: { pdfTotal: 4, pdfConRadicado: 3, pdfsSinRadicado: 1, filasConRadicado: 3, coinciden: 2, sinRespaldo: 1, sinPdf: 1, discrepancias: 1 },
-  sinRespaldo: [{ radicado: '9999999', nombre: 'Furat Ana.pdf', fechaAccidente: '2026-03-11' }],
-  sinPdf: [{ radicado: '2728756', trabajador: 'Sara Diaz', sede: 'Sede Norte', fechaAccidente: '2025-03-11' }],
-  discrepancias: [{ radicado: '2732560', campo: 'fechaAccidente', etiqueta: 'Fecha del accidente', valorPdf: '2026-02-03', valorExcel: '2026-02-04' }],
-  sinRadicar: [{ nombre: 'Furat Sin radicado.pdf' }],
-  avisos: ['una columna no reconocida']
-};
-
-render.render(CONC, { nombre: 'colmena-ok.xlsx', avisos: ['hoja: Eventos'] });
-
-var el = render.elems;
-ok('F6 el render pinta los TRES contadores',
-  el.concSummary && (el.concSummary.innerHTML.match(/furat-conc__card-value/g) || []).length === 3,
-  el.concSummary ? el.concSummary.innerHTML.length + ' chars' : '');
-ok('F7 el render pinta las TRES listas',
-  el.concLists &&
-  el.concLists.innerHTML.indexOf('FURAT que no están en Colmena') !== -1 &&
-  el.concLists.innerHTML.indexOf('Casos de Colmena sin PDF en la carpeta') !== -1 &&
-  el.concLists.innerHTML.indexOf('Datos que no coinciden') !== -1,
-  '');
-ok('F8 cada lista muestra su número',
-  el.concLists && (el.concLists.innerHTML.match(/furat-conc__list-count/g) || []).length === 3,
-  '');
-ok('F9 los radicados que hay que mirar aparecen en la pantalla',
-  el.concLists &&
-  el.concLists.innerHTML.indexOf('9999999') !== -1 &&
-  el.concLists.innerHTML.indexOf('2728756') !== -1 &&
-  el.concLists.innerHTML.indexOf('2732560') !== -1,
-  '');
-ok('F10 la discrepancia muestra los DOS valores (PDF y Colmena)',
-  el.concLists &&
-  el.concLists.innerHTML.indexOf('2026-02-03') !== -1 &&
-  el.concLists.innerHTML.indexOf('2026-02-04') !== -1,
-  '');
-ok('F11 el hint dice sobre qué se cruzó (por radicado)',
-  el.concHint && el.concHint.textContent.indexOf('radicado') !== -1,
-  el.concHint ? el.concHint.textContent : '');
-ok('F12 con resultados, el estado vacío se esconde y el de resultados se muestra',
-  el.concEmpty && el.concEmpty.hidden === true &&
-  el.concResults && el.concResults.hidden === false,
-  '');
-ok('F13 los avisos se pintan (columnas no reconocidas, PDF sin verificar)',
-  el.concAvisos &&
-  el.concAvisos.innerHTML.indexOf('columna no reconocida') !== -1 &&
-  el.concAvisos.innerHTML.indexOf('no se pudieron verificar') !== -1,
-  '');
-
-// F14 · el texto se escapa (un nombre con HTML no se ejecuta)
-var render2 = correrRender(f.js);
-render2.render({
-  resumen: { pdfTotal: 1, pdfConRadicado: 1, sinRespaldo: 1, sinPdf: 0, discrepancias: 0 },
-  sinRespaldo: [{ radicado: '1', nombre: '<img src=x onerror=alert(1)>' }],
-  sinPdf: [], discrepancias: [], sinRadicar: [], avisos: []
-}, { nombre: 'x.xlsx', avisos: [] });
-ok('F14 el HTML del Excel/PDF se ESCAPA (no se inyecta)',
-  render2.elems.concLists.innerHTML.indexOf('<img src=x') === -1 &&
-  render2.elems.concLists.innerHTML.indexOf('&lt;img') !== -1,
-  '');
+// 📦1252 — INVERTIDOS (PROMPT §7.3). El owner quitó la pestaña de Conciliación
+// del 3.2.1: se puso por error ahí (se estaba trabajando en el 3.2.3). Los
+// checks NO se borran: ahora exigen que la vista NO exista. Si alguien vuelve
+// a meterla, estos checks se ponen rojos.
+// Lo que SE conserva es el MOTOR (main/furat-bridge.js, el preload, la lógica y
+// utils/): es la pieza que va a servir para el plan de "accidentes sin radicar".
+ok('F1 (invertido) NO hay pestaña de Conciliación en el 3.2.1',
+  /data-view="conciliation"/.test(f.html) === false, '');
+ok('F2 (invertido) la sección de conciliación NO existe',
+  /id="viewConciliation"/.test(f.html) === false, '');
+ok('F3 (invertido) NO hay botón de importar el Excel ni de volver a conciliar',
+  /id="pickColmenaExcelBtn"/.test(f.html) === false &&
+  /id="reloadConciliationBtn"/.test(f.html) === false, '');
+ok('F4 (invertido) el visor NO cambia a la vista de conciliación',
+  /viewName === 'conciliation'/.test(f.js) === false &&
+  /loadConciliation\(\)/.test(f.js) === false, '');
+ok('F5 (invertido) la vista NO llama al main por los dos casos de conciliación',
+  /furat-pick-colmena-excel/.test(f.js) === false &&
+  /furat-conciliar/.test(f.js) === false, '');
+ok('F6 (invertido) NO hay render de conciliación en el visor',
+  /function renderConciliation/.test(f.js) === false, '');
+ok('F7 (invertido) NO hay tarjetas de conciliación en el visor',
+  /function tarjetaConciliacion/.test(f.js) === false, '');
+ok('F8 (invertido) NO hay listas de conciliación en el visor',
+  /function listaConciliacion/.test(f.js) === false, '');
+ok('F9 (invertido) NO queda el estado del Excel de Colmena en el visor',
+  /furatColmenaExcelPath/.test(f.js) === false, '');
+ok('F10 (invertido) NO queda el CSS de la conciliación en el módulo',
+  /\.furat-conc/.test(f.css) === false, '');
+ok('F11 (invertido) el MOTOR sigue vivo en el main (lo usa el plan nuevo)',
+  /conciliarFurat/.test(f.bridge) && /furat:conciliar/.test(f.bridge),
+  'el motor de cruce no se borra');
+ok('F12 (invertido) el lector del Excel de Colmena sigue en utils/',
+  /colmenaExcel/.test(f.bridge), 'utils/colmenaExcel.js sigue');
+ok('F13 (invertido) el preload sigue exponiendo el cruce (el CANAL, no la vista)',
+  /furatConciliar/.test(f.preload) && /furat:conciliar/.test(f.preload), '');
+ok('F14 (invertido) la lógica sigue exponiendo los dos casos (el CANAL, no la vista)',
+  /case 'furat-conciliar'/.test(f.logic) && /case 'furat-pick-colmena-excel'/.test(f.logic), '');
 
 // ═══════════════════════════════════════════════════════════════
 // G · EL SELLO (derivado del HTML, no literal — trampa 28)
@@ -653,69 +570,30 @@ ok('G3 los cuatro sellos son el mismo token',
   !!selloCss && selloCss === selloJs && selloCss === selloLogic && selloCss === selloIframe,
   'los cuatro=' + selloCss);
 ok('G4 el sello es NUEVO (no el de la ronda anterior)',
-  selloCss !== 'FURAT-20261207-v6-conciliacion' && selloCss.indexOf('arl') !== -1,
+  selloCss !== 'FURAT-20261218-v8-arl-movida' && selloCss.indexOf('sin-radicados') !== -1,
   'sello=' + selloCss);
 
 // ═══════════════════════════════════════════════════════════════
 // H · MUTACIONES (PROMPT §7.2): los checks tienen que morder
 // ═══════════════════════════════════════════════════════════════
 
-/** Corre el render mutado y dice si los checks de la vista se rompen. */
-function evaluarRender(mutado) {
-  try {
-    var r = correrRender(mutado);
-    r.render(CONC_XSS, { nombre: 'x.xlsx', avisos: [] });
-    var l = r.elems.concLists.innerHTML;
-    var s = r.elems.concSummary.innerHTML;
-    var falla = (l.match(/furat-conc__list-count/g) || []).length !== 3 ||
-      (s.match(/furat-conc__card-value/g) || []).length !== 3 ||
-      l.indexOf('9999999') === -1 ||
-      l.indexOf('2728756') === -1 ||
-      l.indexOf('2732560') === -1 ||
-      l.indexOf('2026-02-03') === -1 ||
-      l.indexOf('2026-02-04') === -1 ||
-      l.indexOf('<img src=x') !== -1;
-    return { falla: falla, detalle: '' };
-  } catch (e) {
-    return { falla: true, detalle: e.message };
-  }
-}
-
-var MUT = [
-  ['se pierde una de las tres listas',
-    function (s) { return s.replace(/^\s*listaConciliacion\('Casos de Colmena sin PDF en la carpeta'.*\n/m, ''); }],
-  ['la lista SIN RESPALDO se vacía (se cruza la lista equivocada)',
-    function (s) { return s.replace(/conc\.sinRespaldo \|\| \[\]/g, 'conc.sinPdf || []'); }],
-  ['deja de pintar los contadores',
-    function (s) { return s.replace(/tarjetaConciliacion\('Datos que no coinciden'[\s\S]{0,200}?\)/, 'null'); }],
-  ['la discrepancia muestra solo un lado',
-    function (s) { return s.replace(/escapeHtml\(it\.valorExcel \|\| '—'\)/g, "escapeHtml('')"); }],
-  ['el HTML deja de escaparse',
-    function (s) { return s.replace(/function escapeHtml\(str\) \{[\s\S]*?\n\}/, 'function escapeHtml(str) {\n    return String(str);\n}'); }]
-];
-
+// 📦1252 — INVERTIDOS (PROMPT §7.3). La vista de conciliación se quitó del
+// 3.2.1: ya no hay render que mutar. Las mutaciones del render se van con la
+// vista y el check queda mirando que NO vuelva a aparecer.
+var MUT = [];
 var mordidas = 0;
 var vacios = 0;
 var detalleMut = [];
 
-MUT.forEach(function (m) {
-  var original = aLf(f.js);
-  var mutado = m[1](original);
-  if (mutado === original) {
-    vacios++;
-    detalleMut.push('MUTANTE VACIO: ' + m[0]);
-    return;
-  }
-  var ev = evaluarRender(mutado);
-  if (ev.falla) { mordidas++; detalleMut.push('mordido: ' + m[0]); }
-  else detalleMut.push('NO MORDIDO: ' + m[0]);
-});
-
-// H1 · las mutaciones del render tienen que ser detectadas
-ok('H1 las mutaciones del render se detectan (' + mordidas + '/' + MUT.length + ')',
-  mordidas === MUT.length, detalleMut.join(' | '));
-ok('H2 ninguna mutación quedó vacía',
-  vacios === 0, vacios + ' mutante(s) vacío(s)');
+ok('H1 (invertido) la vista ya NO tiene render de conciliación',
+  f.js.indexOf('renderConciliation') === -1 &&
+  f.js.indexOf('listaConciliacion') === -1 &&
+  f.js.indexOf('tarjetaConciliacion') === -1 &&
+  f.js.indexOf('loadConciliation') === -1,
+  'render=' + (f.js.indexOf('renderConciliation') !== -1));
+ok('H2 (invertido) no quedan mutaciones del render (no hay nada que mutar)',
+  MUT.length === 0 && mordidas === 0 && vacios === 0,
+  'mutaciones=' + MUT.length + ' mordidas=' + mordidas);
 
 // H3 · el motor: si se rompe la llave de cruce, los checks tienen que verlo
 var mutConciliacion = leer(F_CONC).replace('return solo || null;', 'return null;');

@@ -1,0 +1,532 @@
+/* 📦1253 — LA CONSULTA AUTOMATICA DE LOS ACCIDENTES SIN RADICAR (3.2.1)
+ *
+ * Qué verifica:
+ *   A. HTML: el engranaje y el panel (los MISMOS controles que el 3.2.3).
+ *   B. CSS: el panel es EMERGENTE (max-height + opacidad) y usa los TOKENS.
+ *   C. EL CABLE: main -> preload -> logica -> visor, con sus PROPIOS canales.
+ *   D. EL PUENTE: la consulta usa la EMPRESA con la que se esta trabajando
+ *      (el contrato se elige SIN navegar, se CONFIRMA que la SPA lo agarro y
+ *      el token sale de la cookie de la sesion actual).
+ *   E. EL RELOJ: el mismo reloj del 3.2.3, con su archivo y su consulta.
+ *   F. MODULO REAL (jsdom): el engranaje abre el panel, los dias y la hora se
+ *      mueven, "Guardar" y "Consultar ahora" le hablan al main.
+ *   G. MORDIDAS: mutar el codigo real tiene que romper los checks.
+ *
+ * Uso: node main/test-furat-programacion-1253.js
+ */
+
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.join(__dirname, '..');
+const DIR_MOD = path.join(ROOT, 'modules', 'gestion-salud', 'reportes-accidentes');
+const F_HTML = path.join(DIR_MOD, 'reportes-accidentes-view.html');
+const F_CSS = path.join(DIR_MOD, 'reportes-accidentes-view.css');
+const F_VISOR = path.join(DIR_MOD, 'reportes-accidentes-viewer.js');
+const F_LOGIC = path.join(DIR_MOD, 'reportes-accidentes-logic.js');
+const F_PRELOAD = path.join(ROOT, 'preload.js');
+const F_MAINJS = path.join(ROOT, 'main.js');
+const F_BRIDGE = path.join(ROOT, 'main', 'arl-colmena-bridge.js');
+const F_PROG = path.join(ROOT, 'main', 'furat-programador.js');
+const F_PROG_ARL = path.join(ROOT, 'main', 'arl-programador.js');
+
+const checks = [];
+function chk(name, cond, extra) {
+  const ok = (typeof cond === 'function') ? !!cond() : !!cond;
+  checks.push({ name: name, ok: ok, extra: extra || '' });
+}
+function correr() {
+  let failed = 0;
+  checks.forEach(function (c) {
+    if (!c.ok) failed++;
+    console.log((c.ok ? 'OK  ' : 'FAIL') + '  ' + c.name + (c.extra ? '  [' + c.extra + ']' : ''));
+  });
+  console.log('---');
+  console.log((checks.length - failed) + '/' + checks.length + ' OK');
+  process.exit(failed === 0 ? 0 : 1);
+}
+function leer(p) {
+  try { return fs.readFileSync(p, 'utf8'); } catch (e) { return ''; }
+}
+function tick() { return new Promise(function (r) { setTimeout(r, 0); }); }
+async function ticks(n) { for (let i = 0; i < n; i++) await tick(); }
+
+const html = leer(F_HTML);
+const css = leer(F_CSS);
+const visor = leer(F_VISOR);
+const logic = leer(F_LOGIC);
+const preload = leer(F_PRELOAD);
+const mainjs = leer(F_MAINJS);
+const bridge = leer(F_BRIDGE);
+const prog = leer(F_PROG);
+const progArl = leer(F_PROG_ARL);
+
+/* ── A · HTML ─────────────────────────────────────────────────────────────── */
+
+chk('A1 el engranaje tiene su id y su id de "próxima corrida"',
+  html.indexOf('id="autoSinRadicarGear"') >= 0 &&
+  html.indexOf('id="autoSinRadicarProxima"') >= 0);
+
+chk('A2 el panel tiene TODOS los controles de la referencia',
+  ['autoSinRadicarPanel', 'autoSinRadicarActiva', 'autoSinRadicarVentana',
+    'autoSinRadicarDias', 'autoSinRadicarHoraChip', 'autoSinRadicarHoraMenu',
+    'autoSinRadicarHora', 'autoSinRadicarEstado', 'autoSinRadicarAhora',
+    'autoSinRadicarGuardar']
+    .every(function (id) { return html.indexOf('id="' + id + '"') >= 0; }));
+
+chk('A3 los 7 dias estan en el panel (el mismo set que el 3.2.3)',
+  ['1', '2', '3', '4', '5', '6', '0'].every(function (d) {
+    return html.indexOf('class="furat-auto__dia" data-dia="' + d + '"') >= 0;
+  }));
+
+chk('A4 el panel arranca OCULTO (no es una seccion permanente)',
+  /id="autoSinRadicarPanel" hidden/.test(html));
+
+chk('A5 el panel dice lo que hace (consultar sola, ventanas, ahora y guardar)',
+  html.indexOf('Que la app consulte sola') >= 0 &&
+  html.indexOf('Mostrar las ventanas del portal') >= 0 &&
+  html.indexOf('Consultar ahora') >= 0 &&
+  html.indexOf('Guardar') >= 0);
+
+chk('A6 el engranaje es un SVG (el header del modulo no usa Font Awesome)',
+  /id="autoSinRadicarGear"[\s\S]{0,400}<svg/.test(html));
+
+/* ── B · CSS ──────────────────────────────────────────────────────────────── */
+
+function bloqueCss(selector) {
+  const m = new RegExp(selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\{([\\s\\S]*?)\\n\\}').exec(css);
+  return m ? m[1] : '';
+}
+const autoCss = bloqueCss('.furat-auto');
+const abiertoCss = bloqueCss('.furat-auto--abierto');
+
+chk('B1 el panel es EMERGENTE: max-height 0 y opacidad 0',
+  /max-height:\s*0/.test(autoCss) && /opacity:\s*0/.test(autoCss), autoCss.slice(0, 60));
+
+chk('B2 abierto, el panel crece y se ve (max-height + opacidad 1)',
+  /max-height:\s*[1-9]/.test(abiertoCss) && /opacity:\s*1/.test(abiertoCss), abiertoCss.slice(0, 60));
+
+chk('B3 la transicion usa max-height y opacidad (no width)',
+  /transition:[^;]*max-height[^;]*opacity/.test(autoCss) &&
+  !/transition:[^;]*width/.test(autoCss));
+
+chk('B4 los estilos del panel usan los TOKENS del modulo (nada de colores sueltos)',
+  (function () {
+    const bloque = css.split('.furat-auto__cuerpo {')[1];
+    if (!bloque) return false;
+    const fin = bloque.indexOf('.furat-auto__acciones');
+    const parte = fin > 0 ? bloque.slice(0, fin) : bloque;
+    return !/#[0-9a-fA-F]{3,8}/.test(parte);
+  })());
+
+chk('B5 el interruptor (pista + boton) tiene su CSS',
+  /\.furat-auto__pista \{/.test(css) && /\.furat-auto__boton \{/.test(css) &&
+  /\.furat-auto__fila input:checked ~ \.furat-auto__pista/.test(css));
+
+/* ── C · EL CABLE ─────────────────────────────────────────────────────────── */
+
+chk('C1 el main registra el reloj del 3.2.1 (con su propio modulo)',
+  mainjs.indexOf("require('./main/furat-programador')") >= 0 &&
+  mainjs.indexOf('registrarProgramadorFurat(app, {') >= 0);
+
+chk('C2 el reloj del 3.2.1 consulta por la consulta de la ARL (no por el Excel)',
+  mainjs.indexOf('arlConsultarAccidentesSinRadicar') >= 0 &&
+  mainjs.indexOf('consultar: function (params) { return arlConsultarAccidentesSinRadicar(params); }') >= 0);
+
+chk('C3 el preload expone los canales PROPIOS del 3.2.1',
+  ['furatProgramacionEstado', 'furatProgramacionGuardar', 'furatProgramacionCorrer',
+    'furatProgramacionEmpresa', 'furatSinRadicarUltimo', 'onFuratProgramacion']
+    .every(function (a) { return preload.indexOf(a + ':') >= 0; }));
+
+chk('C4 los canales del preload son los del 3.2.1 (no los del 3.2.3)',
+  preload.indexOf("ipcRenderer.invoke('furat:programacion-estado')") >= 0 &&
+  preload.indexOf("ipcRenderer.invoke('furat:programacion-guardar'") >= 0 &&
+  preload.indexOf("ipcRenderer.invoke('furat:programacion-correr')") >= 0 &&
+  preload.indexOf("ipcRenderer.invoke('furat:sin-radicar-ultimo'") >= 0);
+
+chk('C5 la logica del modulo tiene los 5 casos nuevos',
+  ["case 'furat-programacion-estado':", "case 'furat-programacion-guardar':",
+    "case 'furat-programacion-correr':", "case 'furat-programacion-empresa':",
+    "case 'furat-sin-radicar-ultimo':"]
+    .every(function (c) { return logic.indexOf(c) >= 0; }));
+
+chk('C6 la logica llama a las APIs del preload (no al renderer)',
+  logic.indexOf('window.electronAPI.furatProgramacionEstado') >= 0 &&
+  logic.indexOf('window.electronAPI.furatProgramacionGuardar') >= 0 &&
+  logic.indexOf('window.electronAPI.furatProgramacionCorrer') >= 0 &&
+  logic.indexOf('window.electronAPI.furatSinRadicarUltimo') >= 0);
+
+chk('C7 el visor le habla al main por los canales del 3.2.1',
+  ["callParentAPI('furat-programacion-estado'", "callParentAPI('furat-programacion-guardar'",
+    "callParentAPI('furat-programacion-correr'", "callParentAPI('furat-programacion-empresa'",
+    "callParentAPI('furat-sin-radicar-ultimo'"]
+    .every(function (c) { return visor.indexOf(c) >= 0; }));
+
+/* ── D · EL PUENTE (la empresa con la que se esta trabajando) ────────────── */
+
+function bloqueBridge(nombre) {
+  const re = new RegExp('(async )?function ' + nombre + '\\([\\s\\S]*?\\n\\}');
+  const m = re.exec(bridge);
+  return m ? m[0] : '';
+}
+const elegir = bloqueBridge('_elegirContratoDeEmpresa');
+const consulta = bloqueBridge('consultarAccidentesSinRadicar');
+
+chk('D1 el contrato se elige PRIMERO en la pantalla que ya esta a la vista (sin navegar)',
+  elegir.indexOf('_seleccionarContrato') >= 0 &&
+  elegir.indexOf('_seleccionarContrato') < elegir.indexOf('_clicModulo') &&
+  elegir.indexOf('_seleccionarContrato') < elegir.indexOf('_abrirPantallaDeContratos') &&
+  (elegir.indexOf('loadURL(') < 0 ||
+   elegir.indexOf('loadURL(') > elegir.indexOf('_seleccionarContrato')));
+
+chk('D2 el cambio de contrato se CONFIRMA (no se da por hecho que el clic sirvio)',
+  bridge.indexOf('_esperarCambioDeContrato') >= 0 &&
+  bridge.indexOf('new-login-with-new-contract') >= 0 &&
+  elegir.indexOf('_esperarCambioDeContrato') >= 0);
+
+chk('D3 si el clic no lo agarra la SPA, se reintenta (no se sigue con la empresa anterior)',
+  /for \(let intento = 0; intento < 3; intento\+\+\)/.test(elegir) &&
+  elegir.indexOf('se reintenta') >= 0);
+
+chk('D4 el token sale de la COOKIE de la sesion (la de la ARL, no la de antes)',
+  (function () {
+    const b = bloqueBridge('_autorizacionDeLaPortal');
+    if (!b) return false;
+    const iCookie = b.indexOf('cookies.get(');
+    const iFallback = b.indexOf('if (_tokenPortal) return _tokenPortal;');
+    return iCookie >= 0 && iFallback >= 0 && iCookie < iFallback;
+  })());
+
+chk('D5 el id del contrato sale de la peticion de la EMPRESA (con su NIT)',
+  bridge.indexOf('identification=') >= 0 &&
+  bridge.indexOf('_contratoDeLaConsulta') >= 0 &&
+  consulta.indexOf('nitElegido') >= 0);
+
+chk('D6 la consulta usa la EMPRESA que se esta trabajando (params.empresa)',
+  consulta.indexOf('params.empresa') >= 0 &&
+  consulta.indexOf('_elegirContratoDeEmpresa(win, empresa') >= 0);
+
+chk('D7 si la sesion viva treria el contrato de otra, se reinicia y se entra de nuevo',
+  consulta.indexOf('_reiniciarSesionPortal') >= 0 &&
+  consulta.indexOf('se reinicia la sesion del portal') >= 0);
+
+chk('D8 los datos de otra empresa NO se muestran (EMPRESA_DISTINTA)',
+  bridge.indexOf('EMPRESA_DISTINTA') >= 0 &&
+  bridge.indexOf('_laEmpresaEsLaPedida') >= 0);
+
+chk('D9 el NIT de la empresa sale de la config (la prueba objetiva)',
+  bridge.indexOf('_nitDeLaEmpresa') >= 0 &&
+  bridge.indexOf('companyPaths') >= 0);
+
+chk('D10 la consulta y la descarga del Excel no pueden pisarse (ARL_OCUPADA)',
+  bridge.indexOf('ARL_OCUPADA') >= 0);
+
+/* ── E · EL RELOJ ─────────────────────────────────────────────────────────── */
+
+chk('E1 el reloj del 3.2.1 REUSA el del 3.2.3 (no hay una copia del reloj)',
+  prog.indexOf("require('./arl-programador')") >= 0 &&
+  prog.indexOf('crearProgramador({') >= 0);
+
+chk('E2 el reloj del 3.2.1 empieza APAGADO (el owner lo enciende)',
+  prog.indexOf('activaPorDefecto: false') >= 0);
+
+chk('E3 el reloj del 3.2.1 tiene su PROPIO archivo (no el del 3.2.3)',
+  prog.indexOf("'furat-programacion.json'") >= 0 &&
+  progArl.indexOf("'arl-programacion.json'") >= 0);
+
+chk('E4 el resultado de la consulta se guarda por empresa (el 3.2.1 lo muestra al abrirse)',
+  prog.indexOf("'furat-sin-radicados.json'") >= 0 &&
+  prog.indexOf('await guardarConsulta(empresa, d)') >= 0 &&
+  prog.indexOf('leerConsulta') >= 0);
+
+chk('E5 la empresa con la que se consulta la REGISTRA el 3.2.1 (el reloj no adivina)',
+  prog.indexOf('guardarEmpresa') >= 0 &&
+  prog.indexOf('SIN_EMPRESA') >= 0);
+
+chk('E6 los canales del reloj del 3.2.1 son PROPIOS (no los del 3.2.3)',
+  prog.indexOf("'furat:programacion'") >= 0 &&
+  prog.indexOf("'furat:sin-radicar-ultimo'") >= 0);
+
+chk('E7 el 3.2.3 NO se rompió: sigue con su archivo, su default y su mensaje',
+  progArl.indexOf("'arl-programacion.json'") >= 0 &&
+  progArl.indexOf('const etiquetaCorrida = op.etiquetaCorrida') >= 0 &&
+  progArl.indexOf('activaPorDefecto') >= 0);
+
+chk('E8 el reloj del 3.2.1 no prepara carpeta (no baja archivos: solo consulta)',
+  prog.indexOf('sinCarpeta: true') >= 0);
+
+/* ── F · EL MODULO REAL (jsdom) ───────────────────────────────────────────── */
+
+const HTML_MINIMO = [
+  '<div class="furat-app">',
+  '  <span id="sinRadicarHint">Sin consultar</span>',
+  '  <span id="sinRadicarRango"></span>',
+  '  <div id="sinRadicarEmpresa"></div>',
+  '  <div id="sinRadicarTabla"></div>',
+  '  <div id="sinRadicarPanel" hidden></div>',
+  '  <button id="consultarSinRadicarBtn" type="button"></button>',
+  '  <button id="consultarSinRadicarHeaderBtn" type="button"></button>',
+  '  <button id="autoSinRadicarGear" type="button" aria-expanded="false">',
+  '    <span id="autoSinRadicarProxima">Próxima: —</span>',
+  '  </button>',
+  '  <div id="autoSinRadicarPanel" hidden aria-hidden="true">',
+  '    <input type="checkbox" id="autoSinRadicarActiva">',
+  '    <input type="checkbox" id="autoSinRadicarVentana">',
+  '    <span id="autoSinRadicarResumen"></span>',
+  '    <span id="autoSinRadicarVentanaResumen"></span>',
+  '    <div id="autoSinRadicarDias">',
+  '      <button type="button" class="furat-auto__dia" data-dia="1" aria-pressed="false">L</button>',
+  '      <button type="button" class="furat-auto__dia" data-dia="5" aria-pressed="false">V</button>',
+  '    </div>',
+  '    <button type="button" id="autoSinRadicarHoraChip" aria-expanded="false">',
+  '      <span id="autoSinRadicarHoraTexto">09:00</span>',
+  '    </button>',
+  '    <div id="autoSinRadicarHoraMenu" role="listbox" hidden></div>',
+  '    <input type="time" id="autoSinRadicarHora" value="09:00">',
+  '    <p id="autoSinRadicarEstado"></p>',
+  '    <button type="button" id="autoSinRadicarAhora"></button>',
+  '    <button type="button" id="autoSinRadicarGuardar"></button>',
+  '  </div>',
+  '</div>'
+].join('\n');
+
+/** Saca del visor las funciones que el render necesita (PROMPT §7.2b). */
+function extraer(src, nombres) {
+  const partes = [];
+  for (let i = 0; i < nombres.length; i++) {
+    const re = new RegExp('(async )?function ' + nombres[i] + '\\([\\s\\S]*?\\n\\}');
+    const m = re.exec(src);
+    if (!m) throw new Error('no se encontro la funcion ' + nombres[i]);
+    partes.push(m[0]);
+  }
+  return partes.join('\n');
+}
+
+const FUNCIONES_VISOR = [
+  'setupAutoSinRadicar', 'alternarPanelAutoSinRadicar', 'construirMenuHoraAutoSinRadicar',
+  'alternarMenuHoraAutoSinRadicar', 'cerrarMenuHoraAutoSinRadicar', 'marcarHoraAutoSinRadicar',
+  'cargarAutoSinRadicar', 'pintarResumenAutoSinRadicar', 'pintarResumenVentanaAutoSinRadicar',
+  'pintarProximaAutoSinRadicar', 'textoProximaAutoSinRadicar', 'guardarAutoSinRadicar',
+  'consultarAhoraAutoSinRadicar', 'cargarUltimaAutoSinRadicar'
+];
+
+function montarVisor(estado) {
+  const { JSDOM } = require('jsdom');
+  const dom = new JSDOM(HTML_MINIMO, { runScripts: 'outside-only' });
+  const w = dom.window;
+  w.requestAnimationFrame = function (cb) { return setTimeout(cb, 0); };
+  w.cancelAnimationFrame = function (id) { clearTimeout(id); };
+  const llamadas = [];
+  w.callParentAPI = function (tipo, payload) {
+    llamadas.push({ tipo: tipo, payload: payload });
+    if (tipo === 'furat-programacion-estado') {
+      return Promise.resolve({ success: true, data: estado || {} });
+    }
+    if (tipo === 'furat-sin-radicar-ultimo') {
+      return Promise.resolve({ success: true, data: { empresa: 'Aseplus', ultima: null } });
+    }
+    return Promise.resolve({ success: true, data: {} });
+  };
+  w.getModuleParams = function () { return { companyName: 'Aseplus Caribe Sas' }; };
+  w.renderSinRadicar = function () { /* el render real no hace falta aqui */ };
+  w.eval(extraer(visor, FUNCIONES_VISOR));
+  w.setupAutoSinRadicar();
+  return { dom: dom, w: w, d: w.document, llamadas: llamadas };
+}
+
+(async function () {
+  /* F1 · el engranaje abre el panel (emergente) */
+  const v = montarVisor({ activa: true, dias: [1, 5], hora: '07:30', mostrarVentana: false, proxima: null });
+  await ticks(4);
+  // Lo que se pide AL ABRIRSE (antes de tocar nada).
+  const pedidasAlAbrir = v.llamadas.filter(function (c) { return c.tipo === 'furat-sin-radicar-ultimo'; }).length;
+  const panel = v.d.getElementById('autoSinRadicarPanel');
+  const gear = v.d.getElementById('autoSinRadicarGear');
+  gear.click();
+  await ticks(3);
+  chk('F1 el engranaje abre el panel (y lo marca como abierto)',
+    !panel.hidden && panel.classList.contains('furat-auto--abierto') &&
+    gear.getAttribute('aria-expanded') === 'true');
+
+  /* F2 · el estado del reloj se pinta */
+  chk('F2 el estado del reloj se pinta (el toggle, los dias y la hora)',
+    v.d.getElementById('autoSinRadicarActiva').checked === true &&
+    v.d.getElementById('autoSinRadicarHoraTexto').textContent === '07:30' &&
+    v.d.getElementById('autoSinRadicarHora').value === '07:30');
+
+  chk('F3 los dias marcados del reloj se pintan (lun y vie)',
+    v.d.querySelector('#autoSinRadicarDias .furat-auto__dia[data-dia="1"]').getAttribute('aria-pressed') === 'true' &&
+    v.d.querySelector('#autoSinRadicarDias .furat-auto__dia[data-dia="5"]').getAttribute('aria-pressed') === 'true');
+
+  chk('F4 el resumen dice que corre y cuando',
+    /lunes/.test(v.d.getElementById('autoSinRadicarResumen').textContent) &&
+    /07:30/.test(v.d.getElementById('autoSinRadicarResumen').textContent),
+    v.d.getElementById('autoSinRadicarResumen').textContent);
+
+  chk('F5 el resumen de las ventanas dice que estan apagadas',
+    /Apagada/.test(v.d.getElementById('autoSinRadicarVentanaResumen').textContent));
+
+  /* F6 · el menu de la hora tiene 96 casillas (cada cuarto de hora) */
+  v.w.alternarMenuHoraAutoSinRadicar();
+  await ticks(2);
+  const menu = v.d.getElementById('autoSinRadicarHoraMenu');
+  chk('F6 el menu de la hora se abre con 96 casillas (cada cuarto de hora)',
+    !menu.hidden && menu.querySelectorAll('.furat-auto__hora-opcion').length === 96,
+    menu.querySelectorAll('.furat-auto__hora-opcion').length + ' casillas');
+
+  /* F7 · elegir una hora la deja en el input (la verdad) y en el chip */
+  const op = menu.querySelector('.furat-auto__hora-opcion[data-hora="10:45"]');
+  op.click();
+  await ticks(2);
+  chk('F7 elegir una hora la deja en el input y en el chip',
+    v.d.getElementById('autoSinRadicarHora').value === '10:45' &&
+    v.d.getElementById('autoSinRadicarHoraTexto').textContent === '10:45' &&
+    menu.hidden === true);
+
+  /* F8 · un dia se marca y se desmarca */
+  const dia = v.d.querySelector('#autoSinRadicarDias .furat-auto__dia[data-dia="1"]');
+  dia.click();
+  chk('F8 un dia se puede desmarcar (el interruptor de los dias)',
+    dia.getAttribute('aria-pressed') === 'false');
+
+  /* F9 · "Guardar" le manda al main lo que el owner dejo */
+  v.d.getElementById('autoSinRadicarActiva').checked = true;
+  v.d.getElementById('autoSinRadicarVentana').checked = true;
+  await v.w.guardarAutoSinRadicar();
+  await ticks(4);
+  const guardado = v.llamadas.filter(function (c) { return c.tipo === 'furat-programacion-guardar'; })[0];
+  chk('F9 "Guardar" le manda al main la activacion, los dias, la hora y las ventanas',
+    !!guardado && guardado.payload.activa === true && guardado.payload.mostrarVentana === true &&
+    guardado.payload.hora === '10:45' && guardado.payload.dias.length === 1 &&
+    guardado.payload.dias[0] === 5,
+    guardado ? JSON.stringify(guardado.payload) : 'no se llamo');
+
+  /* F10 · "Consultar ahora" corre la consulta del reloj */
+  await v.w.consultarAhoraAutoSinRadicar();
+  await ticks(4);
+  chk('F10 "Consultar ahora" le pide al main la corrida',
+    v.llamadas.filter(function (c) { return c.tipo === 'furat-programacion-correr'; }).length === 1);
+
+  /* F11 · el 3.2.1 le dice al main con que empresa se esta trabajando */
+  chk('F11 el 3.2.1 registra la empresa con la que se esta trabajando',
+    v.llamadas.filter(function (c) { return c.tipo === 'furat-programacion-empresa'; }).length === 1 &&
+    v.llamadas.filter(function (c) { return c.tipo === 'furat-programacion-empresa'; })[0].payload.empresa === 'Aseplus Caribe Sas');
+
+  /* F12 · la ultima consulta guardada se pinta al abrirse */
+  chk('F12 el 3.2.1 pide la ultima consulta guardada al abrirse',
+    pedidasAlAbrir === 1, pedidasAlAbrir + ' al abrirse');
+
+  /* ── G · MORDIDAS ────────────────────────────────────────────────────────── */
+  /*
+   * Cada mutacion cambia UN archivo del codigo real y el test tiene que
+   * notarlo por DOS vias: el "testigo" (la linea que el check mira) cambia y
+   * el check que lo vigila deja de pasar. Si una mutacion no rompe nada,
+   * ese check no tiene dientes y hay que arreglarlo.
+   */
+  const FUENTES = {
+    visor: visor, preload: preload, logic: logic, mainjs: mainjs,
+    bridge: bridge, prog: prog, css: css
+  };
+  function bloqueEn(src, nombre) {
+    const re = new RegExp('(async )?function ' + nombre + '\\([\\s\\S]*?\\n\\}');
+    const m = re.exec(src);
+    return m ? m[0] : '';
+  }
+  function bloqueCssEn(src, selector) {
+    const m = new RegExp(selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\{([\\s\\S]*?)\\n\\}').exec(src);
+    return m ? m[1] : '';
+  }
+  function primero(src, a, b) {
+    const i = src.indexOf(a);
+    if (i < 0) return src;
+    return src.slice(0, i) + b + src.slice(i + a.length);
+  }
+  /* [descripcion, archivo, mutar, testigo, el testigo DEBE estar?, check que lo vigila] */
+  const MUT = [
+    ['el cable se rompe (el visor pide otro caso)', 'visor',
+      function (s) { return s.split("callParentAPI('furat-programacion-correr'").join("callParentAPI('furat-otra-cosa'"); },
+      "callParentAPI('furat-programacion-correr'", false,
+      function (s) { return s.indexOf("callParentAPI('furat-programacion-correr'") < 0; }],
+    ['el preload pierde un canal', 'preload',
+      function (s) { return s.split('furatProgramacionEstado:').join('furatOtraEstado:'); },
+      'furatProgramacionEstado:', false,
+      function (s) { return s.indexOf('furatProgramacionEstado:') < 0; }],
+    ['la logica pierde un caso', 'logic',
+      function (s) { return s.split("case 'furat-programacion-guardar':").join("case 'furat-otra-cosa':"); },
+      "case 'furat-programacion-guardar':", false,
+      function (s) { return s.indexOf("case 'furat-programacion-guardar':") < 0; }],
+    ['el main deja de registrar el reloj', 'mainjs',
+      function (s) { return s.split('registrarProgramadorFurat(app, {').join('registrarOtraCosa(app, {'); },
+      'registrarProgramadorFurat(app, {', false,
+      function (s) {
+        return !(s.indexOf("require('./main/furat-programador')") >= 0 &&
+          s.indexOf('registrarProgramadorFurat(app, {') >= 0);
+      }],
+    ['el puente deja de confirmar el cambio de contrato', 'bridge',
+      function (s) { return s.split('_esperarCambioDeContrato').join('_otraConfirmacion'); },
+      '_esperarCambioDeContrato', false,
+      function (s) {
+        const b = bloqueEn(s, '_elegirContratoDeEmpresa');
+        return !(s.indexOf('_esperarCambioDeContrato') >= 0 &&
+          s.indexOf('new-login-with-new-contract') >= 0 &&
+          b.indexOf('_esperarCambioDeContrato') >= 0);
+      }],
+    ['el puente vuelve a navegar antes de elegir el contrato', 'bridge',
+      function (s) {
+        return primero(s, 'r = await _seleccionarContrato(win, clave);',
+          'await win.loadURL(PANTALLA_CONTRATOS);\n    r = await _seleccionarContrato(win, clave);');
+      },
+      'loadURL(PANTALLA_CONTRATOS)', true,
+      function (s) {
+        const b = bloqueEn(s, '_elegirContratoDeEmpresa');
+        const iSel = b.indexOf('_seleccionarContrato');
+        const iLoad = b.indexOf('loadURL(');
+        return iSel >= 0 && iLoad >= 0 && iLoad <= iSel;
+      }],
+    ['el puente toma el token viejo (la cookie deja de ser la primera fuente)', 'bridge',
+      function (s) { return s.split('if (_tokenPortal) return _tokenPortal;').join('// quitado'); },
+      'if (_tokenPortal) return _tokenPortal;', false,
+      function (s) {
+        const b = bloqueEn(s, '_autorizacionDeLaPortal');
+        const iCookie = b.indexOf('cookies.get(');
+        const iFallback = b.indexOf('if (_tokenPortal) return _tokenPortal;');
+        return !(iCookie >= 0 && iFallback >= 0 && iCookie < iFallback);
+      }],
+    ['el reloj del 3.2.1 se enciende solo', 'prog',
+      function (s) { return s.split('activaPorDefecto: false').join('activaPorDefecto: true'); },
+      'activaPorDefecto: false', false,
+      function (s) { return s.indexOf('activaPorDefecto: false') < 0; }],
+    ['el reloj del 3.2.1 deja de guardar el resultado', 'prog',
+      function (s) { return s.split('await guardarConsulta(empresa, d)').join('// no se guarda'); },
+      'await guardarConsulta(empresa, d)', false,
+      function (s) { return s.indexOf('await guardarConsulta(empresa, d)') < 0; }],
+    ['el panel deja de ser emergente', 'css',
+      function (s) { return s.split('.furat-auto {').join('.furat-auto-alto {'); },
+      '.furat-auto {', false,
+      function (s) {
+        const bloque = bloqueCssEn(s, '.furat-auto');
+        return !(/max-height:\s*0/.test(bloque) && /opacity:\s*0/.test(bloque));
+      }]
+  ];
+  let mordidas = 0;
+  let detalle = [];
+  MUT.forEach(function (m) {
+    const original = FUENTES[m[1]];
+    const mutado = m[2](original);
+    if (mutado === original) { detalle.push(m[0] + ': la mutacion no cambio el codigo'); return; }
+    const testigo = mutado.indexOf(m[3]) >= 0;
+    if (testigo !== m[4]) {
+      detalle.push(m[0] + ': el testigo ' + (m[4] ? 'no aparece' : 'sigue en el codigo mutado'));
+      return;
+    }
+    if (!m[5](mutado)) { detalle.push(m[0] + ': el check NO lo ve'); return; }
+    mordidas++;
+    detalle.push('mordido: ' + m[0]);
+  });
+  chk('G1 las mutaciones del codigo real rompen los checks (' + mordidas + '/' + MUT.length + ')',
+    mordidas === MUT.length, detalle.join(' | '));
+
+  correr();
+})();

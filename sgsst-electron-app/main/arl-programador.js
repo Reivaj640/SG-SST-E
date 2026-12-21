@@ -75,8 +75,14 @@ function _normalizarHora(valor) {
  * La configuracion, SIEMPRE con la forma correcta. Un archivo a mano, una
  * version vieja o un valor roto no pueden romper el reloj.
  */
-function normalizarConfig(bruto) {
+function normalizarConfig(bruto, activaPorDefecto) {
   const base = (bruto && typeof bruto === 'object') ? bruto : {};
+  // 📦1253 — El valor por defecto de "activa" lo puede fijar el modulo que
+  // usa el reloj: el 3.2.1 empieza APAGADO (el owner lo enciende cuando
+  // quiere) y el 3.2.3 sigue como estaba.
+  const defectoActiva = (activaPorDefecto === undefined || activaPorDefecto === null)
+    ? DEFAULTS.activa
+    : !!activaPorDefecto;
   const diasCrudos = Array.isArray(base.dias) ? base.dias : DEFAULTS.dias;
   const dias = [];
   for (const d of diasCrudos) {
@@ -85,7 +91,7 @@ function normalizarConfig(bruto) {
   }
   dias.sort(function (a, b) { return a - b; });
   return {
-    activa: base.activa === undefined || base.activa === null ? DEFAULTS.activa : !!base.activa,
+    activa: base.activa === undefined || base.activa === null ? defectoActiva : !!base.activa,
     dias: dias,
     hora: _normalizarHora(base.hora === undefined || base.hora === null ? DEFAULTS.hora : base.hora),
     mostrarVentana: base.mostrarVentana === undefined || base.mostrarVentana === null
@@ -191,6 +197,16 @@ function esperaHastaLaProxima(config, desde) {
 function crearProgramador(opciones) {
   const op = opciones || {};
   const configPath = op.configPath || null;
+  // 📦1253 — El modulo que usa el reloj puede cambiar el valor por defecto
+  // de "activa" y como se llama la corrida en el log (el 3.2.1 consulta;
+  // el 3.2.3 descarga). Sin estas opciones, nada cambia.
+  const activaDefecto = (op.activaPorDefecto === undefined || op.activaPorDefecto === null)
+    ? DEFAULTS.activa
+    : !!op.activaPorDefecto;
+  const etiquetaCorrida = op.etiquetaCorrida || 'descarga';
+  const etiquetaCarpeta = op.etiquetaCarpeta || 'carpeta 3.2.3';
+  // 📦1253 · El 3.2.1 no baja archivos: no hay carpeta que preparar.
+  const sinCarpeta = !!op.sinCarpeta;
   const archivo = op.archivo || (configPath ? path.join(path.dirname(configPath), ARCHIVO) : null);
   const resolverCarpetaArl = op.resolverCarpetaArl || (async function () { return null; });
   const exportar = op.exportar || (async function () { return { success: false, error: { code: 'SIN_EXPORTADOR', message: 'No hay exportador.' } }; });
@@ -242,13 +258,13 @@ function crearProgramador(opciones) {
   const nitDeEmpresa = op.nitDeEmpresa || _nitDeEmpresa;
 
   async function leer() {
-    if (!archivo) return normalizarConfig(null);
+    if (!archivo) return normalizarConfig(null, activaDefecto);
     try {
       const crudo = await fsp.readFile(archivo, 'utf8');
-      return normalizarConfig(JSON.parse(crudo));
+      return normalizarConfig(JSON.parse(crudo), activaDefecto);
     } catch (e) {
       // Todavia no hay archivo: es el valor por defecto, no un error.
-      return normalizarConfig(null);
+      return normalizarConfig(null, activaDefecto);
     }
   }
 
@@ -256,7 +272,7 @@ function crearProgramador(opciones) {
     if (!archivo) return false;
     const tmp = archivo + '.tmp';
     try {
-      await fsp.writeFile(tmp, JSON.stringify(normalizarConfig(cfg), null, 2), 'utf8');
+      await fsp.writeFile(tmp, JSON.stringify(normalizarConfig(cfg, activaDefecto), null, 2), 'utf8');
       await fsp.rename(tmp, archivo);
       return true;
     } catch (e) {
@@ -272,7 +288,7 @@ function crearProgramador(opciones) {
    */
   async function correr(motivo) {
     if (corriendo) {
-      return { success: false, error: { code: 'YA_CORRE', message: 'Ya hay una descarga de la ARL en curso.' } };
+      return { success: false, error: { code: 'YA_CORRE', message: 'Ya hay una ' + etiquetaCorrida + ' de la ARL en curso.' } };
     }
     corriendo = true;
     try {
@@ -282,19 +298,23 @@ function crearProgramador(opciones) {
       for (const empresa of empresas) {
         let res;
         try {
-          const carpeta = await resolverCarpetaArl(empresa);
-          if (!carpeta) {
-            // 📦1246 — Sin carpeta 3.2.3 no hay donde dejar el Excel: la
-            // empresa se SALTA. No es una falla de la descarga (la corrida
-            // corre para las que si tienen carpeta).
-            log('  ' + empresa + ': saltada (sin carpeta 3.2.3)');
-            continue;
+          // 📦1253 · Sin carpeta no hay nada que preparar (el 3.2.1 no
+          // baja archivos: solo consulta). El 3.2.3 sigue igual.
+          if (!sinCarpeta) {
+            const carpeta = await resolverCarpetaArl(empresa);
+            if (!carpeta) {
+              // 📦1246 — Sin carpeta 3.2.3 no hay donde dejar el Excel: la
+              // empresa se SALTA. No es una falla de la descarga (la corrida
+              // corre para las que si tienen carpeta).
+              log('  ' + empresa + ': saltada (sin ' + etiquetaCarpeta + ')');
+              continue;
+            }
+            // La carpeta de destino se prepara ANTES de exportar: asi el
+            // archivo no se va al Descargas de Windows. 📦1247: se pasa la
+            // empresa dueña de la descarga para que el aviso al renderer
+            // diga de quién es y la vista abierta de otra empresa lo ignore.
+            preparar(carpeta, 'excel-accidentes-arl', empresa);
           }
-          // La carpeta de destino se prepara ANTES de exportar: asi el
-          // archivo no se va al Descargas de Windows. 📦1247: se pasa la
-          // empresa dueña de la descarga para que el aviso al renderer
-          // diga de quién es y la vista abierta de otra empresa lo ignore.
-          preparar(carpeta, 'excel-accidentes-arl', empresa);
           // 📦1246 · Se pasa el NIT de la empresa: el bridge lo compara con
           // el Nit del contrato del portal y NO descarga si no coinciden
           // (el archivo seria de otra empresa).
@@ -367,7 +387,7 @@ function crearProgramador(opciones) {
       cfg = await leer();
       if (debeCorrer(cfg, ahora())) {
         const d = ahora();
-        log('toca la descarga programada (' + DIAS[d.getDay()] + ' ' + cfg.hora + ')');
+        log('toca la ' + etiquetaCorrida + ' programada (' + DIAS[d.getDay()] + ' ' + cfg.hora + ')');
         await correr('programada');
       }
     } catch (e) {
@@ -431,7 +451,7 @@ function crearProgramador(opciones) {
         ? cfg.mostrarVentana
         : !!p.mostrarVentana,
       ultimaCorrida: cfg.ultimaCorrida
-    });
+    }, activaDefecto);
     await guardar(nuevo);
     // El reloj se rearma con la config nueva: el proximo despertar es el dia
     // y la hora que el owner acaba de dejar.

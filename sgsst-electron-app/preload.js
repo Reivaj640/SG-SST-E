@@ -342,6 +342,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // 📦 1231: la app navega al reporte, busca y exporta el Excel sola.
   // 📦1233: la empresa (para elegir el contrato del portal).
   arlExportar: (params) => ipcRenderer.invoke('arl:exportar', params || {}),
+  // 📦1252 — La consulta de accidentes de trabajo SIN RADICAR en la ARL (3.2.1).
+  arlAccidentesSinLegalizar: (params) => ipcRenderer.invoke('arl:accidentes-sin-legalizar', params || {}),
   onArlEstadoCambio: (callback) => {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on('arl:estado-cambio', listener);
@@ -361,6 +363,18 @@ contextBridge.exposeInMainWorld('electronAPI', {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on('arl:programacion-cambio', listener);
     return () => ipcRenderer.off('arl:programacion-cambio', listener);
+  },
+  // 📦1253 — La consulta automatica de los accidentes sin radicar (3.2.1).
+  // El reloj es propio: no toca los canales del 3.2.3.
+  furatProgramacionEstado: () => ipcRenderer.invoke('furat:programacion-estado'),
+  furatProgramacionGuardar: (payload) => ipcRenderer.invoke('furat:programacion-guardar', payload || {}),
+  furatProgramacionCorrer: () => ipcRenderer.invoke('furat:programacion-correr'),
+  furatProgramacionEmpresa: (empresa) => ipcRenderer.invoke('furat:programacion-empresa', { empresa: empresa || '' }),
+  furatSinRadicarUltimo: (empresa) => ipcRenderer.invoke('furat:sin-radicar-ultimo', { empresa: empresa || '' }),
+  onFuratProgramacion: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('furat:programacion-cambio', listener);
+    return () => ipcRenderer.off('furat:programacion-cambio', listener);
   },
 
   // --- Remisiones ---

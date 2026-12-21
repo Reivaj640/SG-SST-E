@@ -30,7 +30,7 @@ class ReportesAccidentesComponent {
 
         // Construir la URL con parámetros de la empresa y módulo
         // 📦773 — ?v= cache-bust: sin esto un rediseño no se ve hasta limpiar la caché
-        const viewerUrl = `./modules/gestion-salud/reportes-accidentes/reportes-accidentes-view.html?company=${encodeURIComponent(this.currentCompany)}&module=${encodeURIComponent(this.moduleName)}&submodule=${encodeURIComponent(this.submoduleName)}&v=FURAT-20261218-v8-arl-movida`;
+        const viewerUrl = `./modules/gestion-salud/reportes-accidentes/reportes-accidentes-view.html?company=${encodeURIComponent(this.currentCompany)}&module=${encodeURIComponent(this.moduleName)}&submodule=${encodeURIComponent(this.submoduleName)}&v=FURAT-20261221-v10-sin-radicados-programacion`;
         viewerFrame.src = viewerUrl;
 
         // Limpiar contenedor y agregar iframe
@@ -216,6 +216,41 @@ class ReportesAccidentesComponent {
                 // conectar vive ahora en el 3.2.3.
                 case 'arl-estado':
                     result = await window.electronAPI.arlEstado();
+                    break;
+
+                // 📦1252 — Los accidentes de trabajo SIN RADICAR que reporta
+                // la ARL: los consulta el main (con la sesion viva del portal).
+                case 'arl-accidentes-sin-legalizar':
+                    result = await window.electronAPI.arlAccidentesSinLegalizar({
+                        empresa: (payload && payload.empresa) || ''
+                    });
+                    break;
+
+                // 📦1253 — La consulta automatica de los accidentes sin radicar
+                // (el reloj del 3.2.1: su propia configuracion, su propio
+                // archivo y su propia consulta).
+                case 'furat-programacion-estado':
+                    result = await window.electronAPI.furatProgramacionEstado();
+                    break;
+
+                case 'furat-programacion-guardar':
+                    result = await window.electronAPI.furatProgramacionGuardar(payload || {});
+                    break;
+
+                case 'furat-programacion-correr':
+                    result = await window.electronAPI.furatProgramacionCorrer();
+                    break;
+
+                case 'furat-programacion-empresa':
+                    result = await window.electronAPI.furatProgramacionEmpresa(
+                        (payload && payload.empresa) || ''
+                    );
+                    break;
+
+                case 'furat-sin-radicar-ultimo':
+                    result = await window.electronAPI.furatSinRadicarUltimo(
+                        (payload && payload.empresa) || ''
+                    );
                     break;
 
 

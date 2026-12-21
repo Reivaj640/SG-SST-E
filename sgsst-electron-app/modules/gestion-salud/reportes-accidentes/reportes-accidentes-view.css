@@ -3342,157 +3342,332 @@ body {
     display: none;
 }
 
+
 /* ═══════════════════════════════════════════════════════════════
-   📦1172 — CONCILIACIÓN CON LA ARL (Colmena Seguros)
-   Tres listas y tres contadores. Todo con los tokens del módulo
-   (--furat-*): el dark mode sale solo, sin reglas duplicadas.
+   📦1252 — LOS ACCIDENTES SIN RADICAR (la consulta a la ARL)
+   El panel se ABRE debajo del boton (emergente): max-height 0 -> N
+   con la opacidad. Todo con los tokens del modulo: el dark mode
+   sale solo, sin reglas duplicadas.
    ═══════════════════════════════════════════════════════════════ */
-.furat-conc {
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
+/* 📦1252-fix — El boton del encabezado usa SVG inline (el header del modulo
+   no usa Font Awesome) y el icono se dibuja al tamano del resto del header. */
+.furat-header-actions .furat-btn svg {
+    width: 15px;
+    height: 15px;
 }
 
-/* 📦1172 — El atributo [hidden] no le gana al display:flex del modulo:
-   sin esta regla, el estado vacio se ve ENCIMA de los resultados. */
-.furat-conc [hidden] {
-    display: none !important;
-}
-
-.furat-conc__actions {
+.furat-card--sinradicar .furat-card__header h3 {
     display: flex;
     align-items: center;
-    gap: 0.625rem;
-    flex-wrap: wrap;
-    margin-bottom: 1rem;
-}
-
-.furat-conc__file {
-    font-size: 0.8125rem;
-    color: var(--furat-text-secondary);
-}
-
-.furat-conc__hint {
-    font-size: 0.75rem;
-    color: var(--furat-text-muted);
-    max-width: 560px;
-}
-
-.furat-conc__summary {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 0.75rem;
-    margin-bottom: 1rem;
-}
-
-.furat-conc__card {
-    background: var(--furat-bg-card);
-    border: 1px solid var(--furat-border);
-    border-radius: var(--furat-radius-md);
-    padding: 0.875rem 1rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-}
-
-.furat-conc__card--danger { border-left: 3px solid var(--furat-danger); }
-.furat-conc__card--warning { border-left: 3px solid var(--furat-warning); }
-.furat-conc__card--info { border-left: 3px solid var(--furat-info); }
-
-.furat-conc__card-title {
-    font-size: 0.6875rem;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--furat-text-secondary);
-}
-
-.furat-conc__card-value {
-    font: 800 1.75rem/1.1 var(--furat-font-display);
-    color: var(--furat-text-primary);
-}
-
-.furat-conc__card-sub {
-    font-size: 0.8125rem;
-    color: var(--furat-text-muted);
-}
-
-.furat-conc__lists {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-    gap: 0.875rem;
-}
-
-.furat-conc__list {
-    background: var(--furat-bg-card);
-    border: 1px solid var(--furat-border);
-    border-radius: var(--furat-radius-md);
-    overflow: hidden;
-}
-
-.furat-conc__list-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
     gap: 0.5rem;
-    padding: 0.75rem 0.875rem;
-    border-bottom: 1px solid var(--furat-border-light);
 }
-
-.furat-conc__list-title {
-    font-size: 0.875rem;
-    font-weight: 700;
-    color: var(--furat-text-primary);
+.furat-sinradicar__acciones {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
 }
-
-.furat-conc__list-count {
-    font-size: 0.75rem;
-    font-weight: 700;
+.furat-sinradicar__rango {
+    font-size: 12px;
+    color: var(--furat-text-muted);
+}
+.furat-sinradicar__panel {
+    max-height: 0;
+    opacity: 0;
+    overflow: hidden;
+    transition: max-height 0.28s ease, opacity 0.22s ease;
+}
+.furat-sinradicar__panel--abierto {
+    max-height: 460px;
+    opacity: 1;
+    overflow: auto;
+}
+.furat-sinradicar__empresa {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1.25rem;
+    margin: 0.9rem 0 0.6rem;
+    padding: 0.6rem 0.8rem;
+    background: var(--furat-primary-subtle);
+    border: 1px solid var(--furat-border);
+    border-radius: var(--furat-radius-sm);
+    font-size: 12px;
     color: var(--furat-text-secondary);
+}
+.furat-sinradicar__empresa b {
+    color: var(--furat-text-primary);
+    font-weight: 600;
+}
+.furat-sinradicar__tabla {
+    margin-top: 0.5rem;
+}
+.furat-sinradicar__tabla .furat-table th,
+.furat-sinradicar__tabla .furat-table td {
+    font-size: 12.5px;
+}
+.furat-sinradicar__vacio {
+    padding: 1.4rem 0.8rem;
+    text-align: center;
+    color: var(--furat-text-secondary);
+    font-size: 13px;
+    background: var(--furat-success-light);
+    border: 1px solid var(--furat-success);
+    border-radius: var(--furat-radius-sm);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   📦1253 — El panel de la CONSULTA AUTOMATICA (3.2.1).
+
+   Es la MISMA configuracion que la del 3.2.3 (prender la automatizacion,
+   mostrar las ventanas, los dias, la hora, "Consultar ahora" y "Guardar"),
+   con la paleta del 3.2.1 y en el estilo EMERGENTE del owner: la fila se
+   abre con max-height 0 -> N + opacidad 0 -> 1 (no hay una seccion
+   permanente arriba). Todo con tokens: el modo oscuro se recolorea solo.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+.furat-sinradicar__gear {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-left: auto;
+    padding: 6px 10px;
+    border: 1px solid var(--furat-border);
+    border-radius: var(--furat-radius-sm);
+    background: var(--furat-bg-card);
+    color: var(--furat-text-secondary);
+    font-family: var(--furat-font);
+    font-size: 12px;
+    cursor: pointer;
+    transition: var(--furat-transition);
+}
+.furat-sinradicar__gear:hover {
     background: var(--furat-bg-hover);
-    border-radius: 999px;
-    padding: 0.125rem 0.5rem;
+    color: var(--furat-primary);
+    border-color: var(--furat-primary-light);
+}
+.furat-sinradicar__gear:focus-visible {
+    outline: 2px solid var(--furat-primary);
+    outline-offset: 2px;
+}
+.furat-sinradicar__gear svg {
+    width: 15px;
+    height: 15px;
+}
+.furat-sinradicar__gear-hint {
+    color: var(--furat-text-muted);
+    white-space: nowrap;
+}
+.furat-sinradicar__gear[aria-expanded="true"] {
+    color: var(--furat-primary);
+    border-color: var(--furat-primary-light);
 }
 
-.furat-conc__list-body {
-    list-style: none;
-    margin: 0;
-    padding: 0.25rem 0;
-    max-height: 320px;
-    overflow-y: auto;
+.furat-auto {
+    max-height: 0;
+    opacity: 0;
+    overflow: hidden;
+    transition: max-height 0.28s ease, opacity 0.22s ease;
 }
-
-.furat-conc__item {
+.furat-auto--abierto {
+    max-height: 620px;
+    opacity: 1;
+    overflow: visible;
+}
+.furat-auto__cuerpo {
+    margin-top: 0.85rem;
+    padding: 1rem 1.1rem;
     display: flex;
     flex-direction: column;
-    gap: 0.125rem;
-    padding: 0.5rem 0.875rem;
-    border-bottom: 1px solid var(--furat-border-light);
+    gap: 0.9rem;
+    border: 1px solid var(--furat-border);
+    border-radius: var(--furat-radius-md);
+    background: var(--furat-bg-card);
+    box-shadow: var(--furat-shadow-sm);
 }
 
-.furat-conc__item:last-child { border-bottom: none; }
+.furat-auto__fila {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.7rem;
+    cursor: pointer;
+}
+.furat-auto__fila input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+}
+.furat-auto__pista {
+    position: relative;
+    flex: 0 0 auto;
+    width: 38px;
+    height: 22px;
+    margin-top: 2px;
+    border-radius: 999px;
+    background: var(--furat-border);
+    transition: var(--furat-transition);
+}
+.furat-auto__boton {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--furat-bg-card);
+    box-shadow: var(--furat-shadow-sm);
+    transition: var(--furat-transition);
+}
+.furat-auto__fila input:checked ~ .furat-auto__pista {
+    background: var(--furat-primary);
+}
+.furat-auto__fila input:checked ~ .furat-auto__pista .furat-auto__boton {
+    left: 19px;
+}
+.furat-auto__fila input:focus-visible ~ .furat-auto__pista {
+    outline: 2px solid var(--furat-primary);
+    outline-offset: 2px;
+}
+.furat-auto__texto {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.furat-auto__texto strong {
+    font-family: var(--furat-font-display);
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--furat-text-primary);
+}
+.furat-auto__texto small {
+    font-size: 12px;
+    color: var(--furat-text-muted);
+}
 
-.furat-conc__radicado {
+.furat-auto__campos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.25rem;
+    align-items: flex-start;
+}
+.furat-auto__campo {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+.furat-auto__etiqueta {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--furat-text-muted);
+}
+.furat-auto__dias {
+    display: flex;
+    gap: 4px;
+}
+.furat-auto__dia {
+    width: 28px;
+    height: 28px;
+    border: 1px solid var(--furat-border);
+    border-radius: 50%;
+    background: var(--furat-bg-card);
+    color: var(--furat-text-secondary);
     font-family: var(--furat-font);
-    font-size: 0.8125rem;
-    font-weight: 700;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--furat-transition);
+}
+.furat-auto__dia:hover {
+    background: var(--furat-bg-hover);
     color: var(--furat-primary);
 }
-
-.furat-conc__detalle {
-    font-size: 0.8125rem;
-    color: var(--furat-text-secondary);
+.furat-auto__dia[aria-pressed="true"] {
+    background: var(--furat-primary);
+    border-color: var(--furat-primary);
+    color: var(--furat-bg-card);
 }
 
-.furat-conc__empty {
-    padding: 1rem 0.875rem;
-    font-size: 0.8125rem;
+.furat-auto__hora {
+    position: relative;
+}
+.furat-auto__hora-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 6px 10px;
+    border: 1px solid var(--furat-border);
+    border-radius: var(--furat-radius-sm);
+    background: var(--furat-bg-card);
+    color: var(--furat-text-primary);
+    font-family: var(--furat-font);
+    font-size: 13px;
+    cursor: pointer;
+    transition: var(--furat-transition);
+}
+.furat-auto__hora-chip:hover {
+    background: var(--furat-bg-hover);
+}
+.furat-auto__hora-chip:focus-visible {
+    outline: 2px solid var(--furat-primary);
+    outline-offset: 2px;
+}
+.furat-auto__hora-chip svg {
+    width: 14px;
+    height: 14px;
+}
+.furat-auto__chevron {
     color: var(--furat-text-muted);
 }
-
-.furat-conc__avisos { margin-top: 1rem; }
-
-.furat-conc__aviso {
-    font-size: 0.8125rem;
+.furat-auto__hora-menu {
+    position: absolute;
+    z-index: 30;
+    top: calc(100% + 6px);
+    left: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(54px, 1fr));
+    gap: 4px;
+    max-height: 220px;
+    overflow-y: auto;
+    padding: 8px;
+    background: var(--furat-bg-card);
+    border: 1px solid var(--furat-border);
+    border-radius: var(--furat-radius-md);
+    box-shadow: var(--furat-shadow-lg);
+}
+.furat-auto__hora-menu[hidden] {
+    display: none;
+}
+.furat-auto__hora-opcion {
+    padding: 5px 6px;
+    border: 1px solid var(--furat-border-light);
+    border-radius: 6px;
+    background: var(--furat-bg-card);
     color: var(--furat-text-secondary);
-    margin: 0 0 0.25rem;
+    font-family: var(--furat-font);
+    font-size: 12px;
+    cursor: pointer;
+    transition: var(--furat-transition);
+}
+.furat-auto__hora-opcion:hover {
+    background: var(--furat-bg-hover);
+    color: var(--furat-primary);
+}
+.furat-auto__hora-opcion[aria-selected="true"] {
+    background: var(--furat-primary);
+    border-color: var(--furat-primary);
+    color: var(--furat-bg-card);
+}
+
+.furat-auto__estado {
+    margin: 0;
+    font-size: 12px;
+    color: var(--furat-text-muted);
+}
+.furat-auto__acciones {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
 }

@@ -6,7 +6,7 @@
     <title>FURAT - Gestión de Reportes de Accidentes</title>
   <link rel="stylesheet" href="../../../assets/css/google-fonts.css">
     <link rel="stylesheet" href="../../../assets/css/font-awesome.min.css">
-    <link rel="stylesheet" href="reportes-accidentes-view.css?v=FURAT-20261218-v8-arl-movida">
+    <link rel="stylesheet" href="reportes-accidentes-view.css?v=FURAT-20261221-v10-sin-radicados-programacion">
 </head>
 <body>
     <div class="furat-app">
@@ -37,6 +37,16 @@
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01M12 6h.01M16 6h.01M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01"/></svg>
                         <span id="header-company-text">—</span>
                     </span>
+                    <!-- 📦1252 — El botón del encabezado: consulta en la ARL los
+                         accidentes de trabajo SIN RADICAR (los que la empresa
+                         todavía no ha legalizado). La consulta la hace el main
+                         con la sesión de la ARL; los datos se pintan en la
+                         tarjeta del Resumen. -->
+                    <button class="furat-btn furat-btn--secondary" id="consultarSinRadicarHeaderBtn" type="button"
+                            title="Consultar en la ARL los accidentes de trabajo sin radicar">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 11v4"/><path d="M12 18h.01"/></svg>
+                        <span>Sin radicar</span>
+                    </button>
                     <button class="furat-back-btn" id="backBtn" type="button" title="Volver al módulo">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
                         <span>Volver</span>
@@ -51,14 +61,6 @@
                 <button class="em-tab" data-view="library" role="tab">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 14l1.45-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.55 6a2 2 0 0 1-1.94 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.93a2 2 0 0 1 1.66.9l.82 1.2a2 2 0 0 0 1.66.9H18a2 2 0 0 1 2 2v2"/></svg>
                     <span>Biblioteca</span>
-                </button>
-                <!-- 📦1172 — Conciliación con la ARL. El 3.2.1 guarda los FURAT
-                     que la empresa radicó; esta vista los cruza contra el
-                     reporte de Colmena (Oficina Virtual) para ver si existen
-                     de verdad en la ARL. -->
-                <button class="em-tab" data-view="conciliation" role="tab">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M5 8l7-5 7 5"/><path d="M5 16l7 5 7-5"/></svg>
-                    <span>Conciliación</span>
                 </button>
             </nav>
         </header>
@@ -152,6 +154,101 @@
                 <div class="furat-dashboard">
 
                     <div class="furat-dashboard__sections">
+                        <!-- 📦1252 — Los accidentes de trabajo SIN RADICAR que
+                             reporta la ARL (los que la empresa todavía no ha
+                             legalizado). El main consulta el portal con la
+                             sesión viva y los datos se pintan acá: NADA se
+                             inventa. -->
+                        <div class="furat-dashboard__section furat-dashboard__section--wide">
+                            <div class="furat-card furat-card--sinradicar">
+                                <div class="furat-card__header">
+                                    <h3><i class="fas fa-user-injured"></i> Accidentes sin radicar en la ARL</h3>
+                                    <span class="furat-card__hint" id="sinRadicarHint">Sin consultar</span>
+                                </div>
+                                <div class="furat-card__body">
+                                    <div class="furat-sinradicar__acciones">
+                                        <button type="button" class="furat-btn furat-btn--secondary" id="consultarSinRadicarBtn">
+                                            <i class="fas fa-magnifying-glass" aria-hidden="true"></i>
+                                            <span>Consultar en la ARL</span>
+                                        </button>
+                                        <span class="furat-sinradicar__rango" id="sinRadicarRango"></span>
+                                                                            <!-- 📦1253 — El engranaje: la configuración de la
+                                                                                 consulta automática. Es la MISMA que la del
+                                                                                 3.2.3 (prender, ventanas, días, hora, ahora y
+                                                                                 guardar) y se abre como una fila EMERGENTE
+                                                                                 (max-height + opacidad), no como una sección
+                                                                                 permanente. -->
+                                                                            <button type="button" class="furat-sinradicar__gear" id="autoSinRadicarGear"
+                                                                                    title="Configurar la consulta automática de los accidentes sin radicar"
+                                                                                    aria-expanded="false" aria-controls="autoSinRadicarPanel">
+                                                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                                                                                <span class="furat-sinradicar__gear-hint" id="autoSinRadicarProxima">Próxima: —</span>
+                                                                            </button>
+                                    </div>
+                                                                                                            <div class="furat-auto" id="autoSinRadicarPanel" hidden aria-hidden="true">
+                                                                            <div class="furat-auto__cuerpo">
+                                                                                <label class="furat-auto__fila" id="autoSinRadicarFilaActiva">
+                                                                                    <input type="checkbox" id="autoSinRadicarActiva">
+                                                                                    <span class="furat-auto__pista"><span class="furat-auto__boton"></span></span>
+                                                                                    <span class="furat-auto__texto">
+                                                                                        <strong>Que la app consulte sola</strong>
+                                                                                        <small id="autoSinRadicarResumen">Sin que tengas que consultar a mano.</small>
+                                                                                    </span>
+                                                                                </label>
+
+                                                                                <label class="furat-auto__fila" id="autoSinRadicarFilaVentana">
+                                                                                    <input type="checkbox" id="autoSinRadicarVentana">
+                                                                                    <span class="furat-auto__pista"><span class="furat-auto__boton"></span></span>
+                                                                                    <span class="furat-auto__texto">
+                                                                                        <strong>Mostrar las ventanas del portal</strong>
+                                                                                        <small id="autoSinRadicarVentanaResumen">Apagada: la consulta corre igual, sin abrir ventanas.</small>
+                                                                                    </span>
+                                                                                </label>
+
+                                                                                <div class="furat-auto__campos">
+                                                                                    <div class="furat-auto__campo">
+                                                                                        <span class="furat-auto__etiqueta">Días</span>
+                                                                                        <div class="furat-auto__dias" id="autoSinRadicarDias">
+                                                                                            <button type="button" class="furat-auto__dia" data-dia="1" title="Lunes" aria-pressed="false">L</button>
+                                                                                            <button type="button" class="furat-auto__dia" data-dia="2" title="Martes" aria-pressed="false">M</button>
+                                                                                            <button type="button" class="furat-auto__dia" data-dia="3" title="Miércoles" aria-pressed="false">X</button>
+                                                                                            <button type="button" class="furat-auto__dia" data-dia="4" title="Jueves" aria-pressed="false">J</button>
+                                                                                            <button type="button" class="furat-auto__dia" data-dia="5" title="Viernes" aria-pressed="false">V</button>
+                                                                                            <button type="button" class="furat-auto__dia" data-dia="6" title="Sábado" aria-pressed="false">S</button>
+                                                                                            <button type="button" class="furat-auto__dia" data-dia="0" title="Domingo" aria-pressed="false">D</button>
+                                                                                        </div>
+                                                                                    </div>
+                                                                                    <div class="furat-auto__campo furat-auto__campo--hora" id="autoSinRadicarCampoHora">
+                                                                                        <label class="furat-auto__etiqueta" for="autoSinRadicarHoraChip">Hora</label>
+                                                                                        <div class="furat-auto__hora" id="autoSinRadicarHoraDd">
+                                                                                            <button type="button" class="furat-auto__hora-chip" id="autoSinRadicarHoraChip" aria-haspopup="listbox" aria-expanded="false" aria-controls="autoSinRadicarHoraMenu" title="Cambiar la hora de la consulta automática">
+                                                                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+                                                                                                <span id="autoSinRadicarHoraTexto">09:00</span>
+                                                                                                <svg class="furat-auto__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                                                                                            </button>
+                                                                                            <div class="furat-auto__hora-menu" id="autoSinRadicarHoraMenu" role="listbox" aria-label="Elegir la hora de la consulta" hidden></div>
+                                                                                        </div>
+                                                                                        <!-- El valor de verdad sigue en este input (oculto): el
+                                                                                             guardado, el resumen y el reloj no cambian. -->
+                                                                                        <input type="time" id="autoSinRadicarHora" value="09:00" class="furat-auto__hora-nativo" hidden>
+                                                                                    </div>
+                                                                                </div>
+
+                                                                                <p class="furat-auto__estado" id="autoSinRadicarEstado">Todavía no corrió sola.</p>
+
+                                                                                <div class="furat-auto__acciones">
+                                                                                    <button type="button" class="furat-btn" id="autoSinRadicarAhora">Consultar ahora</button>
+                                                                                    <button type="button" class="furat-btn furat-btn--primary" id="autoSinRadicarGuardar">Guardar</button>
+                                                                                </div>
+                                                                            </div>
+                                                                        </div>
+                                    <div class="furat-sinradicar__panel" id="sinRadicarPanel" hidden>
+                                        <div class="furat-sinradicar__empresa" id="sinRadicarEmpresa"></div>
+                                        <div class="furat-sinradicar__tabla" id="sinRadicarTabla"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                         <div class="furat-dashboard__section furat-dashboard__section--wide">
                             <div class="furat-card">
                                 <div class="furat-card__header">
@@ -352,50 +449,6 @@
                 </div>
             </section>
 
-            <!-- 📦1172 — CONCILIACIÓN CON LA ARL (Colmena Seguros).
-                 Tres preguntas, una por lista:
-                   1 · ¿Qué FURAT de la carpeta NO está en la ARL?
-                   2 · ¿Qué caso tiene la ARL y acá no hay PDF?
-                   3 · ¿Está el mismo caso con datos distintos?
-                 La llave de cruce es el NÚMERO DE RADICADO (la primera línea
-                 del PDF contra la columna de radicado del Excel de Colmena).
-                 Leer NO es guardar: la conciliación no escribe en la base. -->
-            <section class="furat-view" id="viewConciliation">
-                <div class="furat-conc">
-                    <div class="furat-card">
-                        <div class="furat-card__header">
-                            <h3><i class="fas fa-scale-balanced"></i> Conciliación con la ARL</h3>
-                            <span class="furat-card__hint" id="concHint">Sin archivo de Colmena</span>
-                        </div>
-                        <div class="furat-card__body">
-                            <div class="furat-conc__actions">
-                                <button type="button" class="furat-btn furat-btn--secondary" id="pickColmenaExcelBtn">
-                                    <i class="fas fa-file-excel" aria-hidden="true"></i>
-                                    <span>Importar Excel de Colmena</span>
-                                </button>
-                                <button type="button" class="furat-btn furat-btn--secondary" id="reloadConciliationBtn" hidden>
-                                    <i class="fas fa-rotate" aria-hidden="true"></i>
-                                    <span>Volver a conciliar</span>
-                                </button>
-                                <span class="furat-conc__file" id="concFileName"></span>
-                            </div>
-
-                            <div class="furat-empty-state" id="concEmpty">
-                                <i class="fas fa-file-excel" aria-hidden="true"></i>
-                                <p>Elegí el Excel que exportaste de la Oficina Virtual de Colmena</p>
-                                <p class="furat-conc__hint">Reportes → Accidentalidad - Enfermedad Laboral → Eventos Accidente y Enfermedad Laboral por Empresa → Exportar Reporte</p>
-                            </div>
-
-                            <div class="furat-conc__results" id="concResults" hidden>
-                                <div class="furat-conc__summary" id="concSummary"></div>
-                                <div class="furat-conc__lists" id="concLists"></div>
-                            </div>
-
-                            <div class="furat-conc__avisos" id="concAvisos"></div>
-                        </div>
-                    </div>
-                </div>
-            </section>
 
             <!-- VIEWER (📦658: tab eliminado — el preview ahora se hace en modal) -->
             </div>
@@ -745,7 +798,7 @@
     <!-- 📦676 — Sistema de notificaciones moderno unificado (KAIRToast).
          Se autoinstancia en window.KAIRToast. Mismo sistema que el resto de la app. -->
     <script src="../../../assets/js/kair-toast.js?v=TOAST-20260930-realm-fix"></script>
-    <script src="reportes-accidentes-viewer.js?v=FURAT-20261218-v8-arl-movida"></script>
+    <script src="reportes-accidentes-viewer.js?v=FURAT-20261221-v10-sin-radicados-programacion"></script>
     <!-- 📦608-fix15 — File-viewer bundle (IIFE web-full) + helper genérico -->
     <script src="../../../renderer/file-viewer-assets/flyfish-file-viewer-web-full.iife.js"></script>
     <script src="../../../shared/file-viewer.js"></script>
