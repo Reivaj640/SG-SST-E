@@ -222,6 +222,14 @@ function crearProgramador(opciones) {
   // una corrida automatica (aunque la vista del 3.2.3 este cerrada). El
   // cable lo inyecta main.js con el almacen de la ultima descarga.
   const guardarResultadoEmpresa = op.guardarResultadoEmpresa || null;
+  // 📦1256 · Un reloj que no tiene con quien trabajar NO puede dar la corrida
+  // por buena (0 empresas, 0 OK): lo dice y no deja una "ultima corrida"
+  // exitosa. El 3.2.3 no cambia: sin esta opcion, el reloj sigue igual.
+  const sinEmpresasEsError = !!op.sinEmpresasEsError;
+  const errorSinEmpresas = op.errorSinEmpresas || {
+    code: 'SIN_EMPRESA',
+    message: 'No hay empresa con la que trabajar.'
+  };
 
   let reloj = null;
   let arrancado = false;
@@ -290,14 +298,41 @@ function crearProgramador(opciones) {
    * La corrida: una empresa por vez. Si una falla, las otras siguen (un
    * contrato que no esta en el portal no puede tumbar la corrida de las demas).
    */
-  async function correr(motivo) {
+  // 📦1256 · Con `empresas` se corre SOLO para esas (el "Consultar ahora"
+  // del 3.2.1 manda la empresa con la que se esta trabajando). Sin el
+  // segundo argumento, el reloj usa las suyas (el 3.2.3 no cambia).
+  async function correr(motivo, empresasPedidas) {
     if (corriendo) {
       return { success: false, error: { code: 'YA_CORRE', message: 'Ya hay una ' + etiquetaCorrida + ' de la ARL en curso.' } };
     }
     corriendo = true;
     try {
       const cfg = await leer();
-      const empresas = await leerEmpresas();
+      const empresas = (Array.isArray(empresasPedidas) && empresasPedidas.length)
+        ? empresasPedidas.map(function (e) { return String(e || ''); }).filter(Boolean)
+        : await leerEmpresas();
+      // 📦1256 · Sin empresas no hay corrida: se avisa y NO se deja una
+      // "ultima corrida" exitosa con 0 empresas.
+      if (sinEmpresasEsError && (!empresas || !empresas.length)) {
+        const aviso = {
+          code: errorSinEmpresas.code || 'SIN_EMPRESA',
+          message: errorSinEmpresas.message || 'No hay empresa con la que trabajar.'
+        };
+        log('no hay empresa con la que trabajar: la ' + etiquetaCorrida + ' no corre');
+        const corrida = {
+          fecha: claveDia(ahora()),
+          hora: horaCorta(ahora()),
+          motivo: motivo || 'programada',
+          empresas: 0,
+          ok: 0,
+          resultados: [],
+          error: aviso
+        };
+        cfg.ultimaCorrida = corrida;
+        await guardar(cfg);
+        notificar(corrida);
+        return { success: false, error: aviso, data: corrida };
+      }
       const resultados = [];
       for (const empresa of empresas) {
         let res;

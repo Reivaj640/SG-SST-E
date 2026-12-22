@@ -3293,6 +3293,14 @@ function _consultarSinRadicarPorApi(url, autorizacion) {
             if (res.statusCode !== 200) {
               const cuerpo = buf.toString('utf8').slice(0, 300);
               _log('la API respondio HTTP ' + res.statusCode + ': ' + cuerpo, 'WARN');
+              // 📦1256 · La ARL responde 404 con "No se encontraron accidentes sin
+              // legalizar" cuando NO hay nada que radicar (medido el 22-dic-2026 con
+              // Temposum): eso no es un fallo, es el resultado vacio. El 401/403 sigue
+              // siendo sesion caducada.
+              if (res.statusCode === 404 && /No se encontraron accidentes sin legalizar/i.test(cuerpo)) {
+                resolve({ ok: true, datos: {}, sinResultados: true });
+                return;
+              }
               resolve({ ok: false, motivo: 'la API respondio HTTP ' + res.statusCode + ' (' + buf.length + ' bytes)' });
               return;
             }
@@ -3487,7 +3495,76 @@ function _laEmpresaEsLaPedida(empresa, nitApp, nitApi, razonApi) {
  * 📦1252 · 📦1253 · La consulta completa: la sesion, el CONTRATO de la
  * empresa con la que se esta trabajando, la pagina, el token y la API.
  */
-async function consultarAccidentesSinRadicar(params) {
+// ─── 📦1256 · El avance REAL de la consulta de los accidentes sin radicar ──
+// El 3.2.1 muestra 4 fases (Sesión, Contrato, Consulta, Resultado) SOLO
+// cuando la consulta es de la empresa que está mirando. Va por un canal
+// PROPIO (`furat:progreso`) con la MISMA forma que el del 3.2.3: si fuera por
+// `arl:progreso`, la vista del 3.2.3 pintaría la consulta del 3.2.1 como si
+// fuera una descarga del Excel.
+let _progresoFuratCorrida = 0;
+let _progresoFuratFase = 1;
+let _progresoFuratEmpresa = null;
+
+function _progresoFuratBroadcast(payload) {
+  try {
+    const ventanas = BrowserWindow.getAllWindows() || [];
+    ventanas.forEach(function (win) {
+      if (!win) return;
+      try {
+        if (typeof win.isDestroyed === 'function' && win.isDestroyed()) return;
+        if (win.webContents && typeof win.webContents.send === 'function') {
+          win.webContents.send('furat:progreso', payload);
+        }
+      } catch (e) { /* una ventana que no escucha no corta el aviso */ }
+    });
+  } catch (e) { /* sin ventanas */ }
+}
+
+/** Arranca una consulta: la vista reinicia sus 4 fases si es de SU empresa. */
+function _progresoFuratIniciar(empresa, origen) {
+  _progresoFuratEmpresa = empresa || null;
+  _progresoFuratCorrida++;
+  _progresoFuratFase = 1;
+  _progresoFuratBroadcast({
+    tipo: 'inicio',
+    empresa: _progresoFuratEmpresa,
+    origen: origen || 'manual',
+    corrida: _progresoFuratCorrida,
+    fecha: new Date().toISOString()
+  });
+}
+
+/** Un hito de la consulta: fase 1..4, estado running|done|error, % y mensaje. */
+function _progresoFurat(fase, estado, pct, mensaje, nivel) {
+  const f = Number(fase) || _progresoFuratFase || 1;
+  if (estado === 'running' || estado === 'done' || estado === 'error') _progresoFuratFase = f;
+  _progresoFuratBroadcast({
+    tipo: 'fase',
+    empresa: _progresoFuratEmpresa,
+    corrida: _progresoFuratCorrida,
+    fase: f,
+    estado: estado || 'running',
+    pct: (typeof pct === 'number' && isFinite(pct)) ? Math.max(0, Math.min(100, Math.round(pct))) : null,
+    mensaje: String(mensaje || ''),
+    nivel: nivel || 'info',
+    fecha: new Date().toISOString()
+  });
+}
+
+/** La consulta de esta empresa terminó (bien o mal): la vista lo sabe. */
+function _progresoFuratFin(ok, error) {
+  _progresoFuratBroadcast({
+    tipo: 'fin',
+    empresa: _progresoFuratEmpresa,
+    corrida: _progresoFuratCorrida,
+    ok: !!ok,
+    error: error ? String(error) : '',
+    fecha: new Date().toISOString()
+  });
+  _progresoFuratEmpresa = null;
+}
+
+async function _consultarAccidentesSinRadicarInterno(params) {
   params = params || {};
   const hoy = new Date();
   const anio = hoy.getFullYear();
@@ -3540,11 +3617,12 @@ async function consultarAccidentesSinRadicar(params) {
         };
       }
       _log('no hay sesion: se entra con las credenciales guardadas de este equipo', 'INFO');
+      _progresoFurat(1, 'running', 6, 'Ingresando con las credenciales guardadas de este equipo…');
       const ingreso = await conectar({
         usuario: cred.usuario,
         clave: cred.clave,
         silencioso: true,
-        mostrarVentana: false
+        mostrarVentana: !!params.mostrarVentana
       });
       if (!ingreso.success) return ingreso;
       if (ingreso.data && ingreso.data.estado === 'manual') {
@@ -3560,6 +3638,7 @@ async function consultarAccidentesSinRadicar(params) {
 
     // 2) La ventana del portal (silenciosa: solo se ve si la ARL lo pide,
     //    o si el owner pidio ver las ventanas).
+    _progresoFurat(1, 'done', 25, 'Sesión de la ARL lista', 'ok');
     let win = _obtenerVentana(!!params.silencioso, !!params.mostrarVentana);
     if (win.isDestroyed()) {
       return { success: false, error: { code: 'VENTANA_CERRADA', message: 'La ventana del portal no esta abierta.' } };
@@ -3570,6 +3649,11 @@ async function consultarAccidentesSinRadicar(params) {
     //    21-dic-2026: Tempoactiva en vez de Aseplus).
     let eleccion = { ok: true };
     let nitElegido = '';
+    if (empresa) {
+      _progresoFurat(2, 'running', 30, 'Eligiendo el contrato de ' + empresa + '…');
+    } else {
+      _progresoFurat(2, 'done', 50, 'Sin empresa: se usa el contrato de la sesión', 'warn');
+    }
     if (empresa) {
       eleccion = await _elegirContratoDeEmpresa(win, empresa);
       if (!eleccion.ok) {
@@ -3621,10 +3705,13 @@ async function consultarAccidentesSinRadicar(params) {
         };
       }
       nitElegido = String(eleccion.nit || '');
+    _progresoFurat(2, 'done', 50, 'Contrato de ' + empresa + ' elegido' +
+      (nitElegido ? ' (NIT ' + nitElegido + ')' : ''), 'ok');
     }
 
     // 4) La pagina de "accidentes sin legalizar": de ahi salen el token y el
     //    contrato con el que consulta la ARL.
+    _progresoFurat(3, 'running', 58, 'Abriendo la página de accidentes sin legalizar…');
     _log('abriendo la pagina de accidentes sin legalizar de la ARL', 'INFO');
     // 📦1253 · Las peticiones de la pagina que se acaba de abrir.
     const desdePagina = _apiReciente.length;
@@ -3668,6 +3755,7 @@ async function consultarAccidentesSinRadicar(params) {
       '&typeSearchAccidentsUnfiled=' + TIPO_BUSQUEDA_RADICACION +
       '&consecutiveContract=' + contrato;
     const url = API_SIN_LEGALIZAR + '?' + qs;
+    _progresoFurat(3, 'running', 74, 'Consultando la ARL…');
     _log('API: GET accidentes sin legalizar (contrato ' + contrato + ')', 'INFO');
     const res = await _consultarSinRadicarPorApi(url, autorizacion);
     if (!res.ok) {
@@ -3686,8 +3774,18 @@ async function consultarAccidentesSinRadicar(params) {
 
     const datos = res.datos || {};
     const items = _itemsDeSinLegalizar(datos);
-    const nitApi = String(datos.companyIdentificationNumber || '');
-    const razonApi = String(datos.businessName || '');
+    _progresoFurat(3, 'done', 88,
+  res.sinResultados ? 'La ARL no reporta accidentes sin radicar' : 'Consulta completada', 'ok');
+if (res.sinResultados) {
+  _log('la ARL no reporta accidentes sin legalizar para el contrato ' + contrato, 'INFO');
+}
+    // 📦1256 · Cuando la ARL responde "no hay nada", la respuesta NO trae el
+// NIT ni la razon social: se usan los del contrato que se acaba de elegir
+// (asi la comprobacion de empresa sigue siendo real).
+const nitApi = String(datos.companyIdentificationNumber || '') || String(nitElegido || '');
+    const razonApi = String(datos.businessName || '') || String((eleccion && eleccion.nombre) || '');
+    _progresoFurat(4, 'running', 94,
+      'Verificando que los datos sean de ' + (empresa || 'la empresa') + '…');
 
     // 7) 📦1253 · ¿Son los datos de la empresa con la que se esta
     //    trabajando? Si no, NO se muestran: seria mostrarle a una empresa
@@ -3714,7 +3812,7 @@ async function consultarAccidentesSinRadicar(params) {
       success: true,
       data: {
         empresa: {
-          contrato: String(datos.contractNumber || ''),
+          contrato: String(datos.contractNumber || '') || String((eleccion && eleccion.numero) || ''),
           razonSocial: razonApi,
           identificacion: nitApi
         },
@@ -3726,6 +3824,45 @@ async function consultarAccidentesSinRadicar(params) {
   } finally {
     _consultaEnCurso = false;
   }
+}
+
+/**
+ * 📦1256 · La consulta completa, CON SU AVANCE: el 3.2.1 ve las 4 fases
+ * (Sesión, Contrato, Consulta, Resultado) mientras corre, y se entera del
+ * final (bien o mal) aunque la dispare el reloj y la vista esté cerrada.
+ *
+ * El trabajo de verdad vive en `_consultarAccidentesSinRadicarInterno`; acá
+ * solo se avisa. Si la ARL ya está ocupada con otra consulta, NO se toca el
+ * avance ajeno: el error lo devuelve la función interna.
+ */
+async function consultarAccidentesSinRadicar(params) {
+  const p = params || {};
+  const empresa = String(p.empresa || '').trim();
+  if (_consultaEnCurso || _exportEnCurso) {
+    return await _consultarAccidentesSinRadicarInterno(p);
+  }
+  _progresoFuratIniciar(empresa || null, p.origen || (p.silencioso ? 'automatico' : 'manual'));
+  let res = null;
+  try {
+    res = await _consultarAccidentesSinRadicarInterno(p);
+  } catch (e) {
+    _progresoFurat(_progresoFuratFase, 'error', null, e.message, 'err');
+    _progresoFuratFin(false, e.message);
+    throw e;
+  }
+  if (res && res.success) {
+    const items = (res.data && res.data.items) || [];
+    const n = Array.isArray(items) ? items.length : 0;
+    _progresoFurat(4, 'done', 100,
+      n + (n === 1 ? ' accidente sin radicar' : ' accidentes sin radicar'), 'ok');
+    _progresoFuratFin(true, '');
+  } else {
+    const err = (res && res.error) || {};
+    _progresoFurat(_progresoFuratFase, 'error', null,
+      err.message || 'No se pudo consultar la ARL.', 'err');
+    _progresoFuratFin(false, err.message || '');
+  }
+  return res;
 }
 
 function registerArlHandlers(ipcMainArg, deps) {

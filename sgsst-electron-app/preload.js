@@ -372,9 +372,17 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // El reloj es propio: no toca los canales del 3.2.3.
   furatProgramacionEstado: () => ipcRenderer.invoke('furat:programacion-estado'),
   furatProgramacionGuardar: (payload) => ipcRenderer.invoke('furat:programacion-guardar', payload || {}),
-  furatProgramacionCorrer: () => ipcRenderer.invoke('furat:programacion-correr'),
+  furatProgramacionCorrer: (payload) => ipcRenderer.invoke('furat:programacion-correr', payload || {}),
   furatProgramacionEmpresa: (empresa) => ipcRenderer.invoke('furat:programacion-empresa', { empresa: empresa || '' }),
   furatSinRadicarUltimo: (empresa) => ipcRenderer.invoke('furat:sin-radicar-ultimo', { empresa: empresa || '' }),
+  // 📦1256 — La ultima corrida del 3.2.1 (con su error) y su avance en vivo.
+  furatUltimaConsultaLeer: (empresa) => ipcRenderer.invoke('furat:ultima-consulta-leer', { empresa: empresa || '' }),
+  furatUltimaConsultaGuardar: (payload) => ipcRenderer.invoke('furat:ultima-consulta-guardar', payload || {}),
+  onFuratProgreso: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('furat:progreso', listener);
+    return () => ipcRenderer.off('furat:progreso', listener);
+  },
   onFuratProgramacion: (callback) => {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on('furat:programacion-cambio', listener);

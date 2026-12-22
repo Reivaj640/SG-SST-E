@@ -80,6 +80,16 @@ function crearProgramadorFurat(opciones) {
     }
   }
 
+  // 📦1256 · Las escrituras van UNA A LA VEZ: leer-modificar-escribir con
+  // el mismo .tmp se pisa si dos guardados coinciden (la empresa que
+  // registra la vista y el resultado de una corrida).
+  let _cola = Promise.resolve();
+  function _enSerie(fn) {
+    const sig = _cola.then(fn, fn);
+    _cola = sig.catch(function () { /* la cola no se rompe por un fallo */ });
+    return sig;
+  }
+
   async function _escribirDatos(crud) {
     if (!archivoDatos) return false;
     const tmp = archivoDatos + '.tmp';
@@ -103,13 +113,15 @@ function crearProgramadorFurat(opciones) {
 
   /** Guardar el resultado de una consulta (por empresa). */
   async function guardarConsulta(empresa, datos) {
-    const crud = (await _leerDatos()) || {};
-    crud.empresas = crud.empresas || {};
-    crud.empresas[String(empresa || '')] = {
-      fecha: new Date().toISOString(),
-      datos: datos || {}
-    };
-    return await _escribirDatos(crud);
+    return await _enSerie(async function () {
+      const crud = (await _leerDatos()) || {};
+      crud.empresas = crud.empresas || {};
+      crud.empresas[String(empresa || '')] = {
+        fecha: new Date().toISOString(),
+        datos: datos || {}
+      };
+      return await _escribirDatos(crud);
+    });
   }
 
   /** La empresa con la que se esta trabajando (la que el 3.2.1 le dice). */
@@ -122,10 +134,12 @@ function crearProgramadorFurat(opciones) {
   async function guardarEmpresa(empresa) {
     const nombre = String(empresa || '').trim();
     if (!nombre) return '';
-    const crud = (await _leerDatos()) || {};
-    crud.empresa = nombre;
-    await _escribirDatos(crud);
-    return nombre;
+    return await _enSerie(async function () {
+      const crud = (await _leerDatos()) || {};
+      crud.empresa = nombre;
+      await _escribirDatos(crud);
+      return nombre;
+    });
   }
 
   // ── El reloj ─────────────────────────────────────────────────────────────
@@ -178,6 +192,16 @@ function crearProgramadorFurat(opciones) {
       };
     },
     cerrarPortal: cerrarPortal,
+    // 📦1256 · La ultima corrida se guarda CON su error (el 3.2.1 la
+    // muestra al abrirse, como el 3.2.3 con la descarga).
+    guardarResultadoEmpresa: op.guardarResultadoEmpresa || null,
+    // 📦1256 · Sin empresa NO hay corrida: no se deja una "ultima corrida"
+    // exitosa con 0 empresas.
+    sinEmpresasEsError: op.sinEmpresasEsError !== false,
+    errorSinEmpresas: op.errorSinEmpresas || {
+      code: 'SIN_EMPRESA',
+      message: 'No hay empresa con la que trabajar: abre el 3.2.1 de una empresa.'
+    },
     log: log,
     notificar: notificar
   });
@@ -219,8 +243,12 @@ function registrarProgramadorFurat(app, opciones) {
     return await prog.guardarDesde(params || {});
   });
 
-  ipcMain.handle(PREFIJO + '-correr', async function () {
-    const empresa = await furat.leerEmpresa();
+  ipcMain.handle(PREFIJO + '-correr', async function (event, params) {
+    const p = params || {};
+    // 📦1256 · La empresa del PEDIDO manda: la vista dice con cual esta
+    // trabajando y el main no adivina (ni corre con la de otra empresa).
+    const pedida = String(p.empresa || '').trim();
+    const empresa = pedida || (await furat.leerEmpresa());
     if (!empresa) {
       return {
         success: false,
@@ -230,7 +258,8 @@ function registrarProgramadorFurat(app, opciones) {
         }
       };
     }
-    return await prog.correr('manual');
+    if (pedida) await furat.guardarEmpresa(pedida);
+    return await prog.correr('manual', [empresa]);
   });
 
   ipcMain.handle(PREFIJO + '-empresa', async function (event, params) {

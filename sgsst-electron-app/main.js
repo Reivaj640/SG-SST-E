@@ -154,6 +154,7 @@ const { registrarUltimaDescargaArl } = require('./main/arl-ultima-descarga');
 // (3.2.1). Es el MISMO reloj del 3.2.3: solo cambian el archivo donde vive
 // la configuracion y la consulta que hace (la de los accidentes sin radicar).
 const { registrarProgramadorFurat } = require('./main/furat-programador');
+const { registrarUltimaConsultaFurat } = require('./main/furat-ultima-consulta');
 // 📦1230 — Lector del Excel del 3.2.3 (acepta el archivo de la empresa y el
 // que exporta la ARL Colmena: los encabezados se buscan por nombre).
 const { leerRegistroEstadistico } = require('./utils/registroEstadisticoExcel');
@@ -11389,10 +11390,21 @@ try {
   // corrida se recupera al abrirla (es la misma regla del 3.2.3).
   // La empresa con la que se consulta la registra el 3.2.1 al abrirse:
   // sin empresa NO se adivina (el reloj no puede elegir por el owner).
+  // 📦1256 — La ultima consulta del 3.2.1 guardada por empresa, CON su
+  // error: la vista guarda el resultado rico al pintar la tabla y el reloj
+  // guarda el basico cuando la corrida termina con la vista cerrada.
+  const ultimaConsultaFurat = registrarUltimaConsultaFurat(app, {
+    configPath: configPath,
+    log: function (msg) { sendLog('[FuratUltimaConsulta] ' + msg, 'INFO'); }
+  });
   registrarProgramadorFurat(app, {
     configPath: configPath,
     consultar: function (params) { return arlConsultarAccidentesSinRadicar(params); },
     cerrarPortal: function () { arlCerrarPortal(); },
+    guardarResultadoEmpresa: function (empresa, res) {
+      return ultimaConsultaFurat.guardarResultadoEmpresa(empresa, res);
+    },
+    sinEmpresasEsError: true,
     notificar: function (corrida) {
       try {
         BrowserWindow.getAllWindows().forEach(function (w) {

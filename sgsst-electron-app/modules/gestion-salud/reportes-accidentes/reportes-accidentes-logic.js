@@ -30,7 +30,7 @@ class ReportesAccidentesComponent {
 
         // Construir la URL con parámetros de la empresa y módulo
         // 📦773 — ?v= cache-bust: sin esto un rediseño no se ve hasta limpiar la caché
-        const viewerUrl = `./modules/gestion-salud/reportes-accidentes/reportes-accidentes-view.html?company=${encodeURIComponent(this.currentCompany)}&module=${encodeURIComponent(this.moduleName)}&submodule=${encodeURIComponent(this.submoduleName)}&v=FURAT-20261221-v10-sin-radicados-programacion`;
+        const viewerUrl = `./modules/gestion-salud/reportes-accidentes/reportes-accidentes-view.html?company=${encodeURIComponent(this.currentCompany)}&module=${encodeURIComponent(this.moduleName)}&submodule=${encodeURIComponent(this.submoduleName)}&v=FURAT-20261222-v14-ventanas-y-vacio-1256`;
         viewerFrame.src = viewerUrl;
 
         // Limpiar contenedor y agregar iframe
@@ -87,6 +87,32 @@ class ReportesAccidentesComponent {
 
         // Guardar referencia para cleanup
         this._messageHandler = messageHandler;
+
+        // 📦1256 — El reloj y la consulta le avisan al main; el iframe no
+        // tiene acceso a esos canales, asi que se los reenviamos. Si el
+        // componente se vuelve a pintar, se quitan los de antes.
+        this._desuscribirEventos = (this._desuscribirEventos || []).concat(
+            this._suscribirEventoFurat(viewerFrame, 'programacion', 'onFuratProgramacion'),
+            this._suscribirEventoFurat(viewerFrame, 'progreso', 'onFuratProgreso')
+        );
+    }
+
+    /** Un canal del main -> el iframe (con su limpieza). */
+    _suscribirEventoFurat(viewerFrame, canal, api) {
+        const electronAPI = window.electronAPI;
+        if (!electronAPI || typeof electronAPI[api] !== 'function') return [];
+        try {
+            const fuera = electronAPI[api]((payload) => {
+                try {
+                    if (!viewerFrame || !viewerFrame.contentWindow) return;
+                    viewerFrame.contentWindow.postMessage({ type: 'furat-evento', canal: canal, payload: payload }, '*');
+                } catch (e) { /* el iframe ya no esta */ }
+            });
+            return [typeof fuera === 'function' ? fuera : function () {}];
+        } catch (e) {
+            console.warn('[FURAT] no se pudo suscribir a ' + api, e);
+            return [];
+        }
     }
 
     async handleAPIRequest(data, event) {
@@ -221,8 +247,15 @@ class ReportesAccidentesComponent {
                 // 📦1252 — Los accidentes de trabajo SIN RADICAR que reporta
                 // la ARL: los consulta el main (con la sesion viva del portal).
                 case 'arl-accidentes-sin-legalizar':
+                    // 📦1256 · El pedido llega COMPLETO al main: sin esto el puente no se
+                    // entera de que la consulta es silenciosa ni de si el owner quiere ver
+                    // las ventanas del portal, y la ventana se abre igual (medido el
+                    // 22-dic-2026: la app abria la ventana con el interruptor apagado).
                     result = await window.electronAPI.arlAccidentesSinLegalizar({
-                        empresa: (payload && payload.empresa) || ''
+                        empresa: (payload && payload.empresa) || '',
+                        silencioso: !!(payload && payload.silencioso),
+                        mostrarVentana: !!(payload && payload.mostrarVentana),
+                        origen: (payload && payload.origen) || 'manual'
                     });
                     break;
 
@@ -238,13 +271,25 @@ class ReportesAccidentesComponent {
                     break;
 
                 case 'furat-programacion-correr':
-                    result = await window.electronAPI.furatProgramacionCorrer();
+                    result = await window.electronAPI.furatProgramacionCorrer(payload || {});
                     break;
 
                 case 'furat-programacion-empresa':
                     result = await window.electronAPI.furatProgramacionEmpresa(
                         (payload && payload.empresa) || ''
                     );
+                    break;
+
+                // 📦1256 — La ultima corrida (con su error) y el guardado del
+                // resultado rico que pinta la vista.
+                case 'furat-ultima-consulta-leer':
+                    result = await window.electronAPI.furatUltimaConsultaLeer(
+                        (payload && payload.empresa) || this.currentCompany
+                    );
+                    break;
+
+                case 'furat-ultima-consulta-guardar':
+                    result = await window.electronAPI.furatUltimaConsultaGuardar(payload || {});
                     break;
 
                 case 'furat-sin-radicar-ultimo':
@@ -688,6 +733,11 @@ class ReportesAccidentesComponent {
         if (this._messageHandler) {
             window.removeEventListener('message', this._messageHandler);
         }
+        // 📦1256 — Los canales del main tambien se cierran.
+        (this._desuscribirEventos || []).forEach(function (fuera) {
+            try { fuera(); } catch (e) { /* ya estaba cerrado */ }
+        });
+        this._desuscribirEventos = [];
     }
 }
 

@@ -6,7 +6,7 @@
     <title>FURAT - Gestión de Reportes de Accidentes</title>
   <link rel="stylesheet" href="../../../assets/css/google-fonts.css">
     <link rel="stylesheet" href="../../../assets/css/font-awesome.min.css">
-    <link rel="stylesheet" href="reportes-accidentes-view.css?v=FURAT-20261221-v10-sin-radicados-programacion">
+    <link rel="stylesheet" href="reportes-accidentes-view.css?v=FURAT-20261222-v14-ventanas-y-vacio-1256">
 </head>
 <body>
     <div class="furat-app">
@@ -172,20 +172,59 @@
                                             <span>Consultar en la ARL</span>
                                         </button>
                                         <span class="furat-sinradicar__rango" id="sinRadicarRango"></span>
-                                                                            <!-- 📦1253 — El engranaje: la configuración de la
-                                                                                 consulta automática. Es la MISMA que la del
-                                                                                 3.2.3 (prender, ventanas, días, hora, ahora y
-                                                                                 guardar) y se abre como una fila EMERGENTE
-                                                                                 (max-height + opacidad), no como una sección
-                                                                                 permanente. -->
-                                                                            <button type="button" class="furat-sinradicar__gear" id="autoSinRadicarGear"
-                                                                                    title="Configurar la consulta automática de los accidentes sin radicar"
-                                                                                    aria-expanded="false" aria-controls="autoSinRadicarPanel">
-                                                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-                                                                                <span class="furat-sinradicar__gear-hint" id="autoSinRadicarProxima">Próxima: —</span>
-                                                                            </button>
-                                    </div>
-                                                                                                            <div class="furat-auto" id="autoSinRadicarPanel" hidden aria-hidden="true">
+                                                                            <!-- 📦1256 — El control de la consulta automática, IGUAL al del 3.2.3:
+                                                                                 un botón "Automática" con el engranaje adentro, la próxima corrida al
+                                                                                 pasar el cursor, el progreso en línea y la configuración como
+                                                                                 desplegable FLOTANTE (no empuja la tarjeta ni se recorta). -->
+                                                                            <div class="furat-auto-wrap" id="autoSinRadicarWrap">
+                                                                                <div class="furat-auto-botones">
+                                                                                    <button type="button" class="furat-btn furat-btn--auto" id="autoSinRadicarBtn"
+                                                                                        title="Que la app consulte sola los accidentes sin radicar" aria-expanded="false">
+                                                                                        <span class="furat-auto-btn-idle">
+                                                                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+                                                                                            Automática
+                                                                                        </span>
+                                                                                        <span class="furat-auto-btn-hover" id="autoSinRadicarProxima">Próxima: —</span>
+                                                                                        <span class="furat-auto-prog" id="autoSinRadicarProg">
+                                                                                            <span class="furat-auto-prog-top">
+                                                                                                <span class="furat-auto-prog-fase" id="autoSinRadicarProgFase">Sesión</span>
+                                                                                                <span class="furat-auto-prog-pct" id="autoSinRadicarProgPct">0%</span>
+                                                                                                <span class="furat-auto-prog-tiempo" id="autoSinRadicarProgTiempo">0s</span>
+                                                                                            </span>
+                                                                                            <span class="furat-auto-prog-track">
+                                                                                                <span class="furat-auto-prog-fill" id="autoSinRadicarProgFill"></span>
+                                                                                                <span class="furat-auto-prog-nodos">
+                                                                                                    <span class="furat-auto-prog-nodo" data-fase="1" title="Sesión"></span>
+                                                                                                    <span class="furat-auto-prog-nodo" data-fase="2" title="Contrato"></span>
+                                                                                                    <span class="furat-auto-prog-nodo" data-fase="3" title="Consulta"></span>
+                                                                                                    <span class="furat-auto-prog-nodo" data-fase="4" title="Resultado"></span>
+                                                                                                </span>
+                                                                                            </span>
+                                                                                            <span class="furat-auto-prog-msg" id="autoSinRadicarProgMsg">Preparando…</span>
+                                                                                        </span>
+                                                                                        <span class="furat-auto-ajena" id="autoSinRadicarAjena">Consulta en curso</span>
+                                                                                        <span class="furat-auto-gear" id="autoSinRadicarGear" role="button" tabindex="0"
+                                                                                            title="Configurar la consulta automática de los accidentes sin radicar"
+                                                                                            aria-label="Configurar la consulta automática de los accidentes sin radicar"
+                                                                                            aria-expanded="false">
+                                                                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                                                                                        </span>
+                                                                                    </button>
+                                                                                </div>
+                                                                                <!-- El detalle flotante: una fila por fase con su estado y sus avisos reales. -->
+                                                                                <div class="furat-auto-detalle" id="autoSinRadicarDetalle" aria-hidden="true">
+                                                                                    <div class="furat-auto-detalle-head">
+                                                                                        <strong id="autoSinRadicarDetalleTitulo">Progreso de la consulta</strong>
+                                                                                        <span id="autoSinRadicarDetalleEmpresa"></span>
+                                                                                    </div>
+                                                                                    <ol class="furat-auto-detalle-fases" id="autoSinRadicarDetalleFases">
+                                                                                        <li data-fase="1"><span class="furat-auto-detalle-nombre">Sesión</span><span class="furat-auto-detalle-estado">En espera</span><ul class="furat-auto-detalle-logs"></ul></li>
+                                                                                        <li data-fase="2"><span class="furat-auto-detalle-nombre">Contrato</span><span class="furat-auto-detalle-estado">En espera</span><ul class="furat-auto-detalle-logs"></ul></li>
+                                                                                        <li data-fase="3"><span class="furat-auto-detalle-nombre">Consulta</span><span class="furat-auto-detalle-estado">En espera</span><ul class="furat-auto-detalle-logs"></ul></li>
+                                                                                        <li data-fase="4"><span class="furat-auto-detalle-nombre">Resultado</span><span class="furat-auto-detalle-estado">En espera</span><ul class="furat-auto-detalle-logs"></ul></li>
+                                                                                    </ol>
+                                                                                </div>
+                                                                                                            <div class="furat-auto" id="autoSinRadicarPanel" aria-hidden="true" role="dialog" aria-label="Configuración de la consulta automática">
                                                                             <div class="furat-auto__cuerpo">
                                                                                 <label class="furat-auto__fila" id="autoSinRadicarFilaActiva">
                                                                                     <input type="checkbox" id="autoSinRadicarActiva">
@@ -242,6 +281,8 @@
                                                                                 </div>
                                                                             </div>
                                                                         </div>
+                                                                            </div>
+                                    </div>
                                     <div class="furat-sinradicar__panel" id="sinRadicarPanel" hidden>
                                         <div class="furat-sinradicar__empresa" id="sinRadicarEmpresa"></div>
                                         <div class="furat-sinradicar__tabla" id="sinRadicarTabla"></div>
@@ -798,7 +839,7 @@
     <!-- 📦676 — Sistema de notificaciones moderno unificado (KAIRToast).
          Se autoinstancia en window.KAIRToast. Mismo sistema que el resto de la app. -->
     <script src="../../../assets/js/kair-toast.js?v=TOAST-20260930-realm-fix"></script>
-    <script src="reportes-accidentes-viewer.js?v=FURAT-20261221-v10-sin-radicados-programacion"></script>
+    <script src="reportes-accidentes-viewer.js?v=FURAT-20261222-v14-ventanas-y-vacio-1256"></script>
     <!-- 📦608-fix15 — File-viewer bundle (IIFE web-full) + helper genérico -->
     <script src="../../../renderer/file-viewer-assets/flyfish-file-viewer-web-full.iife.js"></script>
     <script src="../../../shared/file-viewer.js"></script>

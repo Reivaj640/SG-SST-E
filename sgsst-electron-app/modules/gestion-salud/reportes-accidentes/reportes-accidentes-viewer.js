@@ -2611,8 +2611,19 @@ async function consultarSinRadicar() {
     if (hint) hint.textContent = 'Consultando en la ARL...';
     try {
         var params = getModuleParams();
+        // 📦1256 · La consulta de a mano respeta la MISMA configuración que la
+        // automática: si "Mostrar las ventanas del portal" está apagada, corre
+        // sin abrir ventanas (igual que la corrida automática).
+        var verVentanas = false;
+        try {
+            var cfg = await callParentAPI('furat-programacion-estado', {});
+            verVentanas = !!(cfg && cfg.data && cfg.data.mostrarVentana);
+        } catch (e) { verVentanas = false; }
         var res = await callParentAPI('arl-accidentes-sin-legalizar', {
-            empresa: (params && params.companyName) || ''
+            empresa: (params && params.companyName) || '',
+            silencioso: true,
+            mostrarVentana: verVentanas,
+            origen: 'manual'
         });
         if (!res || !res.success) {
             var err = (res && res.error && res.error.message) || 'No se pudo consultar la ARL.';
@@ -2692,7 +2703,7 @@ function vacioSinRadicar() {
 function mostrarAvisoSinRadicar(mensaje) {
     var tabla = document.getElementById('sinRadicarTabla');
     if (tabla) {
-        tabla.innerHTML = '<div class="furat-sinradicar__vacio">' + escapeHtml(mensaje) + '</div>';
+        tabla.innerHTML = '<div class="furat-sinradicar__error">' + escapeHtml(mensaje) + '</div>';
     }
     abrirPanelSinRadicar();
 }
@@ -2722,10 +2733,348 @@ function abrirPanelSinRadicar() {
 // puede adivinar y lo avisa.
 
 /** El panel: el engranaje, los dias, la hora, "ahora" y "guardar". */
+/** 📦1256 · El avance REAL de la consulta, pintado en el botón "Automática". */
+function iniciarProgresoFuratAutoSinRadicar() {
+    var wrap = document.getElementById('autoSinRadicarWrap');
+    if (!wrap || window.__furatProgListo) return;
+    window.__furatProgListo = true;
+
+    var FASES = ['Sesión', 'Contrato', 'Consulta', 'Resultado'];
+    var TEXTO_ESTADO = { pending: 'En espera', running: 'En curso', done: 'Hecho', error: 'Falló' };
+
+    function fasesVacias() {
+        return FASES.map(function () { return { estado: 'pending', mensaje: '', logs: [] }; });
+    }
+
+    var st = {
+        estado: 'reposo',
+        empresa: '',
+        fase: 0,
+        pct: 0,
+        mensaje: '',
+        inicioTs: 0,
+        finTs: 0,
+        corrida: 0,
+        origen: 'manual',
+        fases: fasesVacias(),
+        detalleAbierto: false,
+        reloj: null
+    };
+
+    function empresaActual() {
+        try {
+            var p = getModuleParams();
+            return (p && p.companyName) || '';
+        } catch (e) { return ''; }
+    }
+
+    function hora() {
+        var d = new Date();
+        function dos(n) { return (n < 10 ? '0' : '') + n; }
+        return dos(d.getHours()) + ':' + dos(d.getMinutes()) + ':' + dos(d.getSeconds());
+    }
+
+    function tiempoLegible(ms) {
+        var s = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
+        if (s < 60) return s + 's';
+        var m = Math.floor(s / 60);
+        var r = s % 60;
+        return m + 'm ' + (r < 10 ? '0' : '') + r + 's';
+    }
+
+    function esc(texto) {
+        return String(texto === undefined || texto === null ? '' : texto)
+            .split('&').join('&amp;').split('<').join('&lt;').split('>').join('&gt;')
+            .split('"').join('&quot;');
+    }
+
+    function agregarLog(indice, texto, nivel) {
+        if (!texto) return;
+        var f = st.fases[indice];
+        if (!f) return;
+        var ultimo = f.logs.length ? f.logs[f.logs.length - 1] : null;
+        if (ultimo && ultimo.texto === texto && ultimo.nivel === (nivel || 'info')) return;
+        f.logs.push({ hora: hora(), texto: String(texto), nivel: nivel || 'info' });
+        if (f.logs.length > 30) f.logs.shift();
+    }
+
+    function detenerReloj() {
+        if (st.reloj) { clearTimeout(st.reloj); st.reloj = null; }
+    }
+
+    function asegurarReloj() {
+        if (st.reloj) return;
+        function paso() {
+            st.reloj = null;
+            if (st.estado !== 'corriendo') return;
+            pintar();
+            if (st.estado === 'corriendo') st.reloj = setTimeout(paso, 1000);
+        }
+        st.reloj = setTimeout(paso, 1000);
+    }
+
+    function enCurso() { return st.estado === 'corriendo'; }
+    function visible() { return st.estado === 'corriendo' || st.estado === 'terminado' || st.estado === 'error'; }
+
+    function pintar() {
+        var visiblePropio = visible();
+        var terminado = st.estado === 'terminado';
+        var conError = st.estado === 'error';
+        var ajeno = st.estado === 'ajeno';
+
+        wrap.classList.toggle('is-progreso', visiblePropio);
+        wrap.classList.toggle('is-ajena', ajeno);
+        wrap.classList.toggle('is-terminado', terminado);
+        wrap.classList.toggle('is-error', conError);
+
+        var ajena = document.getElementById('autoSinRadicarAjena');
+        if (ajena) {
+            ajena.textContent = st.empresa ? ('Consulta en curso · ' + st.empresa) : 'Consulta en curso';
+        }
+
+        var faseEl = document.getElementById('autoSinRadicarProgFase');
+        var pctEl = document.getElementById('autoSinRadicarProgPct');
+        var tiempoEl = document.getElementById('autoSinRadicarProgTiempo');
+        var fillEl = document.getElementById('autoSinRadicarProgFill');
+        var msgEl = document.getElementById('autoSinRadicarProgMsg');
+
+        var pct = terminado ? 100 : Math.max(0, Math.min(100, Number(st.pct) || 0));
+        if (faseEl) {
+            if (terminado) faseEl.textContent = 'Consulta completada';
+            else if (conError) {
+                var nf = Number(st.fase) || 0;
+                faseEl.textContent = (nf >= 1 && nf <= 4) ? ('Error en ' + FASES[nf - 1]) : 'Error en la consulta';
+            } else {
+                faseEl.textContent = FASES[(st.fase || 1) - 1] || FASES[0];
+            }
+        }
+        if (pctEl) pctEl.textContent = conError ? (pct > 0 ? pct + '%' : '—') : (pct + '%');
+        if (tiempoEl) {
+            var fin = (terminado || conError) && st.finTs ? st.finTs : Date.now();
+            tiempoEl.textContent = st.inicioTs ? tiempoLegible(fin - st.inicioTs) : '0s';
+        }
+        if (fillEl) fillEl.style.width = pct + '%';
+        if (msgEl) {
+            msgEl.textContent = st.mensaje || (terminado ? 'Consulta completada' : 'Preparando…');
+        }
+
+        var nodos = wrap.querySelectorAll('.furat-auto-prog-nodo');
+        Array.prototype.forEach.call(nodos, function (n) {
+            var f = Number(n.getAttribute('data-fase'));
+            var fase = st.fases[f - 1];
+            var est = fase ? fase.estado : 'pending';
+            n.classList.toggle('is-done', est === 'done');
+            n.classList.toggle('is-running', est === 'running');
+            n.classList.toggle('is-error', est === 'error');
+        });
+
+        var detalle = document.getElementById('autoSinRadicarDetalle');
+        var abierto = !!st.detalleAbierto && visiblePropio;
+        if (detalle) {
+            detalle.classList.toggle('is-open', abierto);
+            detalle.setAttribute('aria-hidden', abierto ? 'false' : 'true');
+        }
+        if (visiblePropio) {
+            var titulo = document.getElementById('autoSinRadicarDetalleTitulo');
+            if (titulo) {
+                titulo.textContent = terminado ? 'Consulta completada'
+                    : (conError ? 'La consulta no se pudo completar' : 'Progreso de la consulta');
+            }
+            var emp = document.getElementById('autoSinRadicarDetalleEmpresa');
+            if (emp) emp.textContent = st.empresa || empresaActual();
+            var lista = document.getElementById('autoSinRadicarDetalleFases');
+            if (lista) {
+                var items = lista.children;
+                Array.prototype.forEach.call(items, function (li, i) {
+                    var fase = st.fases[i] || { estado: 'pending', logs: [] };
+                    li.className = 'is-' + (fase.estado || 'pending');
+                    var nombre = li.querySelector('.furat-auto-detalle-nombre');
+                    if (nombre) nombre.textContent = FASES[i];
+                    var est = li.querySelector('.furat-auto-detalle-estado');
+                    if (est) est.textContent = TEXTO_ESTADO[fase.estado] || TEXTO_ESTADO.pending;
+                    var logs = li.querySelector('.furat-auto-detalle-logs');
+                    if (logs) {
+                        logs.innerHTML = (fase.logs || []).map(function (l) {
+                            return '<li class="is-' + esc(l.nivel || 'info') + '">' +
+                                (l.hora ? '<span class="furat-auto-detalle-hora">' + esc(l.hora) + '</span>' : '') +
+                                esc(l.texto || '') + '</li>';
+                        }).join('');
+                    }
+                });
+            }
+        }
+    }
+
+    function reiniciar() {
+        detenerReloj();
+        st.estado = 'reposo';
+        st.empresa = '';
+        st.fase = 0;
+        st.pct = 0;
+        st.mensaje = '';
+        st.inicioTs = 0;
+        st.finTs = 0;
+        st.corrida = 0;
+        st.origen = 'manual';
+        st.fases = fasesVacias();
+        st.detalleAbierto = false;
+    }
+
+    function esDeOtraEmpresa(ev) {
+        var mia = empresaActual();
+        var suya = String((ev && ev.empresa) || '');
+        return !!(mia && suya && mia !== suya);
+    }
+
+    function alIniciar(ev) {
+        ev = ev || {};
+        if (esDeOtraEmpresa(ev)) {
+            reiniciar();
+            st.estado = 'ajeno';
+            st.empresa = String(ev.empresa || '');
+            pintar();
+            return;
+        }
+        reiniciar();
+        st.estado = 'corriendo';
+        st.empresa = String(ev.empresa || empresaActual());
+        st.inicioTs = Date.now();
+        st.corrida = Number(ev.corrida) || 0;
+        st.origen = ev.origen || 'manual';
+        st.mensaje = 'Iniciando la consulta…';
+        agregarLog(0, 'Consulta iniciada (' + (st.origen === 'automatico' ? 'automática' : 'manual') + ')', 'info');
+        asegurarReloj();
+        pintar();
+    }
+
+    function alFase(ev) {
+        if (!ev) return;
+        if (st.corrida && ev.corrida && Number(ev.corrida) < st.corrida) return;
+        if (esDeOtraEmpresa(ev)) {
+            if (st.estado !== 'ajeno') {
+                reiniciar();
+                st.estado = 'ajeno';
+                st.empresa = String(ev.empresa || '');
+                pintar();
+            }
+            return;
+        }
+        if (!enCurso() && st.estado !== 'terminado' && st.estado !== 'error') {
+            alIniciar({ empresa: ev.empresa, corrida: ev.corrida, origen: ev.origen || 'manual' });
+        }
+        if (st.estado === 'terminado') return;
+        if (st.estado === 'error' && ev.estado !== 'error') return;
+
+        var f = Math.max(1, Math.min(4, Number(ev.fase) || 1));
+        if (ev.corrida && !st.corrida) st.corrida = Number(ev.corrida) || 0;
+        for (var i = 0; i < f - 1; i++) {
+            if (st.fases[i] && st.fases[i].estado !== 'done' && st.fases[i].estado !== 'error') {
+                st.fases[i].estado = 'done';
+            }
+        }
+        var estadoFase = 'running';
+        if (ev.estado === 'done') estadoFase = 'done';
+        else if (ev.estado === 'error') estadoFase = 'error';
+        var fase = st.fases[f - 1];
+        if (fase) {
+            fase.estado = estadoFase;
+            if (ev.mensaje) fase.mensaje = String(ev.mensaje);
+        }
+        if (ev.mensaje) agregarLog(f - 1, ev.mensaje, ev.nivel || 'info');
+        st.fase = f;
+        if (typeof ev.pct === 'number' && isFinite(ev.pct)) {
+            st.pct = Math.max(Number(st.pct) || 0, Math.max(0, Math.min(100, Math.round(ev.pct))));
+        }
+        if (ev.mensaje) st.mensaje = String(ev.mensaje);
+        if (ev.estado === 'error') {
+            st.estado = 'error';
+            st.finTs = Date.now();
+            st.mensaje = String(ev.mensaje || 'No se pudo consultar la ARL.');
+            detenerReloj();
+        } else {
+            st.estado = 'corriendo';
+        }
+        pintar();
+    }
+
+    function alFin(ev) {
+        if (!ev) return;
+        if (st.corrida && ev.corrida && Number(ev.corrida) < st.corrida) return;
+        if (esDeOtraEmpresa(ev)) {
+            if (st.estado === 'ajeno') { reiniciar(); pintar(); }
+            return;
+        }
+        if (st.estado === 'terminado') return;
+        if (!enCurso() && st.estado !== 'error') {
+            alIniciar({ empresa: ev.empresa, corrida: ev.corrida, origen: ev.origen || 'manual' });
+        }
+        st.finTs = Date.now();
+        detenerReloj();
+        if (ev.ok) {
+            st.estado = 'terminado';
+            st.fase = 4;
+            st.pct = 100;
+            if (st.fases[3]) st.fases[3].estado = 'done';
+            st.mensaje = st.mensaje || 'Consulta completada';
+        } else {
+            st.estado = 'error';
+            st.mensaje = String(ev.error || st.mensaje || 'No se pudo consultar la ARL.');
+            if (st.fase >= 1 && st.fase <= 4 && st.fases[st.fase - 1]) {
+                st.fases[st.fase - 1].estado = 'error';
+            }
+        }
+        pintar();
+    }
+
+    window.addEventListener('message', function (ev) {
+        var d = ev && ev.data;
+        if (!d || d.type !== 'furat-evento' || d.canal !== 'progreso') return;
+        var p = d.payload || {};
+        if (p.tipo === 'inicio') alIniciar(p);
+        else if (p.tipo === 'fase') alFase(p);
+        else if (p.tipo === 'fin') alFin(p);
+    });
+
+    // Mientras corre, el clic en el botón abre el detalle; si no, la configuración.
+    var btn = document.getElementById('autoSinRadicarBtn');
+    if (btn) {
+        btn.addEventListener('click', function (ev) {
+            if (ev && ev.stopPropagation) ev.stopPropagation();
+            if (visible()) {
+                st.detalleAbierto = !st.detalleAbierto;
+                if (st.detalleAbierto) {
+                    var panel = document.getElementById('autoSinRadicarPanel');
+                    if (panel) {
+                        panel.classList.remove('is-open');
+                        panel.setAttribute('aria-hidden', 'true');
+                    }
+                    wrap.classList.remove('is-open');
+                    var gear = document.getElementById('autoSinRadicarGear');
+                    if (gear) gear.setAttribute('aria-expanded', 'false');
+                }
+                pintar();
+                return;
+            }
+            alternarPanelAutoSinRadicar();
+        });
+    }
+
+    pintar();
+}
+
 function setupAutoSinRadicar() {
     var gear = document.getElementById('autoSinRadicarGear');
     if (gear) {
-        gear.addEventListener('click', function () { alternarPanelAutoSinRadicar(); });
+        gear.addEventListener('click', function (ev) {
+            if (ev && ev.stopPropagation) ev.stopPropagation();
+            alternarPanelAutoSinRadicar();
+        });
+        gear.addEventListener('keydown', function (ev) {
+            if (!ev || (ev.key !== 'Enter' && ev.key !== ' ' && ev.key !== 'Spacebar')) return;
+            if (ev.preventDefault) ev.preventDefault();
+            if (ev.stopPropagation) ev.stopPropagation();
+            alternarPanelAutoSinRadicar();
+        });
     }
     var ahora = document.getElementById('autoSinRadicarAhora');
     if (ahora) ahora.addEventListener('click', function () { consultarAhoraAutoSinRadicar(); });
@@ -2744,9 +3093,22 @@ function setupAutoSinRadicar() {
     }
     document.addEventListener('click', function (ev) {
         var menu = document.getElementById('autoSinRadicarHoraMenu');
-        if (!menu || menu.hidden) return;
-        var dentro = ev.target && ev.target.closest ? ev.target.closest('#autoSinRadicarHoraDd') : null;
-        if (!dentro) cerrarMenuHoraAutoSinRadicar();
+        if (menu && !menu.hidden) {
+            var dentro = ev.target && ev.target.closest ? ev.target.closest('#autoSinRadicarHoraDd') : null;
+            if (!dentro) cerrarMenuHoraAutoSinRadicar();
+        }
+        // 📦1256 · El desplegable se cierra al tocar por fuera del control.
+        var panel = document.getElementById('autoSinRadicarPanel');
+        var wrap = document.getElementById('autoSinRadicarWrap');
+        var dentroWrap = ev.target && ev.target.closest ? ev.target.closest('#autoSinRadicarWrap') : null;
+        if (panel && panel.classList.contains('is-open') && !dentroWrap) {
+            alternarPanelAutoSinRadicar();
+        }
+        var detalle = document.getElementById('autoSinRadicarDetalle');
+        if (detalle && detalle.classList.contains('is-open') && !dentroWrap) {
+            detalle.classList.remove('is-open');
+            detalle.setAttribute('aria-hidden', 'true');
+        }
     });
     // La empresa con la que se esta trabajando: el main la necesita para
     // saber a quien consultar (y para que el reloj sobreviva al cierre).
@@ -2759,26 +3121,34 @@ function setupAutoSinRadicar() {
     } catch (e) { /* sin parametros */ }
     cargarAutoSinRadicar();
     cargarUltimaAutoSinRadicar();
+    iniciarProgresoFuratAutoSinRadicar();
 }
 
-/** Abrir y cerrar el panel (emergente). */
+/** Abrir y cerrar el desplegable flotante (el mismo modelo del 3.2.3). */
 function alternarPanelAutoSinRadicar() {
     var panel = document.getElementById('autoSinRadicarPanel');
+    var wrap = document.getElementById('autoSinRadicarWrap');
     var gear = document.getElementById('autoSinRadicarGear');
+    var btn = document.getElementById('autoSinRadicarBtn');
+    var detalle = document.getElementById('autoSinRadicarDetalle');
     if (!panel) return;
-    if (panel.classList.contains('furat-auto--abierto')) {
-        panel.classList.remove('furat-auto--abierto');
-        panel.hidden = true;
+    if (panel.classList.contains('is-open')) {
+        panel.classList.remove('is-open');
         panel.setAttribute('aria-hidden', 'true');
+        if (wrap) wrap.classList.remove('is-open');
         if (gear) gear.setAttribute('aria-expanded', 'false');
+        if (btn) btn.setAttribute('aria-expanded', 'false');
         return;
     }
-    panel.hidden = false;
+    if (detalle) {
+        detalle.classList.remove('is-open');
+        detalle.setAttribute('aria-hidden', 'true');
+    }
+    panel.classList.add('is-open');
     panel.setAttribute('aria-hidden', 'false');
-    requestAnimationFrame(function () {
-        panel.classList.add('furat-auto--abierto');
-    });
+    if (wrap) wrap.classList.add('is-open');
     if (gear) gear.setAttribute('aria-expanded', 'true');
+    if (btn) btn.setAttribute('aria-expanded', 'true');
 }
 
 /** El menu de la hora: 96 casillas (cada cuarto de hora), como el 3.2.3. */

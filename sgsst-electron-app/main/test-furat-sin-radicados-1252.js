@@ -119,7 +119,7 @@ function bloqueMain(nombre) {
   const m = re.exec(main);
   return m ? m[0] : '';
 }
-const mainConsulta = bloqueMain('consultarAccidentesSinRadicar');
+const mainConsulta = bloqueMain('_consultarAccidentesSinRadicarInterno');
 
 /* ── C · EL CABLE ─────────────────────────────────────────────────────────── */
 

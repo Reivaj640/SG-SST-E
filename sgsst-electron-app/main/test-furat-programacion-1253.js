@@ -2,7 +2,7 @@
  *
  * Qué verifica:
  *   A. HTML: el engranaje y el panel (los MISMOS controles que el 3.2.3).
- *   B. CSS: el panel es EMERGENTE (max-height + opacidad) y usa los TOKENS.
+ *   B. CSS: el panel es un desplegable FLOTANTE (position + visibility) y usa los TOKENS.
  *   C. EL CABLE: main -> preload -> logica -> visor, con sus PROPIOS canales.
  *   D. EL PUENTE: la consulta usa la EMPRESA con la que se esta trabajando
  *      (el contrato se elige SIN navegar, se CONFIRMA que la SPA lo agarro y
@@ -82,7 +82,7 @@ chk('A3 los 7 dias estan en el panel (el mismo set que el 3.2.3)',
   }));
 
 chk('A4 el panel arranca OCULTO (no es una seccion permanente)',
-  /id="autoSinRadicarPanel" hidden/.test(html));
+  /id="autoSinRadicarPanel" aria-hidden="true"/.test(html));
 
 chk('A5 el panel dice lo que hace (consultar sola, ventanas, ahora y guardar)',
   html.indexOf('Que la app consulte sola') >= 0 &&
@@ -91,7 +91,7 @@ chk('A5 el panel dice lo que hace (consultar sola, ventanas, ahora y guardar)',
   html.indexOf('Guardar') >= 0);
 
 chk('A6 el engranaje es un SVG (el header del modulo no usa Font Awesome)',
-  /id="autoSinRadicarGear"[\s\S]{0,400}<svg/.test(html));
+  /id="autoSinRadicarGear"[\s\S]{0,900}<svg/.test(html));
 
 /* ── B · CSS ──────────────────────────────────────────────────────────────── */
 
@@ -100,17 +100,20 @@ function bloqueCss(selector) {
   return m ? m[1] : '';
 }
 const autoCss = bloqueCss('.furat-auto');
-const abiertoCss = bloqueCss('.furat-auto--abierto');
+const abiertoCss = bloqueCss('.furat-auto.is-open');
 
-chk('B1 el panel es EMERGENTE: max-height 0 y opacidad 0',
-  /max-height:\s*0/.test(autoCss) && /opacity:\s*0/.test(autoCss), autoCss.slice(0, 60));
+chk('B1 el panel es un desplegable FLOTANTE: absolute, opacidad 0 y oculto',
+  /position:\s*absolute/.test(autoCss) && /opacity:\s*0/.test(autoCss) &&
+  /visibility:\s*hidden/.test(autoCss), autoCss.slice(0, 60));
 
-chk('B2 abierto, el panel crece y se ve (max-height + opacidad 1)',
-  /max-height:\s*[1-9]/.test(abiertoCss) && /opacity:\s*1/.test(abiertoCss), abiertoCss.slice(0, 60));
+chk('B2 abierto, el panel se ve y recibe clics (opacidad 1 + visible)',
+  /opacity:\s*1/.test(abiertoCss) && /visibility:\s*visible/.test(abiertoCss) &&
+  /pointer-events:\s*auto/.test(abiertoCss), abiertoCss.slice(0, 60));
 
-chk('B3 la transicion usa max-height y opacidad (no width)',
-  /transition:[^;]*max-height[^;]*opacity/.test(autoCss) &&
-  !/transition:[^;]*width/.test(autoCss));
+chk('B3 la transicion usa opacidad y transform (no width) y el panel no se recorta',
+  /transition:[^;]*opacity[^;]*transform/.test(autoCss) &&
+  !/transition:[^;]*width/.test(autoCss) &&
+  /overflow:\s*visible/.test(autoCss));
 
 chk('B4 los estilos del panel usan los TOKENS del modulo (nada de colores sueltos)',
   (function () {
@@ -143,7 +146,7 @@ chk('C3 el preload expone los canales PROPIOS del 3.2.1',
 chk('C4 los canales del preload son los del 3.2.1 (no los del 3.2.3)',
   preload.indexOf("ipcRenderer.invoke('furat:programacion-estado')") >= 0 &&
   preload.indexOf("ipcRenderer.invoke('furat:programacion-guardar'") >= 0 &&
-  preload.indexOf("ipcRenderer.invoke('furat:programacion-correr')") >= 0 &&
+  preload.indexOf("ipcRenderer.invoke('furat:programacion-correr'") >= 0 &&
   preload.indexOf("ipcRenderer.invoke('furat:sin-radicar-ultimo'") >= 0);
 
 chk('C5 la logica del modulo tiene los 5 casos nuevos',
@@ -172,7 +175,7 @@ function bloqueBridge(nombre) {
   return m ? m[0] : '';
 }
 const elegir = bloqueBridge('_elegirContratoDeEmpresa');
-const consulta = bloqueBridge('consultarAccidentesSinRadicar');
+const consulta = bloqueBridge('_consultarAccidentesSinRadicarInterno');
 
 chk('D1 el contrato se elige PRIMERO en la pantalla que ya esta a la vista (sin navegar)',
   elegir.indexOf('_seleccionarContrato') >= 0 &&
@@ -268,10 +271,35 @@ const HTML_MINIMO = [
   '  <div id="sinRadicarPanel" hidden></div>',
   '  <button id="consultarSinRadicarBtn" type="button"></button>',
   '  <button id="consultarSinRadicarHeaderBtn" type="button"></button>',
-  '  <button id="autoSinRadicarGear" type="button" aria-expanded="false">',
-  '    <span id="autoSinRadicarProxima">Próxima: —</span>',
-  '  </button>',
-  '  <div id="autoSinRadicarPanel" hidden aria-hidden="true">',
+  '  <div id="autoSinRadicarWrap" class="furat-auto-wrap">',
+  '    <div id="autoSinRadicarBtn" role="button" tabindex="0" aria-expanded="false">',
+  '      <span id="autoSinRadicarProg">',
+  '        <span id="autoSinRadicarProgFase">Sesión</span>',
+  '        <span id="autoSinRadicarProgPct">0%</span>',
+  '        <span id="autoSinRadicarProgTiempo">0s</span>',
+  '        <span id="autoSinRadicarProgFill"></span>',
+  '        <span id="autoSinRadicarProgMsg">Preparando…</span>',
+  '        <span class="furat-auto-prog-nodo" data-fase="1"></span>',
+  '        <span class="furat-auto-prog-nodo" data-fase="2"></span>',
+  '        <span class="furat-auto-prog-nodo" data-fase="3"></span>',
+  '        <span class="furat-auto-prog-nodo" data-fase="4"></span>',
+  '      </span>',
+  '      <span id="autoSinRadicarAjena">Consulta en curso</span>',
+  '      <span id="autoSinRadicarGear" role="button" tabindex="0" aria-expanded="false">',
+  '        <span id="autoSinRadicarProxima">Próxima: —</span>',
+  '      </span>',
+  '    </div>',
+  '    <div id="autoSinRadicarDetalle" aria-hidden="true">',
+  '      <strong id="autoSinRadicarDetalleTitulo"></strong>',
+  '      <span id="autoSinRadicarDetalleEmpresa"></span>',
+  '      <ol id="autoSinRadicarDetalleFases">',
+  '        <li><span class="furat-auto-detalle-nombre">Sesión</span><span class="furat-auto-detalle-estado">En espera</span><ul class="furat-auto-detalle-logs"></ul></li>',
+  '        <li><span class="furat-auto-detalle-nombre">Contrato</span><span class="furat-auto-detalle-estado">En espera</span><ul class="furat-auto-detalle-logs"></ul></li>',
+  '        <li><span class="furat-auto-detalle-nombre">Consulta</span><span class="furat-auto-detalle-estado">En espera</span><ul class="furat-auto-detalle-logs"></ul></li>',
+  '        <li><span class="furat-auto-detalle-nombre">Resultado</span><span class="furat-auto-detalle-estado">En espera</span><ul class="furat-auto-detalle-logs"></ul></li>',
+  '      </ol>',
+  '    </div>',
+  '    <div id="autoSinRadicarPanel" aria-hidden="true">',
   '    <input type="checkbox" id="autoSinRadicarActiva">',
   '    <input type="checkbox" id="autoSinRadicarVentana">',
   '    <span id="autoSinRadicarResumen"></span>',
@@ -288,6 +316,7 @@ const HTML_MINIMO = [
   '    <p id="autoSinRadicarEstado"></p>',
   '    <button type="button" id="autoSinRadicarAhora"></button>',
   '    <button type="button" id="autoSinRadicarGuardar"></button>',
+  '    </div>',
   '  </div>',
   '</div>'
 ].join('\n');
@@ -309,7 +338,8 @@ const FUNCIONES_VISOR = [
   'alternarMenuHoraAutoSinRadicar', 'cerrarMenuHoraAutoSinRadicar', 'marcarHoraAutoSinRadicar',
   'cargarAutoSinRadicar', 'pintarResumenAutoSinRadicar', 'pintarResumenVentanaAutoSinRadicar',
   'pintarProximaAutoSinRadicar', 'textoProximaAutoSinRadicar', 'guardarAutoSinRadicar',
-  'consultarAhoraAutoSinRadicar', 'cargarUltimaAutoSinRadicar'
+  'consultarAhoraAutoSinRadicar', 'cargarUltimaAutoSinRadicar',
+  'iniciarProgresoFuratAutoSinRadicar'
 ];
 
 function montarVisor(estado) {
@@ -346,9 +376,50 @@ function montarVisor(estado) {
   const gear = v.d.getElementById('autoSinRadicarGear');
   gear.click();
   await ticks(3);
-  chk('F1 el engranaje abre el panel (y lo marca como abierto)',
-    !panel.hidden && panel.classList.contains('furat-auto--abierto') &&
+  chk('F1 el engranaje abre el desplegable (y lo marca como abierto)',
+    panel.classList.contains('is-open') &&
     gear.getAttribute('aria-expanded') === 'true');
+
+  /* F9 · el avance REAL de la consulta (furat:progreso) se pinta en el botón */
+  const v2 = montarVisor({ activa: false, dias: [1, 5], hora: '09:00', mostrarVentana: false, proxima: null });
+  await ticks(4);
+  const wrap2 = v2.d.getElementById('autoSinRadicarWrap');
+  v2.w.postMessage({ type: 'furat-evento', canal: 'progreso',
+    payload: { tipo: 'inicio', empresa: 'Aseplus Caribe Sas', origen: 'manual', corrida: 1 } }, '*');
+  await ticks(3);
+  v2.w.postMessage({ type: 'furat-evento', canal: 'progreso',
+    payload: { tipo: 'fase', empresa: 'Aseplus Caribe Sas', corrida: 1, fase: 3, estado: 'running',
+      pct: 74, mensaje: 'Consultando la ARL…', nivel: 'info' } }, '*');
+  await ticks(3);
+  chk('F9 el avance real de la consulta se pinta en el botón "Automática"',
+    wrap2.classList.contains('is-progreso') &&
+    v2.d.getElementById('autoSinRadicarProgFase').textContent === 'Consulta' &&
+    v2.d.getElementById('autoSinRadicarProgPct').textContent === '74%' &&
+    v2.d.getElementById('autoSinRadicarProgMsg').textContent === 'Consultando la ARL…' &&
+    v2.d.querySelector('.furat-auto-prog-nodo[data-fase="1"]').classList.contains('is-done') &&
+    v2.d.querySelector('.furat-auto-prog-nodo[data-fase="3"]').classList.contains('is-running'),
+    v2.d.getElementById('autoSinRadicarProgPct').textContent + ' / ' +
+      v2.d.getElementById('autoSinRadicarProgFase').textContent);
+
+  /* F10 · el final de la consulta */
+  v2.w.postMessage({ type: 'furat-evento', canal: 'progreso',
+    payload: { tipo: 'fin', empresa: 'Aseplus Caribe Sas', corrida: 1, ok: true, error: '' } }, '*');
+  await ticks(3);
+  chk('F10 la consulta terminada deja el botón en 100% y "Consulta completada"',
+    wrap2.classList.contains('is-terminado') &&
+    v2.d.getElementById('autoSinRadicarProgPct').textContent === '100%' &&
+    v2.d.getElementById('autoSinRadicarProgFase').textContent === 'Consulta completada');
+
+  /* F11 · la consulta de OTRA empresa no se pinta como propia */
+  const v3 = montarVisor({ activa: false, dias: [1, 5], hora: '09:00', mostrarVentana: false, proxima: null });
+  await ticks(4);
+  const wrap3 = v3.d.getElementById('autoSinRadicarWrap');
+  v3.w.postMessage({ type: 'furat-evento', canal: 'progreso',
+    payload: { tipo: 'inicio', empresa: 'Tempoactiva', origen: 'automatico', corrida: 2 } }, '*');
+  await ticks(3);
+  chk('F11 la consulta de OTRA empresa no se pinta como propia',
+    wrap3.classList.contains('is-ajena') && !wrap3.classList.contains('is-progreso') &&
+    v3.d.getElementById('autoSinRadicarAjena').textContent.indexOf('Tempoactiva') >= 0);
 
   /* F2 · el estado del reloj se pinta */
   chk('F2 el estado del reloj se pinta (el toggle, los dias y la hora)',
@@ -502,12 +573,12 @@ function montarVisor(estado) {
       function (s) { return s.split('await guardarConsulta(empresa, d)').join('// no se guarda'); },
       'await guardarConsulta(empresa, d)', false,
       function (s) { return s.indexOf('await guardarConsulta(empresa, d)') < 0; }],
-    ['el panel deja de ser emergente', 'css',
+    ['el panel deja de ser un desplegable flotante', 'css',
       function (s) { return s.split('.furat-auto {').join('.furat-auto-alto {'); },
       '.furat-auto {', false,
       function (s) {
         const bloque = bloqueCssEn(s, '.furat-auto');
-        return !(/max-height:\s*0/.test(bloque) && /opacity:\s*0/.test(bloque));
+        return !(/position:\s*absolute/.test(bloque) && /visibility:\s*hidden/.test(bloque));
       }]
   ];
   let mordidas = 0;

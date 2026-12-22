@@ -832,7 +832,7 @@ chk('A1 normalizarDescarga limpia valores y rechaza lo que no es un resultado', 
   );
   chk('D5 la mordida: sin el cable del guardado en el programador, C1 se muerde',
     mainSinCable !== mainJs &&
-    mainSinCable.indexOf('guardarResultadoEmpresa: function (empresa, res)') < 0);
+    mainSinCable.indexOf('ultimaDescargaArl.guardarResultadoEmpresa') < 0);
 
   // D6: si el preload pierde el canal de guardar, la vista no puede persistir.
   const preloadSinGuardar = preload.replace('arlUltimaDescargaGuardar:', 'arlUltimaDescargaGuardarX:');

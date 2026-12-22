@@ -3415,6 +3415,17 @@ body {
     border-radius: var(--furat-radius-sm);
 }
 
+/* 📦1256 · El aviso de ERROR no puede usar la caja verde de "todo en orden":
+   un fallo pintado como exito confunde. La verde queda para la buena noticia. */
+.furat-sinradicar__error {
+    padding: 1.4rem 0.8rem;
+    text-align: center;
+    color: var(--furat-text-primary);
+    font-size: 13px;
+    background: var(--furat-danger-light);
+    border: 1px solid var(--furat-danger);
+    border-radius: var(--furat-radius-sm);
+}
 /* ══════════════════════════════════════════════════════════════════════════
    📦1253 — El panel de la CONSULTA AUTOMATICA (3.2.1).
 
@@ -3425,64 +3436,317 @@ body {
    permanente arriba). Todo con tokens: el modo oscuro se recolorea solo.
    ══════════════════════════════════════════════════════════════════════════ */
 
-.furat-sinradicar__gear {
+/* ── 📦1256 · El control de la consulta automática: el MISMO del 3.2.3 ──────
+   Un botón "Automática" con el engranaje adentro, la próxima corrida al pasar
+   el cursor, el progreso en línea y la configuración como desplegable
+   FLOTANTE (position:absolute + visibility), no como una fila que crece
+   dentro de la tarjeta. Todo con tokens: el modo oscuro se recolorea solo.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* La tarjeta que contiene el control no puede recortar el desplegable. */
+.furat-card--sinradicar {
+    overflow: visible;
+}
+
+.furat-auto-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: stretch;
+    margin-left: auto;
+}
+.furat-auto-botones {
+    display: inline-flex;
+    align-items: stretch;
+}
+
+.furat-btn--auto {
     display: inline-flex;
     align-items: center;
-    gap: 0.45rem;
-    margin-left: auto;
-    padding: 6px 10px;
+    gap: 0.5rem;
+    padding: 7px 12px;
     border: 1px solid var(--furat-border);
     border-radius: var(--furat-radius-sm);
     background: var(--furat-bg-card);
     color: var(--furat-text-secondary);
     font-family: var(--furat-font);
-    font-size: 12px;
+    font-size: 13px;
+    font-weight: 600;
     cursor: pointer;
     transition: var(--furat-transition);
 }
-.furat-sinradicar__gear:hover {
-    background: var(--furat-bg-hover);
+.furat-btn--auto:hover {
+    border-color: var(--furat-primary);
     color: var(--furat-primary);
-    border-color: var(--furat-primary-light);
 }
-.furat-sinradicar__gear:focus-visible {
+.furat-btn--auto:focus-visible {
     outline: 2px solid var(--furat-primary);
     outline-offset: 2px;
 }
-.furat-sinradicar__gear svg {
+.furat-btn--auto.is-on {
+    border-color: var(--furat-primary);
+    color: var(--furat-primary);
+    background: var(--furat-primary-light);
+}
+
+.furat-auto-btn-idle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+.furat-auto-btn-idle svg {
     width: 15px;
     height: 15px;
 }
-.furat-sinradicar__gear-hint {
-    color: var(--furat-text-muted);
+.furat-auto-btn-hover {
+    display: none;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--furat-primary);
     white-space: nowrap;
 }
-.furat-sinradicar__gear[aria-expanded="true"] {
-    color: var(--furat-primary);
-    border-color: var(--furat-primary-light);
-}
+.furat-auto-wrap:hover .furat-auto-btn-idle,
+.furat-auto-wrap:focus-within .furat-auto-btn-idle { display: none; }
+.furat-auto-wrap:hover .furat-auto-btn-hover,
+.furat-auto-wrap:focus-within .furat-auto-btn-hover { display: inline-flex; }
 
-.furat-auto {
-    max-height: 0;
+.furat-auto-gear {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px;
+    border-radius: 6px;
+    color: var(--furat-text-muted);
+    cursor: pointer;
     opacity: 0;
+    transition: var(--furat-transition);
+}
+.furat-auto-gear svg {
+    width: 14px;
+    height: 14px;
+    transition: transform var(--furat-transition);
+}
+.furat-auto-wrap:hover .furat-auto-gear,
+.furat-auto-wrap:focus-within .furat-auto-gear,
+.furat-auto-wrap.is-open .furat-auto-gear,
+.furat-auto-wrap.is-progreso .furat-auto-gear { opacity: 1; }
+.furat-auto-wrap .furat-auto-gear:hover,
+.furat-auto-wrap .furat-auto-gear:focus-visible {
+    color: var(--furat-primary);
+    background: var(--furat-bg-hover);
+}
+.furat-auto-wrap.is-open .furat-auto-gear svg { transform: rotate(45deg); }
+
+/* El progreso en línea, dentro del botón (como el 3.2.3). */
+.furat-auto-prog {
+    display: none;
+    flex-direction: column;
+    gap: 3px;
+    width: 210px;
+    text-align: left;
+}
+.furat-auto-ajena {
+    display: none;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--furat-text-muted);
+}
+.furat-auto-wrap.is-progreso .furat-btn--auto { cursor: pointer; }
+.furat-auto-wrap.is-progreso .furat-auto-btn-idle,
+.furat-auto-wrap.is-progreso .furat-auto-btn-hover,
+.furat-auto-wrap.is-progreso .furat-auto-ajena { display: none; }
+.furat-auto-wrap.is-progreso .furat-auto-prog { display: inline-flex; }
+.furat-auto-wrap.is-ajena .furat-auto-btn-idle,
+.furat-auto-wrap.is-ajena .furat-auto-btn-hover,
+.furat-auto-wrap.is-ajena .furat-auto-prog { display: none; }
+.furat-auto-wrap.is-ajena .furat-auto-ajena { display: inline-flex; }
+.furat-auto-wrap.is-progreso.is-terminado .furat-btn--auto { border-color: var(--furat-success); }
+.furat-auto-wrap.is-progreso.is-error .furat-btn--auto { border-color: var(--furat-danger); }
+
+.furat-auto-prog-top {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+}
+.furat-auto-prog-fase {
+    flex: 1;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--furat-text-primary);
+    white-space: nowrap;
     overflow: hidden;
-    transition: max-height 0.28s ease, opacity 0.22s ease;
+    text-overflow: ellipsis;
 }
-.furat-auto--abierto {
-    max-height: 620px;
-    opacity: 1;
-    overflow: visible;
+.furat-auto-prog-pct {
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--furat-primary);
+    color: var(--furat-bg-card);
+    font-size: 10px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
 }
-.furat-auto__cuerpo {
-    margin-top: 0.85rem;
-    padding: 1rem 1.1rem;
+.furat-auto-prog-tiempo {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--furat-text-muted);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+.furat-auto-prog-track {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 5px;
+    border-radius: 999px;
+    background: var(--furat-border-light);
+}
+.furat-auto-prog-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0%;
+    border-radius: 999px;
+    background: var(--furat-primary);
+    transition: width 0.25s ease;
+}
+.furat-auto-prog-nodos {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+.furat-auto-prog-nodo {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    border: 2px solid var(--furat-border);
+    background: var(--furat-bg-card);
+    box-sizing: border-box;
+}
+.furat-auto-prog-nodo.is-running {
+    border-color: var(--furat-primary);
+    background: var(--furat-primary);
+}
+.furat-auto-prog-nodo.is-done {
+    border-color: var(--furat-success);
+    background: var(--furat-success);
+}
+.furat-auto-prog-nodo.is-error {
+    border-color: var(--furat-danger);
+    background: var(--furat-danger);
+}
+.furat-auto-prog-msg {
+    width: 100%;
+    font-size: 10.5px;
+    color: var(--furat-text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.furat-auto-wrap.is-error .furat-auto-prog-msg { color: var(--furat-danger); }
+.furat-auto-wrap.is-terminado .furat-auto-prog-pct { background: var(--furat-success); }
+.furat-auto-wrap.is-error .furat-auto-prog-pct { background: var(--furat-danger); }
+
+/* El detalle flotante: una fila por fase con su estado y sus avisos reales. */
+.furat-auto-detalle {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    width: 320px;
+    max-width: min(320px, calc(100vw - 32px));
+    display: none;
+    padding: 12px;
+    border: 1px solid var(--furat-border-light);
+    border-radius: 14px;
+    background: var(--furat-bg-card);
+    box-shadow: 0 16px 40px rgba(20, 33, 61, 0.16), 0 2px 8px rgba(20, 33, 61, 0.06);
+    z-index: 81;
+}
+.furat-auto-detalle.is-open { display: block; }
+.furat-auto-detalle-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 8px;
+    margin-bottom: 8px;
+    border-bottom: 1px solid var(--furat-border-light);
+    font-size: 12px;
+}
+.furat-auto-detalle-fases {
+    margin: 0;
+    padding: 0;
+    list-style: none;
     display: flex;
     flex-direction: column;
-    gap: 0.9rem;
-    border: 1px solid var(--furat-border);
-    border-radius: var(--furat-radius-md);
+    gap: 6px;
+}
+.furat-auto-detalle-fases li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px;
+    font-size: 12px;
+}
+.furat-auto-detalle-nombre { font-weight: 700; color: var(--furat-text-primary); }
+.furat-auto-detalle-estado { color: var(--furat-text-muted); }
+.furat-auto-detalle-logs {
+    flex-basis: 100%;
+    margin: 0;
+    padding: 0 0 0 12px;
+    list-style: none;
+    font-size: 11px;
+    color: var(--furat-text-muted);
+}
+.furat-auto-detalle-logs li.is-err { color: var(--furat-danger); }
+.furat-auto-detalle-logs li.is-ok { color: var(--furat-success); }
+.furat-auto-detalle-hora { margin-right: 4px; color: var(--furat-text-muted); }
+.furat-auto-detalle-fases li.is-running .furat-auto-detalle-nombre { color: var(--furat-primary); }
+.furat-auto-detalle-fases li.is-done .furat-auto-detalle-nombre { color: var(--furat-success); }
+.furat-auto-detalle-fases li.is-error .furat-auto-detalle-nombre { color: var(--furat-danger); }
+
+/* La configuración: un desplegable FLOTANTE debajo del botón, con la
+   arquitectura visual de un filtro (tarjeta redondeada con sombra). */
+.furat-auto {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    width: 320px;
+    max-width: min(320px, calc(100vw - 32px));
+    opacity: 0;
+    visibility: hidden;
+    /* El desplegable de la hora tiene que SALIR de la tarjeta: con
+       overflow:hidden se recortaba. La tarjeta se cierra con visibility (y
+       no con max-height), asi el menu flota sobre la pagina. */
+    overflow: visible;
+    pointer-events: none;
+    z-index: 80;
+    transform: translateY(-6px) scale(0.98);
+    transform-origin: top right;
+    transition: opacity 0.2s ease, transform 0.2s ease, visibility 0s linear 0.2s;
+}
+.furat-auto.is-open {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translateY(0) scale(1);
+    transition: opacity 0.2s ease, transform 0.2s ease, visibility 0s;
+}
+.furat-auto__cuerpo {
+    margin: 0;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    border: 1px solid var(--furat-border-light);
+    border-radius: 14px;
     background: var(--furat-bg-card);
-    box-shadow: var(--furat-shadow-sm);
+    box-shadow: 0 16px 40px rgba(20, 33, 61, 0.16), 0 2px 8px rgba(20, 33, 61, 0.06);
 }
 
 .furat-auto__fila {
