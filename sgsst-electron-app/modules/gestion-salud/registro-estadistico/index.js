@@ -41,6 +41,7 @@ module.exports = {
     'Conexión con la ARL Colmena (login en el portal y descarga del Excel)',
     'Descarga automática de la ARL (panel emergente: días, hora y última corrida)',
     'Progreso real de la descarga de la ARL en el botón Automática (4 fases)',
+    'Última descarga/automatización guardada por empresa y visible tras reiniciar (📦1254)',
     'Reloj de la hora en el panel: chip con rejilla de hora y minuto (📦1249)',
     'API pública window.kairRegistroEstadistico'
   ],
@@ -50,6 +51,8 @@ module.exports = {
     'arl:programacion-estado',
     'arl:programacion-guardar',
     'arl:programacion-correr',
+    'arl:ultima-descarga-leer',
+    'arl:ultima-descarga-guardar',
     'arl:progreso'
   ]
 };

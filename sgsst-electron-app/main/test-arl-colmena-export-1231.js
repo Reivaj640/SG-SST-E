@@ -181,7 +181,10 @@ chk('B7 el export usa las credenciales cifradas si la sesion no esta viva', B7, 
 const B8 = function (c) {
   const medido = c.bridge.indexOf("const API_EXPORTE = 'https://portalcliente.colmenaseguros.com/portal/back/accidentality/report'") >= 0;
   const conGuard = c.bridge.indexOf('destinoApi && contrato && contrato.ok && contrato.numero && contractId') >= 0;
-  const conToken = c.bridge.indexOf('if (!_tokenPortal) return { ok: false') >= 0;
+  // 📦1255 · La autorizacion se pide con `_autorizacionDeLaPortal()` (cookie
+  // "token" primero, no solo el token medido de la SPA).
+  const conToken = c.bridge.indexOf('const autorizacion = await _autorizacionDeLaPortal();') >= 0 &&
+    c.bridge.indexOf('if (!autorizacion) return { ok: false') >= 0;
   return medido && conGuard && conToken;
 };
 chk('B8 el endpoint que usa el bridge esta MEDIDO (y solo con contrato y token medidos)', B8, ctx);

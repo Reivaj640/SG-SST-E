@@ -218,6 +218,10 @@ function crearProgramador(opciones) {
   // 9 minutos de espera no son un test).
   const timeoutEmpresa = op.timeoutEmpresa || TIMEOUT_EMPRESA_MS;
   const ahora = op.ahora || function () { return new Date(); };
+  // 📦1254 — El main guarda el resultado basico por empresa cuando termina
+  // una corrida automatica (aunque la vista del 3.2.3 este cerrada). El
+  // cable lo inyecta main.js con el almacen de la ultima descarga.
+  const guardarResultadoEmpresa = op.guardarResultadoEmpresa || null;
 
   let reloj = null;
   let arrancado = false;
@@ -297,6 +301,7 @@ function crearProgramador(opciones) {
       const resultados = [];
       for (const empresa of empresas) {
         let res;
+        let inicioEmpresa = Date.now();
         try {
           // 📦1253 · Sin carpeta no hay nada que preparar (el 3.2.1 no
           // baja archivos: solo consulta). El 3.2.3 sigue igual.
@@ -319,6 +324,7 @@ function crearProgramador(opciones) {
           // el Nit del contrato del portal y NO descarga si no coinciden
           // (el archivo seria de otra empresa).
           const nit = await nitDeEmpresa(empresa);
+          inicioEmpresa = Date.now();
           const r = await _conTimeout(exportar({
             empresa: empresa,
             silencioso: true,
@@ -344,6 +350,24 @@ function crearProgramador(opciones) {
         await _sleep(1500);
         resultados.push({ empresa: empresa, ok: res.ok, mensaje: res.mensaje, codigo: res.codigo || '' });
         log('  ' + empresa + ': ' + (res.ok ? 'OK' : 'FALLO') + ' — ' + res.mensaje);
+        // 📦1254 — El resultado de esta empresa queda guardado tambien desde
+        // el main: si la vista del 3.2.3 no esta abierta, al abrirla se ve
+        // igual como termino la ultima descarga. Un fallo al guardar no tumba
+        // la corrida de las demas empresas.
+        if (typeof guardarResultadoEmpresa === 'function') {
+          try {
+            await guardarResultadoEmpresa(empresa, {
+              ok: res.ok,
+              mensaje: res.mensaje,
+              codigo: res.codigo || '',
+              motivo: motivo || 'programada',
+              inicioTs: inicioEmpresa,
+              finTs: Date.now()
+            });
+          } catch (e) {
+            log('no se pudo guardar la ultima descarga de ' + empresa + ': ' + e.message);
+          }
+        }
       }
       // 📦1246 — Al terminar la corrida se cierra la ventana del portal.
       // Durante la corrida se queda viva: la reutiliza cada empresa (con

@@ -420,6 +420,13 @@ const CLIC_MODULO = `(function () {
     if (p > mejorPuntaje) { mejorPuntaje = p; mejor = el; }
   }
   if (!mejor) {
+    // 📦1255 · En la pantalla de login de Azure B2C tambien hay un boton
+    // "Ingresar": NO es la tarjeta de un modulo. Si la pagina tiene campo de
+    // clave, no se toca (medido el 22-dic-2026: con la sesion a medio entrar
+    // el flujo logueaba "modulo elegido: ingresar").
+    if (document.querySelector('input[type="password"]')) {
+      return { ok: false, motivo: 'la pagina es el login del portal, no los modulos' };
+    }
     var botones = document.querySelectorAll('a, button, [role="button"]');
     for (var j = 0; j < botones.length; j++) {
       var b = botones[j];
@@ -1536,7 +1543,11 @@ async function _intentarIngreso(win, usuario, clave, timeoutMs) {
   const limite = Date.now() + (timeoutMs || TIMEOUT_LOGIN_MS);
   let intentos = 0;
   let medido = false;
-  while (Date.now() < limite && intentos < 6) {
+  // 📦1255 · 6 intentos de 2 s se agotaban en ~12 s: en el log del 22-dic-2026
+  // Asel lleno el formulario 4 veces y se rindio antes de que B2C terminara
+  // de redirigir (el limite real es TIMEOUT_LOGIN_MS). Se da mas margen sin
+  // cambiar el techo de tiempo.
+  while (Date.now() < limite && intentos < 10) {
     intentos++;
     if (win.isDestroyed()) return { ok: false, motivo: 'ventana-cerrada' };
     const info = await _detectarFormulario(win);
@@ -1575,7 +1586,7 @@ async function _intentarIngreso(win, usuario, clave, timeoutMs) {
     }
     if (r && r.ok) {
       _log('formulario llenado (' + (r.llenado || '') + '); esperando la respuesta de la ARL', 'INFO');
-      await _sleep(2000);
+      await _sleep(2500);
       continue;
     }
     _log('no se pudo llenar el formulario: ' + (r && r.motivo ? r.motivo : 'sin motivo'), 'WARN');
@@ -1732,7 +1743,7 @@ function _cerrarVentanaPortal(despuesMs) {
       if (_ventana === win) _ventana = null;
       win.close();
       _notificarEstado({});
-      _log('ventana del portal cerrada: el Excel ya esta en disco y la sesion sigue', 'INFO');
+      _log('ventana del portal cerrada', 'INFO');
     } catch (e) { /* noop */ }
   };
   try {
@@ -2192,13 +2203,46 @@ async function _esperarPaginaQuieta(win, limiteMs) {
 async function _abrirPantallaDeContratos(win) {
   try {
     _log('se abre la pantalla de contratos del portal (URL medida)', 'INFO');
-    await win.loadURL(PANTALLA_CONTRATOS);
+    try {
+      await win.loadURL(PANTALLA_CONTRATOS);
+    } catch (e) {
+      if (!/ERR_ABORTED|-3/.test(String(e && e.message))) throw e;
+      // 📦1255 · La SPA puede seguir navigating: se espera y se reintenta,
+      // como la carga del reporte.
+      _log('la carga de la pantalla de contratos se aborto (la pagina seguia moviendose): se espera y se reintenta', 'WARN');
+      await _esperarPaginaQuieta(win, 12000);
+      await win.loadURL(PANTALLA_CONTRATOS);
+    }
     await _esperarPaginaQuieta(win, 12000);
     return true;
   } catch (e) {
     _log('no se pudo abrir la pantalla de contratos: ' + e.message, 'WARN');
     return false;
   }
+}
+/**
+ * 📦1255 · La pantalla de contratos es una SPA: despues de cargar
+ * `/portal-selection`, la lista tarda en pintarse (medido el 22-dic-2026: se
+ * abrio la pantalla y ~1 s despues `_seleccionarContrato` corrio con la lista
+ * todavia vacia → SIN_CONTRATO). Se reintenta la eleccion mientras la lista
+ * no este; si la lista ya se pinto y el contrato de la empresa no esta, se
+ * corta y se devuelve el motivo (no se adivina ni se espera de mas).
+ */
+async function _esperarYSeleccionarContrato(win, empresa) {
+  const limite = Date.now() + 12000;
+  let r = null;
+  let intentos = 0;
+  while (Date.now() < limite) {
+    intentos++;
+    r = await _seleccionarContrato(win, empresa);
+    if (r && r.ok) return r;
+    if (r && r.contratos && r.contratos.length) return r;
+    if (intentos % 3 === 0) {
+      _log('esperando la lista de contratos del portal... (intento ' + intentos + ')', 'INFO');
+    }
+    await _sleep(700);
+  }
+  return r || { ok: false, motivo: 'la lista de contratos no aparecio a tiempo' };
 }
 /**
  * 📦1233 — Elegir el contrato. Los reportes del portal viven dentro de un
@@ -2237,6 +2281,81 @@ async function _contractIdMedido() {
     const m = c.match(/"(?:contractId|consecutiveContract|contratoId)"\s*:\s*"?(\d+)/i);
     if (m) return m[1];
   }
+  try {
+    const cookies = await _obtenerSesion().cookies.get({ url: PORTAL_URL });
+    for (const c of cookies || []) {
+      const m = String(c.value || '').match(/(?:contract|contrato)[^0-9]{0,12}(\d{4,8})/i);
+      if (m) return m[1];
+    }
+    for (const c of cookies || []) {
+      if (/contract|contrato/i.test(String(c.name || ''))) {
+        const m = String(c.value || '').match(/(\d{4,8})/);
+        if (m) return m[1];
+      }
+    }
+  } catch (e) { /* noop */ }
+  return '';
+}
+
+/**
+ * 📦1255 · El id del contrato de LA EMPRESA con la que se esta trabajando.
+ *
+ * Medido el 22-dic-2026 (corrida manual desde configuracion): `_contractIdMedido`
+ * busca en TODA la lista de peticiones de la sesion, sin importar de que empresa
+ * eran. Cuando el boton de Excel no aparecia y se pedia el archivo por la API,
+ * Aseplus y Asel recibian el `contractId` de Temposum (el ultimo medido) y la
+ * ARL respondia 401 ("El contrato no coincide").
+ *
+ * Ahora solo se miran las peticiones hechas DESPUES del marcador (`desdeApi`,
+ * tomado antes de elegir el contrato): la primera es la de la propia empresa
+ * ("company/by-identification?...contractNumber=<id>&...&identification=<NIT>"),
+ * que es la exacta. Si no esta, el HTML de la pagina y, por ultimo, la cookie
+ * de la sesion actual. Nunca se toma el id de otra empresa.
+ */
+async function _contractIdDeLaEmpresa(win, contrato, desdeApi) {
+  const total = (typeof desdeApi === 'number')
+    ? Math.max(0, _apiReciente.length - desdeApi)
+    : _apiReciente.length;
+  const nuevas = _apiReciente.slice(0, total);
+  const nit = String((contrato && contrato.nit) || '').replace(/\D/g, '');
+  // 1) La peticion de la EMPRESA elegida (trae su NIT y el id del contrato).
+  if (nit) {
+    for (let i = 0; i < nuevas.length; i++) {
+      const url = String((nuevas[i] || {}).url || '');
+      if (url.indexOf('identification=' + nit) < 0) continue;
+      const m = url.match(/[?&](?:contractNumber|contractId|consecutiveContract)=(\d+)/i);
+      if (m) {
+        _log('contrato de la empresa (la peticion de ' + nit + '): ' + m[1], 'INFO');
+        return m[1];
+      }
+    }
+  }
+  // 2) El HTML de la pagina del reporte ("authContractId<numero>").
+  try {
+    const crudo = await win.webContents.executeJavaScript(
+      "(function(){var h='';try{h=document.documentElement.innerHTML;}catch(e){}" +
+      "var m=/authContractId[^0-9]{0,12}(\\d{3,10})/.exec(h);" +
+      "return m?m[1]:'';})()", true);
+    const val = String(crudo || '').trim();
+    if (val) {
+      _log('contrato de la empresa (del HTML de la pagina): ' + val, 'INFO');
+      return val;
+    }
+  } catch (e) { /* noop */ }
+  // 3) Las peticiones de ESTA empresa (URLs y cuerpos), siempre despues del
+  //    marcador: las anteriores pueden ser de la empresa anterior.
+  for (let i = 0; i < nuevas.length; i++) {
+    const url = String((nuevas[i] || {}).url || '');
+    if (nit && url.indexOf('identification=') >= 0 && url.indexOf('identification=' + nit) < 0) continue;
+    const m = url.match(/[?&](?:contractId|consecutiveContract|contratoId|contractNumber)=(\d+)/i);
+    if (m) return m[1];
+  }
+  for (let i = 0; i < nuevas.length; i++) {
+    const c = String((nuevas[i] || {}).cuerpo || '');
+    const m = c.match(/"(?:contractId|consecutiveContract|contratoId|contractNumber)"\s*:\s*"?(\d+)/i);
+    if (m) return m[1];
+  }
+  // 4) La cookie de ESTA sesion (se limpio al reiniciar: no es de otra empresa).
   try {
     const cookies = await _obtenerSesion().cookies.get({ url: PORTAL_URL });
     for (const c of cookies || []) {
@@ -2346,7 +2465,12 @@ function _desempaquetarExcelJson(buf) {
  * no aparece en la pagina.
  */
 async function _descargarPorApi(destino, params) {
-  if (!_tokenPortal) return { ok: false, motivo: 'la sesion todavia no tiene token medido' };
+  // 📦1255 · La autorizacion es la MISMA del 3.2.1 (📦1253): primero la
+  // cookie "token" de la sesion (la ARL la renueva al cambiar de contrato) y
+  // solo si no esta, el ultimo Authorization medido. Medido el 22-dic-2026:
+  // Temposum eligio su contrato pero la API respondio 401 con el token viejo.
+  const autorizacion = await _autorizacionDeLaPortal();
+  if (!autorizacion) return { ok: false, motivo: 'la sesion todavia no tiene token medido' };
   const qs = Object.keys(params).map(function (k) {
     return encodeURIComponent(k) + '=' + encodeURIComponent(params[k]);
   }).join('&');
@@ -2359,7 +2483,7 @@ async function _descargarPorApi(destino, params) {
       cookie = cookies.map(function (c) { return c.name + '=' + c.value; }).join('; ');
     }
   } catch (e) { cookie = ''; }
-  const headers = { Authorization: _tokenPortal, Accept: '*/*' };
+  const headers = { Authorization: autorizacion, Accept: '*/*' };
   if (cookie) headers.Cookie = cookie;
   _log('API: GET ' + url, 'INFO');
   return await new Promise(function (resolve) {
@@ -2424,6 +2548,18 @@ async function _descargarPorApi(destino, params) {
  */
 async function _reiniciarSesionPortal() {
   _estado = 'cerrado';
+  // 📦1255 · La ventana de la sesion anterior se CIERRA: si la empresa
+  // anterior fallo, quedo viva en el reporte (o en la pantalla de contratos)
+  // y al conectar de nuevo `conectar()` no navegaba al login porque la URL
+  // no estaba vacia; `_intentarIngreso` veia `enB2c === false` y daba la
+  // sesion por abierta sobre esa pagina vieja (medido el 22-dic-2026 con
+  // Aseplus: "sesion iniciada" en 31 ms y SIN_CONTRATO; con Asel: login
+  // repetido sobre la pagina vieja). Con la ventana cerrada, `conectar()`
+  // abre una nueva en el login del portal.
+  _cerrarVentanaPortal(0);
+  await _sleep(250);
+  _tokenPortal = '';
+  _cabecerasPortal = {};
   try {
     const sesion = _obtenerSesion();
     // 📦1246 · La API que EXISTE: `cookies.clear()` no existe en Electron
@@ -2439,6 +2575,11 @@ async function _reiniciarSesionPortal() {
   } catch (e) {
     _log('no se pudo reiniciar la sesion del portal: ' + e.message, 'WARN');
   }
+  // 📦1255 · La lista de peticiones es de la sesion ANTERIOR: si queda, el id
+  // del contrato de la empresa anterior se cuela en la siguiente (medido el
+  // 22-dic-2026: Aseplus y Asel pidieron el Excel con el contrato de Temposum
+  // y la ARL respondio 401 "El contrato no coincide").
+  _apiReciente = [];
 }
 
 /**
@@ -2625,12 +2766,21 @@ async function _exportarReporteFlujo(params) {
     // 1233: la pantalla "Selecciona el contrato". Los reportes viven dentro
     // de un contrato: sin elegirlo, el portal no deja cargar el reporte.
     await _esperarPaginaQuieta(win, 12000);
+    // 📦1255 · Marcador para el id del contrato: solo cuentan las peticiones
+    // que haga ESTA empresa a partir de aqui (las del login pueden traer el
+    // contrato de la empresa anterior: el portal lo recuerda).
+    const desdeContrato = _apiReciente.length;
     let contrato = await _seleccionarContrato(win, params.empresa);
+    if (!(contrato && contrato.ok) && contrato && contrato.pantalla) {
+      // 📦1255 · Es la pantalla de contratos pero la lista todavia no esta:
+      // se espera a que la SPA la pinte y se reintenta la eleccion.
+      contrato = await _esperarYSeleccionarContrato(win, params.empresa);
+    }
     if (!(contrato && contrato.ok)) {
       // 📦1246 · Si la lista de contratos no esta a la vista, se ABRE la
       // pantalla de contratos (URL medida) y se reintenta la eleccion.
       if (await _abrirPantallaDeContratos(win)) {
-        contrato = await _seleccionarContrato(win, params.empresa);
+        contrato = await _esperarYSeleccionarContrato(win, params.empresa);
       }
     }
     if (contrato && contrato.ok) {
@@ -2835,7 +2985,9 @@ async function _exportarReporteFlujo(params) {
       // con los filtros que se midieron. Solo si el contrato esta MEDIDO: si
       // no, el archivo podria traer los datos de otra empresa.
       const destinoApi = _destinoApi();
-      const contractId = await _contractIdMedido();
+      // 📦1255 · El id del contrato es el de ESTA empresa (no el ultimo que
+      // la sesion haya medido: con el de otra empresa la ARL responde 401).
+      const contractId = await _contractIdDeLaEmpresa(win, contrato, desdeContrato);
       if (destinoApi && contrato && contrato.ok && contrato.numero && contractId) {
         const parametros = _parametrosExport(medir, contrato, _fechasFiltro(), contractId);
         _log('el boton de Excel no salio: se pide el archivo por la API (medida)', 'WARN');

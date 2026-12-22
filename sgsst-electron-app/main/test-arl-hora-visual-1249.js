@@ -85,8 +85,8 @@ chk('A6 el contrato de ids del premium sigue intacto',
   premium.indexOf("'kAutoHora'") >= 0);
 
 chk('A7 el token de cache-bust del módulo se bumpeó (design_system §8)',
-  renderer.indexOf("const TOKEN = 'RES-20261221-v13-desplegable-hora-1250';") >= 0 &&
-  renderer.indexOf('RES-20261221-v12-reloj-hora-1249') < 0);
+  renderer.indexOf("const TOKEN = 'RES-20261222-v14-ultima-descarga-1254';") >= 0 &&
+  renderer.indexOf('RES-20261221-v13-desplegable-hora-1250') < 0);
 
 /* ── B · CSS ──────────────────────────────────────────────────────────────── */
 
@@ -321,9 +321,9 @@ async function escenario(srcOverride) {
   chk('D3 si la rejilla no se construye, no hay 96 casillas',
     sinRejilla.indexOf('kair-s323-dd__option') < 0);
 
-  const tokenViejo = renderer.split('RES-20261221-v13-desplegable-hora-1250').join('RES-20261221-v12-reloj-hora-1249');
+  const tokenViejo = renderer.split('RES-20261222-v14-ultima-descarga-1254').join('RES-20261221-v13-desplegable-hora-1250');
   chk('D4 si el token no se bumpea, la app sirve el CSS viejo y el reloj no cambia',
-    tokenViejo.indexOf('RES-20261221-v13-desplegable-hora-1250') < 0);
+    tokenViejo.indexOf('RES-20261222-v14-ultima-descarga-1254') < 0);
 
   correr();
 })();

@@ -147,6 +147,9 @@ const { registerArlHandlers, exportarReporte: arlExportarReporte, prepararDescar
 // reloj vive en el proceso principal y usa la MISMA descarga y la MISMA
 // carpeta que el boton del 3.2.3: no hay un segundo camino de export.
 const { registrarProgramadorArl } = require('./main/arl-programador');
+// 📦1254 — La ultima descarga/automatizacion del 3.2.3 por empresa: se
+// guarda en un archivo chico y sobrevive al reinicio de la app.
+const { registrarUltimaDescargaArl } = require('./main/arl-ultima-descarga');
 // 📦1253 — El reloj de la CONSULTA automatica de los accidentes sin radicar
 // (3.2.1). Es el MISMO reloj del 3.2.3: solo cambian el archivo donde vive
 // la configuracion y la consulta que hace (la de los accidentes sin radicar).
@@ -11348,6 +11351,13 @@ try {
   registerFuratHandlers(app);
   // 📦1229 — Handlers IPC de la conexión con la ARL Colmena
   registerArlHandlers(app, { getConfigPath: () => configPath, sendLog: sendLog });
+  // 📦1254 — La ultima descarga del 3.2.3 guardada por empresa. La vista
+  // guarda el resultado rico al validar; el reloj guarda el basico cuando
+  // una corrida automatica termina con la vista cerrada.
+  const ultimaDescargaArl = registrarUltimaDescargaArl(app, {
+    configPath: configPath,
+    log: function (msg) { sendLog('[ArlUltimaDescarga] ' + msg, 'INFO'); }
+  });
   // 📦1246 — El reloj de la descarga automática (lunes y viernes a las 9:00
   // por defecto). Corre solo con la app abierta; si estaba cerrada a la hora,
   // la corrida se recupera al abrirla (es la misma regla, evaluada mas tarde).
@@ -11362,6 +11372,9 @@ try {
       arlPrepararDescarga({ carpeta: carpeta, etiqueta: etiqueta, empresa: empresa });
     },
     cerrarPortal: function () { arlCerrarPortal(); },
+    guardarResultadoEmpresa: function (empresa, res) {
+      return ultimaDescargaArl.guardarResultadoEmpresa(empresa, res);
+    },
     notificar: function (corrida) {
       try {
         BrowserWindow.getAllWindows().forEach(function (w) {

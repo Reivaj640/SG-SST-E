@@ -1832,8 +1832,7 @@
     origen: 'manual',
     fases: [],
     detalleAbierto: false,
-    temporizador: null,
-    ocultarTemporizador: null
+    temporizador: null
   };
 
   function _fasesVaciasProgreso() {
@@ -1889,10 +1888,6 @@
 
   function _detenerTiemposProgreso() {
     _detenerRelojProgreso();
-    if (arlProgreso.ocultarTemporizador) {
-      clearTimeout(arlProgreso.ocultarTemporizador);
-      arlProgreso.ocultarTemporizador = null;
-    }
   }
 
   function _asegurarRelojProgreso() {
@@ -1906,17 +1901,6 @@
       }
     }
     arlProgreso.temporizador = setTimeout(paso, 1000);
-  }
-
-  function _programarOcultarProgreso(ms) {
-    if (arlProgreso.ocultarTemporizador) clearTimeout(arlProgreso.ocultarTemporizador);
-    arlProgreso.ocultarTemporizador = setTimeout(function () {
-      arlProgreso.ocultarTemporizador = null;
-      if (arlProgreso.estado === 'terminado' || arlProgreso.estado === 'error') {
-        _reiniciarProgresoUI();
-        pintarProgreso();
-      }
-    }, ms);
   }
 
   function _reiniciarProgresoUI() {
@@ -1933,6 +1917,115 @@
     arlProgreso.origen = 'manual';
     arlProgreso.fases = _fasesVaciasProgreso();
     arlProgreso.detalleAbierto = false;
+  }
+
+  /* 📦1254 — LA ÚLTIMA DESCARGA SOBREVIVE AL REINICIO.
+     El visual rico del botón (4 fases, mensaje y avisos) se guarda por
+     empresa cuando termina bien o mal, y se restaura al abrir el módulo.
+     Ya NO se borra solo a los 6/10 segundos: el owner siempre ve cómo
+     terminó la última descarga de la empresa hasta que corra otra. */
+  function _copiaFasesProgreso() {
+    return (arlProgreso.fases || []).map(function (f) {
+      return {
+        estado: f.estado || 'pending',
+        mensaje: String(f.mensaje || ''),
+        logs: (f.logs || []).map(function (l) {
+          return {
+            hora: String(l.hora || ''),
+            texto: String(l.texto || ''),
+            nivel: l.nivel || 'info'
+          };
+        })
+      };
+    });
+  }
+
+  function _snapshotUltimaDescarga(empresa) {
+    return {
+      estado: arlProgreso.estado,
+      empresa: empresa || arlProgreso.empresa || _empresaActualArl(),
+      fase: arlProgreso.fase || 0,
+      pct: arlProgreso.pct || 0,
+      mensaje: arlProgreso.mensaje || '',
+      inicioTs: arlProgreso.inicioTs || 0,
+      finTs: arlProgreso.finTs || 0,
+      origen: arlProgreso.origen || 'manual',
+      fases: _copiaFasesProgreso(),
+      validado: true
+    };
+  }
+
+  function _persistirUltimaDescarga() {
+    if (arlProgreso.estado !== 'terminado' && arlProgreso.estado !== 'error') return;
+    const api = arlApi();
+    if (!api || !api.arlUltimaDescargaGuardar) return;
+    const empresa = arlProgreso.empresa || _empresaActualArl();
+    if (!empresa) return;
+    const descarga = _snapshotUltimaDescarga(empresa);
+    try {
+      const r = api.arlUltimaDescargaGuardar({ empresa: empresa, descarga: descarga });
+      if (r && typeof r.catch === 'function') r.catch(function () { /* sigue en pantalla */ });
+    } catch (e) { /* si no se puede guardar, el visual sigue en pantalla */ }
+  }
+
+  function _aplicarUltimaDescarga(reg) {
+    if (!reg || (reg.estado !== 'terminado' && reg.estado !== 'error')) return false;
+    // Lo que se está viendo en vivo manda: lo guardado no pisa una corrida.
+    if (arlProgreso.estado !== 'reposo') return false;
+    const terminado = reg.estado === 'terminado';
+    arlProgreso.estado = reg.estado;
+    arlProgreso.empresa = reg.empresa || _empresaActualArl();
+    arlProgreso.ajenaEmpresa = '';
+    arlProgreso.fase = terminado ? 4 : (Number(reg.fase) || 0);
+    arlProgreso.pct = terminado ? 100 : Math.max(0, Math.min(100, Number(reg.pct) || 0));
+    arlProgreso.mensaje = String(reg.mensaje || (terminado ? 'Proceso completado' : 'No se pudo descargar el Excel de la ARL.'));
+    arlProgreso.inicioTs = Number(reg.inicioTs) || 0;
+    arlProgreso.finTs = Number(reg.finTs) || 0;
+    arlProgreso.origen = reg.origen === 'automatico' ? 'automatico' : 'manual';
+    arlProgreso.corrida = 0;
+    const fases = _fasesVaciasProgreso();
+    if (Array.isArray(reg.fases)) {
+      for (let i = 0; i < FASES_PROGRESO.length; i++) {
+        const f = reg.fases[i];
+        if (!f || typeof f !== 'object') continue;
+        if (f.estado === 'running' || f.estado === 'done' || f.estado === 'error') {
+          fases[i].estado = f.estado;
+        }
+        fases[i].mensaje = String(f.mensaje || '');
+        if (Array.isArray(f.logs)) {
+          fases[i].logs = f.logs.slice(-30).map(function (l) {
+            const x = (l && typeof l === 'object') ? l : {};
+            return {
+              hora: String(x.hora || ''),
+              texto: String(x.texto || ''),
+              nivel: x.nivel || 'info'
+            };
+          });
+        }
+      }
+    }
+    arlProgreso.fases = fases;
+    arlProgreso.detalleAbierto = false;
+    return true;
+  }
+
+  async function cargarUltimaDescarga() {
+    const api = arlApi();
+    if (!api || !api.arlUltimaDescargaLeer) return;
+    const empresa = _empresaActualArl();
+    if (!empresa) return;
+    try {
+      const res = await api.arlUltimaDescargaLeer({ empresa: empresa });
+      if (window.__kairS323Sesion !== _sesion) return;
+      if (arlProgreso.estado !== 'reposo') return;
+      if (!res || !res.success || !res.data || !res.data.ultima) return;
+      const ultima = res.data.ultima;
+      if (ultima.empresa && !_mismaEmpresa(ultima.empresa, _empresaActualArl())) return;
+      if (!_aplicarUltimaDescarga(ultima)) return;
+      pintarProgreso();
+    } catch (e) {
+      // Sin historia guardada: el botón queda en reposo como siempre.
+    }
   }
 
   /** 'vie 09:00' de la próxima corrida (la fecha y hora que devuelve el main). */
@@ -1980,8 +2073,14 @@
     const pctMostrar = terminado ? 100 : Math.max(0, Math.min(100, Number(arlProgreso.pct) || 0));
     if (faseEl) {
       if (terminado) faseEl.textContent = 'Proceso completado';
-      else if (conError) faseEl.textContent = 'Error en ' + (FASES_PROGRESO[(arlProgreso.fase || 1) - 1] || 'la descarga');
-      else if (arlProgreso.estado === 'validando') faseEl.textContent = 'Validación';
+      else if (conError) {
+        // 📦1254: un error guardado por el main no sabe en qué fase falló
+        // (fase 0): se dice "Error en la descarga", no una fase inventada.
+        const nf = Number(arlProgreso.fase) || 0;
+        faseEl.textContent = (nf >= 1 && nf <= 4)
+          ? ('Error en ' + FASES_PROGRESO[nf - 1])
+          : 'Error en la descarga';
+      } else if (arlProgreso.estado === 'validando') faseEl.textContent = 'Validación';
       else faseEl.textContent = FASES_PROGRESO[(arlProgreso.fase || 1) - 1] || FASES_PROGRESO[0];
     }
     if (pctEl) {
@@ -2110,7 +2209,7 @@
       arlProgreso.finTs = Date.now();
       arlProgreso.mensaje = String(ev.mensaje || 'No se pudo descargar el Excel de la ARL.');
       _detenerRelojProgreso();
-      _programarOcultarProgreso(10000);
+      _persistirUltimaDescarga();
     } else if (f >= 4) {
       arlProgreso.estado = 'validando';
     } else {
@@ -2127,7 +2226,7 @@
     arlProgreso.finTs = Date.now();
     if (arlProgreso.fases[3]) arlProgreso.fases[3].estado = 'done';
     _detenerRelojProgreso();
-    _programarOcultarProgreso(6000);
+    _persistirUltimaDescarga();
     pintarProgreso();
   }
 
@@ -2168,7 +2267,7 @@
     _agregarLogProgreso(idx, arlProgreso.mensaje, 'err');
     arlProgreso.finTs = Date.now();
     _detenerRelojProgreso();
-    _programarOcultarProgreso(10000);
+    _persistirUltimaDescarga();
     pintarProgreso();
   }
 
@@ -2196,7 +2295,7 @@
     arlProgreso.mensaje = m;
     arlProgreso.finTs = Date.now();
     _detenerRelojProgreso();
-    _programarOcultarProgreso(10000);
+    _persistirUltimaDescarga();
     pintarProgreso();
   }
 
@@ -2209,8 +2308,8 @@
 
     if (!propia) {
       if (payload.tipo === 'inicio') {
-        // El resultado propio (completado o con error) se queda unos
-        // segundos a la vista antes de pasar al resumen ajeno.
+        // 📦1254 — El resultado propio (completado o con error) ahora se
+        // mantiene visible: una corrida de OTRA empresa no lo pisa.
         if (_progresoPropioEnCurso() || arlProgreso.estado === 'terminado' || arlProgreso.estado === 'error') return;
         _detenerTiemposProgreso();
         arlProgreso.estado = 'ajeno';
@@ -2236,6 +2335,15 @@
       }
       // Fases de otra empresa: solo se mantiene el resumen corto.
       return;
+    }
+
+    // 📦1254 — Si el resultado visible es uno RESTAURADO (corrida 0) y llegan
+    // fases de una corrida con número, la corrida en vivo manda: la vista se
+    // abrió con la descarga ya empezada y se perdió el «inicio».
+    if ((payload.tipo === 'fase' || payload.tipo === 'fin') &&
+        !arlProgreso.corrida && (Number(payload.corrida) || 0) > 0 &&
+        (arlProgreso.estado === 'terminado' || arlProgreso.estado === 'error')) {
+      _iniciarProgresoArl(payload);
     }
 
     if (payload.tipo === 'inicio') {
@@ -2710,6 +2818,8 @@
 
     sincronizarPageSize();   // la primera pintura ya sale con el tamaño correcto
     cargarDatosEmpresa();
+    // 📦1254: la última descarga/automatización de esta empresa, si existe.
+    cargarUltimaDescarga();
     consultarVentanaMaximizada(); // en pantallas chicas maximizadas manda el estado real de la ventana
   }
 

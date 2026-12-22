@@ -139,9 +139,9 @@ chk('E3 el explorador guarda el cuerpo de las peticiones', function () {
   return i >= 0 && bridge.indexOf('details.uploadData') >= 0;
 });
 
-chk('E4 la API usa el id medido (y no lo adivina)', function () {
+chk('E4 la API usa el id del contrato de ESTA empresa (y no lo adivina)', function () {
   return bridge.indexOf('_parametrosExport(medir, contrato, _fechasFiltro(), contractId)') >= 0 &&
-    bridge.indexOf('const contractId = await _contractIdMedido();') >= 0;
+    bridge.indexOf('const contractId = await _contractIdDeLaEmpresa(win, contrato, desdeContrato);') >= 0;
 });
 
 // ── F · PRUEBAS FUNCIONALES (jsdom) ────────────────────────────────────────

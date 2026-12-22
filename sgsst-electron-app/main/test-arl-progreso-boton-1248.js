@@ -984,9 +984,9 @@ async function escenarioApagada(srcOverride) {
       css.indexOf('[data-theme="dark"]') < 0; // el prefijo cubre dark y dark-legacy
   });
 
-  chk('C18 cache-bust: el token del módulo se bumpeó (📦1250 lo movió al desplegable de la hora)', function () {
-    return renderer.indexOf("const TOKEN = 'RES-20261221-v13-desplegable-hora-1250';") >= 0 &&
-      renderer.indexOf('RES-20261221-v12-reloj-hora-1249') < 0;
+  chk('C18 cache-bust: el token del módulo se bumpeó (📦1254 movió la última descarga)', function () {
+    return renderer.indexOf("const TOKEN = 'RES-20261222-v14-ultima-descarga-1254';") >= 0 &&
+      renderer.indexOf('RES-20261221-v13-desplegable-hora-1250') < 0;
   });
 
   const ventana = await escenarioVentana();
@@ -1108,10 +1108,10 @@ async function escenarioApagada(srcOverride) {
   }, JSON.stringify(progMut.estado && progMut.estado.data));
 
   // M10: si el token viejo vuelve, C18 muerde.
-  const rendererViejo = renderer.replace('RES-20261221-v13-desplegable-hora-1250', 'RES-20261221-v12-reloj-hora-1249');
+  const rendererViejo = renderer.replace('RES-20261222-v14-ultima-descarga-1254', 'RES-20261221-v13-desplegable-hora-1250');
   chk('M10 la mordida: con el token viejo, C18 muerde', function () {
     return rendererViejo !== renderer &&
-      rendererViejo.indexOf('RES-20261221-v13-desplegable-hora-1250') < 0;
+      rendererViejo.indexOf('RES-20261222-v14-ultima-descarga-1254') < 0;
   });
 
   // M11: si el engranaje saca del botón, C3b muerde.

@@ -359,6 +359,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
   arlProgramacionEstado: () => ipcRenderer.invoke('arl:programacion-estado'),
   arlProgramacionGuardar: (payload) => ipcRenderer.invoke('arl:programacion-guardar', payload || {}),
   arlProgramacionCorrer: () => ipcRenderer.invoke('arl:programacion-correr'),
+  // 📦1254 — La última descarga/automatización del 3.2.3, guardada por
+  // empresa: sobrevive al reinicio y se restaura al abrir el módulo.
+  arlUltimaDescargaLeer: (payload) => ipcRenderer.invoke('arl:ultima-descarga-leer', payload || {}),
+  arlUltimaDescargaGuardar: (payload) => ipcRenderer.invoke('arl:ultima-descarga-guardar', payload || {}),
   onArlProgramacion: (callback) => {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on('arl:programacion-cambio', listener);

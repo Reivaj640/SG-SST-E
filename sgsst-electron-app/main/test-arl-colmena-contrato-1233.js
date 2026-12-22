@@ -173,9 +173,14 @@ chk('C3 el token de la sesion se mide y se guarda', function () {
   return bridge.indexOf('_tokenPortal = token;') >= 0;
 });
 
-chk('C4 la peticion lleva el token y las cookies de la sesion', function () {
+chk('C4 la peticion lleva el token de la sesion (cookie "token" primero) y las cookies', function () {
+  // 📦1255 · La autorizacion sale de `_autorizacionDeLaPortal()` (la MISMA
+  // del 3.2.1, 📦1253): cookie "token" con "Bearer " y, si no esta, el ultimo
+  // Authorization medido. Medido el 22-dic-2026: con el token viejo
+  // (`_tokenPortal`) la API de Temposum respondio 401.
   const f = funcionDelBridge('_descargarPorApi');
-  return f.indexOf('Authorization: _tokenPortal') >= 0 &&
+  return f.indexOf('_autorizacionDeLaPortal()') >= 0 &&
+    f.indexOf('Authorization: autorizacion') >= 0 &&
     f.indexOf('sesion.cookies.get') >= 0 &&
     f.indexOf('headers.Cookie = cookie') >= 0;
 });
