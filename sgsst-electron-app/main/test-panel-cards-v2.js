@@ -164,7 +164,9 @@ function correrChecks(fuentes, conVm) {
 
     // ── 7) El pie lleva al módulo correcto ─────────────────────────────────
     const NAVEGA = [
-        ['accidentes', 'investigacion', '3.2.3'],
+        // 📦1258 · El dato de la card sale de la consulta del 3.2.1: el pie
+        // lleva al 3.2.1 (el check se re-apunta, no se borra).
+        ['accidentes', 'reportes-accidentes', '3.2.1'],
         ['pric', 'ausentismo', '3.3.6'],
         ['documentos', 'capacitaciones', '1.2.1'],
         ['plan', 'plan-trabajo', '2.4.1']

@@ -5393,6 +5393,8 @@ function renderDashHero(data) {
   var tasks = data.tasks || [];
   var crit = tasks.filter(function (t) { return (t.priority || '').toLowerCase() === 'critical'; }).length;
   var k = data.kpis || {};
+  // 📦1258 · Sin consulta a la ARL no hay numero: no se dice "0 accidentes".
+  var accVacio = (k.accidents_year === null || k.accidents_year === undefined);
   var acc = Number(k.accidents_year || 0);
   var docs = Number(k.overdue_docs || 0);
   var plan = Number(k.compliance || 0);
@@ -5408,8 +5410,9 @@ function renderDashHero(data) {
     : 'Sin frentes críticos abiertos';
   if (subEl) {
     subEl.textContent = 'Plan ' + plan + '% · ' + docs +
-      (docs === 1 ? ' documento vencido' : ' documentos vencidos') + ' · ' + acc +
-      (acc === 1 ? ' accidente' : ' accidentes') + ' en el año';
+      (docs === 1 ? ' documento vencido' : ' documentos vencidos') + ' · ' +
+      (accVacio ? 'accidentes sin consultar en la ARL'
+        : acc + (acc === 1 ? ' accidente' : ' accidentes') + ' en el año');
   }
   if (pctEl) pctEl.textContent = String(crit);
   if (meterEl) {
@@ -5471,15 +5474,19 @@ function renderDashKpis(data) {
   var docs = Number(k.overdue_docs || 0);
   var plan = Number(k.compliance || 0);
   var accMes = Number(k.accidents_month || 0);
+  // 📦1258 · La card de accidentes sale de la ultima consulta a la ARL (3.2.1).
+  var accVacio = (k.accidents_year === null || k.accidents_year === undefined);
   // 📦1118 · La ventana de la curva: de enero al mes en curso. Los meses que
   // todavia no llegan NO son un dato: dibujarlos en 0 hacia que la curva se
   // cayera al piso y se leyera como un colapso del mes.
   var ventana = Math.min(12, new Date().getMonth() + 1);
   var items = [
-    { id: 'accidentes', label: 'Accidentes (año)', value: (k.accidents_year || 0), suf: '', icon: DASH_GLYPH.activity, tone: '',
-      chip: { cls: accMes > 0 ? 'kair-chip--soft-red' : 'kair-chip--soft-slate', text: accMes + ' este mes' },
-      sub: 'Eventos reportados en el año en curso.', serie: k.accidents_monthly, spark: '--red',
-      mod: 'investigacion', sub2: '3.2.3 Registro y analisis estadistico' },
+    // 📦1258 · El chip del mes SOLO aparece si la ARL reporta un evento del
+    // mes en curso; si no, no se muestra nada.
+    { id: 'accidentes', label: 'Accidentes (año)', value: accVacio ? '—' : (k.accidents_year || 0), suf: '', icon: DASH_GLYPH.activity, tone: '',
+      chip: (!accVacio && accMes > 0) ? { cls: 'kair-chip--soft-red', text: accMes + ' este mes' } : null,
+      sub: accVacio ? 'Todavía sin consultar en la ARL.' : 'Accidentes sin radicar que reporta la ARL.', serie: k.accidents_monthly, spark: '--red',
+      mod: 'reportes-accidentes', sub2: '3.2.1 Reporte de los accidentes de trabajo' },
     { id: 'pric', label: 'Casos PRIC activos', value: (k.pric_active || 0), suf: '', icon: DASH_GLYPH.users, tone: '--green',
       chip: { cls: pric === 0 ? 'kair-chip--soft-green' : 'kair-chip--soft-amber', text: pric === 0 ? 'Bajo control' : 'En seguimiento' },
       sub: pric === 0 ? 'Sin casos en seguimiento actualmente.' : 'Casos activos en seguimiento.', serie: k.pric_monthly, spark: '--green',
@@ -5725,6 +5732,8 @@ function navigateToModule(taskModule, taskSubmodule) {
   const moduleMap = {
     'ausentismo': 'Gestión de la Salud',
     'investigacion': 'Gestión de la Salud',
+    // 📦1258 · El dato de la card de accidentes vive ahora en el 3.2.1.
+    'reportes-accidentes': 'Gestión de la Salud',
     'capacitaciones': 'Recursos',
     'epp': 'Recursos',
     'presupuesto': 'Recursos',

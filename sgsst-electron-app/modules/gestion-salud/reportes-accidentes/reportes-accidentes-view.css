@@ -1034,6 +1034,13 @@ body {
     transition: box-shadow var(--furat-transition), transform var(--furat-transition);
 }
 .furat-kair-kpi:hover { box-shadow: var(--furat-shadow-md); transform: translateY(-1px); }
+
+/* 📦1258 · La card del mes SIN eventos del mes en curso queda VACIA: no se
+   inventa un 0 ni se muestra un evento de otro mes. El rótulo y el pie se
+   quedan (la card sigue siendo la card). */
+.furat-kair-kpi--vacia .furat-kair-kpi__top,
+.furat-kair-kpi--vacia .furat-kair-kpi__sub,
+.furat-kair-kpi--vacia .furat-kair-kpi__spark { display: none; }
 .furat-kair-kpi__inner {
     flex: 1 1 auto;
     min-height: 0;

@@ -323,8 +323,15 @@ const HTML_MINIMO = [
 ].join('\n');
 
 /** Saca del visor las funciones que el render necesita (PROMPT §7.2b). */
-function extraer(src, nombres) {
+function extraer(src, nombres, variables) {
   const partes = [];
+  const vars = variables || [];
+  for (let i = 0; i < vars.length; i++) {
+    const reV = new RegExp('var ' + vars[i] + ' = [\\s\\S]*?;[ \\t]*\\r?\\n');
+    const mV = reV.exec(src);
+    if (!mV) throw new Error('no se encontro la variable ' + vars[i]);
+    partes.push(mV[0]);
+  }
   for (let i = 0; i < nombres.length; i++) {
     const re = new RegExp('(async )?function ' + nombres[i] + '\\([\\s\\S]*?\\n\\}');
     const m = re.exec(src);
@@ -345,8 +352,15 @@ const FUNCIONES_VISOR = [
   'mostrarAvisoSinRadicar', 'abrirPanelSinRadicar',
   '_autoEstadoSinRadicar', '_empresaActualFurat', 'fechaLegibleFuratAutoSinRadicar',
   '_diasLegiblesFuratAutoSinRadicar', 'pintarAutoSinRadicar',
-  'guardarUltimaConsultaFuratAutoSinRadicar', 'errorDeCorridaFurat'
+  'guardarUltimaConsultaFuratAutoSinRadicar', 'errorDeCorridaFurat',
+  // 📦1258 · Las cards del Resumen: el visor las repinta al cargar la
+  // ultima consulta a la ARL, asi que el arnes tiene que montarlas.
+  'furatFechaArl', 'furatResumenArl', 'furatSpark', '_furatTono', '_furatChip',
+  '_furatSpark', 'renderFuratCards'
 ];
+
+// 📦1258 · Las variables de modulo que las cards necesitan (PROMPT §7.2b).
+const VARIABLES_VISOR = ['furatKpiState', 'FURAT_KPI_TONES', 'FURAT_MESES'];
 
 function montarVisor(estado, opciones) {
   const { JSDOM } = require('jsdom');
@@ -382,7 +396,7 @@ function montarVisor(estado, opciones) {
     return Promise.resolve({ success: true, data: {} });
   };
   w.getModuleParams = function () { return { companyName: 'Aseplus Caribe Sas' }; };
-  w.eval(extraer(visor, FUNCIONES_VISOR));
+  w.eval(extraer(visor, FUNCIONES_VISOR, VARIABLES_VISOR));
   w.setupAutoSinRadicar();
   return { dom: dom, w: w, d: w.document, llamadas: llamadas };
 }

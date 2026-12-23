@@ -613,8 +613,56 @@ function showDashboardLoading() {
 // CSS pone width:100% + height:auto, así la curva llena el ancho sin
 // deformarse. SIN DATO NO HAY CURVA: se dibuja la línea de puntos (la base),
 // nunca un 0 inventado (el mismo criterio de las cards de la Selección).
-var furatKpiState = { stats: null, analytics: null };
+var furatKpiState = { stats: null, analytics: null, arl: null, arlError: false };
 var FURAT_KPI_TONES = ['blue', 'green', 'amber', 'red', 'slate'];
+
+// 📦1258 · Los meses, para la bajada de la card del mes.
+var FURAT_MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio',
+    'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+
+/** 📦1258 · "19/12/2026" -> { anio: 2026, mes: 11 }. Sin fecha legible: null. */
+function furatFechaArl(valor) {
+    var m = /^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/.exec(String(valor || '').trim());
+    if (!m) return null;
+    var mes = Number(m[2]) - 1;
+    if (!(mes >= 0 && mes < 12)) return null;
+    return { anio: Number(m[3]), mes: mes };
+}
+
+/**
+ * 📦1258 · El resumen de la ULTIMA CONSULTA a la ARL (los accidentes sin
+ * radicar): los del anio en curso, los del mes en curso y la serie de 12
+ * meses. Sin consulta (o con la ultima corrida fallida) NO hay numero: la
+ * card lo dice en vez de inventar un 0.
+ */
+function furatResumenArl() {
+    var hoy = new Date();
+    var anio = hoy.getFullYear();
+    var mes = hoy.getMonth();
+    var arl = furatKpiState.arl;
+    var base = {
+        hay: false, error: !!furatKpiState.arlError, anio: anio, mes: mes,
+        delAnio: 0, delMes: 0, serie: null, fecha: ''
+    };
+    if (base.error || !arl || !arl.datos) return base;
+    var items = Array.isArray(arl.datos.items) ? arl.datos.items : [];
+    var serie = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    var delAnio = 0;
+    var delMes = 0;
+    items.forEach(function (it) {
+        var f = furatFechaArl(it && it.fechaOcurrencia);
+        if (!f || f.anio !== anio) return;
+        delAnio++;
+        serie[f.mes]++;
+        if (f.mes === mes) delMes++;
+    });
+    base.hay = true;
+    base.delAnio = delAnio;
+    base.delMes = delMes;
+    base.serie = serie;
+    base.fecha = arl.fecha || '';
+    return base;
+}
 
 function furatSpark(serie, id, alto) {
     // 📦1169 · La curva es la PLANA de la REFERENCIA (la "Seleccion y
@@ -706,15 +754,13 @@ function _furatSpark(id, serie, clave, tono) {
 function renderFuratCards() {
     var s = furatKpiState.stats || {};
     var a = furatKpiState.analytics || {};
-    var anio = String(s.currentYearLabel || '');
     // 📦1171 · El chip dice "con datos" (no "con ficha"): el dato puede venir de
     // la ficha GUARDADA o de lo LEÍDO del PDF. La línea de pista de abajo dice
     // de dónde salió cada reporte.
     var conDatos = a.withMetadata || 0;
-    var conDatosAnio = (a.byYear && a.byYear[anio]) || 0;
-    var serie = (a.monthlyTrend || []).map(function (m) { return m.count || 0; });
-    // El ULTIMO punto de la serie de 12 meses es el mes en curso.
-    var conDatosMes = serie.length ? (serie[serie.length - 1] || 0) : 0;
+    // 📦1258 · El AÑO y el MES ya no salen de la metadata de los archivos:
+    // salen de la ULTIMA CONSULTA a la ARL (los accidentes sin radicar).
+    var r = furatResumenArl();
 
     // 1 · Total FURAT (los archivos del módulo)
     var elTotal = document.getElementById('statTotal');
@@ -722,21 +768,44 @@ function renderFuratCards() {
     _furatChip('chipTotal', conDatos + ' con datos', conDatos > 0 ? 'blue' : 'slate');
     _furatSpark('sparkTotal', null, 'total', 'slate');
 
-    // 2 · Accidentes del año (el que lleva la curva de 12 meses)
+    // 2 · Accidentes del año — 📦1258 · el número sale de la última consulta a
+    //     la ARL (los sin radicar del año en curso), con su curva de 12 meses.
     var elAnio = document.getElementById('statCurrentYear');
-    if (elAnio) elAnio.textContent = s.currentYear || '0';
-    _furatChip('chipYear', conDatosAnio + ' con datos', conDatosAnio > 0 ? 'green' : 'slate');
     var subAnio = document.getElementById('subYear');
-    if (subAnio) subAnio.textContent = anio || 'Este año';
-    _furatSpark('sparkYear', serie, 'anio', conDatosAnio > 0 ? 'green' : 'slate');
+    if (!r.hay) {
+        if (elAnio) elAnio.textContent = '—';
+        _furatChip('chipYear', r.error ? 'La última consulta falló' : 'Sin consultar', 'slate');
+        if (subAnio) subAnio.textContent = r.error
+            ? 'Consulta la ARL de nuevo para ver el dato'
+            : 'Consulta la ARL para ver el dato';
+        _furatSpark('sparkYear', null, 'anio', 'slate');
+    } else {
+        if (elAnio) elAnio.textContent = String(r.delAnio);
+        _furatChip('chipYear', r.delAnio + ' sin radicar', r.delAnio > 0 ? 'green' : 'slate');
+        if (subAnio) subAnio.textContent = String(r.anio) + ' · según la ARL';
+        _furatSpark('sparkYear', r.serie, 'anio', r.delAnio > 0 ? 'green' : 'slate');
+    }
 
-    // 3 · Accidentes del mes
+    // 3 · Accidentes del mes — 📦1258 · SOLO se muestra si la ARL reporta un
+    //     evento del mes en curso. Si no, la card queda VACIA: no hay nada que
+    //     decir y no se inventa un 0 (ni se muestra un evento de otro mes).
     var elMes = document.getElementById('statCurrentMonth');
-    if (elMes) elMes.textContent = s.currentMonth || '0';
-    _furatChip('chipMonth', conDatosMes + ' con datos', conDatosMes > 0 ? 'blue' : 'slate');
     var subMes = document.getElementById('subMonth');
-    if (subMes) subMes.textContent = (s.currentMonthLabel || 'Este mes') + ' ' + anio;
-    _furatSpark('sparkMonth', null, 'mes', 'slate');
+    var cardMes = document.querySelector('[data-kpi="mes"]');
+    var sparkMes = document.getElementById('sparkMonth');
+    if (r.hay && r.delMes > 0) {
+        if (elMes) elMes.textContent = String(r.delMes);
+        _furatChip('chipMonth', r.delMes + ' sin radicar', 'blue');
+        if (subMes) subMes.textContent = FURAT_MESES[r.mes] + ' ' + r.anio + ' · según la ARL';
+        _furatSpark('sparkMonth', null, 'mes', 'blue');
+        if (cardMes && cardMes.classList) cardMes.classList.remove('furat-kair-kpi--vacia');
+    } else {
+        if (elMes) elMes.textContent = '';
+        _furatChip('chipMonth', '', 'slate');
+        if (subMes) subMes.textContent = '';
+        if (sparkMes) sparkMes.innerHTML = '';
+        if (cardMes && cardMes.classList) cardMes.classList.add('furat-kair-kpi--vacia');
+    }
 
     // 4 · Carpetas (períodos archivados)
     var elCarpetas = document.getElementById('statFolders');
@@ -3680,6 +3749,11 @@ async function cargarUltimaAutoSinRadicar() {
         var res = await callParentAPI('furat-sin-radicar-ultimo', { empresa: empresa });
         u = (res && res.data && res.data.ultima) || null;
     } catch (e) { u = null; }
+    // 📦1258 · Las cards del Resumen salen de ESTA consulta: si la última
+    // corrida falló no se pinta una tabla vieja como si fuera vigente.
+    furatKpiState.arlError = !!(rica && rica.estado === 'error');
+    furatKpiState.arl = (!furatKpiState.arlError && u && u.datos) ? u : null;
+    renderFuratCards();
     var rango = document.getElementById('sinRadicarRango');
     var hint = document.getElementById('sinRadicarHint');
     if (rica && rica.estado === 'error') {

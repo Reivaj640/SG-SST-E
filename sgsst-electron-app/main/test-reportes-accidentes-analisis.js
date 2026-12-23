@@ -469,9 +469,9 @@ async function evaluar(f) {
   js.includes("origen.push(leidas + ' leídos del PDF');") &&
   js.includes("hint.textContent = origen.length ? base + ' · ' + origen.join(' · ') : base;"));
 
-  ok('D4 los chips dicen "con datos" (el dato puede ser la ficha O lo leído del PDF)',
-  js.includes("conDatos + ' con datos'") && js.includes("conDatosAnio + ' con datos'") &&
-  js.includes("conDatosMes + ' con datos'") && !js.includes("+ ' con ficha'"));
+  ok('D4 el chip del total dice "con datos" y los del anio y del mes dicen "sin radicar" (salen de la ARL)',
+  js.includes("conDatos + ' con datos'") && js.includes("r.delAnio + ' sin radicar'") &&
+  js.includes("r.delMes + ' sin radicar'") && !js.includes("+ ' con ficha'"));
 
   ok('D5 los estados vacíos ya no prometen "subí FURATs con metadata" (el dato se LEE)',
   !js.includes('al subir FURATs con metadata') && !js.includes('cuando subas FURATs con metadata') &&

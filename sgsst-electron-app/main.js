@@ -3460,6 +3460,30 @@ nativeTheme.on('updated', () => {
 // ===============================
 
 /**
+ * 📦1258 · La ultima consulta del 3.2.1 (los accidentes sin radicar que
+ * reporto la ARL) de una empresa. Vive en `furat-sin-radicados.json`, al
+ * lado del config.json. Si no hay consulta devuelve null: NO se inventa un 0.
+ */
+function leerUltimaConsultaFurat(companyName) {
+  try {
+    const archivo = path.join(path.dirname(configPath), 'furat-sin-radicados.json');
+    if (!fs.existsSync(archivo)) return null;
+    const crudo = JSON.parse(fs.readFileSync(archivo, 'utf8'));
+    const empresas = (crudo && crudo.empresas) || {};
+    const clave = String(companyName || '').trim();
+    if (empresas[clave] && empresas[clave].datos) return empresas[clave];
+    const keys = Object.keys(empresas);
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      if (String(k).trim().toLowerCase() === clave.toLowerCase() && empresas[k] && empresas[k].datos) {
+        return empresas[k];
+      }
+    }
+    return null;
+  } catch (e) { return null; }
+}
+
+/**
  * Calcula las alertas del dashboard usando las funciones existentes de Recursos
  * en lugar de depender de archivos Excel externos.
  */
@@ -3721,6 +3745,9 @@ async function getDashboardAlertas(rootPath, companyName) {
     // ========================================================================
     // 2.5 ACCIDENTES AÑO ACTUAL (Registro Estadístico 3.2.3)
     // ========================================================================
+    // 📦1258 · La card de accidentes del panel sale de la ULTIMA CONSULTA del
+    // 3.2.1 (los accidentes sin radicar de la ARL), no del Excel del 3.2.3.
+    const consultaArl = leerUltimaConsultaFurat(companyName);
     try {
       const gestionSaludDir = path.join(rootPath, '3. Gestión de la Salud');
       if (!fs.existsSync(gestionSaludDir)) {
@@ -3810,16 +3837,51 @@ async function getDashboardAlertas(rootPath, companyName) {
               count++;
             }
 
-            dashboard_data.kpis.accidents_year = count;
-            dashboard_data.kpis.accidents_monthly = monthlyCount;
-            // El KPI de "accidentes del mes" nunca se llenaba: sale de la serie.
-            dashboard_data.kpis.accidents_month = monthlyCount[currentMonth] || 0;
-            sendLog(`[DASHBOARD] 📊 Accidentes año ${today.getFullYear()}: ${count} (fuente: ${excelFile})`, 'INFO');
+            // 📦1258 · Si hay consulta del 3.2.1, el Excel no manda: el dato sale
+            // de la ARL (se aplica abajo).
+            if (!consultaArl) {
+              dashboard_data.kpis.accidents_year = count;
+              dashboard_data.kpis.accidents_monthly = monthlyCount;
+              // El KPI de "accidentes del mes" nunca se llenaba: sale de la serie.
+              dashboard_data.kpis.accidents_month = monthlyCount[currentMonth] || 0;
+              sendLog(`[DASHBOARD] 📊 Accidentes año ${today.getFullYear()}: ${count} (fuente: ${excelFile})`, 'INFO');
+            }
           }
         }
       }
     } catch (error) {
       sendLog(`[DASHBOARD] ⚠️ Error leyendo datos de accidentes: ${error.message}`, 'WARN');
+    }
+
+    // ========================================================================
+    // 2.6 ACCIDENTES SIN RADICAR (3.2.1) — 📦1258 · la card del panel
+    // ========================================================================
+    if (consultaArl) {
+      const items = Array.isArray(consultaArl.datos.items) ? consultaArl.datos.items : [];
+      const mensual = new Array(12).fill(0);
+      let delAnio = 0;
+      items.forEach(function (it) {
+        const m = /^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/.exec(String((it && it.fechaOcurrencia) || '').trim());
+        if (!m) return;
+        const anio = Number(m[3]);
+        const mes = Number(m[2]) - 1;
+        if (anio !== currentYear || !(mes >= 0 && mes < 12)) return;
+        delAnio++;
+        mensual[mes]++;
+      });
+      dashboard_data.kpis.accidents_year = delAnio;
+      dashboard_data.kpis.accidents_monthly = mensual;
+      dashboard_data.kpis.accidents_month = mensual[currentMonth] || 0;
+      dashboard_data.kpis.accidents_fuente = 'arl-3.2.1';
+      dashboard_data.kpis.accidents_consulta = consultaArl.fecha || '';
+      sendLog(`[DASHBOARD] 📊 Accidentes sin radicar (ARL, 3.2.1) del año ${currentYear}: ${delAnio}`, 'INFO');
+    } else {
+      // Sin consulta: la card lo dice. No se inventa un 0.
+      dashboard_data.kpis.accidents_year = null;
+      dashboard_data.kpis.accidents_monthly = null;
+      dashboard_data.kpis.accidents_month = null;
+      dashboard_data.kpis.accidents_fuente = 'sin-consulta';
+      dashboard_data.kpis.accidents_consulta = '';
     }
 
     // ========================================================================

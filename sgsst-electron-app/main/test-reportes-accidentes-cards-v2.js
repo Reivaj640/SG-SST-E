@@ -207,27 +207,29 @@ function evaluar(f) {
      'proporciones de la referencia: ' + ['--furat-kpi-gap: 5px', '--furat-kpi-pad-x: 12px', 'padding: 7px', 'font-size: 20px', 'font: 700 10px/1.1', 'font-size: 10.5px', 'padding-top: 3px', 'font: 700 11px/1.2'].filter(function (x) { return css.includes(x); }).join(' | '));
 
   /* ── C. El JS ── */
-  ok('C1 el estado de las cards guarda los stats y la analytics',
-     js.includes('var furatKpiState = { stats: null, analytics: null };'));
+  ok('C1 el estado de las cards guarda los stats, la analytics y la ultima consulta a la ARL',
+     /var furatKpiState = \{ stats: null, analytics: null, arl: null, arlError: false \};/.test(js));
 
-  ok('C2 los 4 valores salen de los stats de siempre (archivos y carpetas)',
-     /s\.total \|\| '0'/.test(js) && /s\.currentYear \|\| '0'/.test(js) &&
-     /s\.currentMonth \|\| '0'/.test(js) && /s\.folders \|\| '0'/.test(js));
+  ok('C2 el total y las carpetas salen de los stats de siempre; el anio y el mes salen de la ARL',
+     /s\.total \|\| '0'/.test(js) && /s\.folders \|\| '0'/.test(js) &&
+     !/s\.currentYear \|\| '0'/.test(js) && !/s\.currentMonth \|\| '0'/.test(js) &&
+     /r\.delAnio/.test(js) && /r\.delMes/.test(js));
 
   const fallbacks = js.match(/\|\| '(\d+)'/g) || [];
   ok('C3 ningun valor se inventa: el unico fallback es el 0',
      fallbacks.length > 0 && fallbacks.every(f => f === "|| '0'"),
      'fallbacks: ' + (fallbacks.join(' ') || 'ninguno'));
 
-  ok('C4 el chip declara su universo: dice cuantos reportes tienen datos (ficha guardada o leido del PDF)',
+  ok('C4 el chip del total declara su universo (N con datos) y el del anio sale de la ARL',
      js.includes("' con datos'") &&
      /a\.withMetadata \|\| 0/.test(js) &&
-     /a\.byYear && a\.byYear\[anio\]/.test(js));
+     /_furatChip\('chipYear', r\.delAnio \+ ' sin radicar'/.test(js) &&
+     !/a\.byYear && a\.byYear\[anio\]/.test(js));
 
-  ok('C4b el chip del mes se calcula DESPUES de la serie (si no, serie.length revienta)',
-     js.indexOf('var conDatosMes') > js.indexOf('var serie') &&
-     js.indexOf('var conDatosMes') > 0,
-     'conDatosMes: ' + js.indexOf('var conDatosMes') + ' · serie: ' + js.indexOf('var serie'));
+  ok('C4b el chip del mes ya NO sale de la serie: sale de la ARL (r.delMes)',
+     js.indexOf('var conDatosMes') === -1 &&
+     /r\.delMes > 0/.test(js),
+     'conDatosMes: ' + js.indexOf('var conDatosMes'));
 
   ok('C5 sin dato la curva es la linea de puntos (no un 0 disfrazado)',
      /if \(max <= 0\) \{[\s\S]{0,400}stroke-dasharray="3 4"/.test(js));
@@ -490,19 +492,14 @@ function evaluar(f) {
       n: 'el chip deja de decir cuantos reportes tienen ficha',
       quieto: 'C4',
       aplicar: function (f) {
-        f.js = mutarTodas(f.js, "' con datos'", "' en total'", 3);
+        f.js = mutarTodas(f.js, "' con datos'", "' en total'", 1);
       }
     },
     {
-      n: 'el chip del mes se calcula antes de la serie (revienta en runtime)',
+      n: 'la card del mes se muestra aunque la ARL no reporte eventos del mes',
       quieto: 'C4b',
       aplicar: function (f) {
-        f.js = mutar(f.js,
-          '    var conDatosAnio = (a.byYear && a.byYear[anio]) || 0;\n' +
-          '    var serie = (a.monthlyTrend || []).map(function (m) { return m.count || 0; });',
-          '    var conDatosAnio = (a.byYear && a.byYear[anio]) || 0;\n' +
-          '    var conDatosMes = serie.length ? (serie[serie.length - 1] || 0) : 0;\n' +
-          '    var serie = (a.monthlyTrend || []).map(function (m) { return m.count || 0; });');
+        f.js = mutar(f.js, 'if (r.hay && r.delMes > 0) {', 'if (r.hay) {');
       }
     },
     {
