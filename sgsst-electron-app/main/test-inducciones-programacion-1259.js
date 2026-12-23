@@ -134,6 +134,27 @@ chk('A8 el engranaje es un SVG (el header del modulo no usa Font Awesome)',
 chk('A9 el aviso de "Guardar" tiene su propio espacio con aria-live',
   /id="indAutoAviso"[^>]*aria-live="polite"/.test(html));
 
+/* 📦1260 · La TOPBAR del 1.1: sin el chip de origen, el engranaje DENTRO
+ * del boton de sincronizar y los botones en orden (automatizacion, exportar,
+ * volver). El helper mide el engranaje por posiciones: tiene que caer
+ * entre el id del boton y el cierre de ese boton. */
+function engranajeDentroDe(src) {
+  const iBtn = src.indexOf('id="btn-sync"');
+  const iGear = src.indexOf('id="indAutoGear"');
+  const iCierre = src.indexOf('</button>', iBtn);
+  return iBtn >= 0 && iGear > iBtn && iGear < iCierre;
+}
+
+chk('A10 la topbar NO dice de donde vienen los datos (se fue el chip de Tempoactiva)',
+  html.indexOf('id="chip-origen"') < 0 && html.indexOf('Tempoactiva') < 0);
+
+chk('A11 el engranaje esta DENTRO del boton de sincronizar',
+  engranajeDentroDe(html));
+
+chk('A12 la topbar queda en orden: automatizacion, exportar y volver',
+  html.indexOf('id="indAutoWrap"') < html.indexOf('id="btn-exportar"') &&
+  html.indexOf('id="btn-exportar"') < html.indexOf('id="btn-volver"'));
+
 /* ── B · CSS ──────────────────────────────────────────────────────────────── */
 
 function bloqueCss(selector, fuente) {
@@ -581,10 +602,16 @@ fs.writeFileSync(CONFIG, JSON.stringify({ companyPaths: { 'EMPRESA PRUEBA': { ro
     corrio = p;
     return { success: true, data: { resultados: [{ ok: true, mensaje: '7 registros sincronizados' }] } };
   };
+  // 📦1260 · El banner estaba OBSOLETO: decia "hay 334 registros nuevos"
+  // justo despues de sincronizar. Si ya sincronizo, no hay nada que ofrecer.
+  const bannerM2 = M2.d.getElementById('sync-banner');
+  bannerM2.style.display = 'flex';
   M2.d.getElementById('btn-sync').click();
   await ticks(6);
   chk('G9 el botón de la topbar sigue sincronizando con un clic (y por el reloj)',
     !!corrio && corrio.empresa === 'EMPRESA PRUEBA', corrio ? corrio.empresa : 'no corrio');
+  chk('G14 tras sincronizar, el banner de "registros nuevos" se oculta',
+    bannerM2.style.display === 'none', bannerM2.style.display);
 
   /* El avance de 4 fases se pinta en el botón. */
   const M3 = montar();
@@ -604,12 +631,40 @@ fs.writeFileSync(CONFIG, JSON.stringify({ companyPaths: { 'EMPRESA PRUEBA': { ro
   chk('G11 el avance de otra empresa NO se pinta en esta vista',
     M3.d.getElementById('indAutoProgFase').textContent === 'Power Query');
 
+  /* 📦1260 · El RESULTADO: una linea, sin barra y sin titulo truncado. */
+  const M4 = montar();
+  M4.comp._autoIniciar('manual');
+  M4.comp._autoCfg().estado = 'terminado';
+  M4.comp._autoCfg().finTs = Date.now();
+  M4.comp._autoPintar();
+  const faseFin = M4.d.getElementById('indAutoProgFase').textContent;
+  chk('G12 el resultado se lee en UNA linea y el titulo NO se trunca',
+    faseFin === 'Sincronizado' && faseFin.length <= 20 &&
+    !!M4.d.getElementById('indAutoProgMsg').getAttribute('title'),
+    faseFin);
+  chk('G13 el resultado compacto: la barra y el chip de % se esconden al terminar',
+    /\.ind-auto-wrap\.is-terminado \.ind-auto-prog-track/.test(css) &&
+    /\.ind-auto-wrap\.is-terminado \.ind-auto-prog-pct/.test(css) &&
+    /\.ind-auto-wrap\.is-terminado \.ind-auto-prog\{width:auto/.test(css) &&
+    /\.ind-auto-prog-nodo\{flex:0 0 auto;width:8px;height:8px/.test(css) &&
+    /\.ind-auto-prog-track\{[^}]*height:6px/.test(css) &&
+    /\.ind-auto-prog\{[^}]*gap:5px/.test(css),
+    'el boton no debe pesar mas que un boton');
+
   /* ── H · MORDIDAS ───────────────────────────────────────────────────────── */
   const FUENTES = {
     html: html, css: css, logic: logic, preload: preload, mainjs: mainjs,
     sync: sync, prog: prog, ultima: ultima, progArl: progArl
   };
   const MUT = [
+    ['el titulo del resultado vuelve a truncarse', 'logic',
+      function (s) { return s.split("faseEl.textContent = 'Sincronizado';").join("faseEl.textContent = 'Sincronización completada';"); },
+      "faseEl.textContent = 'Sincronización completada';", true,
+      function (s) { return /faseEl\.textContent = 'Sincronización completada';/.test(s); }],
+    ['el banner sigue ofreciendo sincronizar despues de sincronizar', 'logic',
+      function (s) { return s.split("if (banner) banner.style.display = 'none';").join("if (banner) banner.style.display = 'flex';"); },
+      "if (banner) banner.style.display = 'flex';", true,
+      function (s) { return /if \(banner\) banner\.style\.display = 'flex';/.test(s); }],
     ['el preload pierde un canal', 'preload',
       function (s) { return s.split('induccionesProgramacionCorrer:').join('otraCosa:'); },
       'induccionesProgramacionCorrer:', false,
@@ -690,7 +745,33 @@ fs.writeFileSync(CONFIG, JSON.stringify({ companyPaths: { 'EMPRESA PRUEBA': { ro
     ['la ultima sincronizacion deja de separar rico y basico', 'ultima',
       function (s) { return s.split('validado: !!bruto.validado').join('validado: true'); },
       'validado: !!bruto.validado', false,
-      function (s) { return s.indexOf('validado: !!bruto.validado') < 0; }]
+      function (s) { return s.indexOf('validado: !!bruto.validado') < 0; }],
+    ['el engranaje vuelve a quedar por fuera del boton', 'html',
+      function (s) {
+        var re = /(<span class="ind-auto-gear" id="indAutoGear"[\s\S]*?<\/span>)([\s\S]*?)(<\/button>)/;
+        return s.replace(re, function (m, g1, g2, g3) { return g3 + g2 + g1; });
+      },
+      'id="indAutoGear"', true,
+      function (s) { return !engranajeDentroDe(s); }],
+    ['vuelve el chip de origen en la topbar', 'html',
+      function (s) {
+        var re = /(<div class="kair-topbar__actions">)/;
+        return s.replace(re, function (m, g1) {
+          return g1 + '\n      <span class="kair-chip" id="chip-origen">Tempoactiva</span>';
+        });
+      },
+      'id="chip-origen"', true,
+      function (s) { return !(s.indexOf('id="chip-origen"') < 0 && s.indexOf('Tempoactiva') < 0); }],
+    ['los botones de la topbar vuelven al orden viejo', 'html',
+      function (s) {
+        var re = /(<button type="button" class="kair-btn kair-btn--ghost" id="btn-exportar">[\s\S]*?<\/button>)([\s\S]*?)(<button type="button" class="kair-btn kair-btn--ghost" id="btn-volver">[\s\S]*?<\/button>)/;
+        return s.replace(re, function (m, g1, g2, g3) { return g3 + g2 + g1; });
+      },
+      'id="btn-volver"', true,
+      function (s) {
+        return !(s.indexOf('id="indAutoWrap"') < s.indexOf('id="btn-exportar"') &&
+          s.indexOf('id="btn-exportar"') < s.indexOf('id="btn-volver"'));
+      }]
   ];
   let mordidas = 0;
   const detalle = [];

@@ -558,7 +558,6 @@
    `ind-auto__*` (las `kair-ind-*` ya son del módulo de Indicadores).
    ═══════════════════════════════════════════════════════════════════════ */
 .inducciones-container .ind-auto-wrap{position:relative;display:inline-flex;align-items:stretch}
-.inducciones-container .ind-auto-botones{display:inline-flex;align-items:stretch}
 .inducciones-container .ind-auto-btn{border:1px solid transparent;padding-right:12px}
 .inducciones-container .ind-auto-btn-idle{display:inline-flex;align-items:center;gap:7px}
 .inducciones-container .ind-auto-btn-idle svg{width:15px;height:15px}
@@ -567,7 +566,7 @@
 .inducciones-container .ind-auto-wrap:focus-within .ind-auto-btn-idle{display:none}
 .inducciones-container .ind-auto-wrap:hover .ind-auto-btn-hover,
 .inducciones-container .ind-auto-wrap:focus-within .ind-auto-btn-hover{display:inline-flex}
-.inducciones-container .ind-auto-gear{display:inline-flex;align-items:center;justify-content:center;width:26px;border-radius:10px;color:var(--kair-text-3);cursor:pointer;opacity:.55;transition:color var(--kair-t),background var(--kair-t),opacity var(--kair-t)}
+.inducciones-container .ind-auto-gear{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:26px;height:26px;margin-left:2px;border-radius:8px;color:var(--kair-text-3);cursor:pointer;opacity:.55;transition:color var(--kair-t),background var(--kair-t),opacity var(--kair-t)}
 .inducciones-container .ind-auto-gear svg{width:15px;height:15px;transition:transform var(--kair-t)}
 .inducciones-container .ind-auto-wrap:hover .ind-auto-gear,
 .inducciones-container .ind-auto-wrap:focus-within .ind-auto-gear,
@@ -578,27 +577,38 @@
 .inducciones-container .ind-auto-wrap.is-open .ind-auto-gear svg{transform:rotate(45deg)}
 
 /* El avance en línea, dentro del botón (como el 3.2.3 y el 3.2.1). */
-.inducciones-container .ind-auto-prog{display:none;flex-direction:column;gap:3px;width:210px;text-align:left}
+.inducciones-container .ind-auto-prog{display:none;flex-direction:column;gap:5px;width:248px;text-align:left}
 .inducciones-container .ind-auto-wrap.is-progreso .ind-auto-btn-idle,
 .inducciones-container .ind-auto-wrap.is-progreso .ind-auto-btn-hover{display:none}
 .inducciones-container .ind-auto-wrap.is-progreso .ind-auto-prog{display:inline-flex}
 .inducciones-container .ind-auto-wrap.is-terminado .ind-auto-btn{border-color:var(--kair-green)}
 .inducciones-container .ind-auto-wrap.is-error .ind-auto-btn{border-color:var(--kair-red)}
 .inducciones-container .ind-auto-prog-top{display:flex;align-items:center;gap:6px;width:100%}
-.inducciones-container .ind-auto-prog-fase{flex:1;font-size:11px;font-weight:700;color:var(--kair-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.inducciones-container .ind-auto-prog-fase{flex:1;min-width:0;font-size:11px;font-weight:700;color:var(--kair-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .inducciones-container .ind-auto-prog-pct{padding:1px 6px;border-radius:999px;background:var(--kair-blue);color:#fff;font-size:10px;font-weight:800;font-variant-numeric:tabular-nums}
 .inducciones-container .ind-auto-prog-tiempo{font-size:10px;font-weight:600;color:var(--kair-text-3);white-space:nowrap;font-variant-numeric:tabular-nums}
-.inducciones-container .ind-auto-prog-track{position:relative;display:block;width:100%;height:5px;border-radius:999px;background:var(--kair-track)}
+.inducciones-container .ind-auto-prog-track{position:relative;display:block;width:100%;height:6px;border-radius:999px;background:var(--kair-track)}
 .inducciones-container .ind-auto-prog-fill{position:absolute;left:0;top:0;bottom:0;width:0%;border-radius:999px;background:var(--kair-blue);transition:width .25s ease}
 .inducciones-container .ind-auto-prog-nodos{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between}
-.inducciones-container .ind-auto-prog-nodo{width:9px;height:9px;border-radius:50%;border:2px solid var(--kair-border);background:var(--kair-surface);box-sizing:border-box}
+.inducciones-container .ind-auto-prog-nodo{flex:0 0 auto;width:8px;height:8px;border-radius:50%;border:2px solid var(--kair-border);background:var(--kair-surface);box-sizing:border-box}
 .inducciones-container .ind-auto-prog-nodo.is-running{border-color:var(--kair-blue);background:var(--kair-blue)}
 .inducciones-container .ind-auto-prog-nodo.is-done{border-color:var(--kair-green);background:var(--kair-green)}
 .inducciones-container .ind-auto-prog-nodo.is-error{border-color:var(--kair-red);background:var(--kair-red)}
-.inducciones-container .ind-auto-prog-msg{width:100%;font-size:10.5px;color:var(--kair-text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.inducciones-container .ind-auto-prog-msg{width:100%;margin-top:1px;font-size:11px;line-height:1.35;color:var(--kair-text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .inducciones-container .ind-auto-wrap.is-error .ind-auto-prog-msg{color:var(--kair-red-text)}
 .inducciones-container .ind-auto-wrap.is-terminado .ind-auto-prog-pct{background:var(--kair-green)}
 .inducciones-container .ind-auto-wrap.is-error .ind-auto-prog-pct{background:var(--kair-red)}
+/* 📦1260 · El RESULTADO es una linea sola ("Sincronizado · 19s"): la barra y el
+   chip de % existen mientras corre. El boton no pesa mas que un boton. */
+.inducciones-container .ind-auto-wrap.is-terminado .ind-auto-prog{width:auto;min-width:136px}
+.inducciones-container .ind-auto-wrap.is-terminado .ind-auto-prog-track,
+.inducciones-container .ind-auto-wrap.is-terminado .ind-auto-prog-pct,
+.inducciones-container .ind-auto-wrap.is-terminado .ind-auto-prog-msg,
+.inducciones-container .ind-auto-wrap.is-error .ind-auto-prog-track{display:none}
+.inducciones-container .ind-auto-wrap.is-terminado .ind-auto-prog-fill{background:var(--kair-green)}
+.inducciones-container .ind-auto-wrap.is-error .ind-auto-prog-fill{background:var(--kair-red)}
+.inducciones-container .ind-auto-wrap.is-terminado .ind-auto-prog-fase{color:var(--kair-green)}
+.inducciones-container .ind-auto-wrap.is-terminado .ind-auto-prog-tiempo{color:var(--kair-text-2)}
 
 /* El detalle flotante: una fila por fase con su estado y sus avisos reales. */
 .inducciones-container .ind-auto-detalle{position:absolute;top:calc(100% + 8px);right:0;width:320px;max-width:min(320px,calc(100vw - 32px));display:none;padding:12px;border:1px solid var(--kair-border);border-radius:14px;background:var(--kair-surface);box-shadow:var(--kair-shadow-pop);z-index:81}

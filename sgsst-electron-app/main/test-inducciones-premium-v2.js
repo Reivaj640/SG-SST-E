@@ -23,12 +23,13 @@ function lacks(src, name, re) { checks.push({ name: name + ' (ausente)', ok: !re
  'tab-reg-count', 'dash-count', 'reg-count', 'foot-count', 'form-induccion',
  'cargos-list', 'btn-registrar', 'btn-ver-reprobados', 'btn-radar-registro',
  'btn-limpiar', 'table-empty', 'sync-banner',
- 'btn-volver', 'btn-sync', 'btn-exportar', 'chip-origen'
+ 'btn-volver', 'btn-sync', 'btn-exportar'
 ].forEach(function (id) {
   has(html, 'HTML: id #' + id, new RegExp('id="' + id + '"'));
 });
 lacks(html, 'HTML: sin chip empresa (fidelidad target)', /header-company-text/);
-has(html, 'HTML: token caché v24-cards', /INDUCCIONES-20261223-v25-auto/);
+lacks(html, 'HTML: sin el chip de origen (la topbar ya no nombra a Tempoactiva)', /id="chip-origen"/);
+has(html, 'HTML: token caché v24-cards', /INDUCCIONES-20261223-v27-topbar/);
 lacks(html, 'HTML: sin IDs legacy', /id="(mainChart|stat-total|inductionModal|full-table-body|filter-year-dashboard)"/);
 
 // --- view.css: scope total, sin fugas ---
@@ -58,7 +59,7 @@ lacks(js, 'JS: sin IND_DEMO', /IND_DEMO/);
 lacks(js, 'JS: sin stub guardar', /Próximamente/);
 
 // --- index.html: tokens ---
-has(indexHtml, 'index: token logic.js', /inducciones-logic\.js\?v=INDUCCIONES-20261223-v25-auto/);
+has(indexHtml, 'index: token logic.js', /inducciones-logic\.js\?v=INDUCCIONES-20261223-v27-topbar/);
 has(indexHtml, 'index: token viewer.js sin cambios', /inducciones-viewer\.js\?v=INDUCCIONES-20260915-v21-chart-scope-fix/);
 lacks(indexHtml, 'index: sin token viejo', /INDUCCIONES-20260913-v4-premium-svg-aligned/);
 

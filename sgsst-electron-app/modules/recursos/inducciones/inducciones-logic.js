@@ -8,7 +8,7 @@
    Regla de oro: estado derivado (puntaje>=20 aprueba); refreshAll() único.
    ═══════════════════════════════════════════════════════════════════ */
 
-var INDUC_TOKEN = 'INDUCCIONES-20261223-v25-auto';
+var INDUC_TOKEN = 'INDUCCIONES-20261223-v27-topbar';
 console.log('%c[Inducciones] Versión cargada: ' + INDUC_TOKEN, 'color:#2057b8;font-weight:bold');
 
 /* ---------- 0. Logging + helpers puros (sin DOM) ---------- */
@@ -1448,7 +1448,13 @@ class InduccionesComponent {
     });
     // 📦1259 · El botón sigue sincronizando con un clic (decisión del
     // owner) y el engranaje abre la configuración flotante.
-    on('#btn-sync', 'click', function () { self.syncFromForms(); });
+    // 📦1260 · El engranaje vive DENTRO del boton: un clic en el NO sincroniza
+    // (solo abre la configuracion). El stopPropagation del engranaje ya lo evita;
+    // esta guarda es la red de seguridad por si el evento se propaga.
+    on('#btn-sync', 'click', function (e) {
+      if (e && e.target && e.target.closest && e.target.closest('#indAutoGear')) return;
+      self.syncFromForms();
+    });
     var autoGear = this.q('#indAutoGear');
     if (autoGear) {
       autoGear.addEventListener('click', function (e) {
@@ -2027,7 +2033,7 @@ class InduccionesComponent {
     var pct = terminado ? 100 : Math.max(0, Math.min(100, Number(st.pct) || 0));
     var faseEl = this.q('#indAutoProgFase');
     if (faseEl) {
-      if (terminado) faseEl.textContent = 'Sincronización completada';
+      if (terminado) faseEl.textContent = 'Sincronizado';
       else if (error) {
         var nf = Number(st.fase) || 0;
         faseEl.textContent = (nf >= 1 && nf <= IND_AUTO_FASES.length)
@@ -2044,7 +2050,12 @@ class InduccionesComponent {
     var fillEl = this.q('#indAutoProgFill');
     if (fillEl) fillEl.style.width = pct + '%';
     var msgEl = this.q('#indAutoProgMsg');
-    if (msgEl) msgEl.textContent = st.mensaje || (terminado ? 'Sincronización completada' : 'Preparando…');
+    if (msgEl) {
+      var textoMsg = st.mensaje || (terminado ? 'Sincronización completada' : 'Preparando…');
+      msgEl.textContent = textoMsg;
+      // 📦1260 · El error real puede ser largo: el texto COMPLETO se ve al mouse.
+      msgEl.setAttribute('title', textoMsg);
+    }
 
     var nodos = this.qa('#indAutoWrap .ind-auto-prog-nodo');
     for (var i = 0; i < nodos.length; i++) {
@@ -2364,6 +2375,10 @@ class InduccionesComponent {
       if (motivo) throw new Error(motivo);
       st.cantidad = (ultima && Number(ultima.cantidad)) || this._db.length;
       this._autoTerminar();
+      // 📦1260 · El banner era obsoleto: seguia diciendo "hay registros nuevos"
+      // despues de sincronizar. Si ya sincronizo, no hay nada que ofrecer.
+      var banner = this.q('#sync-banner');
+      if (banner) banner.style.display = 'none';
       await this._autoGuardarRico();
       if (notifier) {
         notifier.show({ type: 'success', title: 'Sincronización Completa',

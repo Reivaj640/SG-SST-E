@@ -235,11 +235,11 @@ ok('29) la curva usa escala uniforme (width:100% + height:auto, no se estira)',
 
 // ══ 6 · Cache-bust ═══════════════════════════════════════════════════════
 ok('30) el CSS de la vista lleva el sello nuevo',
-  /inducciones-view\.css\?v=INDUCCIONES-20261223-v25-auto/.test(html));
+  /inducciones-view\.css\?v=INDUCCIONES-20261223-v27-topbar/.test(html));
 ok('31) el token del modulo (INDUC_TOKEN) es el nuevo',
-  /var INDUC_TOKEN = 'INDUCCIONES-20261223-v25-auto';/.test(js));
+  /var INDUC_TOKEN = 'INDUCCIONES-20261223-v27-topbar';/.test(js));
 ok('32) index.html carga la logica con el sello nuevo',
-  /inducciones-logic\.js\?v=INDUCCIONES-20261223-v25-auto/.test(indexHtml));
+  /inducciones-logic\.js\?v=INDUCCIONES-20261223-v27-topbar/.test(indexHtml));
 ok('33) el sello anterior ya no esta en el modulo',
   js.indexOf('INDUCCIONES-20261127-v24-cards') === -1 &&
   html.indexOf('INDUCCIONES-20261127-v24-cards') === -1);
