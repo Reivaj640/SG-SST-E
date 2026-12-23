@@ -1,4 +1,4 @@
-<link rel="stylesheet" href="./modules/recursos/inducciones/inducciones-view.css?v=INDUCCIONES-20261127-v24-cards">
+<link rel="stylesheet" href="./modules/recursos/inducciones/inducciones-view.css?v=INDUCCIONES-20261223-v25-auto">
   <link rel="stylesheet" href="assets/css/google-fonts.css">
 
 <main class="kair-page">
@@ -36,10 +36,117 @@
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
         Volver
       </button>
-      <button type="button" class="kair-btn kair-btn--ghost" id="btn-sync">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
-        Sincronizar
-      </button>
+      <!-- 📦1259 · El boton de sincronizacion con el engranaje de la automatizacion:
+           un clic SIGUE sincronizando (decision del owner) y el engranaje abre la
+           configuracion flotante. El avance real se pinta adentro del boton. -->
+      <div class="ind-auto-wrap" id="indAutoWrap">
+        <div class="ind-auto-botones">
+          <button type="button" class="kair-btn kair-btn--ghost ind-auto-btn" id="btn-sync"
+            title="Actualizar el Excel de inducciones desde Google Forms" aria-expanded="false">
+            <span class="ind-auto-btn-idle">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+              Sincronizar
+            </span>
+            <span class="ind-auto-btn-hover" id="indAutoProxima">Proxima: —</span>
+            <span class="ind-auto-prog" id="indAutoProg">
+              <span class="ind-auto-prog-top">
+                <span class="ind-auto-prog-fase" id="indAutoProgFase">Archivo</span>
+                <span class="ind-auto-prog-pct" id="indAutoProgPct">0%</span>
+                <span class="ind-auto-prog-tiempo" id="indAutoProgTiempo">0s</span>
+              </span>
+              <span class="ind-auto-prog-track">
+                <span class="ind-auto-prog-fill" id="indAutoProgFill"></span>
+                <span class="ind-auto-prog-nodos">
+                  <span class="ind-auto-prog-nodo" data-fase="1" title="Archivo"></span>
+                  <span class="ind-auto-prog-nodo" data-fase="2" title="Power Query"></span>
+                  <span class="ind-auto-prog-nodo" data-fase="3" title="Lectura"></span>
+                  <span class="ind-auto-prog-nodo" data-fase="4" title="Datos"></span>
+                </span>
+              </span>
+              <span class="ind-auto-prog-msg" id="indAutoProgMsg">Preparando…</span>
+            </span>
+          </button>
+          <span class="ind-auto-gear" id="indAutoGear" role="button" tabindex="0"
+            title="Configurar la sincronización automática"
+            aria-label="Configurar la sincronización automática" aria-expanded="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82V9a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          </span>
+        </div>
+        <!-- El detalle flotante: una fila por fase con su estado y sus avisos reales. -->
+        <div class="ind-auto-detalle" id="indAutoDetalle" aria-hidden="true">
+          <div class="ind-auto-detalle-head">
+            <strong id="indAutoDetalleTitulo">Progreso de la sincronización</strong>
+            <span id="indAutoDetalleEmpresa"></span>
+          </div>
+          <ol class="ind-auto-detalle-fases" id="indAutoDetalleFases">
+            <li data-fase="1"><span class="ind-auto-detalle-nombre">Archivo</span><span class="ind-auto-detalle-estado">En espera</span><ul class="ind-auto-detalle-logs"></ul></li>
+            <li data-fase="2"><span class="ind-auto-detalle-nombre">Power Query</span><span class="ind-auto-detalle-estado">En espera</span><ul class="ind-auto-detalle-logs"></ul></li>
+            <li data-fase="3"><span class="ind-auto-detalle-nombre">Lectura</span><span class="ind-auto-detalle-estado">En espera</span><ul class="ind-auto-detalle-logs"></ul></li>
+            <li data-fase="4"><span class="ind-auto-detalle-nombre">Datos</span><span class="ind-auto-detalle-estado">En espera</span><ul class="ind-auto-detalle-logs"></ul></li>
+          </ol>
+        </div>
+        <!-- La configuracion: un desplegable FLOTANTE (no empuja la pagina). -->
+        <div class="ind-auto" id="indAutoPanel" aria-hidden="true" role="dialog" aria-label="Configuración de la sincronización automática">
+          <div class="ind-auto__cuerpo">
+            <label class="ind-auto__fila" id="indAutoFilaActiva">
+              <input type="checkbox" id="indAutoActiva">
+              <span class="ind-auto__pista"><span class="ind-auto__boton"></span></span>
+              <span class="ind-auto__texto">
+                <strong>Que la app sincronice sola</strong>
+                <small id="indAutoResumen">Apagada: cuando quieras, sincronizas a mano.</small>
+              </span>
+            </label>
+
+            <label class="ind-auto__fila" id="indAutoFilaVentana">
+              <input type="checkbox" id="indAutoVentana">
+              <span class="ind-auto__pista"><span class="ind-auto__boton"></span></span>
+              <span class="ind-auto__texto">
+                <strong>Mostrar Excel durante la sincronización</strong>
+                <small id="indAutoVentanaResumen">Apagada: la sincronización corre igual, sin abrir Excel.</small>
+              </span>
+            </label>
+
+            <div class="ind-auto__campos">
+              <div class="ind-auto__campo">
+                <span class="ind-auto__etiqueta">Días</span>
+                <div class="ind-auto__dias" id="indAutoDias">
+                  <button type="button" class="ind-auto__dia" data-dia="1" title="Lunes" aria-pressed="false">L</button>
+                  <button type="button" class="ind-auto__dia" data-dia="2" title="Martes" aria-pressed="false">M</button>
+                  <button type="button" class="ind-auto__dia" data-dia="3" title="Miércoles" aria-pressed="false">X</button>
+                  <button type="button" class="ind-auto__dia" data-dia="4" title="Jueves" aria-pressed="false">J</button>
+                  <button type="button" class="ind-auto__dia" data-dia="5" title="Viernes" aria-pressed="false">V</button>
+                  <button type="button" class="ind-auto__dia" data-dia="6" title="Sábado" aria-pressed="false">S</button>
+                  <button type="button" class="ind-auto__dia" data-dia="0" title="Domingo" aria-pressed="false">D</button>
+                </div>
+              </div>
+              <div class="ind-auto__campo ind-auto__campo--hora" id="indAutoCampoHora">
+                <label class="ind-auto__etiqueta" for="indAutoHoraChip">Hora</label>
+                <div class="ind-auto__hora" id="indAutoHoraDd">
+                  <button type="button" class="ind-auto__hora-chip" id="indAutoHoraChip" aria-haspopup="listbox" aria-expanded="false" aria-controls="indAutoHoraMenu" title="Cambiar la hora de la sincronización automática">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+                    <span id="indAutoHoraTexto">09:00</span>
+                    <svg class="ind-auto__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                  </button>
+                  <div class="ind-auto__hora-menu" id="indAutoHoraMenu" role="listbox" aria-label="Elegir la hora de la sincronización" hidden></div>
+                </div>
+                <!-- El valor de verdad sigue en este input (oculto): el
+                     guardado, el resumen y el reloj no cambian. -->
+                <input type="time" id="indAutoHora" value="09:00" class="ind-auto__hora-nativo" hidden>
+              </div>
+            </div>
+
+            <p class="ind-auto__estado" id="indAutoEstado">Todavía no corrió sola.</p>
+            <!-- El aviso de "Guardar" tiene su propio espacio: no pisa el
+                 estado de la ultima corrida (trampa 518). -->
+            <p class="ind-auto__aviso" id="indAutoAviso" aria-live="polite"></p>
+
+            <div class="ind-auto__acciones">
+              <button type="button" class="kair-btn kair-btn--outline" id="indAutoAhora">Sincronizar ahora</button>
+              <button type="button" class="kair-btn kair-btn--primary" id="indAutoGuardar">Guardar</button>
+            </div>
+          </div>
+        </div>
+      </div>
       <button type="button" class="kair-btn kair-btn--ghost" id="btn-exportar">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
         Exportar

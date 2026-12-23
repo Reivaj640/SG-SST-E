@@ -204,6 +204,9 @@ function crearProgramador(opciones) {
     ? DEFAULTS.activa
     : !!op.activaPorDefecto;
   const etiquetaCorrida = op.etiquetaCorrida || 'descarga';
+  // 📦1259 · Con que modulo se nombra al reloj en sus mensajes (el 3.2.3 y
+  // el 3.2.1 no cambian: sin esta opcion sigue siendo "la ARL").
+  const etiquetaModulo = op.etiquetaModulo || 'la ARL';
   const etiquetaCarpeta = op.etiquetaCarpeta || 'carpeta 3.2.3';
   // 📦1253 · El 3.2.1 no baja archivos: no hay carpeta que preparar.
   const sinCarpeta = !!op.sinCarpeta;
@@ -303,7 +306,7 @@ function crearProgramador(opciones) {
   // segundo argumento, el reloj usa las suyas (el 3.2.3 no cambia).
   async function correr(motivo, empresasPedidas) {
     if (corriendo) {
-      return { success: false, error: { code: 'YA_CORRE', message: 'Ya hay una ' + etiquetaCorrida + ' de la ARL en curso.' } };
+      return { success: false, error: { code: 'YA_CORRE', message: 'Ya hay una ' + etiquetaCorrida + ' de ' + etiquetaModulo + ' en curso.' } };
     }
     corriendo = true;
     try {

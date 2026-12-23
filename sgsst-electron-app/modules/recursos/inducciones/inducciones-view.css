@@ -550,3 +550,106 @@
   flex:1;border:1px solid var(--kair-border);background:transparent;border-radius:8px;padding:5px 8px;
   font-family:inherit;font-size:12px;font-weight:600;color:var(--kair-text-2);cursor:pointer}
 .inducciones-container .ind-cal__btn:hover{background:var(--kair-blue-soft)}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   📦1259 — La sincronización AUTOMATICA del 1.1: el botón de la topbar con
+   el engranaje, el avance real de 4 fases y el panel flotante de la
+   configuración. Todo bajo `.inducciones-container` y con las clases
+   `ind-auto__*` (las `kair-ind-*` ya son del módulo de Indicadores).
+   ═══════════════════════════════════════════════════════════════════════ */
+.inducciones-container .ind-auto-wrap{position:relative;display:inline-flex;align-items:stretch}
+.inducciones-container .ind-auto-botones{display:inline-flex;align-items:stretch}
+.inducciones-container .ind-auto-btn{border:1px solid transparent;padding-right:12px}
+.inducciones-container .ind-auto-btn-idle{display:inline-flex;align-items:center;gap:7px}
+.inducciones-container .ind-auto-btn-idle svg{width:15px;height:15px}
+.inducciones-container .ind-auto-btn-hover{display:none;align-items:center;font-size:12px;font-weight:600;color:var(--kair-blue);white-space:nowrap}
+.inducciones-container .ind-auto-wrap:hover .ind-auto-btn-idle,
+.inducciones-container .ind-auto-wrap:focus-within .ind-auto-btn-idle{display:none}
+.inducciones-container .ind-auto-wrap:hover .ind-auto-btn-hover,
+.inducciones-container .ind-auto-wrap:focus-within .ind-auto-btn-hover{display:inline-flex}
+.inducciones-container .ind-auto-gear{display:inline-flex;align-items:center;justify-content:center;width:26px;border-radius:10px;color:var(--kair-text-3);cursor:pointer;opacity:.55;transition:color var(--kair-t),background var(--kair-t),opacity var(--kair-t)}
+.inducciones-container .ind-auto-gear svg{width:15px;height:15px;transition:transform var(--kair-t)}
+.inducciones-container .ind-auto-wrap:hover .ind-auto-gear,
+.inducciones-container .ind-auto-wrap:focus-within .ind-auto-gear,
+.inducciones-container .ind-auto-wrap.is-open .ind-auto-gear,
+.inducciones-container .ind-auto-wrap.is-progreso .ind-auto-gear{opacity:1}
+.inducciones-container .ind-auto-gear:hover,
+.inducciones-container .ind-auto-gear:focus-visible{color:var(--kair-blue);background:var(--kair-blue-soft);outline:none}
+.inducciones-container .ind-auto-wrap.is-open .ind-auto-gear svg{transform:rotate(45deg)}
+
+/* El avance en línea, dentro del botón (como el 3.2.3 y el 3.2.1). */
+.inducciones-container .ind-auto-prog{display:none;flex-direction:column;gap:3px;width:210px;text-align:left}
+.inducciones-container .ind-auto-wrap.is-progreso .ind-auto-btn-idle,
+.inducciones-container .ind-auto-wrap.is-progreso .ind-auto-btn-hover{display:none}
+.inducciones-container .ind-auto-wrap.is-progreso .ind-auto-prog{display:inline-flex}
+.inducciones-container .ind-auto-wrap.is-terminado .ind-auto-btn{border-color:var(--kair-green)}
+.inducciones-container .ind-auto-wrap.is-error .ind-auto-btn{border-color:var(--kair-red)}
+.inducciones-container .ind-auto-prog-top{display:flex;align-items:center;gap:6px;width:100%}
+.inducciones-container .ind-auto-prog-fase{flex:1;font-size:11px;font-weight:700;color:var(--kair-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.inducciones-container .ind-auto-prog-pct{padding:1px 6px;border-radius:999px;background:var(--kair-blue);color:#fff;font-size:10px;font-weight:800;font-variant-numeric:tabular-nums}
+.inducciones-container .ind-auto-prog-tiempo{font-size:10px;font-weight:600;color:var(--kair-text-3);white-space:nowrap;font-variant-numeric:tabular-nums}
+.inducciones-container .ind-auto-prog-track{position:relative;display:block;width:100%;height:5px;border-radius:999px;background:var(--kair-track)}
+.inducciones-container .ind-auto-prog-fill{position:absolute;left:0;top:0;bottom:0;width:0%;border-radius:999px;background:var(--kair-blue);transition:width .25s ease}
+.inducciones-container .ind-auto-prog-nodos{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between}
+.inducciones-container .ind-auto-prog-nodo{width:9px;height:9px;border-radius:50%;border:2px solid var(--kair-border);background:var(--kair-surface);box-sizing:border-box}
+.inducciones-container .ind-auto-prog-nodo.is-running{border-color:var(--kair-blue);background:var(--kair-blue)}
+.inducciones-container .ind-auto-prog-nodo.is-done{border-color:var(--kair-green);background:var(--kair-green)}
+.inducciones-container .ind-auto-prog-nodo.is-error{border-color:var(--kair-red);background:var(--kair-red)}
+.inducciones-container .ind-auto-prog-msg{width:100%;font-size:10.5px;color:var(--kair-text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.inducciones-container .ind-auto-wrap.is-error .ind-auto-prog-msg{color:var(--kair-red-text)}
+.inducciones-container .ind-auto-wrap.is-terminado .ind-auto-prog-pct{background:var(--kair-green)}
+.inducciones-container .ind-auto-wrap.is-error .ind-auto-prog-pct{background:var(--kair-red)}
+
+/* El detalle flotante: una fila por fase con su estado y sus avisos reales. */
+.inducciones-container .ind-auto-detalle{position:absolute;top:calc(100% + 8px);right:0;width:320px;max-width:min(320px,calc(100vw - 32px));display:none;padding:12px;border:1px solid var(--kair-border);border-radius:14px;background:var(--kair-surface);box-shadow:var(--kair-shadow-pop);z-index:81}
+.inducciones-container .ind-auto-detalle.is-open{display:block}
+.inducciones-container .ind-auto-detalle-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid var(--kair-border-soft);font-size:12px;color:var(--kair-text-3)}
+.inducciones-container .ind-auto-detalle-fases{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.inducciones-container .ind-auto-detalle-fases li{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;font-size:12px}
+.inducciones-container .ind-auto-detalle-nombre{font-weight:700;color:var(--kair-text)}
+.inducciones-container .ind-auto-detalle-estado{color:var(--kair-text-3)}
+.inducciones-container .ind-auto-detalle-logs{flex-basis:100%;margin:0;padding:0 0 0 12px;list-style:none;font-size:11px;color:var(--kair-text-3)}
+.inducciones-container .ind-auto-detalle-logs li.is-err{color:var(--kair-red-text)}
+.inducciones-container .ind-auto-detalle-logs li.is-ok{color:var(--kair-green-text)}
+.inducciones-container .ind-auto-detalle-hora{margin-right:4px;color:var(--kair-text-3)}
+.inducciones-container .ind-auto-detalle-fases li.is-running .ind-auto-detalle-nombre{color:var(--kair-blue)}
+.inducciones-container .ind-auto-detalle-fases li.is-done .ind-auto-detalle-nombre{color:var(--kair-green-text)}
+.inducciones-container .ind-auto-detalle-fases li.is-error .ind-auto-detalle-nombre{color:var(--kair-red-text)}
+
+/* La configuración: un desplegable FLOTANTE debajo del botón. El menú de la
+   hora tiene que SALIR de la tarjeta: con overflow:hidden se recortaba. */
+.inducciones-container .ind-auto{position:absolute;top:calc(100% + 8px);right:0;width:320px;max-width:min(320px,calc(100vw - 32px));opacity:0;visibility:hidden;overflow:visible;pointer-events:none;z-index:80;transform:translateY(-6px) scale(.98);transform-origin:top right;transition:opacity .2s ease,transform .2s ease,visibility 0s linear .2s}
+.inducciones-container .ind-auto.is-open{opacity:1;visibility:visible;pointer-events:auto;transform:translateY(0) scale(1);transition:opacity .2s ease,transform .2s ease,visibility 0s}
+.inducciones-container .ind-auto__cuerpo{margin:0;padding:10px;display:flex;flex-direction:column;gap:.6rem;border:1px solid var(--kair-border);border-radius:14px;background:var(--kair-surface);box-shadow:var(--kair-shadow-pop)}
+.inducciones-container .ind-auto__fila{display:flex;align-items:flex-start;gap:.7rem;cursor:pointer}
+.inducciones-container .ind-auto__fila input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.inducciones-container .ind-auto__pista{position:relative;flex:0 0 auto;width:38px;height:22px;margin-top:2px;border-radius:999px;background:var(--kair-border);transition:background var(--kair-t)}
+.inducciones-container .ind-auto__boton{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--kair-surface);box-shadow:var(--kair-shadow);transition:left var(--kair-t)}
+.inducciones-container .ind-auto__fila input:checked ~ .ind-auto__pista{background:var(--kair-blue)}
+.inducciones-container .ind-auto__fila input:checked ~ .ind-auto__pista .ind-auto__boton{left:19px}
+.inducciones-container .ind-auto__fila input:focus-visible ~ .ind-auto__pista{outline:2px solid var(--kair-blue);outline-offset:2px}
+.inducciones-container .ind-auto__texto{display:flex;flex-direction:column;gap:2px}
+.inducciones-container .ind-auto__texto strong{font-family:var(--kair-font-title);font-size:13.5px;font-weight:600;color:var(--kair-text)}
+.inducciones-container .ind-auto__texto small{font-size:12px;color:var(--kair-text-3)}
+.inducciones-container .ind-auto__campos{display:flex;flex-wrap:wrap;gap:1.25rem;align-items:flex-start}
+.inducciones-container .ind-auto__campo{display:flex;flex-direction:column;gap:.4rem}
+.inducciones-container .ind-auto__etiqueta{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--kair-text-3)}
+.inducciones-container .ind-auto__dias{display:flex;gap:4px}
+.inducciones-container .ind-auto__dia{width:28px;height:28px;border:1px solid var(--kair-border);border-radius:50%;background:var(--kair-surface);color:var(--kair-text-2);font-size:12px;font-weight:600;cursor:pointer;transition:background var(--kair-t),color var(--kair-t),border-color var(--kair-t)}
+.inducciones-container .ind-auto__dia:hover{background:var(--kair-blue-soft);color:var(--kair-blue)}
+.inducciones-container .ind-auto__dia[aria-pressed="true"]{background:var(--kair-blue);border-color:var(--kair-blue);color:#fff}
+.inducciones-container .ind-auto__hora{position:relative}
+.inducciones-container .ind-auto__hora-chip{display:inline-flex;align-items:center;gap:.45rem;padding:6px 10px;border:1px solid var(--kair-border);border-radius:var(--kair-radius-sm);background:var(--kair-surface);color:var(--kair-text);font-size:13px;cursor:pointer;transition:background var(--kair-t)}
+.inducciones-container .ind-auto__hora-chip:hover{background:var(--kair-hover)}
+.inducciones-container .ind-auto__hora-chip:focus-visible{outline:2px solid var(--kair-blue);outline-offset:2px}
+.inducciones-container .ind-auto__hora-chip svg{width:14px;height:14px}
+.inducciones-container .ind-auto__chevron{color:var(--kair-text-3)}
+.inducciones-container .ind-auto__hora-menu{position:absolute;z-index:30;top:calc(100% + 6px);left:0;display:grid;grid-template-columns:repeat(4,minmax(54px,1fr));gap:4px;max-height:220px;overflow-y:auto;padding:8px;background:var(--kair-surface);border:1px solid var(--kair-border);border-radius:var(--kair-radius-md);box-shadow:var(--kair-shadow-pop)}
+.inducciones-container .ind-auto__hora-menu[hidden]{display:none}
+.inducciones-container .ind-auto__hora-opcion{padding:5px 6px;border:1px solid var(--kair-border-soft);border-radius:6px;background:var(--kair-surface);color:var(--kair-text-2);font-size:12px;cursor:pointer;transition:background var(--kair-t),color var(--kair-t)}
+.inducciones-container .ind-auto__hora-opcion:hover{background:var(--kair-blue-soft);color:var(--kair-blue)}
+.inducciones-container .ind-auto__hora-opcion[aria-selected="true"]{background:var(--kair-blue);border-color:var(--kair-blue);color:#fff}
+.inducciones-container .ind-auto__estado{margin:0;font-size:12px;color:var(--kair-text-3)}
+.inducciones-container .ind-auto__aviso{margin:0;font-size:12px;color:var(--kair-blue-text)}
+.inducciones-container .ind-auto__aviso.is-error{color:var(--kair-red-text)}
+.inducciones-container .ind-auto__acciones{display:flex;justify-content:flex-end;gap:.5rem}

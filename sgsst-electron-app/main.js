@@ -155,6 +155,13 @@ const { registrarUltimaDescargaArl } = require('./main/arl-ultima-descarga');
 // la configuracion y la consulta que hace (la de los accidentes sin radicar).
 const { registrarProgramadorFurat } = require('./main/furat-programador');
 const { registrarUltimaConsultaFurat } = require('./main/furat-ultima-consulta');
+// 📦1259 — La sincronizacion AUTOMATICA de las inducciones (1.1). El reloj es
+// el MISMO del 3.2.3 (main/arl-programador.js) con lo propio inyectado, y la
+// sincronizacion es la MISMA del boton (main/inducciones-sync.js): no hay un
+// segundo camino.
+const { registrarProgramadorInducciones } = require('./main/inducciones-programador');
+const { registrarUltimaSyncInducciones } = require('./main/inducciones-ultima-sync');
+const { refreshExcelPowerQuery: refreshExcelPowerQueryInducciones, sincronizarInducciones } = require('./main/inducciones-sync');
 // 📦1230 — Lector del Excel del 3.2.3 (acepta el archivo de la empresa y el
 // que exporta la ARL Colmena: los encabezados se buscan por nombre).
 const { leerRegistroEstadistico } = require('./utils/registroEstadisticoExcel');
@@ -11476,6 +11483,62 @@ try {
     },
     log: function (msg) { sendLog('[FuratProgramador] ' + msg, 'INFO'); }
   });
+  // 📦1259 — La ultima sincronizacion del 1.1 guardada por empresa, CON su
+  // error: la vista guarda el resultado rico al pintar la tabla y el reloj
+  // guarda el basico cuando una corrida termina con la vista cerrada.
+  const ultimaSyncInducciones = registrarUltimaSyncInducciones(app, {
+    configPath: configPath,
+    log: function (msg) { sendLog('[InduccionesUltimaSync] ' + msg, 'INFO'); }
+  });
+  // 📦1259 — El reloj de la sincronizacion automatica del 1.1. Es el MISMO
+  // reloj del 3.2.3: solo cambian el archivo donde vive la configuracion, la
+  // accion (sincronizar) y los canales. Sin empresa NO se adivina: la
+  // registra el 1.1 al abrirse.
+  registrarProgramadorInducciones(app, {
+    configPath: configPath,
+    leerEmpresa: function () { return ultimaSyncInducciones.leerEmpresa(); },
+    guardarEmpresa: function (empresa) { return ultimaSyncInducciones.guardarEmpresa(empresa); },
+    sincronizar: function (params) {
+      return sincronizarInducciones(Object.assign({}, params || {}, {
+        configPath: configPath
+      }));
+    },
+    progreso: function (p) {
+      const payload = {
+        empresa: String((p && p.empresa) || ''),
+        fase: Number(p && p.fase) || 0,
+        pct: Number(p && p.pct) || 0,
+        mensaje: String((p && p.mensaje) || '')
+      };
+      try {
+        BrowserWindow.getAllWindows().forEach(function (w) {
+          if (!w.isDestroyed() && w.webContents) w.webContents.send('inducciones:progreso', payload);
+        });
+      } catch (e) { /* sin ventanas */ }
+    },
+    invalidarCache: function (empresa) {
+      try {
+        const clave = 'recursos_' + String(empresa || '').toUpperCase();
+        statsMemoryCache.delete(clave);
+        sendLog('[CACHE] Invalidado: ' + clave + ' tras sincronizar inducciones', 'INFO');
+      } catch (e) { /* la cache no tumba la sincronizacion */ }
+    },
+    guardarResultadoEmpresa: function (empresa, res) {
+      return ultimaSyncInducciones.guardarResultadoEmpresa(empresa, res);
+    },
+    notificar: function (corrida) {
+      try {
+        BrowserWindow.getAllWindows().forEach(function (w) {
+          if (!w.isDestroyed() && w.webContents) w.webContents.send('inducciones:programacion-cambio', corrida);
+        });
+      } catch (e) { /* sin ventanas */ }
+    },
+    log: function (msg) { sendLog('[InduccionesProgramador] ' + msg, 'INFO'); },
+    logSync: function (msg, nivel) {
+      const n = (nivel === 'ERROR') ? 'ERROR' : ((nivel === 'DEBUG') ? 'DEBUG' : 'INFO');
+      sendLog('[InduccionesSync] ' + msg, n);
+    }
+  });
   // 📦708 (2026-08-15) — Handlers IPC del submódulo Presupuesto (1.1.3).
   // FASE 0: 15 canales registrados (14 stubs + 1 diag). Ninguno expuesto en
   // preload.js todavía. La UI sigue usando el flujo viejo (Excel) intacto.
@@ -15683,7 +15746,11 @@ status: status
 });
 }
 
-return { success: true, data: inducciones, filePath };
+// 📦1259 · El hash del archivo: sin el, el banner de "hay registros nuevos"
+// comparaba contra null y nunca aparecia.
+const statsArchivo = await fsp.stat(filePath);
+const currentHash = `${statsArchivo.size}-${statsArchivo.mtimeMs}`;
+return { success: true, data: inducciones, filePath, currentHash, lastModified: statsArchivo.mtime };
 } catch (error) {
 sendLog(`[MAIN] Error en get-inducciones-data: ${error.message}`, 'ERROR');
 return { success: false, error: error.message };
@@ -15691,149 +15758,18 @@ return { success: false, error: error.message };
 });
 // INDUCCIONES - Actualizar Excel Power Query (COM Automation via VBScript)
 // ============================================================================
+// 📦1259 · La sincronizacion de las inducciones vive en `main/inducciones-sync.js`
+// (es la MISMA que usa el boton y el reloj: no hay un segundo camino). Esta
+// funcion conserva el nombre y los tags de log para el otro llamador vivo
+// (el auto-fill de Convivencia con el .xlsb del SVE Psicosocial).
 async function refreshExcelPowerQuery(filePath) {
-  return new Promise((resolve, reject) => {
-    sendLog(`[EXCEL COM] Iniciando actualización de Power Query`, 'INFO');
-    sendLog(`[EXCEL COM] Ruta del archivo: ${filePath}`, 'DEBUG');
-    
-    // Crear archivo VBScript temporal
-    const vbsPath = path.join(os.tmpdir(), `refresh_excel_${Date.now()}.vbs`);
-    
-    // Script VBScript que recibe la ruta como argumento
-    const vbsScript = `
-On Error Resume Next
-
-Dim excelApp
-Dim workbook
-Dim fso
-Dim filePath
-
-' Obtener ruta desde argumento
-If WScript.Arguments.Count = 0 Then
-    WScript.Echo "ERROR: No se proporcionó ruta de archivo"
-    WScript.Quit 1
-End If
-filePath = WScript.Arguments(0)
-
-' Crear FileSystemObject para verificar archivo
-Set fso = CreateObject("Scripting.FileSystemObject")
-
-' Verificar que el archivo existe
-If Not fso.FileExists(filePath) Then
-    WScript.Echo "ERROR: El archivo no existe: " & filePath
-    WScript.Quit 1
-End If
-
-' Crear instancia de Excel
-Set excelApp = CreateObject("Excel.Application")
-
-If Err.Number <> 0 Then
-    WScript.Echo "ERROR: No se pudo crear Excel.Application - " & Err.Description
-    WScript.Quit 1
-End If
-
-excelApp.Visible = False
-excelApp.DisplayAlerts = False
-
-' Abrir libro
-Set workbook = excelApp.Workbooks.Open(filePath)
-
-If Err.Number <> 0 Then
-    WScript.Echo "ERROR: No se pudo abrir el archivo - " & Err.Description
-    If Not workbook Is Nothing Then workbook.Close False
-    excelApp.Quit
-    WScript.Quit 1
-End If
-
-' Actualizar todas las consultas (Power Query)
-workbook.RefreshAll
-
-' Esperar a que termine la actualización (máximo 60 segundos)
-Dim timeout, startTime, elapsedTime
-timeout = 60
-startTime = Timer
-
-Do While excelApp.BackgroundQueryDownloading
-    WScript.Sleep 500
-    elapsedTime = Timer - startTime
-    If elapsedTime < 0 Then elapsedTime = elapsedTime + 86400 ' Manejar medianoche
-    If elapsedTime > timeout Then
-        WScript.Echo "WARNING: Timeout de actualización alcanzado"
-        Exit Do
-    End If
-Loop
-
-' Esperar un poco más para asegurar que los datos se carguen
-WScript.Sleep 2000
-
-' Guardar y cerrar
-workbook.Save
-workbook.Close
-
-excelApp.Quit
-
-' Liberar objetos
-Set workbook = Nothing
-Set excelApp = Nothing
-Set fso = Nothing
-
-WScript.Echo "SUCCESS: Power Query actualizado correctamente"
-WScript.Quit 0
-`;
-
-    // Escribir archivo VBS
-    fs.writeFile(vbsPath, vbsScript, { encoding: 'utf8' }, (err) => {
-      if (err) {
-        sendLog(`[EXCEL COM] Error al crear VBS: ${err.message}`, 'ERROR');
-        reject(new Error('No se pudo crear script temporal'));
-        return;
-      }
-
-      // Ejecutar VBScript con cscript, pasando la ruta como argumento
-      const vbsProcess = spawn('cscript.exe', [vbsPath, '//Nologo', filePath], {
-        windowsHide: true
-      });
-      
-      let output = '';
-      let errorOutput = '';
-
-      vbsProcess.stdout.on('data', (data) => {
-        const text = data.toString();
-        output += text;
-        sendLog(`[EXCEL COM] STDOUT: ${text.trim()}`, 'INFO');
-      });
-
-      vbsProcess.stderr.on('data', (data) => {
-        const text = data.toString();
-        errorOutput += text;
-        sendLog(`[EXCEL COM] STDERR: ${text.trim()}`, 'ERROR');
-      });
-
-      vbsProcess.on('close', (code) => {
-        // Limpiar archivo temporal
-        try {
-          fs.unlinkSync(vbsPath);
-        } catch (e) {
-          // Ignorar error al limpiar
-        }
-
-        if (code === 0 || output.includes('SUCCESS')) {
-          sendLog(`[EXCEL COM] Actualización completada exitosamente`, 'INFO');
-          resolve({ success: true, message: 'Power Query actualizado correctamente' });
-        } else {
-          sendLog(`[EXCEL COM] Error en actualización (código ${code}): ${errorOutput || output}`, 'ERROR');
-          reject(new Error(`Error al actualizar Excel: ${errorOutput || output || 'Código de error: ' + code}`));
-        }
-      });
-
-      vbsProcess.on('error', (err) => {
-        sendLog(`[EXCEL COM] Error al ejecutar VBScript: ${err.message}`, 'ERROR');
-        reject(new Error(`No se pudo ejecutar VBScript: ${err.message}`));
-      });
-    });
+  return refreshExcelPowerQueryInducciones(filePath, {
+    log: function (msg, nivel) {
+      const n = (nivel === 'ERROR') ? 'ERROR' : ((nivel === 'DEBUG') ? 'DEBUG' : 'INFO');
+      sendLog('[EXCEL COM] ' + msg, n);
+    }
   });
 }
-
 // ============================================================================
 // INDUCCIONES - Verificar cambios en el archivo (para sincronización)
 // ============================================================================
@@ -15981,169 +15917,11 @@ ipcMain.handle('check-inducciones-changes', async (event, companyName, lastKnown
     return { success: false, error: error.message };
   }
 });
-
 // ============================================================================
-// INDUCCIONES - Sincronizar desde Forms (Actualizar Excel + Recargar datos)
+// 📦1259 · La sincronizacion manual ya NO tiene handler propio: el boton
+// pasa por el reloj (`inducciones:programacion-correr`), que guarda el
+// resultado por empresa con su origen. Ver main/inducciones-programador.js.
 // ============================================================================
-ipcMain.handle('sync-inducciones-from-forms', async (event, companyName) => {
-  sendLog(`[MAIN] Sincronizando inducciones desde Forms para: ${companyName}`, 'INFO');
-  try {
-    const rootPath = await getCompanyRootPath(companyName);
-    if (!rootPath) {
-      return { success: false, error: 'Empresa no encontrada' };
-    }
-
-    const recursosPath = path.join(rootPath, '1. Recursos');
-    let targetPath = path.join(recursosPath, '1.1 Inducción y Reinducción');
-
-    sendLog(`[MAIN] Buscando carpeta inducciones en: ${recursosPath}`, 'DEBUG');
-
-    if (!fs.existsSync(targetPath)) {
-      sendLog(`[MAIN] Ruta estándar no existe, buscando alternativas...`, 'DEBUG');
-      if (fs.existsSync(recursosPath)) {
-        const subs = await fsp.readdir(recursosPath);
-        sendLog(`[MAIN] Subcarpetas encontradas: ${subs.join(', ')}`, 'DEBUG');
-        
-        // Normalizar nombres (quitar tildes) para comparación
-        const normalize = (str) => str.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-        
-        // PRIORIDAD 1: Buscar carpeta que contenga "induccion" o "reinduccion" (con o sin tildes)
-        const indFolder = subs.find(s => {
-          const norm = normalize(s);
-          return norm.includes('induccion') || norm.includes('reinduccion');
-        });
-        
-        // PRIORIDAD 2: Si no, buscar carpeta 1.1 o 1.2 que contenga "induccion"
-        const indFolderNumeric = subs.find(s => {
-          const norm = normalize(s);
-          return (s.startsWith('1.1') || s.startsWith('1.2')) && norm.includes('induccion');
-        });
-        
-        // PRIORIDAD 3: Si no, buscar cualquier carpeta 1.1
-        const fallbackFolder = subs.find(s => s.includes('1.1') || normalize(s).includes('inducci'));
-        
-        const finalFolder = indFolder || indFolderNumeric || fallbackFolder;
-        
-        sendLog(`[MAIN] Carpeta de inducciones encontrada: ${finalFolder || 'NINGUNA'}`, 'DEBUG');
-        if (finalFolder) targetPath = path.join(recursosPath, finalFolder);
-      }
-    }
-
-    if (!fs.existsSync(targetPath)) {
-      sendLog(`[MAIN] ERROR: No se encontró carpeta de inducciones. Ruta buscada: ${targetPath}`, 'ERROR');
-      return { success: false, error: 'Carpeta de inducciones no encontrada' };
-    }
-
-    const files = await fsp.readdir(targetPath);
-    sendLog(`[MAIN] Archivos en carpeta inducciones: ${files.join(', ')}`, 'DEBUG');
-    
-    // Buscar archivo Excel de inducciones con múltiples variaciones
-    const excelFile = files.find(f => {
-        if (!f.startsWith('~$') && (f.endsWith('.xlsx') || f.endsWith('.xls'))) {
-            const lowerName = f.toLowerCase();
-            // Buscar variaciones: inducción, induccion, inducciones, fo-046, 046
-            return lowerName.includes('inducción') ||
-                   lowerName.includes('Inducción') ||
-                   lowerName.includes('Induccion') ||
-                   lowerName.includes('induccion') || 
-                   lowerName.includes('inducciones') ||
-                   lowerName.includes('fo-046') || 
-                   lowerName.includes('fo_046') ||
-                   lowerName.includes('Registro');
-        }
-        return false;
-    });
-    
-    sendLog(`[MAIN] Archivo Excel encontrado: ${excelFile || 'NINGUNO'}`, 'DEBUG');
-
-    if (!excelFile) {
-      return { success: false, error: 'Archivo Excel de inducciones no encontrado' };
-    }
-
-    const filePath = path.join(targetPath, excelFile);
-    
-    // Paso 1: Actualizar Power Query
-    sendLog(`[MAIN] Actualizando Power Query en: ${filePath}`, 'INFO');
-    await refreshExcelPowerQuery(filePath);
-    
-    // Esperar un momento para asegurar que el archivo se guardó
-    await new Promise(resolve => setTimeout(resolve, 1000));
-    
-    // Paso 2: Leer datos actualizados
-    const wb = xlsx.readFile(filePath);
-    const ws = wb.Sheets[wb.SheetNames[0]];
-    const rawData = xlsx.utils.sheet_to_json(ws, { header: 1 });
-
-    const inducciones = [];
-    for (let i = 1; i < rawData.length; i++) {
-        const row = rawData[i];
-        if (!row) continue;
-
-        const empleado = row[6] ? String(row[6]).trim() : '';
-        if (!empleado || empleado === 'Nombre del empleado' || empleado === '') continue;
-        if (empleado.toLowerCase().includes('total inducciones')) break;
-
-        let fecha = row[3];
-        if (typeof fecha === 'number') {
-            const dateCode = xlsx.SSF.parse_date_code(fecha);
-            fecha = `${dateCode.y}-${String(dateCode.m).padStart(2, '0')}-${String(dateCode.d).padStart(2, '0')}`;
-        } else if (fecha instanceof Date) {
-            fecha = fecha.toISOString().split('T')[0];
-        }
-
-        let rawScore = row[1];
-        let numericScore = 0;
-        if (typeof rawScore === 'number') {
-          numericScore = rawScore;
-        } else if (typeof rawScore === 'string') {
-          const parsed = parseFloat(rawScore);
-          numericScore = isNaN(parsed) ? 0 : parsed;
-        }
-        let status;
-        const colC = row[2] ? row[2].toString().toLowerCase().trim() : '';
-        if (colC.includes('aprob') && !colC.includes('reprob')) {
-          status = 'approved';
-        } else if (colC.includes('reprob')) {
-          status = 'failed';
-        } else {
-          status = numericScore >= 20 ? 'approved' : 'failed';
-        }
-        inducciones.push({
-          id: i,
-          date: fecha || '',
-          year: row[4] || '',
-          name: empleado,
-          idCard: row[7] || 'N/A',
-          position: row[8] || 'N/A',
-          gender: row[11] || '',
-          score: numericScore,
-          status: status
-        });
-      }
-
-      // Obtener stats del archivo
-    const stats = await fsp.stat(filePath);
-    
-	sendLog(`[MAIN] Sincronización completada: ${inducciones.length} registros`, 'INFO');
-
-	const recursosCacheKey = `recursos_${companyName.toUpperCase()}`;
-	statsMemoryCache.delete(recursosCacheKey);
-	sendLog(`[CACHE] Invalidado: ${recursosCacheKey} tras sync inducciones`, 'INFO');
-
-	return {
-      success: true, 
-      data: inducciones, 
-      filePath,
-      currentHash: `${stats.size}-${stats.mtimeMs}`,
-      lastModified: stats.mtime,
-      message: `Se sincronizaron ${inducciones.length} registros desde Google Forms`
-    };
-  } catch (error) {
-    sendLog(`[MAIN] Error en sync-inducciones-from-forms: ${error.message}`, 'ERROR');
-    return { success: false, error: error.message };
-  }
-});
-
 ipcMain.on('restart_app', () => {
     log.info('[UPDATER] El usuario ha aceptado la actualización. Iniciando secuencia de reinicio...');
 

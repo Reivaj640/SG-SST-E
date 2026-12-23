@@ -1047,8 +1047,26 @@ ipcRenderer.invoke('get-indicadores-salud-stats', companyName),
 
   // --- Inducciones ---
   getInduccionesData: (companyName) => ipcRenderer.invoke('get-inducciones-data', companyName),
-  syncInduccionesFromForms: (companyName) => ipcRenderer.invoke('sync-inducciones-from-forms', companyName),
   checkInduccionesChanges: (companyName, lastKnownHash) => ipcRenderer.invoke('check-inducciones-changes', companyName, lastKnownHash),
+  // 📦1259 — La sincronizacion AUTOMATICA de las inducciones (1.1). El reloj
+  // es propio: no toca los canales del 3.2.3 ni los del 3.2.1.
+  induccionesProgramacionEstado: () => ipcRenderer.invoke('inducciones:programacion-estado'),
+  induccionesProgramacionGuardar: (payload) => ipcRenderer.invoke('inducciones:programacion-guardar', payload || {}),
+  induccionesProgramacionCorrer: (payload) => ipcRenderer.invoke('inducciones:programacion-correr', payload || {}),
+  induccionesProgramacionEmpresa: (empresa) => ipcRenderer.invoke('inducciones:programacion-empresa', { empresa: empresa || '' }),
+  // 📦1259 — La ultima sincronizacion por empresa (con su error) y el avance.
+  induccionesSyncUltimo: (empresa) => ipcRenderer.invoke('inducciones:sync-ultimo', { empresa: empresa || '' }),
+  induccionesSyncGuardar: (payload) => ipcRenderer.invoke('inducciones:sync-guardar', payload || {}),
+  onInduccionesProgreso: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('inducciones:progreso', listener);
+    return () => ipcRenderer.off('inducciones:progreso', listener);
+  },
+  onInduccionesProgramacion: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('inducciones:programacion-cambio', listener);
+    return () => ipcRenderer.off('inducciones:programacion-cambio', listener);
+  },
 
   // --- Actas ---
   getActaData: () => ipcRenderer.invoke('get-acta-data'),

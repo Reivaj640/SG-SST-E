@@ -8,7 +8,7 @@
    Regla de oro: estado derivado (puntaje>=20 aprueba); refreshAll() único.
    ═══════════════════════════════════════════════════════════════════ */
 
-var INDUC_TOKEN = 'INDUCCIONES-20261127-v24-cards';
+var INDUC_TOKEN = 'INDUCCIONES-20261223-v25-auto';
 console.log('%c[Inducciones] Versión cargada: ' + INDUC_TOKEN, 'color:#2057b8;font-weight:bold');
 
 /* ---------- 0. Logging + helpers puros (sin DOM) ---------- */
@@ -40,6 +40,10 @@ function indInitials(name) {
 var IND_MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 var IND_MESES_F = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 var IND_UMBRAL_APR = 20, IND_PUNTAJE_MAX = 22;
+// 📦1259 · Las cuatro fases de la sincronización (las mismas del main:
+// main/inducciones-sync.js). El avance se pinta en el botón.
+var IND_AUTO_FASES = ['Archivo', 'Power Query', 'Lectura', 'Datos'];
+var IND_AUTO_TEXTO_ESTADO = { pending: 'En espera', running: 'En curso', done: 'Hecho', error: 'Falló' };
 
 var IND_ICO = {
   pencil: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>',
@@ -93,6 +97,11 @@ class InduccionesComponent {
     this._keyHandler = null;
     this._currentHash = null;
     this._lastSyncTime = null;
+    // 📦1259 · La automatización: el avance, la configuración del reloj y la
+    // última sincronización guardada.
+    this._autoSync = null;
+    this._ultimaSync = null;
+    this._autoSuscrito = false;
   }
 
   /* ---------- queries scopeadas al container ---------- */
@@ -120,7 +129,8 @@ class InduccionesComponent {
     }
   }
 
-  async loadData() {
+  async loadData(opciones) {
+    const op = opciones || {};
     const notifier = window.updateNotifier;
     try {
       console.log('🔄 [Inducciones] Cargando datos reales para:', this.currentCompany);
@@ -134,11 +144,20 @@ class InduccionesComponent {
         this._currentHash = result.currentHash || null;
         this._lastSyncTime = new Date();
         this._afterDataReady();
-        if (notifier) {
+        if (notifier && !op.silencioso) {
           notifier.show({ type: 'success', title: 'Datos Cargados',
             subtitle: this._db.length + ' registros cargados desde Excel', autoClose: 3000 });
         }
-        setTimeout(() => this.checkForChanges(), 1000);
+        // 📦1259 · La automatización del 1.1: la empresa con la que se está
+        // trabajando, el reloj y la última sincronización. El banner se
+        // revisa contra la última sincronización (no contra el hash de ahora).
+        this._autoSuscribir();
+        this._autoRegistrarEmpresa();
+        this._autoCargarEstado();
+        const self = this;
+        this._autoCargarUltima().then(function () {
+          setTimeout(function () { self.checkForChanges(); }, 1000);
+        });
       } else {
         console.warn('⚠️ [Inducciones] No se pudieron cargar datos reales:', result.error);
         if (notifier) {
@@ -1427,8 +1446,101 @@ class InduccionesComponent {
         self.toast('info', 'Navegación', 'Ruta disponible al integrar con la aplicación.');
       });
     });
-    // Sincronización REAL (Google Forms) — se conserva el flujo existente
+    // 📦1259 · El botón sigue sincronizando con un clic (decisión del
+    // owner) y el engranaje abre la configuración flotante.
     on('#btn-sync', 'click', function () { self.syncFromForms(); });
+    var autoGear = this.q('#indAutoGear');
+    if (autoGear) {
+      autoGear.addEventListener('click', function (e) {
+        if (e && e.stopPropagation) e.stopPropagation();
+        self._autoAlternarPanel();
+      });
+      autoGear.addEventListener('keydown', function (e) {
+        if (!e || (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar')) return;
+        if (e.preventDefault) e.preventDefault();
+        if (e.stopPropagation) e.stopPropagation();
+        self._autoAlternarPanel();
+      });
+    }
+    var autoActiva = this.q('#indAutoActiva');
+    if (autoActiva) {
+      autoActiva.addEventListener('change', function () {
+        self._autoCfg().config.activa = !!autoActiva.checked;
+        self._autoCfg().config.aviso = '';
+        self._autoPintarConfig();
+      });
+    }
+    var autoVentana = this.q('#indAutoVentana');
+    if (autoVentana) {
+      autoVentana.addEventListener('change', function () {
+        self._autoCfg().config.mostrarVentana = !!autoVentana.checked;
+        self._autoCfg().config.aviso = '';
+        self._autoPintarConfig();
+      });
+    }
+    var autoHora = this.q('#indAutoHora');
+    if (autoHora) {
+      autoHora.addEventListener('change', function () {
+        self._autoCfg().config.hora = autoHora.value || '09:00';
+        self._autoCfg().config.aviso = '';
+        self._autoPintarConfig();
+      });
+    }
+    var autoChip = this.q('#indAutoHoraChip');
+    if (autoChip) {
+      autoChip.addEventListener('click', function (e) {
+        if (e && e.stopPropagation) e.stopPropagation();
+        self._autoAlternarMenuHora();
+      });
+    }
+    var autoDias = this.q('#indAutoDias');
+    if (autoDias) {
+      autoDias.addEventListener('click', function (e) {
+        var b = e.target && e.target.closest ? e.target.closest('.ind-auto__dia') : null;
+        if (!b) return;
+        var d = Number(b.getAttribute('data-dia'));
+        var cfg = self._autoCfg().config;
+        var i = cfg.diasElegidos.indexOf(d);
+        if (i >= 0) cfg.diasElegidos.splice(i, 1);
+        else cfg.diasElegidos.push(d);
+        cfg.diasElegidos.sort(function (a, b2) { return a - b2; });
+        cfg.aviso = '';
+        self._autoPintarConfig();
+      });
+    }
+    var autoAhora = this.q('#indAutoAhora');
+    if (autoAhora) {
+      autoAhora.addEventListener('click', function (e) {
+        if (e && e.stopPropagation) e.stopPropagation();
+        self._autoSincronizarAhora();
+      });
+    }
+    var autoGuardar = this.q('#indAutoGuardar');
+    if (autoGuardar) {
+      autoGuardar.addEventListener('click', function (e) {
+        if (e && e.stopPropagation) e.stopPropagation();
+        self._autoGuardar();
+      });
+    }
+    // El desplegable se cierra al tocar por fuera del control.
+    window.__indAutoComponente = self;
+    if (!window.__indAutoClicksListos) {
+      window.__indAutoClicksListos = true;
+      document.addEventListener('click', function (e) {
+        var c = window.__indAutoComponente;
+        if (!c) return;
+        var menu = c.q('#indAutoHoraMenu');
+        if (menu && !menu.hidden) {
+          var dentro = e.target && e.target.closest ? e.target.closest('#indAutoHoraDd') : null;
+          if (!dentro) c._autoCerrarMenuHora();
+        }
+        var panel = c.q('#indAutoPanel');
+        var dentroWrap = e.target && e.target.closest ? e.target.closest('#indAutoWrap') : null;
+        if (panel && panel.classList.contains('is-open') && !dentroWrap) {
+          c._autoAlternarPanel();
+        }
+      });
+    }
     on('#btn-sync-dismiss', 'click', function () {
       var b = self.q('#sync-banner'); if (b) b.style.display = 'none';
     });
@@ -1562,59 +1674,726 @@ class InduccionesComponent {
     this.refreshAll();
   }
 
+  /* ================= 📦1259 · SINCRONIZACION AUTOMATICA =================
+   * El boton de la topbar SIGUE sincronizando con un clic (decision del
+   * owner) y el engranaje abre la configuracion flotante. El reloj vive en
+   * el main (main/inducciones-programador.js) y la sincronizacion es la
+   * MISMA que usa el boton y el reloj (un solo camino, trampa 517).
+   * ------------------------------------------------------------------- */
+
+  _autoCfg() {
+    if (!this._autoSync) {
+      this._autoSync = {
+        estado: 'reposo',
+        empresa: '',
+        fase: 0,
+        pct: 0,
+        mensaje: '',
+        codigo: '',
+        cantidad: 0,
+        inicioTs: 0,
+        finTs: 0,
+        origen: 'manual',
+        detalleAbierto: false,
+        fases: IND_AUTO_FASES.map(function () { return { estado: 'pending', mensaje: '', logs: [] }; }),
+        config: {
+          activa: false,
+          dias: [],
+          diasElegidos: [],
+          hora: '09:00',
+          mostrarVentana: false,
+          proxima: null,
+          ultimaCorrida: null,
+          aviso: '',
+          avisoError: false
+        }
+      };
+    }
+    return this._autoSync;
+  }
+
+  _autoTiempo(ms) {
+    var s = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
+    if (s < 60) return s + 's';
+    var m = Math.floor(s / 60);
+    var r = s % 60;
+    return m + 'm ' + (r < 10 ? '0' : '') + r + 's';
+  }
+
+  _autoHoraCorta() {
+    var d = new Date();
+    function dos(n) { return (n < 10 ? '0' : '') + n; }
+    return dos(d.getHours()) + ':' + dos(d.getMinutes()) + ':' + dos(d.getSeconds());
+  }
+
+  _autoLog(indice, texto, nivel) {
+    if (!texto) return;
+    var st = this._autoCfg();
+    var f = st.fases[indice];
+    if (!f) return;
+    var ultimo = f.logs.length ? f.logs[f.logs.length - 1] : null;
+    if (ultimo && ultimo.texto === texto && ultimo.nivel === (nivel || 'info')) return;
+    f.logs.push({ hora: this._autoHoraCorta(), texto: String(texto), nivel: nivel || 'info' });
+    if (f.logs.length > 30) f.logs.shift();
+  }
+
+  _autoDiasLegibles(dias) {
+    var nombres = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+    if (!dias || !dias.length) return 'ningún día';
+    return dias.map(function (d) { return nombres[d] || ('día ' + d); }).join(' y ');
+  }
+
+  _autoFechaLegible(ts) {
+    var d = new Date(Number(ts) || 0);
+    if (isNaN(d.getTime()) || !Number(ts)) return '';
+    var dias = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+    var meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    return dias[d.getDay()] + ' ' + d.getDate() + '-' + meses[d.getMonth()] + ' ' +
+      (d.getHours() < 10 ? '0' : '') + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes();
+  }
+
+  _autoTextoProxima(iso) {
+    if (!iso) return '—';
+    var f = new Date(iso);
+    if (isNaN(f.getTime())) return '—';
+    var dias = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+    var dd = String(f.getDate()); if (dd.length < 2) dd = '0' + dd;
+    var mm = String(f.getMonth() + 1); if (mm.length < 2) mm = '0' + mm;
+    var hh = String(f.getHours()); if (hh.length < 2) hh = '0' + hh;
+    var mi = String(f.getMinutes()); if (mi.length < 2) mi = '0' + mi;
+    return dias[f.getDay()] + ' ' + dd + '/' + mm + ' ' + hh + ':' + mi;
+  }
+
+  /* ── El avance que llega del main (4 fases) ── */
+  _autoProgreso(ev) {
+    if (!ev) return;
+    var st = this._autoCfg();
+    var empresa = String(ev.empresa || '');
+    // 📦1259 · El avance de OTRA empresa no se pinta acá.
+    if (empresa && this.currentCompany && empresa !== this.currentCompany) return;
+    if (st.estado !== 'corriendo') {
+      st.estado = 'corriendo';
+      st.empresa = empresa || this.currentCompany;
+      st.fase = 0;
+      st.pct = 0;
+      st.mensaje = '';
+      st.codigo = '';
+      st.inicioTs = Date.now();
+      st.finTs = 0;
+      st.fases = IND_AUTO_FASES.map(function () { return { estado: 'pending', mensaje: '', logs: [] }; });
+      this._autoLog(0, 'Sincronización iniciada', 'info');
+    }
+    if (!st.empresa) st.empresa = empresa || this.currentCompany;
+    var f = Math.max(1, Math.min(IND_AUTO_FASES.length, Number(ev.fase) || 1));
+    for (var i = 0; i < f - 1; i++) {
+      if (st.fases[i] && st.fases[i].estado === 'pending') st.fases[i].estado = 'done';
+    }
+    var fase = st.fases[f - 1];
+    if (fase) {
+      fase.estado = 'running';
+      if (ev.mensaje) fase.mensaje = String(ev.mensaje);
+      this._autoLog(f - 1, ev.mensaje, 'info');
+    }
+    st.fase = f;
+    if (typeof ev.pct === 'number' && isFinite(ev.pct)) {
+      st.pct = Math.max(Number(st.pct) || 0, Math.max(0, Math.min(100, Math.round(ev.pct))));
+    }
+    if (ev.mensaje) st.mensaje = String(ev.mensaje);
+    this._autoPintar();
+  }
+
+  /* ── La corrida arranco (manual o del reloj) ── */
+  _autoIniciar(origen) {
+    var st = this._autoCfg();
+    st.estado = 'corriendo';
+    st.empresa = this.currentCompany;
+    st.fase = 0;
+    st.pct = 0;
+    st.mensaje = 'Iniciando la sincronización…';
+    st.codigo = '';
+    st.cantidad = 0;
+    st.inicioTs = Date.now();
+    st.finTs = 0;
+    st.origen = origen || 'manual';
+    st.fases = IND_AUTO_FASES.map(function () { return { estado: 'pending', mensaje: '', logs: [] }; });
+    this._autoLog(0, 'Sincronización iniciada (' + (st.origen === 'automatico' ? 'automática' : 'manual') + ')', 'info');
+    this._autoPintar();
+  }
+
+  /* ── La corrida termino (bien o mal) ── */
+  _autoTerminar(corrida) {
+    var st = this._autoCfg();
+    if (st.estado !== 'corriendo') return;
+    var error = '';
+    var c = corrida || {};
+    if (c.error && c.error.message) error = c.error.message;
+    else if (Array.isArray(c.resultados) && c.resultados.length) {
+      for (var i = 0; i < c.resultados.length; i++) {
+        if (c.resultados[i] && c.resultados[i].ok === false) {
+          error = c.resultados[i].mensaje || 'No se pudo sincronizar.';
+          break;
+        }
+      }
+    }
+    st.finTs = Date.now();
+    if (error) {
+      st.estado = 'error';
+      st.mensaje = error;
+      if (st.fase >= 1 && st.fase <= IND_AUTO_FASES.length && st.fases[st.fase - 1]) {
+        st.fases[st.fase - 1].estado = 'error';
+        this._autoLog(st.fase - 1, error, 'err');
+      }
+    } else {
+      st.estado = 'terminado';
+      st.fase = IND_AUTO_FASES.length;
+      st.pct = 100;
+      st.fases[IND_AUTO_FASES.length - 1].estado = 'done';
+      st.mensaje = st.mensaje || 'Sincronización completada';
+    }
+    this._autoPintar();
+  }
+
+  /* 📦1259 · El resultado RICO (con fases y tiempos) lo guarda la vista; el
+   * basico lo guarda el reloj (por si la vista estaba cerrada). El basico no
+   * pisa al rico de la misma corrida (trampa 516). */
+  async _autoGuardarRico() {
+    var st = this._autoCfg();
+    var api = window.electronAPI;
+    if (!api || !api.induccionesSyncGuardar) return false;
+    if (st.estado !== 'terminado' && st.estado !== 'error') return false;
+    if (!this.currentCompany) return false;
+    var snap = {
+      estado: st.estado,
+      empresa: this.currentCompany,
+      fase: st.fase || 0,
+      pct: st.pct || 0,
+      mensaje: st.mensaje || '',
+      codigo: st.codigo || '',
+      cantidad: Number(st.cantidad) || 0,
+      hash: this._currentHash || '',
+      inicioTs: st.inicioTs || 0,
+      finTs: st.finTs || 0,
+      origen: st.origen === 'automatico' ? 'automatico' : 'manual',
+      fases: st.fases.map(function (f) {
+        return {
+          estado: f.estado || 'pending',
+          mensaje: String(f.mensaje || ''),
+          logs: (f.logs || []).map(function (l) {
+            return { hora: String(l.hora || ''), texto: String(l.texto || ''), nivel: l.nivel || 'info' };
+          })
+        };
+      }),
+      validado: true
+    };
+    try {
+      var res = await api.induccionesSyncGuardar({ empresa: this.currentCompany, sync: snap });
+      return !!(res && res.success);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /* 📦1259 · La ultima sincronizacion guardada de esta empresa. */
+  async leerUltimaSync() {
+    var api = window.electronAPI;
+    if (!api || !api.induccionesSyncUltimo) return null;
+    try {
+      var res = await api.induccionesSyncUltimo(this.currentCompany);
+      var u = (res && res.data && res.data.ultima) || null;
+      if (u && u.empresa && this.currentCompany && u.empresa !== this.currentCompany) return null;
+      return u;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async _autoCargarUltima(forzar) {
+    var u = await this.leerUltimaSync();
+    if (!u) return null;
+    this._ultimaSync = u;
+    var st = this._autoCfg();
+    // 📦1259 · Si hay una corrida VIVA, el avance en vivo manda: lo guardado
+    // (el resultado basico del reloj) no pisa lo que se esta viendo.
+    if (forzar || st.estado === 'reposo') this._autoAplicarUltima(u);
+    this._autoPintarConfig();
+    return u;
+  }
+
+  _autoAplicarUltima(reg) {
+    if (!reg || (reg.estado !== 'terminado' && reg.estado !== 'error')) return false;
+    var st = this._autoCfg();
+    if (reg.empresa && this.currentCompany && reg.empresa !== this.currentCompany) return false;
+    var terminado = reg.estado === 'terminado';
+    st.estado = reg.estado;
+    st.empresa = reg.empresa || this.currentCompany;
+    st.fase = terminado ? IND_AUTO_FASES.length : Math.max(0, Math.min(IND_AUTO_FASES.length, Number(reg.fase) || 0));
+    st.pct = terminado ? 100 : Math.max(0, Math.min(100, Number(reg.pct) || 0));
+    st.mensaje = String(reg.mensaje || (terminado ? 'Sincronización completada' : 'No se pudo sincronizar.'));
+    st.codigo = String(reg.codigo || '');
+    st.cantidad = Number(reg.cantidad) || 0;
+    st.inicioTs = Number(reg.inicioTs) || 0;
+    st.finTs = Number(reg.finTs) || 0;
+    st.origen = reg.origen === 'automatico' ? 'automatico' : 'manual';
+    var base = IND_AUTO_FASES.map(function () { return { estado: 'pending', mensaje: '', logs: [] }; });
+    if (Array.isArray(reg.fases)) {
+      for (var i = 0; i < base.length; i++) {
+        var f = reg.fases[i];
+        if (!f || typeof f !== 'object') continue;
+        if (f.estado === 'running' || f.estado === 'done' || f.estado === 'error') base[i].estado = f.estado;
+        base[i].mensaje = String(f.mensaje || '');
+        if (Array.isArray(f.logs)) {
+          base[i].logs = f.logs.slice(-30).map(function (l) {
+            var x = (l && typeof l === 'object') ? l : {};
+            return { hora: String(x.hora || ''), texto: String(x.texto || ''), nivel: x.nivel || 'info' };
+          });
+        }
+      }
+    }
+    st.fases = base;
+    this._autoPintar();
+    return true;
+  }
+
+  /* ── El panel: pintar ── */
+  _autoPintarConfig() {
+    var st = this._autoCfg();
+    var cfg = st.config;
+    var activa = this.q('#indAutoActiva');
+    if (activa) activa.checked = !!cfg.activa;
+    var ventana = this.q('#indAutoVentana');
+    if (ventana) ventana.checked = !!cfg.mostrarVentana;
+    var ventanaResumen = this.q('#indAutoVentanaResumen');
+    if (ventanaResumen) {
+      ventanaResumen.textContent = cfg.mostrarVentana
+        ? 'Encendida: se ve el Excel mientras sincroniza.'
+        : 'Apagada: la sincronización corre igual, sin abrir Excel.';
+    }
+    var hora = cfg.hora || '09:00';
+    var inputHora = this.q('#indAutoHora');
+    if (inputHora) inputHora.value = hora;
+    var textoHora = this.q('#indAutoHoraTexto');
+    if (textoHora) textoHora.textContent = hora;
+    this._autoMarcarHora(hora);
+    var botones = this.qa('#indAutoDias .ind-auto__dia');
+    for (var i = 0; i < botones.length; i++) {
+      var n = Number(botones[i].getAttribute('data-dia'));
+      botones[i].setAttribute('aria-pressed', cfg.diasElegidos.indexOf(n) >= 0 ? 'true' : 'false');
+    }
+    var resumen = this.q('#indAutoResumen');
+    if (resumen) {
+      if (!cfg.activa) resumen.textContent = 'Apagada: cuando quieras, sincronizas a mano.';
+      else if (!cfg.diasElegidos.length) resumen.textContent = 'Prendida, pero sin días marcados: no corre nunca.';
+      else resumen.textContent = 'Corre los ' + this._autoDiasLegibles(cfg.diasElegidos) + ' a las ' + hora + '.';
+    }
+    var proxima = this.q('#indAutoProxima');
+    if (proxima) {
+      proxima.textContent = 'Proxima: ' + (cfg.activa ? this._autoTextoProxima(cfg.proxima) : '—');
+    }
+    // 📦1259 · El ESTADO (la ultima sincronizacion) y el AVISO (lo que dice
+    // "Guardar") son dos espacios distintos: el aviso no pisa el estado.
+    var estado = this.q('#indAutoEstado');
+    if (estado) {
+      var u = this._ultimaSync;
+      if (u && (u.finTs || u.inicioTs)) {
+        var txt = 'Última sincronización: ' + this._autoFechaLegible(u.finTs || u.inicioTs);
+        if (Number(u.cantidad)) txt += ' · ' + Number(u.cantidad) + ' registros';
+        txt += (u.origen === 'automatico' ? ' · automática' : ' · manual');
+        if (u.estado === 'error') txt += ' (falló: ' + (u.mensaje || 'sin detalle') + ')';
+        estado.textContent = txt + '.';
+      } else {
+        estado.textContent = 'Todavía no sincronizó sola.';
+      }
+    }
+    var aviso = this.q('#indAutoAviso');
+    if (aviso) {
+      aviso.textContent = cfg.aviso || '';
+      aviso.classList.toggle('is-error', !!cfg.avisoError);
+    }
+  }
+
+  /* ── El panel: el botón y el avance ── */
+  _autoPintar() {
+    var st = this._autoCfg();
+    var wrap = this.q('#indAutoWrap');
+    if (!wrap) return;
+    var corriendo = st.estado === 'corriendo';
+    var terminado = st.estado === 'terminado';
+    var error = st.estado === 'error';
+    var visible = corriendo || terminado || error;
+    wrap.classList.toggle('is-progreso', visible);
+    wrap.classList.toggle('is-terminado', terminado);
+    wrap.classList.toggle('is-error', error);
+
+    var pct = terminado ? 100 : Math.max(0, Math.min(100, Number(st.pct) || 0));
+    var faseEl = this.q('#indAutoProgFase');
+    if (faseEl) {
+      if (terminado) faseEl.textContent = 'Sincronización completada';
+      else if (error) {
+        var nf = Number(st.fase) || 0;
+        faseEl.textContent = (nf >= 1 && nf <= IND_AUTO_FASES.length)
+          ? ('Error en ' + IND_AUTO_FASES[nf - 1]) : 'Error en la sincronización';
+      } else faseEl.textContent = IND_AUTO_FASES[(st.fase || 1) - 1] || IND_AUTO_FASES[0];
+    }
+    var pctEl = this.q('#indAutoProgPct');
+    if (pctEl) pctEl.textContent = (error && pct <= 0) ? '—' : (pct + '%');
+    var tiempoEl = this.q('#indAutoProgTiempo');
+    if (tiempoEl) {
+      var fin = (terminado || error) && st.finTs ? st.finTs : Date.now();
+      tiempoEl.textContent = st.inicioTs ? this._autoTiempo(fin - st.inicioTs) : '0s';
+    }
+    var fillEl = this.q('#indAutoProgFill');
+    if (fillEl) fillEl.style.width = pct + '%';
+    var msgEl = this.q('#indAutoProgMsg');
+    if (msgEl) msgEl.textContent = st.mensaje || (terminado ? 'Sincronización completada' : 'Preparando…');
+
+    var nodos = this.qa('#indAutoWrap .ind-auto-prog-nodo');
+    for (var i = 0; i < nodos.length; i++) {
+      var f = Number(nodos[i].getAttribute('data-fase'));
+      var fase = st.fases[f - 1] || { estado: 'pending' };
+      nodos[i].classList.toggle('is-done', fase.estado === 'done');
+      nodos[i].classList.toggle('is-running', fase.estado === 'running');
+      nodos[i].classList.toggle('is-error', fase.estado === 'error');
+    }
+
+    var detalle = this.q('#indAutoDetalle');
+    var abierto = !!st.detalleAbierto && visible;
+    if (detalle) {
+      detalle.classList.toggle('is-open', abierto);
+      detalle.setAttribute('aria-hidden', abierto ? 'false' : 'true');
+    }
+    var titulo = this.q('#indAutoDetalleTitulo');
+    if (titulo) {
+      titulo.textContent = terminado ? 'Sincronización completada'
+        : (error ? 'La sincronización no se pudo completar' : 'Progreso de la sincronización');
+    }
+    var emp = this.q('#indAutoDetalleEmpresa');
+    if (emp) emp.textContent = st.empresa || this.currentCompany || '';
+    var lista = this.q('#indAutoDetalleFases');
+    if (lista) {
+      Array.prototype.forEach.call(lista.children, function (li, i) {
+        var fase = st.fases[i] || { estado: 'pending', logs: [] };
+        li.className = 'is-' + (fase.estado || 'pending');
+        var nombre = li.querySelector('.ind-auto-detalle-nombre');
+        if (nombre) nombre.textContent = IND_AUTO_FASES[i];
+        var est = li.querySelector('.ind-auto-detalle-estado');
+        if (est) est.textContent = IND_AUTO_TEXTO_ESTADO[fase.estado] || IND_AUTO_TEXTO_ESTADO.pending;
+        var logs = li.querySelector('.ind-auto-detalle-logs');
+        if (logs) {
+          logs.innerHTML = (fase.logs || []).map(function (l) {
+            return '<li class="is-' + indEsc(l.nivel || 'info') + '">' +
+              (l.hora ? '<span class="ind-auto-detalle-hora">' + indEsc(l.hora) + '</span>' : '') +
+              indEsc(l.texto || '') + '</li>';
+          }).join('');
+        }
+      });
+    }
+  }
+
+  /* ── El panel: cargar la configuracion del reloj ── */
+  async _autoCargarEstado() {
+    var self = this;
+    var api = window.electronAPI;
+    if (!api || !api.induccionesProgramacionEstado) return null;
+    try {
+      var res = await api.induccionesProgramacionEstado();
+      var d = (res && res.data) || {};
+      var cfg = this._autoCfg().config;
+      cfg.activa = !!d.activa;
+      cfg.dias = Array.isArray(d.dias) ? d.dias.slice() : [];
+      cfg.diasElegidos = cfg.dias.slice();
+      cfg.hora = d.hora || '09:00';
+      cfg.mostrarVentana = !!d.mostrarVentana;
+      cfg.proxima = d.proxima || null;
+      cfg.ultimaCorrida = d.ultimaCorrida || null;
+      this._autoPintarConfig();
+      return d;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /* 📦1259 · "Guardar": lo que se ve en el panel es lo que queda. El aviso
+   * va a SU propio espacio (no pisa el estado de la ultima corrida). */
+  async _autoGuardar() {
+    var cfg = this._autoCfg().config;
+    var activa = this.q('#indAutoActiva');
+    var ventana = this.q('#indAutoVentana');
+    var inputHora = this.q('#indAutoHora');
+    if (activa) cfg.activa = !!activa.checked;
+    if (ventana) cfg.mostrarVentana = !!ventana.checked;
+    if (inputHora && inputHora.value) cfg.hora = inputHora.value;
+    var api = window.electronAPI;
+    if (!api || !api.induccionesProgramacionGuardar) {
+      cfg.aviso = 'No se pudo guardar: la API no está disponible.';
+      cfg.avisoError = true;
+      this._autoPintarConfig();
+      return false;
+    }
+    try {
+      var res = await api.induccionesProgramacionGuardar({
+        activa: !!cfg.activa,
+        dias: cfg.diasElegidos.slice(),
+        hora: cfg.hora || '09:00',
+        mostrarVentana: !!cfg.mostrarVentana
+      });
+      var ok = !!(res && res.success);
+      if (ok && res.data) {
+        var d = res.data;
+        if (d.activa !== undefined) cfg.activa = !!d.activa;
+        if (Array.isArray(d.dias)) { cfg.dias = d.dias.slice(); cfg.diasElegidos = cfg.dias.slice(); }
+        if (d.hora) cfg.hora = d.hora;
+        if (d.mostrarVentana !== undefined) cfg.mostrarVentana = !!d.mostrarVentana;
+        if (d.proxima !== undefined) cfg.proxima = d.proxima || null;
+        cfg.avisoError = false;
+        cfg.aviso = cfg.activa
+          ? ('Guardado. Quedó programada para ' + this._autoDiasLegibles(cfg.diasElegidos) + ' a las ' + (cfg.hora || '09:00') + '.')
+          : 'Guardado. Quedó apagada: la sincronización sigue siendo manual.';
+      } else {
+        cfg.avisoError = true;
+        cfg.aviso = (res && res.error && res.error.message) || 'No se pudo guardar.';
+      }
+      this._autoPintarConfig();
+      return ok;
+    } catch (e) {
+      cfg.avisoError = true;
+      cfg.aviso = (e && e.message) ? e.message : 'No se pudo guardar.';
+      this._autoPintarConfig();
+      return false;
+    }
+  }
+
+  /* 📦1259 · "Sincronizar ahora": guarda lo que se ve ANTES de correr. */
+  async _autoSincronizarAhora() {
+    var btn = this.q('#indAutoAhora');
+    if (btn && btn.disabled) return;
+    if (btn) btn.disabled = true;
+    try {
+      var guardado = await this._autoGuardar();
+      if (!guardado) return;
+      await this.syncFromForms();
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  _autoAlternarPanel() {
+    var panel = this.q('#indAutoPanel');
+    var wrap = this.q('#indAutoWrap');
+    var gear = this.q('#indAutoGear');
+    if (!panel) return;
+    if (panel.classList.contains('is-open')) {
+      panel.classList.remove('is-open');
+      panel.setAttribute('aria-hidden', 'true');
+      if (wrap) wrap.classList.remove('is-open');
+      if (gear) gear.setAttribute('aria-expanded', 'false');
+      this._autoCerrarMenuHora();
+      return;
+    }
+    var detalle = this.q('#indAutoDetalle');
+    if (detalle) {
+      detalle.classList.remove('is-open');
+      detalle.setAttribute('aria-hidden', 'true');
+      this._autoCfg().detalleAbierto = false;
+    }
+    panel.classList.add('is-open');
+    panel.setAttribute('aria-hidden', 'false');
+    if (wrap) wrap.classList.add('is-open');
+    if (gear) gear.setAttribute('aria-expanded', 'true');
+    this._autoCargarEstado();
+  }
+
+  _autoConstruirMenuHora() {
+    var menu = this.q('#indAutoHoraMenu');
+    if (!menu || menu.getAttribute('data-lleno') === '1') return;
+    var html = '';
+    for (var h = 0; h < 24; h++) {
+      for (var q = 0; q < 4; q++) {
+        var min = q * 15;
+        var valor = (h < 10 ? '0' + h : String(h)) + ':' + (min < 10 ? '0' + min : String(min));
+        html += '<button type="button" class="ind-auto__hora-opcion" role="option" aria-selected="false" data-hora="' +
+          valor + '">' + valor + '</button>';
+      }
+    }
+    menu.innerHTML = html;
+    menu.setAttribute('data-lleno', '1');
+    var self = this;
+    menu.addEventListener('click', function (ev) {
+      var op = ev.target && ev.target.closest ? ev.target.closest('.ind-auto__hora-opcion') : null;
+      if (!op) return;
+      var v = op.getAttribute('data-hora') || '09:00';
+      var cfg = self._autoCfg().config;
+      cfg.hora = v;
+      cfg.aviso = '';
+      var inputHora = self.q('#indAutoHora');
+      if (inputHora) inputHora.value = v;
+      var textoHora = self.q('#indAutoHoraTexto');
+      if (textoHora) textoHora.textContent = v;
+      self._autoMarcarHora(v);
+      self._autoPintarConfig();
+      self._autoCerrarMenuHora();
+    });
+  }
+
+  _autoAlternarMenuHora() {
+    var menu = this.q('#indAutoHoraMenu');
+    var chip = this.q('#indAutoHoraChip');
+    if (!menu) return;
+    if (!menu.hidden) {
+      this._autoCerrarMenuHora();
+      return;
+    }
+    this._autoConstruirMenuHora();
+    var textoHora = this.q('#indAutoHoraTexto');
+    this._autoMarcarHora(textoHora ? textoHora.textContent : '09:00');
+    menu.hidden = false;
+    if (chip) chip.setAttribute('aria-expanded', 'true');
+  }
+
+  _autoCerrarMenuHora() {
+    var menu = this.q('#indAutoHoraMenu');
+    var chip = this.q('#indAutoHoraChip');
+    if (menu) menu.hidden = true;
+    if (chip) chip.setAttribute('aria-expanded', 'false');
+  }
+
+  _autoMarcarHora(valor) {
+    var opciones = this.qa('#indAutoHoraMenu .ind-auto__hora-opcion');
+    for (var i = 0; i < opciones.length; i++) {
+      opciones[i].setAttribute('aria-selected', opciones[i].getAttribute('data-hora') === valor ? 'true' : 'false');
+    }
+  }
+
+  /* ── Los eventos del main ── */
+  _autoSuscribir() {
+    if (this._autoSuscrito) return;
+    this._autoSuscrito = true;
+    var self = this;
+    var api = window.electronAPI;
+    if (!api) return;
+    if (api.onInduccionesProgreso) {
+      api.onInduccionesProgreso(function (ev) { self._autoProgreso(ev); });
+    }
+    if (api.onInduccionesProgramacion) {
+      api.onInduccionesProgramacion(function (corrida) { self._autoProgramacionCambio(corrida); });
+    }
+  }
+
+  /* 📦1259 · El reloj aviso que termino una corrida (la automatica o la
+   * manual): se refleja el resultado real y se guarda el resultado RICO. */
+  _autoProgramacionCambio(corrida) {
+    var st = this._autoCfg();
+    if (st.estado === 'corriendo') {
+      this._autoTerminar(corrida);
+      this._autoGuardarRico();
+    }
+    this._autoCargarEstado();
+    this._autoCargarUltima();
+  }
+
+  /* 📦1259 · La empresa con la que se esta trabajando: el reloj la necesita
+   * para saber a quien sincronizar (y para que sobreviva al cierre). */
+  _autoRegistrarEmpresa() {
+    var api = window.electronAPI;
+    if (!api || !api.induccionesProgramacionEmpresa) return;
+    if (!this.currentCompany) return;
+    try {
+      var res = api.induccionesProgramacionEmpresa(this.currentCompany);
+      if (res && typeof res.catch === 'function') res.catch(function () { /* sin empresa: el reloj lo avisa */ });
+    } catch (e) { /* sin parametros */ }
+  }
+
   /* ================= SYNC REAL (Google Forms) ================= */
   async checkForChanges() {
     try {
       if (!window.electronAPI || !window.electronAPI.checkInduccionesChanges) return;
-      const result = await window.electronAPI.checkInduccionesChanges(this.currentCompany, this._currentHash);
-      if (result.success && result.hasChanges) this.showSyncBanner(result.totalRecords || 0);
+      // 📦1259 · El banner compara contra el hash de la ULTIMA SINCRONIZACION
+      // (no contra el hash del momento de cargar): asi avisa de verdad y no
+      // se dispara despues de la propia sincronizacion.
+      var ultima = this._ultimaSync || null;
+      var hashBase = (ultima && ultima.hash) ? ultima.hash : '';
+      var result = await window.electronAPI.checkInduccionesChanges(this.currentCompany, hashBase);
+      if (result.success && result.hasChanges) {
+        var total = Number(result.totalRecords) || 0;
+        var previos = (ultima && Number(ultima.cantidad)) || 0;
+        this.showSyncBanner(Math.max(0, total - previos), total);
+      }
     } catch (error) {
       console.error('❌ [Inducciones] Error al verificar cambios:', error);
     }
   }
-  showSyncBanner(newRecordsCount) {
-    const banner = this.q('#sync-banner');
-    const message = this.q('#sync-banner-message');
+  showSyncBanner(nuevos, total) {
+    var banner = this.q('#sync-banner');
+    var message = this.q('#sync-banner-message');
     if (banner && message) {
-      message.textContent = 'Hay ' + newRecordsCount + ' registros disponibles en Google Forms. ¿Desea sincronizar ahora?';
+      if (nuevos > 0) {
+        message.textContent = 'Hay ' + nuevos + ' registros nuevos desde la última sincronización (' +
+          total + ' en total). ¿Desea sincronizar ahora?';
+      } else {
+        message.textContent = 'El archivo de inducciones cambió desde la última sincronización. ¿Desea sincronizar ahora?';
+      }
       banner.style.display = 'flex';
     }
   }
+  /* 📦1259 · El clic del boton sigue sincronizando: ahora pasa por el reloj
+   * (`inducciones:programacion-correr`), que guarda el resultado por empresa
+   * con su origen. Un solo camino: el boton y el reloj usan la MISMA
+   * sincronizacion. */
   async syncFromForms() {
-    const btn = this.q('#btn-sync');
-    const notifier = window.updateNotifier;
+    var btn = this.q('#btn-sync');
+    var notifier = window.updateNotifier;
+    var st = this._autoCfg();
+    if (st.estado === 'corriendo') {
+      this.toast('info', 'Sincronizando', 'Ya hay una sincronización en curso.');
+      return;
+    }
     try {
       if (btn) { btn.disabled = true; btn.classList.add('is-spinning'); }
-      if (!window.electronAPI || !window.electronAPI.syncInduccionesFromForms) {
+      if (!window.electronAPI || !window.electronAPI.induccionesProgramacionCorrer) {
         throw new Error('API de sincronización no disponible');
       }
       if (notifier) {
         notifier.show({ type: 'info', title: 'Sincronizando',
           subtitle: 'Actualizando datos desde Google Forms...', progress: { percent: 0 }, autoClose: 0 });
       }
-      const result = await window.electronAPI.syncInduccionesFromForms(this.currentCompany);
-      if (result.success) {
-        console.log('✅ [Inducciones] Sincronización completada:', result.data.length, 'registros');
-        this._db = (result.data || []).map((r) => this._normRecord(r)).filter(Boolean);
-        this._currentHash = result.currentHash;
-        this._lastSyncTime = new Date();
-        this._st.page = 1;
-        this._afterDataReady();
-        if (notifier) {
-          notifier.show({ type: 'success', title: 'Sincronización Completa',
-            subtitle: result.message || (this._db.length + ' registros actualizados'), autoClose: 5000 });
-        }
-      } else {
-        throw new Error(result.error || 'Error en sincronización');
+      this._autoIniciar('manual');
+      var res = await window.electronAPI.induccionesProgramacionCorrer({ empresa: this.currentCompany });
+      var motivo = this._autoErrorDeCorrida(res);
+      // Los datos se releen del Excel: la sincronizacion no los devuelve.
+      await this.loadData({ silencioso: true });
+      var ultima = await this._autoCargarUltima();
+      if (motivo) throw new Error(motivo);
+      st.cantidad = (ultima && Number(ultima.cantidad)) || this._db.length;
+      this._autoTerminar();
+      await this._autoGuardarRico();
+      if (notifier) {
+        notifier.show({ type: 'success', title: 'Sincronización Completa',
+          subtitle: (st.cantidad ? st.cantidad + ' registros actualizados' : 'Sincronización completada'), autoClose: 5000 });
       }
     } catch (error) {
       console.error('❌ [Inducciones] Error en sincronización:', error);
+      this._autoTerminar({ error: { message: error.message, code: 'ERROR' } });
       if (notifier) {
         notifier.show({ type: 'error', title: 'Error de Sincronización', subtitle: error.message, autoClose: 6000 });
       }
     } finally {
       if (btn) { btn.disabled = false; btn.classList.remove('is-spinning'); }
     }
+  }
+  /* El error REAL de una corrida (el reloj responde success:true aunque la
+   * empresa falle: el motivo viaja en los resultados). */
+  _autoErrorDeCorrida(res) {
+    if (!res) return 'No se pudo sincronizar.';
+    if (!res.success) return (res.error && res.error.message) || 'No se pudo sincronizar.';
+    var data = res.data || {};
+    if (data.error && data.error.message) return data.error.message;
+    if (Array.isArray(data.resultados) && data.resultados.length) {
+      for (var i = 0; i < data.resultados.length; i++) {
+        if (data.resultados[i] && data.resultados[i].ok === false) {
+          return data.resultados[i].mensaje || 'No se pudo sincronizar.';
+        }
+      }
+    }
+    return '';
   }
 }
 
