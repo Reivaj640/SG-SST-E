@@ -265,7 +265,9 @@ chk('C5 el 3.2.1 ya NO tiene las funciones del modal de la ARL',
   js321.indexOf('setupArlModal();') === -1);
 chk('C6 (invertido en 📦1252) el 3.2.1 ya NO tiene la función que tomaba el Excel de la ARL: su puente es la consulta de accidentes sin radicar',
   /function tomarExcelDeLaARL\(\)/.test(js321) === false &&
-  js321.indexOf("callParentAPI('arl-accidentes-sin-legalizar'") !== -1);
+  js321.indexOf("callParentAPI('furat-programacion-correr'") !== -1 &&
+  logic321.indexOf("case 'arl-accidentes-sin-legalizar':") !== -1 &&
+  preload.indexOf('arlAccidentesSinLegalizar:') !== -1);
 chk('C7 la lógica del 3.2.1 conserva solo los casos de la ARL que necesita (el estado y el de los accidentes sin radicar)',
   logic321.indexOf("case 'arl-estado':") !== -1 &&
   logic321.indexOf("case 'arl-accidentes-sin-legalizar':") !== -1 &&

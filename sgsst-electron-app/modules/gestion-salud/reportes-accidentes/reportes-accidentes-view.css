@@ -3930,6 +3930,11 @@ body {
     font-size: 12px;
     color: var(--furat-text-muted);
 }
+.furat-auto__aviso {
+    margin: 0;
+    font-size: 12px;
+    color: var(--furat-text-muted);
+}
 .furat-auto__acciones {
     display: flex;
     justify-content: flex-end;

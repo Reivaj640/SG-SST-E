@@ -452,6 +452,52 @@ function correrBridge(opciones) {
     chk('B6 FUNCIONAL: la API manda la cookie "token" con "Bearer " y NO el token viejo (sin 401)', false, e.message);
   }
 
+  // B7: `_elegirContratoDeEmpresa` espera a que la SPA pinte la lista despues
+  // de abrir la pantalla de contratos (el SIN_CONTRATO falso del 23-dic-2026).
+  async function probarElegirConListaTardia(src) {
+    const env = correrBridge(src ? { src: src } : {});
+    env.caja._sleep = function () { return Promise.resolve(); };
+    let selecciones = 0;
+    let modulo = 0;
+    let pantalla = 0;
+    const win = {
+      isDestroyed: function () { return false; },
+      loadURL: function () { return Promise.resolve(); },
+      webContents: {
+        getURL: function () { return ''; },
+        executeJavaScript: function () {
+          selecciones++;
+          if (selecciones <= 2) {
+            return Promise.resolve({ ok: false, motivo: 'no se ve la lista de contratos', pantalla: false, contratos: [] });
+          }
+          if (selecciones <= 4) {
+            return Promise.resolve({ ok: false, motivo: 'no se ve la lista de contratos', pantalla: true, contratos: [] });
+          }
+          return Promise.resolve({
+            ok: true, etiqueta: '1074911 ASEPLUS CARIBE SAS Nit 900829731',
+            nit: '900829731', numero: '1074911', nombre: 'ASEPLUS CARIBE SAS'
+          });
+        }
+      }
+    };
+    env.caja._clicModulo = async function () { modulo++; return { ok: false, motivo: 'no es la pantalla de modulos' }; };
+    env.caja._abrirPantallaDeContratos = async function () { pantalla++; return true; };
+    env.caja._esperarCambioDeContrato = async function () { return true; };
+    env.caja._esperarPaginaQuieta = async function () { return true; };
+    const r = await env.caja._elegirContratoDeEmpresa(win, 'Aseplus');
+    return { r: r, selecciones: selecciones, modulo: modulo, pantalla: pantalla };
+  }
+
+  try {
+    const out = await probarElegirConListaTardia(bridge);
+    chk('B7 FUNCIONAL: al abrir la pantalla de contratos se ESPERA a que la SPA pinte la lista (sin SIN_CONTRATO falso)',
+      !!(out.r && out.r.ok) && out.r.nit === '900829731' &&
+      out.selecciones === 5 && out.pantalla === 1 && out.modulo === 1,
+      JSON.stringify(out));
+  } catch (e) {
+    chk('B7 FUNCIONAL: al abrir la pantalla de contratos se ESPERA a que la SPA pinte la lista (sin SIN_CONTRATO falso)', false, e.message);
+  }
+
   // ── D · EL ID DEL CONTRATO DE ESTA EMPRESA (el 401 de Aseplus y Asel) ────
 
   function correrContractId(opciones, recientes, desdeApi, contrato) {
@@ -628,6 +674,18 @@ function correrBridge(opciones) {
         'const contractId = await _contractIdMedido();');
       return m !== bridge && !checkContratoDeLaEmpresa(m);
     })());
+
+  const mordidaC12 = await (async function () {
+    // Quitar la espera tras abrir la pantalla de contratos (volver a elegir
+    // en el mismo instante en que carga /portal-selection).
+    const marca = '    r = await _esperarYSeleccionarContrato(win, clave);\n    if (r && r.ok) {';
+    const m = bridge.replace(marca,
+      '    r = await _seleccionarContrato(win, clave);\n    if (r && r.ok) {');
+    if (m === bridge) return false;
+    const out = await probarElegirConListaTardia(m);
+    return !(out.r && out.r.ok);
+  })();
+  chk('C12 la mordida: sin la espera despues de abrir la pantalla de contratos, el check B7 muerde (SIN_CONTRATO falso)', mordidaC12);
 
   correr();
 })();

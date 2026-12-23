@@ -391,12 +391,13 @@ function armarFurat(opciones) {
   chk('E8 · la logica REENVIA la empresa del pedido en "Consultar ahora"',
     logic.indexOf('window.electronAPI.furatProgramacionCorrer(payload || {})') >= 0);
 
-  chk('E9 · la consulta de a mano RESPETA la configuracion de ventanas',
-    visor.indexOf("callParentAPI('furat-programacion-estado', {})") >= 0 &&
-    visor.indexOf('verVentanas = !!(cfg && cfg.data && cfg.data.mostrarVentana);') >= 0 &&
-    visor.indexOf('silencioso: true,') >= 0 &&
-    visor.indexOf('mostrarVentana: verVentanas,') >= 0 &&
-    visor.indexOf("origen: 'manual'") >= 0);
+  chk('E9 · la consulta de a mano corre por el flujo persistente y respeta las ventanas',
+    bloqueEn(visor, 'consultarSinRadicar').indexOf("callParentAPI('furat-programacion-correr', { empresa: empresa })") >= 0 &&
+    bloqueEn(visor, 'consultarSinRadicar').indexOf("callParentAPI('arl-accidentes-sin-legalizar'") < 0 &&
+    prog.indexOf('mostrarVentana: !!params.mostrarVentana') >= 0 &&
+    prog.indexOf("origen: params.origen === 'manual' ? 'manual' : 'automatico'") >= 0 &&
+    progArl.indexOf('mostrarVentana: !!cfg.mostrarVentana') >= 0 &&
+    progArl.indexOf("origen: motivo === 'manual' ? 'manual' : 'automatico'") >= 0);
 
   chk('E10 · el avance del puente usa el origen que dice el pedido',
     bridge.indexOf("p.origen || (p.silencioso ? 'automatico' : 'manual')") >= 0);
@@ -426,6 +427,31 @@ function armarFurat(opciones) {
     visor.indexOf("'<div class=\"furat-sinradicar__error\">' + escapeHtml(mensaje)") >= 0 &&
     /\.furat-sinradicar__error \{[\s\S]*?var\(--furat-danger/.test(css) &&
     /\.furat-sinradicar__vacio \{[\s\S]*?var\(--furat-success/.test(css));
+
+  chk('E16 · la vista restaura la ultima consulta de la empresa (rica + tabla)',
+    bloqueEn(visor, 'cargarUltimaAutoSinRadicar').indexOf("callParentAPI('furat-ultima-consulta-leer'") >= 0 &&
+    bloqueEn(visor, 'cargarUltimaAutoSinRadicar').indexOf('exp.aplicar(rica)') >= 0 &&
+    bloqueEn(visor, 'cargarUltimaAutoSinRadicar').indexOf("callParentAPI('furat-sin-radicar-ultimo'") >= 0 &&
+    bloqueEn(visor, 'cargarUltimaAutoSinRadicar').indexOf('renderSinRadicar(u.datos)') >= 0 &&
+    bloqueEn(visor, 'cargarUltimaAutoSinRadicar').indexOf("rica.estado === 'error'") >= 0);
+
+  chk('E17 · al terminar (bien o mal) la vista guarda el resultado RICO validado',
+    bloqueEn(visor, 'iniciarProgresoFuratAutoSinRadicar').indexOf('guardarUltimaConsultaFuratAutoSinRadicar();') >= 0 &&
+    bloqueEn(visor, 'guardarUltimaConsultaFuratAutoSinRadicar').indexOf("callParentAPI('furat-ultima-consulta-guardar'") >= 0 &&
+    bloqueEn(visor, 'guardarUltimaConsultaFuratAutoSinRadicar').indexOf('consulta: snap') >= 0 &&
+    bloqueEn(visor, 'iniciarProgresoFuratAutoSinRadicar').indexOf('validado: true') >= 0);
+
+  chk('E18 · el boton manual usa el flujo persistente y refresca estado + tabla',
+    bloqueEn(visor, 'consultarSinRadicar').indexOf('errorDeCorridaFurat(res)') >= 0 &&
+    bloqueEn(visor, 'consultarSinRadicar').indexOf('await cargarAutoSinRadicar();') >= 0 &&
+    bloqueEn(visor, 'consultarSinRadicar').indexOf('await cargarUltimaAutoSinRadicar();') >= 0);
+
+  chk('E19 · el panel usa estado local y "Guardado." no pisa la ultima corrida',
+    visor.indexOf('function _autoEstadoSinRadicar()') >= 0 &&
+    bloqueEn(visor, 'pintarAutoSinRadicar').indexOf('cfg.ultimaCorrida') >= 0 &&
+    bloqueEn(visor, 'setupAutoSinRadicar').indexOf("addEventListener('change'") >= 0 &&
+    visor.indexOf("estado.textContent = 'Guardado.'") < 0 &&
+    visor.indexOf("document.getElementById('autoSinRadicarAviso')") >= 0);
 
   /* ── F · MORDIDAS ───────────────────────────────────────────────────────── */
 
@@ -530,7 +556,47 @@ function armarFurat(opciones) {
     ['el aviso de error vuelve a la caja verde', 'visor',
       function (s) { return s.split('furat-sinradicar__error').join('furat-sinradicar__vacio'); },
       'furat-sinradicar__error', false,
-      function (s) { return s.indexOf('furat-sinradicar__error') < 0; }]
+      function (s) { return s.indexOf('furat-sinradicar__error') < 0; }],
+
+    ['la vista deja de guardar la ultima consulta al terminar', 'visor',
+      function (s) { return s.split('guardarUltimaConsultaFuratAutoSinRadicar();').join('/* no se guarda */'); },
+      'guardarUltimaConsultaFuratAutoSinRadicar();', false,
+      function (s) {
+        return bloqueEn(s, 'iniciarProgresoFuratAutoSinRadicar')
+          .indexOf('guardarUltimaConsultaFuratAutoSinRadicar();') < 0;
+      }],
+
+    ['la vista deja de restaurar la ultima consulta al abrirse', 'visor',
+      function (s) { return s.split("callParentAPI('furat-ultima-consulta-leer'").join("callParentAPI('furat-otra-consulta-leer'"); },
+      "callParentAPI('furat-ultima-consulta-leer'", false,
+      function (s) {
+        return bloqueEn(s, 'cargarUltimaAutoSinRadicar')
+          .indexOf("callParentAPI('furat-ultima-consulta-leer'") < 0;
+      }],
+
+    ['la vista deja de aplicar el estado restaurado a la UI', 'visor',
+      function (s) { return s.split('exp.aplicar(rica)').join('void(rica)'); },
+      'exp.aplicar(rica)', false,
+      function (s) {
+        return bloqueEn(s, 'cargarUltimaAutoSinRadicar').indexOf('exp.aplicar(rica)') < 0;
+      }],
+
+    ['el boton manual vuelve a pegarle directo al puente (sin flujo persistente)', 'visor',
+      function (s) {
+        return s.split("callParentAPI('furat-programacion-correr', { empresa: empresa })")
+          .join("callParentAPI('arl-accidentes-sin-legalizar', { empresa: empresa })");
+      },
+      "callParentAPI('furat-programacion-correr', { empresa: empresa })", false,
+      function (s) {
+        const b = bloqueEn(s, 'consultarSinRadicar');
+        return b.indexOf("callParentAPI('furat-programacion-correr', { empresa: empresa })") < 0 ||
+          b.indexOf("callParentAPI('arl-accidentes-sin-legalizar'") >= 0;
+      }],
+
+    ['el reloj del 3.2.1 pierde el origen manual', 'progArl',
+      function (s) { return s.split("origen: motivo === 'manual' ? 'manual' : 'automatico',").join("origen: 'automatico',"); },
+      "origen: motivo === 'manual' ? 'manual' : 'automatico',", false,
+      function (s) { return s.indexOf("origen: motivo === 'manual' ? 'manual' : 'automatico',") < 0; }]
   ];
 
   let mordidas = 0;

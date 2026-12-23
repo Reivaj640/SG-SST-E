@@ -30,7 +30,7 @@ class ReportesAccidentesComponent {
 
         // Construir la URL con parámetros de la empresa y módulo
         // 📦773 — ?v= cache-bust: sin esto un rediseño no se ve hasta limpiar la caché
-        const viewerUrl = `./modules/gestion-salud/reportes-accidentes/reportes-accidentes-view.html?company=${encodeURIComponent(this.currentCompany)}&module=${encodeURIComponent(this.moduleName)}&submodule=${encodeURIComponent(this.submoduleName)}&v=FURAT-20261222-v14-ventanas-y-vacio-1256`;
+        const viewerUrl = `./modules/gestion-salud/reportes-accidentes/reportes-accidentes-view.html?company=${encodeURIComponent(this.currentCompany)}&module=${encodeURIComponent(this.moduleName)}&submodule=${encodeURIComponent(this.submoduleName)}&v=FURAT-20261223-v15-sin-radicados-1256`;
         viewerFrame.src = viewerUrl;
 
         // Limpiar contenedor y agregar iframe

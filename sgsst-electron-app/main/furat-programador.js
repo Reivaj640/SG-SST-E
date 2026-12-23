@@ -167,7 +167,8 @@ function crearProgramadorFurat(opciones) {
       const res = await consultar({
         empresa: empresa,
         silencioso: true,
-        mostrarVentana: !!params.mostrarVentana
+        mostrarVentana: !!params.mostrarVentana,
+        origen: params.origen === 'manual' ? 'manual' : 'automatico'
       });
       if (!res || !res.success) {
         const err = (res && res.error) || {};

@@ -367,6 +367,10 @@ function crearProgramador(opciones) {
             // modo silencioso: automatizar sigue igual (sesion, cierre,
             // origen) pero la ventana puede quedar a la vista si el owner lo pidio.
             mostrarVentana: !!cfg.mostrarVentana,
+            // 📦1256 — El origen REAL de la corrida: la vista del 3.2.1
+            // muestra "manual" en "Consultar ahora" / "Consultar en la ARL"
+            // y "automatico" en la corrida del reloj.
+            origen: motivo === 'manual' ? 'manual' : 'automatico',
             nit: nit
           }), timeoutEmpresa, empresa);
           if (r && r.success) {

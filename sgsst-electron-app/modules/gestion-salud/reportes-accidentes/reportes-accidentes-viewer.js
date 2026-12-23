@@ -2578,12 +2578,14 @@ function submitUpload() {
 }
 
 // ═══════════════════════════════════════════════════════════════
-// 📦1252 — LOS ACCIDENTES SIN RADICAR EN LA ARL
+// 📦1252 · LOS ACCIDENTES SIN RADICAR EN LA ARL
 //
 // La consulta la hace el MAIN (el renderer no habla con el portal):
-// el 3.2.1 pide el caso 'arl-accidentes-sin-legalizar' y el main
-// navega al portal de la ARL con la sesion viva, busca los accidentes
-// sin radicar y devuelve los datos. Aca solo se pintan.
+// el 3.2.1 corre por el MISMO reloj/programador de la automatizacion
+// (`furat-programacion-correr`) con la empresa actual. El main navega al
+// portal de la ARL con la sesion viva, busca los accidentes sin radicar,
+// guarda la tabla y avisa el resultado. Aca solo se pintan y se guarda el
+// estado rico de la ultima consulta (para que sobreviva al reinicio).
 //
 // NADA se inventa: si la consulta falla, se dice por que; si la ARL no
 // reporta ninguno, se dice eso (que es la buena noticia).
@@ -2598,9 +2600,12 @@ function setupSinRadicar() {
 }
 
 /**
- * Pregunta a la ARL por los accidentes sin radicar. El main responde: si
- * no hay sesion, conecta con lo que hay guardado en este equipo (o avisa
- * que se conecte).
+ * 📦1256 · Pregunta a la ARL por los accidentes sin radicar por el MISMO
+ * flujo persistente de la consulta automatica: el reloj corre para la
+ * empresa actual (respeta "Mostrar las ventanas" de la configuracion),
+ * guarda la tabla por empresa y deja el estado de la ultima consulta.
+ * Si no hay sesion, conecta con lo guardado en el equipo (o avisa que se
+ * conecte) y el error real se muestra, sin inventar nada.
  */
 async function consultarSinRadicar() {
     var btn = document.getElementById('consultarSinRadicarBtn');
@@ -2610,28 +2615,15 @@ async function consultarSinRadicar() {
     if (btnHeader) btnHeader.disabled = true;
     if (hint) hint.textContent = 'Consultando en la ARL...';
     try {
-        var params = getModuleParams();
-        // 📦1256 · La consulta de a mano respeta la MISMA configuración que la
-        // automática: si "Mostrar las ventanas del portal" está apagada, corre
-        // sin abrir ventanas (igual que la corrida automática).
-        var verVentanas = false;
-        try {
-            var cfg = await callParentAPI('furat-programacion-estado', {});
-            verVentanas = !!(cfg && cfg.data && cfg.data.mostrarVentana);
-        } catch (e) { verVentanas = false; }
-        var res = await callParentAPI('arl-accidentes-sin-legalizar', {
-            empresa: (params && params.companyName) || '',
-            silencioso: true,
-            mostrarVentana: verVentanas,
-            origen: 'manual'
-        });
-        if (!res || !res.success) {
-            var err = (res && res.error && res.error.message) || 'No se pudo consultar la ARL.';
-            if (hint) hint.textContent = err;
-            mostrarAvisoSinRadicar(err);
-            return;
+        var empresa = _empresaActualFurat();
+        var res = await callParentAPI('furat-programacion-correr', { empresa: empresa });
+        var motivo = errorDeCorridaFurat(res);
+        await cargarAutoSinRadicar();
+        await cargarUltimaAutoSinRadicar();
+        if (motivo) {
+            if (hint) hint.textContent = motivo;
+            mostrarAvisoSinRadicar(motivo);
         }
-        renderSinRadicar(res.data || {});
     } catch (e) {
         console.error('[FURAT] Error en consultarSinRadicar:', e);
         // 📦1252-fix — Se muestra el motivo real (el mensaje del main ya lo trae):
@@ -2732,6 +2724,145 @@ function abrirPanelSinRadicar() {
 // la sabe el main (se la registra el 3.2.1 al abrirse): si no hay, el reloj no
 // puede adivinar y lo avisa.
 
+/** 📦1256 · El estado LOCAL de la configuración (igual patrón que autoEstado del 3.2.3). */
+function _autoEstadoSinRadicar() {
+    if (!window.__furatAutoSinRadicarConfig) {
+        window.__furatAutoSinRadicarConfig = {
+            activa: false,
+            dias: [],
+            diasElegidos: [],
+            hora: '09:00',
+            mostrarVentana: false,
+            proxima: null,
+            ultimaCorrida: null,
+            aviso: ''
+        };
+    }
+    return window.__furatAutoSinRadicarConfig;
+}
+
+function _empresaActualFurat() {
+    try {
+        var p = getModuleParams();
+        return (p && p.companyName) || '';
+    } catch (e) { return ''; }
+}
+
+/** '2026-12-22' o ISO -> 'mar 22-dic' (la fecha se lee, no se decodifica). */
+function fechaLegibleFuratAutoSinRadicar(fecha) {
+    var s = String(fecha === undefined || fecha === null ? '' : fecha);
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+    var d = null;
+    if (m) d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    else if (s) d = new Date(s);
+    if (!d || isNaN(d.getTime())) return s;
+    var dias = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+    var meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    return dias[d.getDay()] + ' ' + d.getDate() + '-' + meses[d.getMonth()];
+}
+
+function _diasLegiblesFuratAutoSinRadicar(dias) {
+    var nombres = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+    if (!dias || !dias.length) return 'ningún día';
+    return dias.map(function (d) { return nombres[d] || ('día ' + d); }).join(' y ');
+}
+
+/** Pinta la configuración LOCAL: interruptores, días, hora, resumen y próxima. */
+function pintarAutoSinRadicar() {
+    var cfg = _autoEstadoSinRadicar();
+    var activa = document.getElementById('autoSinRadicarActiva');
+    if (activa) activa.checked = !!cfg.activa;
+    var ventana = document.getElementById('autoSinRadicarVentana');
+    if (ventana) ventana.checked = !!cfg.mostrarVentana;
+    var ventanaResumen = document.getElementById('autoSinRadicarVentanaResumen');
+    if (ventanaResumen) {
+        ventanaResumen.textContent = cfg.mostrarVentana
+            ? 'Encendida: se ve la ventana del portal mientras consulta.'
+            : 'Apagada: la consulta corre igual, sin abrir ventanas.';
+    }
+    var hora = cfg.hora || '09:00';
+    var inputHora = document.getElementById('autoSinRadicarHora');
+    if (inputHora) inputHora.value = hora;
+    var textoHora = document.getElementById('autoSinRadicarHoraTexto');
+    if (textoHora) textoHora.textContent = hora;
+    marcarHoraAutoSinRadicar(hora);
+    var dias = document.getElementById('autoSinRadicarDias');
+    if (dias) {
+        var botones = dias.querySelectorAll('.furat-auto__dia');
+        for (var i = 0; i < botones.length; i++) {
+            var n = Number(botones[i].getAttribute('data-dia'));
+            botones[i].setAttribute('aria-pressed', cfg.diasElegidos.indexOf(n) >= 0 ? 'true' : 'false');
+        }
+    }
+    var resumen = document.getElementById('autoSinRadicarResumen');
+    if (resumen) {
+        if (!cfg.activa) {
+            resumen.textContent = 'Apagada: cuando quieras, consultas a mano.';
+        } else if (!cfg.diasElegidos.length) {
+            resumen.textContent = 'Prendida, pero sin días marcados: no corre nunca.';
+        } else {
+            resumen.textContent = 'Corre los ' + _diasLegiblesFuratAutoSinRadicar(cfg.diasElegidos) +
+                ' a las ' + (cfg.hora || '09:00') + '.';
+        }
+    }
+    var proxima = document.getElementById('autoSinRadicarProxima');
+    if (proxima) {
+        proxima.textContent = 'Próxima: ' + (cfg.activa ? textoProximaAutoSinRadicar(cfg.proxima) : '—');
+    }
+    var estado = document.getElementById('autoSinRadicarEstado');
+    if (estado) {
+        var u = cfg.ultimaCorrida;
+        if (u && u.fecha) {
+            var txt = 'Última corrida: ' + fechaLegibleFuratAutoSinRadicar(u.fecha) +
+                ' a las ' + (u.hora || '?');
+            if (u.empresas !== undefined && u.empresas !== null && Number(u.ok) < Number(u.empresas)) {
+                var fallo = (u.resultados && u.resultados[0] && u.resultados[0].mensaje) || '';
+                txt += ' (con error' + (fallo ? ': ' + fallo : '') + ')';
+            }
+            estado.textContent = txt + '.';
+        } else {
+            estado.textContent = 'Todavía no corrió sola.';
+        }
+    }
+    var aviso = document.getElementById('autoSinRadicarAviso');
+    if (aviso) aviso.textContent = cfg.aviso || '';
+}
+
+/** 📦1256 · La consulta terminada (bien o mal) se guarda como estado RICO. */
+async function guardarUltimaConsultaFuratAutoSinRadicar(extra) {
+    var exp = window.__furatAutoSinRadicar;
+    if (!exp || typeof exp.snapshot !== 'function') return false;
+    if (extra && typeof extra === 'object' && typeof exp.actualizar === 'function') exp.actualizar(extra);
+    var snap = exp.snapshot();
+    if (!snap) return false;
+    try {
+        var res = await callParentAPI('furat-ultima-consulta-guardar', {
+            empresa: snap.empresa,
+            consulta: snap
+        });
+        return !!(res && res.success);
+    } catch (e) {
+        return false;
+    }
+}
+
+/** Saca el mensaje real de una corrida del programador (o '' si salio bien). */
+function errorDeCorridaFurat(res) {
+    if (!res) return 'No se pudo consultar la ARL.';
+    if (!res.success) {
+        return (res.error && res.error.message) || 'No se pudo consultar la ARL.';
+    }
+    var data = res.data || {};
+    if (Array.isArray(data.resultados) && data.resultados.length) {
+        var malo = data.resultados.filter(function (r) { return r && r.ok === false; })[0];
+        if (malo) return malo.mensaje || 'No se pudo consultar la ARL.';
+    }
+    if (data.ok === 0 && data.empresas === 0) {
+        return (data.error && data.error.message) || 'No se pudo consultar la ARL.';
+    }
+    return '';
+}
+
 /** El panel: el engranaje, los dias, la hora, "ahora" y "guardar". */
 /** 📦1256 · El avance REAL de la consulta, pintado en el botón "Automática". */
 function iniciarProgresoFuratAutoSinRadicar() {
@@ -2752,6 +2883,8 @@ function iniciarProgresoFuratAutoSinRadicar() {
         fase: 0,
         pct: 0,
         mensaje: '',
+        codigo: '',
+        cantidad: 0,
         inicioTs: 0,
         finTs: 0,
         corrida: 0,
@@ -2912,6 +3045,8 @@ function iniciarProgresoFuratAutoSinRadicar() {
         st.fase = 0;
         st.pct = 0;
         st.mensaje = '';
+        st.codigo = '';
+        st.cantidad = 0;
         st.inicioTs = 0;
         st.finTs = 0;
         st.corrida = 0;
@@ -2938,7 +3073,8 @@ function iniciarProgresoFuratAutoSinRadicar() {
         reiniciar();
         st.estado = 'corriendo';
         st.empresa = String(ev.empresa || empresaActual());
-        st.inicioTs = Date.now();
+        var tInicio = ev.fecha ? Date.parse(ev.fecha) : NaN;
+        st.inicioTs = isFinite(tInicio) && tInicio > 0 ? tInicio : Date.now();
         st.corrida = Number(ev.corrida) || 0;
         st.origen = ev.origen || 'manual';
         st.mensaje = 'Iniciando la consulta…';
@@ -3008,7 +3144,8 @@ function iniciarProgresoFuratAutoSinRadicar() {
         if (!enCurso() && st.estado !== 'error') {
             alIniciar({ empresa: ev.empresa, corrida: ev.corrida, origen: ev.origen || 'manual' });
         }
-        st.finTs = Date.now();
+        var tFin = ev.fecha ? Date.parse(ev.fecha) : NaN;
+        st.finTs = isFinite(tFin) && tFin > 0 ? tFin : Date.now();
         detenerReloj();
         if (ev.ok) {
             st.estado = 'terminado';
@@ -3016,6 +3153,8 @@ function iniciarProgresoFuratAutoSinRadicar() {
             st.pct = 100;
             if (st.fases[3]) st.fases[3].estado = 'done';
             st.mensaje = st.mensaje || 'Consulta completada';
+            var mc = /^(\d+)\s+accidentes?\s+sin\s+radicar/i.exec(st.mensaje);
+            if (mc) st.cantidad = Number(mc[1]) || 0;
         } else {
             st.estado = 'error';
             st.mensaje = String(ev.error || st.mensaje || 'No se pudo consultar la ARL.');
@@ -3024,7 +3163,110 @@ function iniciarProgresoFuratAutoSinRadicar() {
             }
         }
         pintar();
+        // 📦1256 · La vista guarda el resultado RICO (con fases, tiempos y
+        // mensaje real) apenas termina la consulta, sea automatica o manual.
+        guardarUltimaConsultaFuratAutoSinRadicar();
     }
+
+    function fasesCopia() {
+        return (st.fases || []).map(function (f) {
+            return {
+                estado: f.estado || 'pending',
+                mensaje: String(f.mensaje || ''),
+                logs: (f.logs || []).map(function (l) {
+                    return {
+                        hora: String(l.hora || ''),
+                        texto: String(l.texto || ''),
+                        nivel: l.nivel || 'info'
+                    };
+                })
+            };
+        });
+    }
+
+    /** La consulta terminada, con la forma que guarda el almacen. */
+    function snapshot() {
+        if (st.estado !== 'terminado' && st.estado !== 'error') return null;
+        var emp = st.empresa || empresaActual();
+        if (!emp) return null;
+        return {
+            estado: st.estado,
+            empresa: emp,
+            fase: st.fase || 0,
+            pct: st.pct || 0,
+            mensaje: st.mensaje || (st.estado === 'terminado' ? 'Consulta completada' : 'No se pudo consultar la ARL.'),
+            codigo: st.codigo || '',
+            cantidad: Number(st.cantidad) || 0,
+            inicioTs: st.inicioTs || 0,
+            finTs: st.finTs || 0,
+            origen: st.origen || 'manual',
+            fases: fasesCopia(),
+            validado: true
+        };
+    }
+
+    /** Restaura la ultima consulta guardada si NO hay una corrida viva. */
+    function aplicar(reg) {
+        if (!reg || (reg.estado !== 'terminado' && reg.estado !== 'error')) return false;
+        if (st.estado !== 'reposo') return false;
+        var mia = empresaActual();
+        if (reg.empresa && mia && reg.empresa !== mia) return false;
+        var terminado = reg.estado === 'terminado';
+        st.estado = reg.estado;
+        st.empresa = reg.empresa || mia;
+        st.fase = terminado ? 4 : Math.max(0, Math.min(4, Number(reg.fase) || 0));
+        st.pct = terminado ? 100 : Math.max(0, Math.min(100, Number(reg.pct) || 0));
+        st.mensaje = String(reg.mensaje || (terminado ? 'Consulta completada' : 'No se pudo consultar la ARL.'));
+        st.codigo = String(reg.codigo || '');
+        st.cantidad = Number(reg.cantidad) || 0;
+        st.inicioTs = Number(reg.inicioTs) || 0;
+        st.finTs = Number(reg.finTs) || 0;
+        st.origen = reg.origen === 'automatico' ? 'automatico' : 'manual';
+        st.corrida = 0;
+        st.detalleAbierto = false;
+        var base = fasesVacias();
+        if (Array.isArray(reg.fases)) {
+            for (var i = 0; i < base.length; i++) {
+                var f = reg.fases[i];
+                if (!f || typeof f !== 'object') continue;
+                if (f.estado === 'running' || f.estado === 'done' || f.estado === 'error') {
+                    base[i].estado = f.estado;
+                }
+                base[i].mensaje = String(f.mensaje || '');
+                if (Array.isArray(f.logs)) {
+                    base[i].logs = f.logs.slice(-30).map(function (l) {
+                        var x = (l && typeof l === 'object') ? l : {};
+                        return {
+                            hora: String(x.hora || ''),
+                            texto: String(x.texto || ''),
+                            nivel: x.nivel || 'info'
+                        };
+                    });
+                }
+            }
+        }
+        st.fases = base;
+        detenerReloj();
+        pintar();
+        return true;
+    }
+
+    function actualizar(extra) {
+        if (!extra || typeof extra !== 'object') return;
+        if (extra.cantidad !== undefined) st.cantidad = Number(extra.cantidad) || 0;
+        if (extra.codigo !== undefined) st.codigo = String(extra.codigo || '');
+        if (extra.mensaje) st.mensaje = String(extra.mensaje);
+    }
+
+    window.__furatAutoSinRadicar = {
+        estado: st,
+        snapshot: snapshot,
+        aplicar: aplicar,
+        actualizar: actualizar,
+        pintar: pintar,
+        enCurso: enCurso,
+        empresaActual: empresaActual
+    };
 
     window.addEventListener('message', function (ev) {
         var d = ev && ev.data;
@@ -3063,6 +3305,7 @@ function iniciarProgresoFuratAutoSinRadicar() {
 }
 
 function setupAutoSinRadicar() {
+    var cfg = _autoEstadoSinRadicar();
     var gear = document.getElementById('autoSinRadicarGear');
     if (gear) {
         gear.addEventListener('click', function (ev) {
@@ -3076,10 +3319,43 @@ function setupAutoSinRadicar() {
             alternarPanelAutoSinRadicar();
         });
     }
+    var activa = document.getElementById('autoSinRadicarActiva');
+    if (activa) {
+        activa.addEventListener('change', function () {
+            cfg.activa = !!activa.checked;
+            cfg.aviso = '';
+            pintarAutoSinRadicar();
+        });
+    }
+    var ventana = document.getElementById('autoSinRadicarVentana');
+    if (ventana) {
+        ventana.addEventListener('change', function () {
+            cfg.mostrarVentana = !!ventana.checked;
+            cfg.aviso = '';
+            pintarAutoSinRadicar();
+        });
+    }
+    var inputHora = document.getElementById('autoSinRadicarHora');
+    if (inputHora) {
+        inputHora.addEventListener('change', function () {
+            cfg.hora = inputHora.value || '09:00';
+            cfg.aviso = '';
+            pintarAutoSinRadicar();
+        });
+    }
     var ahora = document.getElementById('autoSinRadicarAhora');
     if (ahora) ahora.addEventListener('click', function () { consultarAhoraAutoSinRadicar(); });
     var guardar = document.getElementById('autoSinRadicarGuardar');
-    if (guardar) guardar.addEventListener('click', function () { guardarAutoSinRadicar(); });
+    if (guardar) {
+        guardar.addEventListener('click', async function () {
+            var ok = await guardarAutoSinRadicar();
+            cfg.aviso = ok
+                ? ('Guardado. Quedó programado para ' + _diasLegiblesFuratAutoSinRadicar(cfg.diasElegidos) +
+                    ' a las ' + (cfg.hora || '09:00') + '.')
+                : 'No se pudo guardar. Probá de nuevo.';
+            pintarAutoSinRadicar();
+        });
+    }
     var chip = document.getElementById('autoSinRadicarHoraChip');
     if (chip) chip.addEventListener('click', function () { alternarMenuHoraAutoSinRadicar(); });
     var dias = document.getElementById('autoSinRadicarDias');
@@ -3087,8 +3363,13 @@ function setupAutoSinRadicar() {
         dias.addEventListener('click', function (ev) {
             var btn = ev.target && ev.target.closest ? ev.target.closest('.furat-auto__dia') : null;
             if (!btn) return;
-            var prendido = btn.getAttribute('aria-pressed') === 'true';
-            btn.setAttribute('aria-pressed', prendido ? 'false' : 'true');
+            var d = Number(btn.getAttribute('data-dia'));
+            var i = cfg.diasElegidos.indexOf(d);
+            if (i >= 0) cfg.diasElegidos.splice(i, 1);
+            else cfg.diasElegidos.push(d);
+            cfg.diasElegidos.sort(function (a, b) { return a - b; });
+            cfg.aviso = '';
+            pintarAutoSinRadicar();
         });
     }
     document.addEventListener('click', function (ev) {
@@ -3110,6 +3391,17 @@ function setupAutoSinRadicar() {
             detalle.setAttribute('aria-hidden', 'true');
         }
     });
+    // 📦1256 · La corrida automatica del reloj termina aunque la vista este
+    // abierta: al avisar el main se refresca el estado y la ultima consulta.
+    if (!window.__furatAutoProgramacionListo) {
+        window.__furatAutoProgramacionListo = true;
+        window.addEventListener('message', function (ev) {
+            var d = ev && ev.data;
+            if (!d || d.type !== 'furat-evento' || d.canal !== 'programacion') return;
+            cargarAutoSinRadicar();
+            cargarUltimaAutoSinRadicar();
+        });
+    }
     // La empresa con la que se esta trabajando: el main la necesita para
     // saber a quien consultar (y para que el reloj sobreviva al cierre).
     try {
@@ -3119,9 +3411,9 @@ function setupAutoSinRadicar() {
                 .catch(function () { /* sin empresa: el reloj lo avisa */ });
         }
     } catch (e) { /* sin parametros */ }
+    iniciarProgresoFuratAutoSinRadicar();
     cargarAutoSinRadicar();
     cargarUltimaAutoSinRadicar();
-    iniciarProgresoFuratAutoSinRadicar();
 }
 
 /** Abrir y cerrar el desplegable flotante (el mismo modelo del 3.2.3). */
@@ -3170,11 +3462,15 @@ function construirMenuHoraAutoSinRadicar() {
         var op = ev.target && ev.target.closest ? ev.target.closest('.furat-auto__hora-opcion') : null;
         if (!op) return;
         var v = op.getAttribute('data-hora') || '09:00';
+        var cfg = _autoEstadoSinRadicar();
+        cfg.hora = v;
+        cfg.aviso = '';
         var inputHora = document.getElementById('autoSinRadicarHora');
         if (inputHora) inputHora.value = v;
         var textoHora = document.getElementById('autoSinRadicarHoraTexto');
         if (textoHora) textoHora.textContent = v;
         marcarHoraAutoSinRadicar(v);
+        pintarAutoSinRadicar();
         cerrarMenuHoraAutoSinRadicar();
     });
 }
@@ -3210,6 +3506,7 @@ function marcarHoraAutoSinRadicar(valor) {
 
 /** El estado del reloj, pintado en el panel. */
 async function cargarAutoSinRadicar() {
+    var cfg = _autoEstadoSinRadicar();
     var res = null;
     try {
         res = await callParentAPI('furat-programacion-estado', {});
@@ -3217,37 +3514,15 @@ async function cargarAutoSinRadicar() {
         res = null;
     }
     var d = (res && res.data) || {};
-    var activa = document.getElementById('autoSinRadicarActiva');
-    if (activa) activa.checked = !!d.activa;
-    var ventana = document.getElementById('autoSinRadicarVentana');
-    if (ventana) ventana.checked = !!d.mostrarVentana;
-
-    var dias = Array.isArray(d.dias) ? d.dias : [];
-    var botones = document.querySelectorAll('#autoSinRadicarDias .furat-auto__dia');
-    for (var i = 0; i < botones.length; i++) {
-        var n = Number(botones[i].getAttribute('data-dia'));
-        botones[i].setAttribute('aria-pressed', dias.indexOf(n) >= 0 ? 'true' : 'false');
-    }
-
-    var hora = d.hora || '09:00';
-    var inputHora = document.getElementById('autoSinRadicarHora');
-    if (inputHora) inputHora.value = hora;
-    var textoHora = document.getElementById('autoSinRadicarHoraTexto');
-    if (textoHora) textoHora.textContent = hora;
-    marcarHoraAutoSinRadicar(hora);
-
-    var estado = document.getElementById('autoSinRadicarEstado');
-    if (estado) {
-        var u = d.ultimaCorrida;
-        if (u && u.fecha) {
-            estado.textContent = 'Última corrida: ' + u.fecha + ' a las ' + (u.hora || '?') + '.';
-        } else {
-            estado.textContent = 'Todavía no corrió sola.';
-        }
-    }
-    pintarResumenAutoSinRadicar(d);
-    pintarResumenVentanaAutoSinRadicar(d);
-    pintarProximaAutoSinRadicar(d);
+    cfg.activa = !!d.activa;
+    cfg.dias = Array.isArray(d.dias) ? d.dias.slice() : [];
+    cfg.diasElegidos = cfg.dias.slice();
+    cfg.hora = d.hora || '09:00';
+    cfg.mostrarVentana = !!d.mostrarVentana;
+    cfg.proxima = d.proxima || null;
+    cfg.ultimaCorrida = d.ultimaCorrida || null;
+    cfg.aviso = '';
+    pintarAutoSinRadicar();
 }
 
 /** El resumen de la fila principal (que dice si corre y cuando). */
@@ -3303,62 +3578,138 @@ function textoProximaAutoSinRadicar(iso) {
 
 /** Guardar la configuracion (el main la escribe en su archivo). */
 async function guardarAutoSinRadicar() {
-    var estado = document.getElementById('autoSinRadicarEstado');
+    var cfg = _autoEstadoSinRadicar();
     var activa = document.getElementById('autoSinRadicarActiva');
     var ventana = document.getElementById('autoSinRadicarVentana');
     var inputHora = document.getElementById('autoSinRadicarHora');
-    var dias = [];
-    var botones = document.querySelectorAll('#autoSinRadicarDias .furat-auto__dia');
-    for (var i = 0; i < botones.length; i++) {
-        if (botones[i].getAttribute('aria-pressed') === 'true') {
-            dias.push(Number(botones[i].getAttribute('data-dia')));
-        }
-    }
+    if (activa) cfg.activa = !!activa.checked;
+    if (ventana) cfg.mostrarVentana = !!ventana.checked;
+    if (inputHora && inputHora.value) cfg.hora = inputHora.value;
     try {
-        await callParentAPI('furat-programacion-guardar', {
-            activa: !!(activa && activa.checked),
-            dias: dias,
-            hora: (inputHora && inputHora.value) || '09:00',
-            mostrarVentana: !!(ventana && ventana.checked)
+        var res = await callParentAPI('furat-programacion-guardar', {
+            activa: !!cfg.activa,
+            dias: cfg.diasElegidos.slice(),
+            hora: cfg.hora || '09:00',
+            mostrarVentana: !!cfg.mostrarVentana
         });
-        await cargarAutoSinRadicar();
-        if (estado) estado.textContent = 'Guardado.';
+        if (res && res.success && res.data) {
+            var d = res.data;
+            if (d.activa !== undefined) cfg.activa = !!d.activa;
+            if (Array.isArray(d.dias)) {
+                cfg.dias = d.dias.slice();
+                cfg.diasElegidos = cfg.dias.slice();
+            }
+            if (d.hora) cfg.hora = d.hora;
+            if (d.mostrarVentana !== undefined) cfg.mostrarVentana = !!d.mostrarVentana;
+            if (d.proxima !== undefined) cfg.proxima = d.proxima || null;
+        }
+        var ok = !!(res && res.success);
+        if (!ok) cfg.aviso = (res && res.error && res.error.message) || 'No se pudo guardar.';
+        pintarAutoSinRadicar();
+        return ok;
     } catch (e) {
-        if (estado) estado.textContent = (e && e.message) ? e.message : 'No se pudo guardar.';
+        cfg.aviso = (e && e.message) ? e.message : 'No se pudo guardar.';
+        pintarAutoSinRadicar();
+        return false;
     }
 }
 
-/** "Consultar ahora": la misma consulta de la ARL, por el reloj. */
+/** "Consultar ahora": guarda lo que se ve en el panel y corre por el reloj. */
 async function consultarAhoraAutoSinRadicar() {
-    var estado = document.getElementById('autoSinRadicarEstado');
-    if (estado) estado.textContent = 'Consultando en la ARL...';
+    var btnAhora = document.getElementById('autoSinRadicarAhora');
+    if (btnAhora && btnAhora.disabled) return;
+    if (btnAhora) btnAhora.disabled = true;
+    var cfg = _autoEstadoSinRadicar();
+    cfg.aviso = 'Consultando en la ARL...';
+    pintarAutoSinRadicar();
     try {
-        await callParentAPI('furat-programacion-correr', {});
+        // Lo que se ve en el panel es lo que corre: la visibilidad de las
+        // ventanas y los dias se guardan ANTES de consultar.
+        var guardado = await guardarAutoSinRadicar();
+        if (!guardado) return;
+        var empresa = _empresaActualFurat();
+        var res = await callParentAPI('furat-programacion-correr', { empresa: empresa });
+        var motivoError = errorDeCorridaFurat(res);
         await cargarAutoSinRadicar();
         await cargarUltimaAutoSinRadicar();
-        if (estado) estado.textContent = 'Consulta hecha.';
+        if (motivoError) {
+            cfg.aviso = motivoError;
+            var hint = document.getElementById('sinRadicarHint');
+            if (hint) hint.textContent = motivoError;
+            mostrarAvisoSinRadicar(motivoError);
+        } else {
+            var okMsg = '';
+            if (res && res.data && Array.isArray(res.data.resultados) && res.data.resultados[0]) {
+                okMsg = res.data.resultados[0].mensaje || '';
+            }
+            cfg.aviso = okMsg ? ('Consulta terminada: ' + okMsg + '.') : 'Consulta terminada.';
+        }
+        pintarAutoSinRadicar();
     } catch (e) {
-        if (estado) estado.textContent = (e && e.message) ? e.message : 'No se pudo consultar.';
+        var motivo = (e && e.message) ? e.message : 'No se pudo consultar la ARL.';
+        cfg.aviso = motivo;
+        var hintErr = document.getElementById('sinRadicarHint');
+        if (hintErr) hintErr.textContent = motivo;
+        mostrarAvisoSinRadicar(motivo);
+        pintarAutoSinRadicar();
+    } finally {
+        if (btnAhora) btnAhora.disabled = false;
     }
 }
 
 /**
- * La ultima consulta guardada (la de la corrida automatica). Asi el 3.2.1
- * muestra lo que ya se consulto, sin pegarle a la ARL otra vez.
+ * La ultima consulta guardada (la de la corrida automatica o manual). Asi el
+ * 3.2.1 muestra lo que ya se consulto, sin pegarle a la ARL otra vez: la
+ * tabla sale de `furat-sin-radicar-ultimo` y el estado/error de la ultima
+ * corrida sale del almacen de ultima consulta.
  */
 async function cargarUltimaAutoSinRadicar() {
+    var empresa = _empresaActualFurat();
+    var rica = null;
     try {
-        var params = getModuleParams();
-        var res = await callParentAPI('furat-sin-radicar-ultimo', {
-            empresa: (params && params.companyName) || ''
-        });
-        var u = (res && res.data && res.data.ultima) || null;
-        if (!u || !u.datos) return;
-        renderSinRadicar(u.datos);
-        var rango = document.getElementById('sinRadicarRango');
-        var fecha = String(u.fecha || '').slice(0, 10);
-        if (rango && fecha) {
-            rango.textContent = (rango.textContent ? rango.textContent + ' · ' : '') + 'consulta del ' + fecha;
+        var resR = await callParentAPI('furat-ultima-consulta-leer', { empresa: empresa });
+        rica = (resR && resR.data && resR.data.ultima) || null;
+        if (rica && rica.empresa && empresa && rica.empresa !== empresa) rica = null;
+    } catch (e) { rica = null; }
+    if (rica) {
+        var exp = window.__furatAutoSinRadicar;
+        if (exp && typeof exp.aplicar === 'function') exp.aplicar(rica);
+    }
+    var u = null;
+    try {
+        var res = await callParentAPI('furat-sin-radicar-ultimo', { empresa: empresa });
+        u = (res && res.data && res.data.ultima) || null;
+    } catch (e) { u = null; }
+    var rango = document.getElementById('sinRadicarRango');
+    var hint = document.getElementById('sinRadicarHint');
+    if (rica && rica.estado === 'error') {
+        // La ultima consulta fallo: se ve el motivo real, no una tabla vieja
+        // como si la ultima consulta hubiera sido buena.
+        var msg = rica.mensaje || 'No se pudo consultar la ARL.';
+        if (hint) hint.textContent = msg;
+        if (rango) rango.textContent = '';
+        mostrarAvisoSinRadicar(msg);
+        return;
+    }
+    if (!u || !u.datos) {
+        if (rica && rica.estado === 'terminado' && hint) {
+            hint.textContent = rica.mensaje || 'Consulta completada';
         }
-    } catch (e) { /* todavia no hay consulta guardada */ }
+        return;
+    }
+    renderSinRadicar(u.datos);
+    var items = Array.isArray(u.datos.items) ? u.datos.items : [];
+    var fecha = fechaLegibleFuratAutoSinRadicar(u.fecha || (rica && rica.finTs) || '');
+    if (rango && fecha) {
+        rango.textContent = (rango.textContent ? rango.textContent + ' · ' : '') + 'consulta del ' + fecha;
+    }
+    // La tabla ya se pinto: completa la cantidad real del estado rico.
+    var exp2 = window.__furatAutoSinRadicar;
+    if (exp2 && typeof exp2.snapshot === 'function') {
+        var snap = exp2.snapshot();
+        if (snap && snap.estado === 'terminado' && !snap.cantidad) {
+            exp2.actualizar({ cantidad: items.length });
+            guardarUltimaConsultaFuratAutoSinRadicar();
+        }
+    }
 }

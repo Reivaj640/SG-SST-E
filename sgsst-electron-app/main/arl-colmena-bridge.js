@@ -3358,9 +3358,13 @@ async function _elegirContratoDeEmpresa(win, empresa) {
   // las peticiones del ingreso al portal tambien preguntan la empresa por
   // su NIT, y esas NO pueden contar como un cambio de contrato.
   const desdeApi = _apiReciente.length;
-  let r = null;
+  let r = await _seleccionarContrato(win, clave);
+  if (!(r && r.ok) && r && r.pantalla) {
+    // 📦1257 · La pantalla de contratos ya esta a la vista pero la SPA
+    // todavia no pinto la lista: se espera (mismo criterio que el 3.2.3).
+    r = await _esperarYSeleccionarContrato(win, clave);
+  }
   for (let intento = 0; intento < 3; intento++) {
-    r = await _seleccionarContrato(win, clave);
     if (!(r && r.ok)) break;
     // MEDIDO el 21-dic-2026: a veces el clic no lo agarra la SPA todavia
     // (1 de 5 corridas: la sesion se quedó en la empresa anterior). Se
@@ -3373,6 +3377,7 @@ async function _elegirContratoDeEmpresa(win, empresa) {
     }
     _log('el clic en el contrato de ' + clave + ' no lo agarro la SPA: se reintenta', 'WARN');
     await _sleep(1500);
+    r = await _seleccionarContrato(win, clave);
   }
   if (r && r.ok) {
     const out = listo(r);
@@ -3391,6 +3396,10 @@ async function _elegirContratoDeEmpresa(win, empresa) {
   }
   await _esperarPaginaQuieta(win, 12000);
   r = await _seleccionarContrato(win, clave);
+  if (!(r && r.ok) && r && r.pantalla) {
+    // 📦1257 · La pantalla esta pero la lista puede tardar en pintarse.
+    r = await _esperarYSeleccionarContrato(win, clave);
+  }
   if (r && r.ok) {
     const out = listo(r);
     await _sleep(2000);
@@ -3399,7 +3408,12 @@ async function _elegirContratoDeEmpresa(win, empresa) {
 
   // 3) La pantalla de contratos (URL medida).
   if (await _abrirPantallaDeContratos(win)) {
-    r = await _seleccionarContrato(win, clave);
+    // 📦1257 · MEDIDO el 23-dic-2026 (log real del 3.2.1): apenas carga
+    // `/portal-selection` la SPA tarda en pintar la lista. Elegir en el
+    // mismo instante daba "no se ve la lista de contratos" y un SIN_CONTRATO
+    // falso (Aseplus, 09:50:56). Se espera a que la lista aparezca, igual
+    // que el flujo del 3.2.3.
+    r = await _esperarYSeleccionarContrato(win, clave);
     if (r && r.ok) {
       const out = listo(r);
       await _sleep(2000);
@@ -3410,9 +3424,11 @@ async function _elegirContratoDeEmpresa(win, empresa) {
   return {
     ok: false,
     codigo: 'SIN_CONTRATO',
-    mensaje: 'El portal de la ARL no tiene el contrato de ' + clave +
-      ((r && r.motivo) ? ': ' + r.motivo : '.') +
-      ' Revisa que ese usuario de la ARL tenga ese contrato.',
+    mensaje: 'No se pudo elegir el contrato de ' + clave + ' en el portal de la ARL: ' +
+      ((r && r.motivo)
+        ? r.motivo + (/[.!?]$/.test(String(r.motivo)) ? '' : '.')
+        : 'no se ve la lista de contratos.') +
+      ' Revisa la ventana del portal y que ese usuario de la ARL tenga ese contrato.',
     contratos: (r && r.contratos) || []
   };
 }

@@ -183,8 +183,9 @@ chk('C9 la consulta NO se hace por el boton "Buscar" (el formulario no se automa
   mainConsulta.indexOf('executeJavaScript') < 0 &&
   mainConsulta.indexOf('_consultarSinRadicarPorApi') >= 0);
 
-chk('C10 el visor pide el caso con el nombre exacto',
-  visor.indexOf("callParentAPI('arl-accidentes-sin-legalizar'") >= 0);
+chk('C10 el visor pide la consulta por el flujo persistente (no directo al puente)',
+  visor.indexOf("callParentAPI('furat-programacion-correr'") >= 0 &&
+  visor.indexOf("callParentAPI('arl-accidentes-sin-legalizar'") < 0);
 
 chk('C11 el endpoint de la API es el MEDIDO (no adivinado)',
   main.indexOf('https://portalcliente.colmenaseguros.com/portal/back/accidentality/unlegalized/') >= 0);
@@ -236,7 +237,12 @@ function extraer(src, nombres) {
 
 const FUNCIONES_VISOR = [
   'escapeHtml', 'setupSinRadicar', 'consultarSinRadicar', 'renderSinRadicar',
-  'tablaSinRadicar', 'vacioSinRadicar', 'mostrarAvisoSinRadicar', 'abrirPanelSinRadicar'
+  'tablaSinRadicar', 'vacioSinRadicar', 'mostrarAvisoSinRadicar', 'abrirPanelSinRadicar',
+  '_autoEstadoSinRadicar', '_empresaActualFurat', 'fechaLegibleFuratAutoSinRadicar',
+  '_diasLegiblesFuratAutoSinRadicar', 'pintarAutoSinRadicar',
+  'guardarUltimaConsultaFuratAutoSinRadicar', 'errorDeCorridaFurat',
+  'cargarAutoSinRadicar', 'cargarUltimaAutoSinRadicar', 'marcarHoraAutoSinRadicar',
+  'textoProximaAutoSinRadicar'
 ];
 
 function montarVisor(respuesta) {
@@ -246,12 +252,53 @@ function montarVisor(respuesta) {
   // jsdom no trae requestAnimationFrame (el visor lo usa para el panel).
   w.requestAnimationFrame = function (cb) { return setTimeout(cb, 0); };
   w.cancelAnimationFrame = function (id) { clearTimeout(id); };
-  const llamadas = { pedidos: 0, payload: null };
+  const llamadas = { pedidos: 0, payload: null, tipos: [] };
   w.callParentAPI = function (tipo, payload) {
-    if (tipo === 'arl-accidentes-sin-legalizar') {
+    llamadas.tipos.push(tipo);
+    if (tipo === 'furat-programacion-correr') {
       llamadas.pedidos++;
       llamadas.payload = payload;
-      return Promise.resolve(respuesta);
+      // 📦1256 · El reloj responde como el main real: con resultados por
+      // empresa. Si la ARL fallo, el error viaja en el resultado.
+      if (respuesta && respuesta.success) {
+        const items = (respuesta.data && respuesta.data.items) || [];
+        return Promise.resolve({
+          success: true,
+          data: {
+            motivo: 'manual', empresas: 1, ok: 1,
+            resultados: [{
+              empresa: payload && payload.empresa, ok: true,
+              mensaje: items.length + (items.length === 1 ? ' accidente sin radicar' : ' accidentes sin radicar')
+            }]
+          }
+        });
+      }
+      const err = (respuesta && respuesta.error) || { message: 'No se pudo consultar la ARL.' };
+      return Promise.resolve({
+        success: true,
+        data: {
+          motivo: 'manual', empresas: 1, ok: 0,
+          resultados: [{
+            empresa: payload && payload.empresa, ok: false,
+            mensaje: err.message || 'No se pudo consultar la ARL.', codigo: err.code || ''
+          }]
+        }
+      });
+    }
+    if (tipo === 'furat-sin-radicar-ultimo') {
+      // La tabla se guardo solo si la consulta salio bien.
+      return Promise.resolve({
+        success: true,
+        data: {
+          empresa: 'Aseplus Caribe Sas',
+          ultima: (respuesta && respuesta.success)
+            ? { fecha: '2026-12-23T12:00:00.000Z', datos: respuesta.data }
+            : null
+        }
+      });
+    }
+    if (tipo === 'furat-ultima-consulta-leer') {
+      return Promise.resolve({ success: true, data: { empresa: 'Aseplus Caribe Sas', ultima: null } });
     }
     return Promise.resolve({ success: true, data: {} });
   };
@@ -365,8 +412,9 @@ async function escenarioReal(respuesta) {
     OK.empresa.indexOf('ASEPLUS CARIBE SAS') >= 0 &&
     OK.empresa.indexOf('900829731') >= 0, OK.empresa);
 
-  chk('D6 el rango consultado se muestra',
-    OK.rango === '01/01/2026 - 21/12/2026', OK.rango);
+  chk('D6 el rango consultado se muestra con su fecha legible',
+    OK.rango.indexOf('01/01/2026 - 21/12/2026') === 0 &&
+    OK.rango.indexOf('consulta del') >= 0, OK.rango);
 
   chk('D7 el aviso dice cuantos hay sin radicar',
     OK.hint === '2 accidentes sin radicar', OK.hint);
@@ -421,7 +469,7 @@ async function escenarioReal(respuesta) {
   /* ── E · MORDIDAS ─────────────────────────────────────────────────────── */
   const MUT = [
     ['el cable se rompe (el visor pide otro caso)',
-      function () { return visor.split("callParentAPI('arl-accidentes-sin-legalizar'").join("callParentAPI('arl-otra-cosa'"); }],
+      function () { return visor.split("callParentAPI('furat-programacion-correr'").join("callParentAPI('furat-otra-cosa'"); }],
     ['la tabla se pinta sin escapar',
       function () { return visor.split('escapeHtml(String(it.numero').join('ZZescapeHtml(String(it.numero'); }],
     ['el main pierde el handler',
@@ -438,7 +486,7 @@ async function escenarioReal(respuesta) {
       function () { return visor.split('errorCrudo.message || errorCrudo.code').join('errorCrudo'); }]
   ];
   const TESTIGOS = [
-    "callParentAPI('arl-accidentes-sin-legalizar'",
+    "callParentAPI('furat-programacion-correr'",
     'ipc.handle(\'arl:accidentes-sin-legalizar\'',
     "ipcRenderer.invoke('arl:accidentes-sin-legalizar'",
     'escapeHtml(String(it.numero',

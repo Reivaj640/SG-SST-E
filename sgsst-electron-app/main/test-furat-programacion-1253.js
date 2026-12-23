@@ -72,7 +72,7 @@ chk('A1 el engranaje tiene su id y su id de "próxima corrida"',
 chk('A2 el panel tiene TODOS los controles de la referencia',
   ['autoSinRadicarPanel', 'autoSinRadicarActiva', 'autoSinRadicarVentana',
     'autoSinRadicarDias', 'autoSinRadicarHoraChip', 'autoSinRadicarHoraMenu',
-    'autoSinRadicarHora', 'autoSinRadicarEstado', 'autoSinRadicarAhora',
+    'autoSinRadicarHora', 'autoSinRadicarEstado', 'autoSinRadicarAviso', 'autoSinRadicarAhora',
     'autoSinRadicarGuardar']
     .every(function (id) { return html.indexOf('id="' + id + '"') >= 0; }));
 
@@ -314,6 +314,7 @@ const HTML_MINIMO = [
   '    <div id="autoSinRadicarHoraMenu" role="listbox" hidden></div>',
   '    <input type="time" id="autoSinRadicarHora" value="09:00">',
   '    <p id="autoSinRadicarEstado"></p>',
+  '    <p id="autoSinRadicarAviso"></p>',
   '    <button type="button" id="autoSinRadicarAhora"></button>',
   '    <button type="button" id="autoSinRadicarGuardar"></button>',
   '    </div>',
@@ -339,11 +340,17 @@ const FUNCIONES_VISOR = [
   'cargarAutoSinRadicar', 'pintarResumenAutoSinRadicar', 'pintarResumenVentanaAutoSinRadicar',
   'pintarProximaAutoSinRadicar', 'textoProximaAutoSinRadicar', 'guardarAutoSinRadicar',
   'consultarAhoraAutoSinRadicar', 'cargarUltimaAutoSinRadicar',
-  'iniciarProgresoFuratAutoSinRadicar'
+  'iniciarProgresoFuratAutoSinRadicar',
+  'escapeHtml', 'renderSinRadicar', 'tablaSinRadicar', 'vacioSinRadicar',
+  'mostrarAvisoSinRadicar', 'abrirPanelSinRadicar',
+  '_autoEstadoSinRadicar', '_empresaActualFurat', 'fechaLegibleFuratAutoSinRadicar',
+  '_diasLegiblesFuratAutoSinRadicar', 'pintarAutoSinRadicar',
+  'guardarUltimaConsultaFuratAutoSinRadicar', 'errorDeCorridaFurat'
 ];
 
-function montarVisor(estado) {
+function montarVisor(estado, opciones) {
   const { JSDOM } = require('jsdom');
+  const o = opciones || {};
   const dom = new JSDOM(HTML_MINIMO, { runScripts: 'outside-only' });
   const w = dom.window;
   w.requestAnimationFrame = function (cb) { return setTimeout(cb, 0); };
@@ -355,12 +362,26 @@ function montarVisor(estado) {
       return Promise.resolve({ success: true, data: estado || {} });
     }
     if (tipo === 'furat-sin-radicar-ultimo') {
-      return Promise.resolve({ success: true, data: { empresa: 'Aseplus', ultima: null } });
+      return Promise.resolve({
+        success: true,
+        data: { empresa: 'Aseplus Caribe Sas', ultima: o.ultima || null }
+      });
+    }
+    if (tipo === 'furat-ultima-consulta-leer') {
+      return Promise.resolve({
+        success: true,
+        data: { empresa: 'Aseplus Caribe Sas', ultima: o.rica || null }
+      });
+    }
+    if (tipo === 'furat-ultima-consulta-guardar') {
+      return Promise.resolve({
+        success: true,
+        data: { empresa: 'Aseplus Caribe Sas', ultima: payload && payload.consulta }
+      });
     }
     return Promise.resolve({ success: true, data: {} });
   };
   w.getModuleParams = function () { return { companyName: 'Aseplus Caribe Sas' }; };
-  w.renderSinRadicar = function () { /* el render real no hace falta aqui */ };
   w.eval(extraer(visor, FUNCIONES_VISOR));
   w.setupAutoSinRadicar();
   return { dom: dom, w: w, d: w.document, llamadas: llamadas };
@@ -488,6 +509,138 @@ function montarVisor(estado) {
   /* F12 · la ultima consulta guardada se pinta al abrirse */
   chk('F12 el 3.2.1 pide la ultima consulta guardada al abrirse',
     pedidasAlAbrir === 1, pedidasAlAbrir + ' al abrirse');
+
+  /* F10b · el flujo persistente manda la empresa y el reloj la respeta */
+  const corrida = v.llamadas.filter(function (c) { return c.tipo === 'furat-programacion-correr'; })[0];
+  chk('F10b "Consultar ahora" corre para la empresa actual por el flujo persistente',
+    !!corrida && corrida.payload && corrida.payload.empresa === 'Aseplus Caribe Sas',
+    corrida ? JSON.stringify(corrida.payload) : 'no se corrio');
+
+  /* F13 · al terminar BIEN, la vista guarda el resultado RICO (validado) */
+  const guardadoRico = v2.llamadas.filter(function (c) {
+    return c.tipo === 'furat-ultima-consulta-guardar';
+  })[0];
+  chk('F13 al terminar bien la vista guarda la ultima consulta RICA (validado)',
+    !!guardadoRico && guardadoRico.payload.empresa === 'Aseplus Caribe Sas' &&
+    guardadoRico.payload.consulta.estado === 'terminado' &&
+    guardadoRico.payload.consulta.validado === true &&
+    Array.isArray(guardadoRico.payload.consulta.fases) &&
+    guardadoRico.payload.consulta.fases.length === 4,
+    guardadoRico ? JSON.stringify({
+      estado: guardadoRico.payload.consulta.estado,
+      validado: guardadoRico.payload.consulta.validado,
+      fases: guardadoRico.payload.consulta.fases.length
+    }) : 'no se guardo');
+
+  /* F14 · al terminar MAL, la vista guarda el error real (no lo olvida) */
+  const vErr = montarVisor({ activa: false, dias: [1], hora: '09:00', mostrarVentana: false, proxima: null });
+  await ticks(4);
+  vErr.w.postMessage({ type: 'furat-evento', canal: 'progreso',
+    payload: { tipo: 'inicio', empresa: 'Aseplus Caribe Sas', origen: 'automatico', corrida: 1 } }, '*');
+  vErr.w.postMessage({ type: 'furat-evento', canal: 'progreso',
+    payload: { tipo: 'fase', empresa: 'Aseplus Caribe Sas', corrida: 1, fase: 2, estado: 'error',
+      mensaje: 'La sesion de la ARL no esta activa.', nivel: 'err' } }, '*');
+  vErr.w.postMessage({ type: 'furat-evento', canal: 'progreso',
+    payload: { tipo: 'fin', empresa: 'Aseplus Caribe Sas', corrida: 1, ok: false,
+      error: 'La sesion de la ARL no esta activa.' } }, '*');
+  await ticks(6);
+  const guardadoError = vErr.llamadas.filter(function (c) {
+    return c.tipo === 'furat-ultima-consulta-guardar';
+  })[0];
+  chk('F14 al terminar mal la vista tambien guarda el error real',
+    !!guardadoError && guardadoError.payload.consulta.estado === 'error' &&
+    guardadoError.payload.consulta.mensaje === 'La sesion de la ARL no esta activa.' &&
+    guardadoError.payload.consulta.validado === true &&
+    vErr.d.getElementById('autoSinRadicarWrap').classList.contains('is-error'),
+    guardadoError ? JSON.stringify({
+      estado: guardadoError.payload.consulta.estado,
+      mensaje: guardadoError.payload.consulta.mensaje
+    }) : 'no se guardo');
+
+  /* F15 · al REABRIR, el error guardado sobrevive (no queda "Sin consultar") */
+  const vRestErr = montarVisor(
+    { activa: true, dias: [1, 5], hora: '09:00', mostrarVentana: false, proxima: null },
+    {
+      rica: {
+        estado: 'error', empresa: 'Aseplus Caribe Sas', fase: 2, pct: 35,
+        mensaje: 'La sesion de la ARL no esta activa: conectate de nuevo.',
+        codigo: 'SIN_SESION', cantidad: 0, inicioTs: 1000, finTs: 2500,
+        origen: 'automatico', validado: true,
+        fases: [
+          { estado: 'done', mensaje: '', logs: [] },
+          { estado: 'error', mensaje: '', logs: [{ hora: '09:00:01', texto: 'La sesion no esta activa', nivel: 'err' }] },
+          { estado: 'pending', mensaje: '', logs: [] },
+          { estado: 'pending', mensaje: '', logs: [] }
+        ]
+      }
+    }
+  );
+  await ticks(6);
+  const wrapErr = vRestErr.d.getElementById('autoSinRadicarWrap');
+  chk('F15 al reabrir, la ultima consulta FALLIDA se restaura (estado, fases y aviso)',
+    wrapErr.classList.contains('is-error') &&
+    vRestErr.d.getElementById('autoSinRadicarProgMsg').textContent.indexOf('La sesion de la ARL no esta activa') >= 0 &&
+    vRestErr.d.getElementById('autoSinRadicarProgFase').textContent === 'Error en Contrato' &&
+    vRestErr.d.getElementById('sinRadicarHint').textContent.indexOf('La sesion de la ARL no esta activa') >= 0 &&
+    vRestErr.d.getElementById('sinRadicarTabla').innerHTML.indexOf('La sesion de la ARL no esta activa') >= 0 &&
+    wrapErr.querySelector('.furat-auto-prog-nodo[data-fase="1"]').classList.contains('is-done') &&
+    wrapErr.querySelector('.furat-auto-prog-nodo[data-fase="2"]').classList.contains('is-error'),
+    vRestErr.d.getElementById('autoSinRadicarProgMsg').textContent);
+
+  /* F16 · al REABRIR, la ultima consulta BUENA restaura la tabla y la fecha */
+  const vRestOk = montarVisor(
+    { activa: true, dias: [1, 5], hora: '09:00', mostrarVentana: false, proxima: null },
+    {
+      rica: {
+        estado: 'terminado', empresa: 'Aseplus Caribe Sas', fase: 4, pct: 100,
+        mensaje: '2 accidentes sin radicar', codigo: '', cantidad: 2,
+        inicioTs: 1000, finTs: 2500, origen: 'manual', validado: true,
+        fases: [
+          { estado: 'done', mensaje: '', logs: [] },
+          { estado: 'done', mensaje: '', logs: [] },
+          { estado: 'done', mensaje: '', logs: [] },
+          { estado: 'done', mensaje: '2 accidentes sin radicar', logs: [] }
+        ]
+      },
+      ultima: {
+        fecha: '2026-12-23T12:00:00.000Z',
+        datos: {
+          empresa: { contrato: '1074911', razonSocial: 'ASEPLUS CARIBE SAS', identificacion: 'N.I.T 900829731' },
+          items: [
+            { numero: 'L6050660', fechaOcurrencia: '14/10/2026', identificacion: 'CC 1', tipoTrabajador: 'Dependiente' },
+            { numero: 'L7101192', fechaOcurrencia: '19/12/2026', identificacion: 'CC 2', tipoTrabajador: 'Dependiente' }
+          ],
+          rango: '01/01/2026 - 23/12/2026'
+        }
+      }
+    }
+  );
+  await ticks(6);
+  const wrapOk = vRestOk.d.getElementById('autoSinRadicarWrap');
+  chk('F16 al reabrir, la ultima consulta BUENA restaura la tabla, la cantidad y la fecha',
+    wrapOk.classList.contains('is-terminado') &&
+    vRestOk.d.getElementById('autoSinRadicarProgPct').textContent === '100%' &&
+    vRestOk.d.getElementById('sinRadicarHint').textContent === '2 accidentes sin radicar' &&
+    vRestOk.d.querySelectorAll('#sinRadicarTabla tbody tr').length === 2 &&
+    vRestOk.d.getElementById('sinRadicarRango').textContent.indexOf('01/01/2026 - 23/12/2026') === 0 &&
+    vRestOk.d.getElementById('sinRadicarRango').textContent.indexOf('consulta del') >= 0 &&
+    vRestOk.d.getElementById('sinRadicarPanel').classList.contains('furat-sinradicar__panel--abierto'),
+    vRestOk.d.getElementById('sinRadicarRango').textContent);
+
+  /* F17 · "Guardar" no pisa la ultima corrida con la palabra "Guardado." */
+  const vSave = montarVisor({ activa: true, dias: [1], hora: '09:00', mostrarVentana: false,
+    ultimaCorrida: { fecha: '2026-12-23', hora: '09:05', empresas: 1, ok: 1, resultados: [] } });
+  await ticks(4);
+  const estadoAntes = vSave.d.getElementById('autoSinRadicarEstado').textContent;
+  vSave.d.getElementById('autoSinRadicarActiva').checked = true;
+  vSave.d.getElementById('autoSinRadicarGuardar').click();
+  await ticks(6);
+  const estadoDespues = vSave.d.getElementById('autoSinRadicarEstado').textContent;
+  chk('F17 "Guardar" conserva la ultima corrida (no la pisa con "Guardado.")',
+    estadoAntes.indexOf('Última corrida') >= 0 && estadoDespues === estadoAntes &&
+    estadoDespues.indexOf('Guardado') < 0 &&
+    vSave.d.getElementById('autoSinRadicarAviso').textContent.indexOf('Guardado') >= 0,
+    estadoDespues + ' | ' + vSave.d.getElementById('autoSinRadicarAviso').textContent);
 
   /* ── G · MORDIDAS ────────────────────────────────────────────────────────── */
   /*
